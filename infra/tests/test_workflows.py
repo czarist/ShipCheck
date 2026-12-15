@@ -134,6 +134,8 @@ class WorkflowRules(unittest.TestCase):
                 paths = set(trigger_paths(infra, event))
                 self.assertTrue(COMMON_PATHS <= paths, paths)
                 self.assertTrue({"backend/docker-compose.backend.yml", "frontend/docker-compose.yml"} <= paths, paths)
+                # Documents that infra/tests read: the exit-code table of the desktop lane and the samples of the manifest.
+                self.assertTrue({"docs/manifest.md", "desktop/README.md"} <= paths, paths)
         self.assertEqual(trigger_paths(infra, "push"), trigger_paths(infra, "pull_request"))
         licenses = (ROOT / ".github" / "workflows" / "licenses.yml").read_text(encoding="utf-8")
         self.assertIn("run: make -k license-check notices-check\n", licenses)

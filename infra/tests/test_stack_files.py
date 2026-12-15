@@ -92,7 +92,7 @@ class Services(unittest.TestCase):
 
     def test_infra_tools_can_read_the_files_the_x2_tests_need(self):
         block = self.blocks["infra-tools"]
-        for source in ("./docker-compose.integrated.yml", "./docker-compose.external.yml", "./Makefile", "./.env.example", "./desktop/README.md"):
+        for source in ("./docker-compose.integrated.yml", "./docker-compose.external.yml", "./Makefile", "./.env.example", "./desktop/README.md", "./docs/manifest.md"):
             self.assertIn(f"        source: {source}\n", block)
 
     def test_infra_tools_has_no_network_and_mounts_the_environment_example_read_only(self):
@@ -101,6 +101,63 @@ class Services(unittest.TestCase):
         self.assertIn("    network_mode: none\n", block)
         match = re.search(r"(?s)source: \./\.env\.example\n        target: /repo/\.env\.example\n        read_only: true\n", block)
         self.assertIsNotNone(match)
+
+
+class SamplesService(unittest.TestCase):
+    """`make samples` (task X3): the service that writes the sample builds into the volume `samples`."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        cls.block = service_block(cls.compose, "infra-samples")
+        cls.makefile = (ROOT / "infra" / "samples.mk").read_text(encoding="utf-8")
+        cls.dockerfile = (ROOT / "infra" / "samples" / "Dockerfile").read_text(encoding="utf-8")
+
+    def test_it_is_a_tool_unprivileged_without_network_and_read_only_but_for_its_volume(self):
+        block = self.block
+        self.assertIn('    profiles: ["tools"]\n', block)
+        self.assertIn('    user: "65534:65534"\n', block)
+        self.assertIn("    network_mode: none\n", block)
+        self.assertRegex(block, r"(?m)^    read_only: true$")
+        self.assertIn("    cap_drop: [ALL]\n", block)
+        self.assertIn('    security_opt: ["no-new-privileges:true"]\n', block)
+        self.assertNotIn("ports:", block)
+        for forbidden in ("cap_add", "privileged", "pid:", "ipc:", "devices:", "docker.sock", "network_mode: host"):
+            self.assertNotIn(forbidden, block)
+
+    def test_the_only_writable_mount_is_the_volume_and_the_checkout_is_read_only(self):
+        self.assertEqual(self.block.count("      - type: bind\n"), 1)
+        self.assertIn("        source: ./infra\n        target: /repo/infra\n        read_only: true\n", self.block)
+        self.assertEqual(re.findall(r"(?m)^      - type: volume\n        source: (\w+)\n        target: (\S+)$", self.block), [("samples", "/samples")])
+        self.assertRegex(self.compose, r"(?m)^volumes:\n  pgdata:\n  samples:$")
+
+    def test_the_entrypoint_is_the_generator_and_the_image_is_built_locally_from_the_pinned_python(self):
+        self.assertIn('    entrypoint: ["python", "-I", "-B", "/repo/infra/scripts/samples.py"]\n', self.block)
+        self.assertRegex(self.block, r"(?m)^    image: shipcheck-infra-samples:py\d+\.\d+\.\d+$")
+        self.assertIn("      context: ./infra/samples\n      dockerfile: Dockerfile\n", self.block)
+        tools = re.search(r"(?m)^    image: (python:\S+)$", service_block(self.compose, "infra-tools")).group(1)
+        self.assertEqual(self.dockerfile.splitlines()[-2], f"FROM {tools}")
+        self.assertEqual(self.dockerfile.splitlines()[-1], "RUN install -d -o 65534 -g 65534 -m 0755 /samples")
+        self.assertNotIn("USER root", self.dockerfile)
+
+    def test_the_targets_run_the_generator_through_the_service_and_clean_only_the_volume_of_the_project(self):
+        self.assertEqual(recipe(self.makefile, "samples"), "\t@$(SAMPLES_SERVICE) generate /samples\n")
+        self.assertEqual(recipe(self.makefile, "samples-verify"), "\t@$(SAMPLES_SERVICE) verify /samples\n")
+        self.assertIn("SAMPLES_SERVICE := $(COMPOSE) --profile tools run --rm -T infra-samples", self.makefile)
+        clean = recipe(self.makefile, "samples-clean")
+        self.assertIn("label=com.docker.compose.project=$(SAMPLES_PROJECT)", clean)
+        self.assertIn("label=com.docker.compose.volume=samples", clean)
+        self.assertEqual(clean.count("docker volume rm"), 1)
+        for forbidden in ("prune", "docker system", "-f ", "--force"):
+            self.assertNotIn(forbidden, self.makefile.replace("--filter", ""))
+        root = (ROOT / "Makefile").read_text(encoding="utf-8")
+        self.assertIn("include infra/samples.mk\n", root)
+
+    def test_nothing_the_script_generates_can_be_committed_from_here(self):
+        # The samples live in a volume, not in the checkout: no folder of the repository may hold them.
+        for name in ("samples-out", "samples.json", "folders", "zips"):
+            self.assertFalse((ROOT / name).exists(), name)
+        self.assertEqual(sorted(path.name for path in (ROOT / "infra" / "samples").iterdir()), ["Dockerfile"])
 
 
 class IntegratedOverride(unittest.TestCase):

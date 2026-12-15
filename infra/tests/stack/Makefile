@@ -63,6 +63,9 @@ $(eval $(call RUN_CASE,dry_up_external_n,-n up EXTERNAL=n SHIPCHECK_SESSION_TOKE
 $(eval $(call RUN_CASE,dry_up_external_No,-n up EXTERNAL=No SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
 $(eval $(call RUN_CASE,dry_up_external_yes,-n up EXTERNAL=yes SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
 $(eval $(call RUN_CASE,dry_up_external_true,-n up EXTERNAL=true SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
+# The sample builds (X3): the generator runs in its own service, inside the volume, and the targets change no stack.
+$(eval $(call RUN_CASE,dry_samples,-n samples $(NOT_A_STACK)))
+$(eval $(call RUN_CASE,dry_samples_verify,-n samples-verify $(NOT_A_STACK)))
 $(eval $(call RUN_CASE,smoke_external_no_token,smoke-external SHIPCHECK_SESSION_TOKEN= $(NOT_A_STACK)))
 $(eval $(call RUN_CASE,smoke_external_refused,smoke-external SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
 $(eval $(call RUN_CASE,dry_down,-n down $(NOT_A_STACK)))
@@ -142,6 +145,8 @@ test:
 	$(call CHECK,dry_up_external_No,zero,-f~docker-compose.security.yml up~-d~--build~--wait,docker-compose.external.yml $(GOOD))
 	$(call CHECK,dry_up_external_yes,zero,-f~docker-compose.security.yml~-f~docker-compose.external.yml up~-d~--build~--wait,$(GOOD))
 	$(call CHECK,dry_up_external_true,zero,-f~docker-compose.security.yml~-f~docker-compose.external.yml up~-d~--build~--wait,$(GOOD))
+	$(call CHECK,dry_samples,zero,--profile~tools~run~--rm~-T~infra-samples~generate~/samples,up~-d down smoke docker-compose.external.yml $(GOOD))
+	$(call CHECK,dry_samples_verify,zero,infra-samples~verify~/samples,generate up~-d down $(GOOD))
 	$(call CHECK,dry_smoke_external_run,zero,SMOKE_EXTERNAL_STACK= SMOKE_EXTERNAL_PREFLIGHT= SMOKE_EXTERNAL_ENV_FILE= sh~infra/scripts/smoke-external.sh,$(GOOD) docker-compose.external.yml up~-d)
 	$(call CHECK,smoke_external_no_token,nonzero,SHIPCHECK_SESSION_TOKEN~is~not~set precondition~failed:~the~environment~is~not~valid smoke-external:~fix:~make~env,external-check $(STARTED))
 	$(call CHECK,smoke_external_refused,nonzero,preflight:~ok precondition~failed: smoke-external:~fix:,external-check: $(GOOD) $(STARTED) preconditions~ok)
@@ -171,4 +176,4 @@ test:
 	$(if $(ENV_FAIL_FILES),$(error env_fail: a failed make env left $(ENV_FAIL_FILES) behind))
 	@rm -f out.env out.env.tmp fail.env fail.env.tmp
 	-@docker network rm $(DRY_PROJECT)_default > /dev/null 2>&1
-	@echo stack tests: 37 cases ok
+	@echo stack tests: 39 cases ok

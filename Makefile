@@ -42,6 +42,7 @@ help:
 	@echo Targets: test test-all ci-test check-infra test-infra config lint-workflows version info
 	@echo Integrated environment: env up smoke down - the dev server is included, FRONTEND=0 for the backend only
 	@echo Electron external run: frontend-build desktop-image, then make up smoke smoke-external EXTERNAL=1
+	@echo Sample builds: samples samples-verify samples-clean - generated into the Docker volume samples, never committed
 	@echo Licenses: license-check notices notices-check inventory
 	@echo Security scanners: security security-selftest - LANES=frontend narrows the run, SECURITY_FAIL_ON=high|medium|low|critical sets the threshold
 	@echo Lane targets: test-backend test-frontend test-desktop delegate to the lane Makefile
@@ -271,6 +272,9 @@ check-stack-external:
 
 # --- X2 stage 2: the Electron `external` run against the integrated stack (make smoke-external) -----------------
 include infra/external.mk
+
+# --- X3 stage 1: the sample builds of docs/manifest.md (make samples) ---------------------------------------------
+include infra/samples.mk
 
 # --- X6: security scanners (make security, make security-selftest) ------------------------------------------
 include infra/security.mk

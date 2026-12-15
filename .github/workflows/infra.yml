@@ -18,6 +18,8 @@ on:
       - 'docker-compose*.yml'
       - 'backend/docker-compose.backend.yml'
       - 'frontend/docker-compose.yml'
+      - 'docs/manifest.md'
+      - 'desktop/README.md'
       - '.env.example'
   pull_request:
     paths:
@@ -28,6 +30,8 @@ on:
       - 'docker-compose*.yml'
       - 'backend/docker-compose.backend.yml'
       - 'frontend/docker-compose.yml'
+      - 'docs/manifest.md'
+      - 'desktop/README.md'
       - '.env.example'
   workflow_dispatch:
 

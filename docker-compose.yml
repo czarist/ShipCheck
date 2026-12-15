@@ -98,6 +98,13 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # The sample builds of the Build Integrity module are checked against this document (X3).
+      - type: bind
+        source: ./docs/manifest.md
+        target: /repo/docs/manifest.md
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ./Makefile
         target: /repo/Makefile
@@ -155,6 +162,34 @@ services:
         bind:
           create_host_path: false
 
+  # `make samples` (X3): writes the sample builds of docs/manifest.md section 8 into the volume `samples`. No network,
+  # nothing writable but that volume (and a small tmpfs), never root. The image only adds /samples owned by 65534.
+  infra-samples:
+    image: shipcheck-infra-samples:py3.15.3
+    build:
+      context: ./infra/samples
+      dockerfile: Dockerfile
+    profiles: ["tools"]
+    entrypoint: ["python", "-I", "-B", "/repo/infra/scripts/samples.py"]
+    working_dir: /repo
+    user: "65534:65534"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    volumes:
+      - type: bind
+        source: ./infra
+        target: /repo/infra
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: volume
+        source: samples
+        target: /samples
+
   # `make smoke`: HTTP checks against the backend (and the frontend dev server) from inside the Compose
   # network, plus the two stdin readers `ports` and `logs`. It sends the session token to the backend
   # only. Network: the project network (it needs `backend` and `frontend-dev`), nothing published, no
@@ -195,3 +230,4 @@ services:
 
 volumes:
   pgdata:
+  samples:
