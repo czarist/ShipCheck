@@ -1,0 +1,74 @@
+<header class="border-b border-line bg-surface">
+  <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-3">
+    <p class="flex items-center gap-2 text-lg font-semibold">
+      <i class="fas fa-cube text-accent" aria-hidden="true"></i>
+      <span>{{ 'app.name' | t }}</span>
+    </p>
+    <div>
+      <app-language-picker />
+    </div>
+  </div>
+</header>
+
+<main id="main" tabindex="-1" class="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-8">
+  <section data-aos="fade-up" class="rounded-lg border border-line bg-surface p-6">
+    <h1 class="flex items-center gap-3 text-2xl font-bold">
+      <i class="fas fa-clipboard-check text-accent" aria-hidden="true"></i>
+      <span>{{ 'app.shell.title' | t }}</span>
+    </h1>
+    <p class="mt-3 text-muted">{{ 'app.shell.description' | t }}</p>
+  </section>
+
+  <section
+    data-aos="fade-up"
+    class="rounded-lg border border-line bg-surface p-6"
+    aria-labelledby="health-title"
+  >
+    <h2 id="health-title" class="flex items-center gap-3 text-lg font-semibold">
+      <i class="fas fa-heart-pulse text-accent" aria-hidden="true"></i>
+      <span>{{ 'app.health.title' | t }}</span>
+    </h2>
+    <p class="mt-3 flex items-center gap-2" role="status">
+      @switch (health().kind) {
+        @case ('up') {
+          <i class="fas fa-circle-check text-accent" aria-hidden="true"></i>
+          <span>{{ 'app.health.up' | t }}</span>
+        }
+        @case ('down') {
+          <i class="fas fa-circle-xmark text-accent" aria-hidden="true"></i>
+          <span>{{ 'app.health.down' | t }}</span>
+        }
+        @case ('unknown') {
+          <i class="fas fa-circle-question text-accent" aria-hidden="true"></i>
+          <span>{{ 'app.health.unknown' | t }}</span>
+        }
+        @case ('failed') {
+          <i class="fas fa-circle-exclamation text-accent" aria-hidden="true"></i>
+          <span>{{ healthFailure() }}</span>
+        }
+        @default {
+          <i class="fas fa-spinner fa-spin text-accent" aria-hidden="true"></i>
+          <span>{{ 'app.health.checking' | t }}</span>
+        }
+      }
+    </p>
+  </section>
+
+  <section
+    data-aos="fade-up"
+    class="rounded-lg border border-line bg-surface p-6"
+    aria-labelledby="theme-title"
+  >
+    <h2 id="theme-title" class="flex items-center gap-3 text-lg font-semibold">
+      <i class="fas fa-moon text-accent" aria-hidden="true"></i>
+      <span>{{ 'app.theme.title' | t }}</span>
+    </h2>
+    <div class="mt-4 flex gap-3" aria-hidden="true">
+      <span class="size-10 rounded-md border border-line bg-bg"></span>
+      <span class="size-10 rounded-md border border-line bg-surface"></span>
+      <span class="size-10 rounded-md border border-line bg-fg"></span>
+      <span class="size-10 rounded-md border border-line bg-muted"></span>
+      <span class="size-10 rounded-md border border-line bg-accent"></span>
+    </div>
+  </section>
+</main>

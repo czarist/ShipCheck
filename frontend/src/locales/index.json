@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "locales": [
+    { "tag": "en", "name": "English", "dir": "ltr" },
+    { "tag": "pt-BR", "name": "Português (Brasil)", "dir": "ltr" }
+  ]
+}

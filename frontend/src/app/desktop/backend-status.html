@@ -1,0 +1,42 @@
+@if (view(); as current) {
+  <section class="border-b border-line bg-surface">
+    <div class="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-4">
+      @switch (current.kind) {
+        @case ('starting') {
+          <p role="status" class="flex items-center gap-2">
+            <i class="fas fa-spinner fa-spin text-accent" aria-hidden="true"></i>
+            <span>{{ 'startup.starting' | t }}</span>
+          </p>
+        }
+        @case ('restarting') {
+          <p role="status" class="flex items-center gap-2">
+            <i class="fas fa-rotate fa-spin text-accent" aria-hidden="true"></i>
+            <span>{{ 'startup.restarting' | t: { attempt: current.attempt } }}</span>
+          </p>
+        }
+        @case ('failed') {
+          <div role="alert" class="flex flex-col gap-2">
+            <h2 class="flex items-center gap-2 text-lg font-semibold">
+              <i class="fas fa-circle-exclamation text-accent" aria-hidden="true"></i>
+              <span>{{ current.title }}</span>
+            </h2>
+            <p>{{ current.description }}</p>
+            <p class="text-sm text-muted">{{ 'startup.hint' | t }}</p>
+            @if (current.retry) {
+              <div>
+                <button
+                  type="button"
+                  class="rounded-md bg-accent px-4 py-2 font-semibold text-on-accent"
+                  (click)="retry()"
+                >
+                  <i class="fas fa-rotate-right mr-2" aria-hidden="true"></i
+                  >{{ 'startup.retry' | t }}
+                </button>
+              </div>
+            }
+          </div>
+        }
+      }
+    </div>
+  </section>
+}

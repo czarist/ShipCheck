@@ -1,0 +1,180 @@
+{
+  "app": {
+    "health": {
+      "checking": "Checking the local engine...",
+      "down": "The local engine is running but not ready.",
+      "title": "Local engine",
+      "unknown": "The local engine answered with a status this version does not know.",
+      "up": "The local engine is ready."
+    },
+    "language": {
+      "changed": "Language changed to {name}.",
+      "label": "Language"
+    },
+    "name": "ShipCheck",
+    "shell": {
+      "description": "Check game builds for missing assets and broken references, and analyze input recordings. Everything runs on this computer.",
+      "title": "Local QA for your game builds"
+    },
+    "skip_link": {
+      "action": "Skip to main content"
+    },
+    "theme": {
+      "title": "Dark theme"
+    },
+    "title": "ShipCheck – QA for indie games"
+  },
+  "backend": {
+    "config_invalid": {
+      "description": "The local engine rejected its configuration.",
+      "title": "Invalid engine configuration"
+    },
+    "contract_mismatch": {
+      "description": "The local engine answered unexpectedly (HTTP {status, number}).",
+      "title": "Unexpected engine answer"
+    },
+    "crashed": {
+      "description": "The local engine stopped repeatedly ({restarts, plural, one {# restart} other {# restarts}}).",
+      "title": "Engine stopped repeatedly"
+    },
+    "database_failed": {
+      "description": "The local database could not start.",
+      "title": "Database could not start"
+    },
+    "exited_early": {
+      "description": "The local engine stopped while starting (exit code {exitCode, number}, {attempts, plural, one {# attempt} other {# attempts}}).",
+      "title": "Engine stopped while starting"
+    },
+    "not_found": {
+      "description": "The local engine is missing. Reinstall ShipCheck.",
+      "title": "Local engine not found"
+    },
+    "port_unavailable": {
+      "description": "No free local port was available.",
+      "title": "No free port"
+    },
+    "start_failed": {
+      "description": "The local engine could not be launched.",
+      "title": "Engine could not start"
+    },
+    "start_timeout": {
+      "description": "The local engine was not ready after {seconds, plural, one {# second} other {# seconds}}.",
+      "title": "Engine took too long to start"
+    }
+  },
+  "client_errors": {
+    "desktop_incompatible": {
+      "description": "The desktop app and its interface come from different versions, so the local engine cannot be used. Install a matching version of ShipCheck.",
+      "title": "Incompatible app version"
+    },
+    "locale_load_failed": "The language files for {name} could not be loaded. The language was not changed.",
+    "no_response": "The local engine did not answer.",
+    "timeout": "The local engine took too long to answer.",
+    "unreadable_response": "The local engine sent an answer that could not be read."
+  },
+  "dialog": {
+    "about": {
+      "close": "Close",
+      "detail": "Free and open source software under the MIT license.",
+      "message": "ShipCheck {version}",
+      "title": "About ShipCheck"
+    }
+  },
+  "errors": {
+    "auth": {
+      "token_invalid": "The local engine rejected the session token.",
+      "token_missing": "The app could not authenticate with the local engine (token missing)."
+    },
+    "method": {
+      "not_allowed": "This action is not allowed here (allowed methods: {allowed})."
+    },
+    "request": {
+      "host_not_allowed": "The local engine does not accept requests from this address.",
+      "malformed": "The request could not be read.",
+      "too_large": "The request is larger than the limit of {max, number} bytes.",
+      "unsupported_media_type": "The request format is not supported (expected: {expected})."
+    },
+    "resource": {
+      "not_found": "The requested resource was not found."
+    },
+    "server": {
+      "internal": "The local engine hit an unexpected error. Details are in the logs."
+    },
+    "validation": {
+      "failed": "{violationsCount, plural, one {# value is not valid.} other {# values are not valid.}} Check the fields and try again."
+    }
+  },
+  "fallback": {
+    "backend": {
+      "description": "The local engine failed (code: {code}).",
+      "title": "Engine failure"
+    },
+    "error": "Something went wrong (code: {code}).",
+    "finding": {
+      "description": "This finding is not known to this version of the app (code: {code}).",
+      "title": "Unrecognized finding"
+    },
+    "violation": "This value is not valid (code: {code})."
+  },
+  "menu": {
+    "edit": {
+      "copy": "&Copy",
+      "cut": "Cu&t",
+      "paste": "&Paste",
+      "redo": "&Redo",
+      "select_all": "Select &All",
+      "title": "&Edit",
+      "undo": "&Undo"
+    },
+    "file": {
+      "quit": "&Quit",
+      "title": "&File"
+    },
+    "help": {
+      "about": "&About ShipCheck",
+      "open_logs": "Open &Logs Folder",
+      "title": "&Help"
+    },
+    "view": {
+      "fullscreen": "Toggle &Full Screen",
+      "language": "&Language",
+      "title": "&View",
+      "zoom_in": "Zoom &In",
+      "zoom_out": "Zoom &Out",
+      "zoom_reset": "&Actual Size"
+    }
+  },
+  "startup": {
+    "hint": "Details are in the logs folder. Open it from the Help menu.",
+    "restarting": "The local engine stopped and is restarting (attempt {attempt, number}).",
+    "retry": "Try again",
+    "starting": "Starting the local engine..."
+  },
+  "values": {
+    "expected": {
+      "boolean": "true or false",
+      "object": "an object",
+      "string": "text"
+    },
+    "missing": {
+      "api_key": "the API key",
+      "base_url": "the base URL",
+      "model": "the model"
+    }
+  },
+  "violations": {
+    "settings": {
+      "ai_incomplete": "AI cannot be turned on without {missing}."
+    },
+    "validation": {
+      "empty": "This value cannot be empty.",
+      "insecure_url": "Use https, or http only for this computer (localhost).",
+      "invalid_language": "This language is not supported.",
+      "invalid_type": "This value must be {expected}.",
+      "invalid_url": "Enter a valid web address without credentials, query string or fragment.",
+      "required": "This value is required.",
+      "too_long": "Use at most {max, plural, one {# character} other {# characters}}.",
+      "unknown_field": "This field is not recognized."
+    }
+  }
+}

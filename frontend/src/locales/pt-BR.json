@@ -1,0 +1,180 @@
+{
+  "app": {
+    "health": {
+      "checking": "Verificando o mecanismo local...",
+      "down": "O mecanismo local está em execução, mas ainda não está pronto.",
+      "title": "Mecanismo local",
+      "unknown": "O mecanismo local respondeu com um estado que esta versão não conhece.",
+      "up": "O mecanismo local está pronto."
+    },
+    "language": {
+      "changed": "Idioma alterado para {name}.",
+      "label": "Idioma"
+    },
+    "name": "ShipCheck",
+    "shell": {
+      "description": "Verifique builds de jogos em busca de assets ausentes e referências quebradas, e analise gravações de entrada. Tudo é executado neste computador.",
+      "title": "QA local para as builds do seu jogo"
+    },
+    "skip_link": {
+      "action": "Ir para o conteúdo principal"
+    },
+    "theme": {
+      "title": "Tema escuro"
+    },
+    "title": "ShipCheck – QA para jogos indie"
+  },
+  "backend": {
+    "config_invalid": {
+      "description": "O mecanismo local rejeitou a configuração.",
+      "title": "Configuração do mecanismo inválida"
+    },
+    "contract_mismatch": {
+      "description": "O mecanismo local respondeu de forma inesperada (HTTP {status, number}).",
+      "title": "Resposta inesperada do mecanismo"
+    },
+    "crashed": {
+      "description": "O mecanismo local parou repetidamente ({restarts, plural, one {# reinício} many {# de reinícios} other {# reinícios}}).",
+      "title": "O mecanismo parou repetidamente"
+    },
+    "database_failed": {
+      "description": "O banco de dados local não pôde ser iniciado.",
+      "title": "O banco de dados não iniciou"
+    },
+    "exited_early": {
+      "description": "O mecanismo local parou ao iniciar (código de saída {exitCode, number}, {attempts, plural, one {# tentativa} many {# de tentativas} other {# tentativas}}).",
+      "title": "O mecanismo parou ao iniciar"
+    },
+    "not_found": {
+      "description": "O mecanismo local não foi encontrado. Reinstale o ShipCheck.",
+      "title": "Mecanismo local não encontrado"
+    },
+    "port_unavailable": {
+      "description": "Nenhuma porta local livre estava disponível.",
+      "title": "Nenhuma porta livre"
+    },
+    "start_failed": {
+      "description": "Não foi possível iniciar o mecanismo local.",
+      "title": "Não foi possível iniciar o mecanismo"
+    },
+    "start_timeout": {
+      "description": "O mecanismo local não ficou pronto após {seconds, plural, one {# segundo} many {# de segundos} other {# segundos}}.",
+      "title": "O mecanismo demorou para iniciar"
+    }
+  },
+  "client_errors": {
+    "desktop_incompatible": {
+      "description": "O aplicativo desktop e a interface são de versões diferentes, então o mecanismo local não pode ser usado. Instale uma versão compatível do ShipCheck.",
+      "title": "Versão do aplicativo incompatível"
+    },
+    "locale_load_failed": "Os arquivos do idioma {name} não puderam ser carregados. O idioma não foi alterado.",
+    "no_response": "O mecanismo local não respondeu.",
+    "timeout": "O mecanismo local demorou demais para responder.",
+    "unreadable_response": "O mecanismo local enviou uma resposta que não pôde ser lida."
+  },
+  "dialog": {
+    "about": {
+      "close": "Fechar",
+      "detail": "Software livre e de código aberto sob a licença MIT.",
+      "message": "ShipCheck {version}",
+      "title": "Sobre o ShipCheck"
+    }
+  },
+  "errors": {
+    "auth": {
+      "token_invalid": "O mecanismo local rejeitou o token da sessão.",
+      "token_missing": "O aplicativo não conseguiu se autenticar no mecanismo local (token ausente)."
+    },
+    "method": {
+      "not_allowed": "Esta ação não é permitida aqui (métodos permitidos: {allowed})."
+    },
+    "request": {
+      "host_not_allowed": "O mecanismo local não aceita requisições deste endereço.",
+      "malformed": "A requisição não pôde ser lida.",
+      "too_large": "A requisição é maior que o limite de {max, number} bytes.",
+      "unsupported_media_type": "O formato da requisição não é compatível (esperado: {expected})."
+    },
+    "resource": {
+      "not_found": "O recurso solicitado não foi encontrado."
+    },
+    "server": {
+      "internal": "O mecanismo local encontrou um erro inesperado. Os detalhes estão nos logs."
+    },
+    "validation": {
+      "failed": "{violationsCount, plural, one {# valor não é válido.} many {# de valores não são válidos.} other {# valores não são válidos.}} Verifique os campos e tente novamente."
+    }
+  },
+  "fallback": {
+    "backend": {
+      "description": "O mecanismo local falhou (código: {code}).",
+      "title": "Falha no mecanismo"
+    },
+    "error": "Algo deu errado (código: {code}).",
+    "finding": {
+      "description": "Este achado não é conhecido por esta versão do aplicativo (código: {code}).",
+      "title": "Achado não reconhecido"
+    },
+    "violation": "Este valor não é válido (código: {code})."
+  },
+  "menu": {
+    "edit": {
+      "copy": "&Copiar",
+      "cut": "Recor&tar",
+      "paste": "Co&lar",
+      "redo": "&Refazer",
+      "select_all": "Selecionar t&udo",
+      "title": "&Editar",
+      "undo": "&Desfazer"
+    },
+    "file": {
+      "quit": "&Sair",
+      "title": "&Arquivo"
+    },
+    "help": {
+      "about": "&Sobre o ShipCheck",
+      "open_logs": "Abrir pasta de &logs",
+      "title": "A&juda"
+    },
+    "view": {
+      "fullscreen": "Alternar tela &cheia",
+      "language": "&Idioma",
+      "title": "E&xibir",
+      "zoom_in": "&Ampliar",
+      "zoom_out": "Re&duzir",
+      "zoom_reset": "&Tamanho real"
+    }
+  },
+  "startup": {
+    "hint": "Os detalhes estão na pasta de logs. Abra-a pelo menu Ajuda.",
+    "restarting": "O mecanismo local parou e está sendo reiniciado (tentativa {attempt, number}).",
+    "retry": "Tentar novamente",
+    "starting": "Iniciando o mecanismo local..."
+  },
+  "values": {
+    "expected": {
+      "boolean": "verdadeiro ou falso",
+      "object": "um objeto",
+      "string": "texto"
+    },
+    "missing": {
+      "api_key": "a chave de API",
+      "base_url": "a URL base",
+      "model": "o modelo"
+    }
+  },
+  "violations": {
+    "settings": {
+      "ai_incomplete": "A IA não pode ser ativada sem {missing}."
+    },
+    "validation": {
+      "empty": "Este valor não pode ficar vazio.",
+      "insecure_url": "Use https, ou http somente para este computador (localhost).",
+      "invalid_language": "Este idioma não é compatível.",
+      "invalid_type": "Este valor deve ser {expected}.",
+      "invalid_url": "Informe um endereço web válido, sem credenciais, parâmetros de consulta ou fragmento.",
+      "required": "Este valor é obrigatório.",
+      "too_long": "Use no máximo {max, plural, one {# caractere} many {# de caracteres} other {# caracteres}}.",
+      "unknown_field": "Este campo não é reconhecido."
+    }
+  }
+}

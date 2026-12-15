@@ -1,0 +1,61 @@
+{
+  "name": "shipcheck-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "ShipCheck Angular UI (lane F)",
+  "engines": {
+    "node": ">=26.15.0"
+  },
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve --host 0.0.0.0 --port 4200 --proxy-config proxy.conf.mjs",
+    "build": "ng build",
+    "format": "prettier --write \"src/**/*.{ts,html,css,json}\" \"tools/**/*.ts\" \"scripts/**/*.ts\" \"tests/**/*.ts\" \"*.{ts,json,mjs}\" \"!package-lock.json\" \"!src/app/api/generated/**\" \"!src/testing/generated/**\"",
+    "lint": "prettier --check \"src/**/*.{ts,html,css,json}\" \"tools/**/*.ts\" \"scripts/**/*.ts\" \"tests/**/*.ts\" \"*.{ts,json,mjs}\" \"!package-lock.json\" \"!src/app/api/generated/**\" \"!src/testing/generated/**\" && tsc -p tsconfig.tools.json",
+    "api:generate": "node scripts/api-generate.ts",
+    "api:check": "node scripts/api-generate.ts --check",
+    "i18n:check": "node scripts/i18n-check.ts",
+    "i18n:format": "node scripts/i18n-format.ts",
+    "test": "sh scripts/test-all.sh"
+  },
+  "dependencies": {
+    "@angular/common": "22.3.3",
+    "@angular/compiler": "22.3.3",
+    "@angular/core": "22.3.3",
+    "@angular/platform-browser": "22.3.3",
+    "@angular/router": "22.3.3",
+    "@fortawesome/fontawesome-free": "7.3.1",
+    "@formatjs/icu-messageformat-parser": "3.5.23",
+    "aos": "2.3.4",
+    "openapi-fetch": "0.17.0",
+    "rxjs": "7.8.2",
+    "tslib": "2.8.1"
+  },
+  "devDependencies": {
+    "@angular/build": "22.3.1",
+    "@angular/cli": "22.3.1",
+    "@angular/compiler-cli": "22.3.3",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.0",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/aos": "3.0.8",
+    "@types/node": "26.0.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "axe-core": "4.14.1",
+    "jsdom": "31.3.0",
+    "openapi-typescript": "7.13.0",
+    "postcss": "8.5.35",
+    "prettier": "3.10.3",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
+  }
+}

@@ -1,0 +1,184 @@
+import { Injectable, inject } from '@angular/core';
+import {
+  type ApiFailure,
+  type ClientErrorCode,
+  type Violation,
+  violationsOf,
+} from '../api/api-result';
+import { STRICT_I18N } from '../core/tokens';
+import { I18nService } from './i18n.service';
+import { type MessageArgs, MissingArgumentError } from './message';
+import { toMessageArgs } from './message-args';
+
+export interface TitledText {
+  readonly title: string;
+  readonly description: string;
+}
+
+export interface FindingText extends TitledText {
+  readonly remediation?: string;
+}
+
+type Params = Readonly<Record<string, unknown>>;
+
+/** `a.b` or `a.b.c`, lowercase snake case: the only codes that may become a key (docs/i18n.md, "API codes to keys"). */
+const CODE_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,2}$/;
+const BACKEND_CODE_PATTERN = /^backend\.([a-z][a-z0-9_]*)$/;
+
+type CodeKind = 'error' | 'violation' | 'finding' | 'backend';
+
+/**
+ * Turns codes and params into text (docs/i18n.md, "API codes to keys"). This is the only place that
+ * builds keys dynamically (checked by I18N-07): `errors.<code>`, `violations.<code>`,
+ * `findings.<code>.<part>`, `<backend code>.<part>`, `values.<param>.<value>`. A code with no key
+ * shows the `fallback` text with the raw code and logs one English warning. A message whose argument
+ * has no value throws in strict builds (development, tests) and shows the fallback text in production.
+ */
+@Injectable({ providedIn: 'root' })
+export class CodeMessages {
+  private readonly i18n = inject(I18nService);
+  private readonly strict = inject(STRICT_I18N);
+  private readonly warned = new Set<string>();
+
+  errorText(code: string, params: Params = {}): string {
+    const key = `errors.${code}`;
+    if (!CODE_PATTERN.test(code) || !this.i18n.has(key)) {
+      this.warnUnknown('error', code);
+      return this.i18n.format('fallback.error', { code });
+    }
+    return this.attempt(
+      () => this.i18n.format(key, this.args(params)),
+      () => this.i18n.format('fallback.error', { code }),
+    );
+  }
+
+  violationText(code: string, params: Params = {}): string {
+    const key = `violations.${code}`;
+    if (!CODE_PATTERN.test(code) || !this.i18n.has(key)) {
+      this.warnUnknown('violation', code);
+      return this.i18n.format('fallback.violation', { code });
+    }
+    return this.attempt(
+      () => this.i18n.format(key, this.args(params)),
+      () => this.i18n.format('fallback.violation', { code }),
+    );
+  }
+
+  findingText(code: string, params: Params = {}): FindingText {
+    const base = `findings.${code}`;
+    const fallback = (): FindingText => ({
+      title: this.i18n.format('fallback.finding.title', { code }),
+      description: this.i18n.format('fallback.finding.description', { code }),
+    });
+    if (
+      !CODE_PATTERN.test(code) ||
+      !this.i18n.has(`${base}.title`) ||
+      !this.i18n.has(`${base}.description`)
+    ) {
+      this.warnUnknown('finding', code);
+      return fallback();
+    }
+    return this.attempt((): FindingText => {
+      const args = this.args(params);
+      const text: FindingText = {
+        title: this.i18n.format(`${base}.title`, args),
+        description: this.i18n.format(`${base}.description`, args),
+      };
+      return this.i18n.has(`${base}.remediation`)
+        ? { ...text, remediation: this.i18n.format(`${base}.remediation`, args) }
+        : text;
+    }, fallback);
+  }
+
+  /** Backend status of the desktop (docs/desktop.md section 3): `backend.<name>.title` and `.description`. */
+  backendText(code: string, params: Params = {}): TitledText {
+    const fallback = (): TitledText => ({
+      title: this.i18n.format('fallback.backend.title', { code }),
+      description: this.i18n.format('fallback.backend.description', { code }),
+    });
+    const name = BACKEND_CODE_PATTERN.exec(code)?.[1];
+    if (
+      name === undefined ||
+      !this.i18n.has(`backend.${name}.title`) ||
+      !this.i18n.has(`backend.${name}.description`)
+    ) {
+      this.warnUnknown('backend', code);
+      return fallback();
+    }
+    return this.attempt((): TitledText => {
+      const args = this.args(params);
+      return {
+        title: this.i18n.format(`backend.${name}.title`, args),
+        description: this.i18n.format(`backend.${name}.description`, args),
+      };
+    }, fallback);
+  }
+
+  /** Text of a failure of the client itself; the keys are literal so that the check can see them. */
+  clientErrorText(code: ClientErrorCode): string {
+    switch (code) {
+      case 'no_response':
+        return this.i18n.t('client_errors.no_response');
+      case 'timeout':
+        return this.i18n.t('client_errors.timeout');
+      case 'unreadable_response':
+        return this.i18n.t('client_errors.unreadable_response');
+    }
+  }
+
+  /** The preload API of the desktop has a version this build does not understand (it is refused, never used). */
+  desktopIncompatibleText(): TitledText {
+    return {
+      title: this.i18n.t('client_errors.desktop_incompatible.title'),
+      description: this.i18n.t('client_errors.desktop_incompatible.description'),
+    };
+  }
+
+  localeLoadFailedText(name: string): string {
+    return this.i18n.t('client_errors.locale_load_failed', { name });
+  }
+
+  /** The main text of any failed call. */
+  failureText(failure: ApiFailure): string {
+    return failure.source === 'client'
+      ? this.clientErrorText(failure.code)
+      : this.errorText(failure.code, failure.params);
+  }
+
+  /** The violations of a `validation.failed` failure with their text; the JSON Pointer is for placing it, never for display. */
+  violationTexts(
+    failure: ApiFailure,
+  ): readonly { readonly field: string; readonly text: string }[] {
+    return violationsOf(failure).map((violation: Violation) => ({
+      field: violation.field,
+      text: this.violationText(violation.code, violation.params),
+    }));
+  }
+
+  private attempt<T>(build: () => T, fallback: () => T): T {
+    try {
+      return build();
+    } catch (error) {
+      if (this.strict || !(error instanceof MissingArgumentError)) throw error;
+      console.warn(`i18n: ${error.message}`);
+      return fallback();
+    }
+  }
+
+  private args(params: Params): MessageArgs {
+    return toMessageArgs(params, {
+      tag: this.i18n.active(),
+      label: (param, value) => {
+        const key = `values.${param}.${value}`;
+        return this.i18n.has(key) ? this.i18n.format(key) : undefined;
+      },
+    });
+  }
+
+  private warnUnknown(kind: CodeKind, code: string): void {
+    const id = `${kind}:${code}`;
+    if (this.warned.has(id)) return;
+    this.warned.add(id);
+    console.warn(`i18n: unknown ${kind} code "${code.slice(0, 80)}"; showing the fallback text`);
+  }
+}

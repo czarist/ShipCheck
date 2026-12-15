@@ -1,0 +1,23 @@
+<div class="flex flex-wrap items-center gap-2">
+  <label for="app-language" class="flex items-center gap-2 text-sm text-muted">
+    <i class="fas fa-language text-accent" aria-hidden="true"></i>
+    <span>{{ 'app.language.label' | t }}</span>
+  </label>
+  <select
+    id="app-language"
+    class="rounded-md border border-line bg-bg px-3 py-1.5 text-fg"
+    (change)="choose($event)"
+  >
+    @for (entry of i18n.locales(); track entry.tag) {
+      <option [value]="entry.tag" [attr.lang]="entry.tag" [selected]="entry.tag === i18n.active()">
+        {{ entry.name }}
+      </option>
+    }
+  </select>
+</div>
+@if (failureText(); as text) {
+  <p role="alert" class="mt-2 flex items-start gap-2 text-sm text-fg">
+    <i class="fas fa-triangle-exclamation mt-0.5 text-accent" aria-hidden="true"></i>
+    <span>{{ text }}</span>
+  </p>
+}

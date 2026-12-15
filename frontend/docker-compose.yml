@@ -1,0 +1,75 @@
+# Frontend lane services (F1). frontend/Makefile merges this file with the root docker-compose.yml:
+#   docker compose -p shipcheck --project-directory .. -f ../docker-compose.yml -f docker-compose.yml
+# so every relative path below is relative to the repository root (the project directory), not to
+# this folder. Same Compose project `shipcheck`; the root `make down` removes these containers too.
+services:
+  # One-off runs (tests, build, inventory, version): `docker compose run --rm frontend-tools <cmd>`.
+  # Sources are bind-mounted, dependencies live in a named volume (npm ci from package-lock.json),
+  # the npm cache and the Angular cache are named volumes too. The image is built once.
+  frontend-tools:
+    image: shipcheck-frontend:node26.15.0-pw1.66.0
+    build:
+      context: ./frontend
+      args:
+        PLAYWRIGHT_VERSION: "1.66.0"
+    profiles: ["tools"]
+    init: true
+    # The host user's uid, so files written to the bind mount (dist, coverage) are owned by the host
+    # user and a different CI uid (1001) can write too. Any uid works: HOME and caches are world-writable.
+    user: "${FRONTEND_UID:-1000}:${FRONTEND_GID:-1000}"
+    working_dir: /app
+    entrypoint: ["sh", "/app/scripts/run.sh"]
+    environment:
+      CI: "true"
+      TZ: UTC
+      # The dev-server proxy and the dev-proxy test read these; never baked into a bundle.
+      SHIPCHECK_SESSION_TOKEN: ${SHIPCHECK_SESSION_TOKEN:-}
+      SHIPCHECK_BACKEND_URL: ${SHIPCHECK_BACKEND_URL:-http://backend:8080}
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+      - frontend_ng_cache:/app/.angular
+      - frontend_npm_cache:/npm-cache
+      # Read-only inputs outside frontend/, mounted so that the relative paths used on the host
+      # (../docs/api.openapi.yaml, ../../logos/cores.css from src/) resolve the same way in the container.
+      - type: bind
+        source: ./docs/api.openapi.yaml
+        target: /docs/api.openapi.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      # The i18n contract (this lane owns it): the acceptance test reads "Keys supplied to the desktop" from it.
+      - type: bind
+        source: ./docs/i18n.md
+        target: /docs/i18n.md
+        read_only: true
+        bind:
+          create_host_path: false
+      # The desktop contract: the CSP test compares the served policy with section 5.3.
+      - type: bind
+        source: ./docs/desktop.md
+        target: /docs/desktop.md
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./logos
+        target: /logos
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # Development server on http://localhost:4200 with the proxy that adds the bearer token from
+  # SHIPCHECK_SESSION_TOKEN (proxy.conf.mjs). Not started by `make test`; X2 wires it to the backend.
+  frontend-dev:
+    extends:
+      service: frontend-tools
+    profiles: ["dev"]
+    command: ["npm", "run", "start"]
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-4200}:4200"
+
+volumes:
+  frontend_node_modules:
+  frontend_ng_cache:
+  frontend_npm_cache:

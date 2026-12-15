@@ -1,0 +1,49 @@
+/* Tailwind CSS with the brand tokens of logos/cores.css (read-only, mounted at /logos in the
+   container so this relative path resolves the same way on the host and in Docker).
+   Font Awesome Free and AOS are added through angular.json "styles" (bundled from npm, no CDN). */
+@import 'tailwindcss' source('./app');
+@import '../../logos/cores.css';
+
+/* Utilities such as bg-bg, bg-surface, text-fg, text-muted, border-line, text-accent. */
+@theme inline {
+  --color-bg: var(--brand-bg);
+  --color-surface: var(--brand-surface);
+  --color-line: var(--brand-border);
+  --color-fg: var(--brand-text);
+  --color-muted: var(--brand-text-muted);
+  --color-accent: var(--brand-accent);
+  --color-on-accent: var(--brand-on-accent);
+}
+
+@layer base {
+  app-root,
+  app-shell-page {
+    display: block;
+  }
+
+  html {
+    background-color: var(--brand-bg);
+    color: var(--brand-text);
+  }
+
+  body {
+    min-height: 100vh;
+    background-color: var(--brand-bg);
+    color: var(--brand-text);
+  }
+
+  /* Keyboard focus is always visible (WCAG 2.4.7). */
+  :focus-visible {
+    outline: 2px solid var(--brand-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Animations never hide content: with reduced motion, AOS elements are shown as they are. */
+@media (prefers-reduced-motion: reduce) {
+  [data-aos] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
