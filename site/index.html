@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ShipCheck – Check your builds before you ship</title>
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --card: #12121a;
+      --text: #e8e8f0;
+      --muted: #8888a0;
+      --accent: #00f0c0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header, main, footer { max-width: 960px; margin: 0 auto; padding: 2rem 1.5rem; }
+    .hero { text-align: center; padding: 4rem 1rem; }
+    .hero img { width: 120px; height: 120px; margin-bottom: 1.5rem; }
+    h1 { font-size: 3rem; font-weight: 800; letter-spacing: -0.02em; }
+    .tagline { font-size: 1.25rem; color: var(--muted); margin: 0.5rem 0 2rem; }
+    .btn {
+      display: inline-block;
+      background: var(--accent);
+      color: #000;
+      padding: 0.75rem 1.5rem;
+      border-radius: 8px;
+      text-decoration: none;
+      font-weight: 600;
+      margin: 0 0.5rem;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.5rem; margin: 3rem 0; }
+    .card { background: var(--card); padding: 1.5rem; border-radius: 12px; }
+    .card h3 { color: var(--accent); margin-bottom: 0.5rem; }
+    footer { text-align: center; color: var(--muted); font-size: 0.9rem; padding-bottom: 3rem; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <img src="../logos/icon-angular.png" alt="ShipCheck icon">
+    <h1>ShipCheck</h1>
+    <p class="tagline">Check your builds before you ship.</p>
+    <a href="#" class="btn">GitHub</a>
+    <a href="#" class="btn" style="background:#222;color:#fff;">Docs</a>
+  </header>
+
+  <main>
+    <section>
+      <h2>Desktop QA for indie developers</h2>
+      <p>Local, modular tool that analyzes game builds, packaging, and input sequences. Deterministic checks + optional AI.</p>
+    </section>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Build Integrity</h3>
+        <p>Catch missing assets and broken references before release.</p>
+      </div>
+      <div class="card">
+        <h3>Sequences</h3>
+        <p>Review input patterns and hard-to-reproduce issues.</p>
+      </div>
+      <div class="card">
+        <h3>Local-first</h3>
+        <p>Runs on your machine. No account required.</p>
+      </div>
+      <div class="card">
+        <h3>Modular</h3>
+        <p>Add analyzers as your needs grow.</p>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    ShipCheck · MIT License · Built for indies
+  </footer>
+</body>
+</html>

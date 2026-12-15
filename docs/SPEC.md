@@ -1,0 +1,65 @@
+# ShipCheck – Specification
+
+**Name**: ShipCheck  
+**Type**: Modular desktop application for indie game QA  
+**Main stack**: Electron + Angular + Quarkus (local) + PostgreSQL + AI API  
+**License**: MIT  
+**Visual identity**: Gamer/indie style — bold, angular icon (stylized crate + neon check mark), high contrast, developer tool energy.
+
+## 1. Vision and Objectives
+
+### Main Objective
+Create a desktop application that developers open alongside their game project to analyze builds, logs, input sequences, metrics, and artifacts through modular analyzers, combining deterministic rules with AI assistance.
+
+### Specific Objectives
+- Demonstrate a clean modular architecture (core + pluggable analyzers).
+- Show real REST integration between Electron/Angular and local Quarkus.
+- Include solid relational modeling in PostgreSQL.
+- Provide meaningful unit and integration tests.
+- Integrate with an AI API (direct, OpenAI-compatible) in a controlled and optional way.
+- Support packaging as a desktop app (Windows and Linux).
+- Be completely free: no accounts or payments; users bring their own AI subscription.
+- Work with as many game engines as possible through per-engine adapters, without requiring any.
+- UI in English and Portuguese from the start, ready for more languages (i18n).
+- Serve as a strong engineering and product portfolio project.
+
+### Non-goals (for Now)
+- Multi-user support or cloud sync.
+- Deep, automated engine instrumentation.
+- Replacing existing profiling tools.
+- Mobile and macOS.
+- Paid features, hosted services or bundled AI keys.
+
+## 2. High-Level Architecture
+
+Electron shell → Angular frontend ↔ REST localhost → local Quarkus backend → PostgreSQL.  
+Optional AI API integration via RestClient.
+
+## 3. Initial Modules (MVP)
+
+1. **Build Integrity Auditor** — analyzes build/manifest structure and detects missing assets and broken references.
+2. **Input / Sequence Analyzer** — input sequences, basic replay, and pattern detection (dead zones, inconsistencies).
+
+## 4. Visual Identity
+
+- **Name**: ShipCheck
+- **Main icon**: bold, angular version (geometric crate + cyan/emerald check mark with dynamic strokes)
+- **Base palette**: dark backgrounds + neon/cyan-green accents
+- **Tone**: indie tool, energetic but readable, non-corporate
+
+## 5. MVP Success Criteria
+- The application launches as a desktop app.
+- The user selects a build folder and receives a clear analysis.
+- At least one complete workflow with a deterministic rule + an AI call.
+- Automated tests covering the core and the first module.
+
+## 6. Stack
+Versions: JDK 27.0.1.1; everything else the latest stable release when introduced (`DECISIONS.md` #6).
+
+- Frontend: Angular (latest stable), Tailwind CSS, Font Awesome Free (`fas fa-*`), AOS animations, i18n `en` + `pt-BR`
+- Desktop: Electron + electron-builder (latest stable); Linux (AppImage, deb) and Windows (NSIS)
+- Backend: Quarkus (latest stable) on JDK 27.0.1.1, built with Maven
+- DB: PostgreSQL everywhere — Docker in development, embedded (bundled binaries) in the packaged app
+- Java runtime in the package: jlink'd JRE 27 + Quarkus JVM mode; backend port chosen by Electron at start
+- AI: RestClient to any OpenAI-compatible chat completions API (base URL, model and key set by the user; e.g. GLM)
+- Inputs: plain folders and zip in the MVP; more archive formats later

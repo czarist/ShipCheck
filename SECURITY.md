@@ -1,0 +1,69 @@
+# Security Policy – ShipCheck
+
+## Reporting a vulnerability
+
+Do not open a public issue. Use GitHub's private vulnerability reporting ("Report a vulnerability" on the Security tab of the repository). Include the affected version, steps to reproduce and, if possible, a sample input.
+
+You will get an acknowledgement within 7 days. Fixes are released as a patch version and credited in `CHANGELOG.md` under `Security`, unless you ask not to be named.
+
+## Supported versions
+
+ShipCheck is pre-1.0. Only the latest release receives security fixes.
+
+## Status
+
+There is no product code yet. Everything below is a **requirement**: each item names the task that must implement it and prove it with tests. When a task proves an item, it moves to "What is proved". Nothing here may be claimed in the README or the website before it is proved.
+
+## Threat model
+
+ShipCheck runs on the developer's machine and reads files the developer points it at. Those files often come from somewhere else (a CI artifact, a teammate, a playtester's log), so **every analyzed input is untrusted**. The main assets are the developer's machine, their project files, and their AI API key.
+
+| Threat | Where it enters |
+| --- | --- |
+| Malicious or malformed build, archive, manifest, log or input sequence | Ingestion and analyzers |
+| A website or another local process calling the local backend | The localhost REST port |
+| Code execution through the Electron renderer | Desktop shell |
+| Prompt injection through file names, log lines or manifest text sent to the AI | AI report |
+| API key leak | Settings, logs, exports, database |
+| Compromised dependency | Build and release pipeline |
+
+## Requirements
+
+### Analyzed inputs (B4, B7, B10)
+
+- Analysis is read-only: ShipCheck never executes, loads, or modifies files from a build.
+- Archive extraction rejects entries that escape the target folder (path traversal, absolute paths, "zip slip") and does not follow symbolic links outside the analyzed root.
+- Limits on total extracted size, file count, nesting depth and single-file size protect against archive bombs; hitting a limit produces a finding, not a crash.
+- XML parsers have external entities and DTDs disabled; JSON and other parsers have depth and size limits.
+- Extracted files go to a per-run temporary folder that is deleted when the run ends.
+
+### Local backend (B2, D1, D2)
+
+- The backend binds to `127.0.0.1` only, never to `0.0.0.0`.
+- Every request carries a per-session secret token that Electron generates at start and passes to the backend; requests without it are rejected. This blocks other local processes and websites (CSRF, DNS rebinding) from calling the API.
+- The `Host` header must be `127.0.0.1` or `localhost`; CORS allows only the app's own origin, never `*`.
+- The database is not published outside the backend's network and uses credentials generated per installation.
+
+### Desktop shell (D1, D3)
+
+- `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true` in every window; the renderer talks to the main process only through an allowlisted preload API.
+- The app loads only its own bundled files, with a strict Content Security Policy; navigation and new windows to other origins are blocked, and external links open in the system browser only after URL validation.
+- No automatic update: installers are unsigned (the product is free and has no paid certificate), so new versions are downloaded manually from the release page, with SHA-256 checksums published next to each installer.
+
+### AI (B5, B6, B9)
+
+- AI is optional and off until the user configures it with their own OpenAI-compatible endpoint, model and key; ShipCheck ships no key and runs no proxy. Every module produces its deterministic findings without AI.
+- Only findings and short excerpts are sent to the AI, never whole files. The user can see what will be sent.
+- Text from analyzed files is treated as data in prompts, and AI output is shown as plain text: never rendered as HTML, never executed. A suggested fix command is only displayed, never run.
+- The API key is stored only on the local machine, encrypted with the operating system's keystore where available, and never written to logs, exports, crash reports or the database in plain text.
+
+### Supply chain (X1, X4, D3)
+
+- Lockfiles are committed; CI runs dependency vulnerability scanning and secret scanning.
+- Release installers are built only by CI from a tag.
+- No GPL or AGPL dependencies; `THIRD_PARTY_NOTICES.md` is regenerated with every lockfile change.
+- No telemetry. Any future telemetry would be opt-in and documented here first.
+
+## What is proved
+
+Nothing yet.

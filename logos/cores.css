@@ -1,0 +1,21 @@
+/* Identidade visual baseada no cubo e no visto verde da imagem original. */
+:root {
+  color-scheme: dark;
+  --brand-bg: #24282f;
+  --brand-surface: #303743;
+  --brand-border: #687589;
+  --brand-text: #f1f5f9;
+  --brand-text-muted: #b8c2d0;
+  --brand-accent: #00f5aa;
+  --brand-on-accent: #10251e;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --brand-bg: #f6f8fa;
+  --brand-surface: #fff;
+  --brand-border: #687589;
+  --brand-text: #24282f;
+  --brand-text-muted: #465163;
+  --brand-accent: #007a5c;
+  --brand-on-accent: #fff;
+}

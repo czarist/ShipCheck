@@ -1,0 +1,54 @@
+{
+  "skills": {
+    "angular-developer": {
+      "commit": "ac5ebc9854d51be55ed6da30b7c63126f7af04e8",
+      "computedHash": "66c997bf604f471bc99a1c2fdf47b4ec180d612114d9c33bb63eedfbb772327c",
+      "skillPath": "skills/dev-skills/angular-developer/SKILL.md",
+      "source": "angular/angular",
+      "sourceType": "github"
+    },
+    "electron-development": {
+      "commit": "7682ca77710e0971eab4e0ae5dddfa281aea0ba5",
+      "computedHash": "02ba6a92bea1d26edccad270cec7cfb6a626026e5ded69b9816548650561b89c",
+      "skillPath": "electron-development/SKILL.md",
+      "source": "Mindrally/skills",
+      "sourceType": "github"
+    },
+    "playwright-best-practices": {
+      "commit": "0b75b5835a87de1fdd202ba965f3bc5a27738fdf",
+      "computedHash": "111e9d3e9d63dea34814120fb6583c0b28ee45371662801d8e8d8bdf4b05dcb0",
+      "skillPath": "playwright-best-practices/SKILL.md",
+      "source": "currents-dev/playwright-best-practices-skill",
+      "sourceType": "github"
+    },
+    "postgresql-table-design": {
+      "commit": "ec7a90c03fcb6a453bf79e14de611b23d04c1c53",
+      "computedHash": "c2d9f4b5037b4320be0cc2489eeb287d3147477ae1f48b33f5f897e2c562ed06",
+      "skillPath": "plugins/database-design/skills/postgresql-table-design/SKILL.md",
+      "source": "wshobson/agents",
+      "sourceType": "github"
+    },
+    "quarkus-patterns": {
+      "commit": "a708b41a936c9aeb073f5cf0baaa4b5ff003f7ad",
+      "computedHash": "c5d7d9c55407e47ac1b442462d7fc8a2d72eee1fea4efec91c45eea8e471431f",
+      "skillPath": "skills/quarkus-patterns/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "quarkus-security": {
+      "commit": "a708b41a936c9aeb073f5cf0baaa4b5ff003f7ad",
+      "computedHash": "0c02c5db9b3c5b812f6b716c0a668c75f4f7b2852816c253a09ccf30bd159109",
+      "skillPath": "skills/quarkus-security/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    },
+    "quarkus-tdd": {
+      "commit": "a708b41a936c9aeb073f5cf0baaa4b5ff003f7ad",
+      "computedHash": "bd2c0bdd82e029a8848fac014a97581d98303bc6a45aa349559c1b1909c2d9db",
+      "skillPath": "skills/quarkus-tdd/SKILL.md",
+      "source": "affaan-m/ECC",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

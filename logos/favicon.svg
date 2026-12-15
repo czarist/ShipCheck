@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Cubo com marca de verificação">
+<rect width="64" height="64" rx="13" fill="#24282F"/>
+<path d="m9 20 20-9 20 9-20 9Zm0 0v22l20 11 20-11v-8M29 29v24" fill="none" stroke="#8591A3" stroke-width="4" stroke-linejoin="round"/>
+<path fill="#00F5AA" stroke="#24282F" stroke-width="2" stroke-linejoin="round" d="m29 34 6-5 7 7 20-20-20 32Z"/>
+</svg>

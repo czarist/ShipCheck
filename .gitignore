@@ -1,0 +1,41 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Claude Code: local-only settings (settings.json, agents and skills are versioned)
+.claude/settings.local.json
+
+# Java / Maven
+backend/target/
+*.class
+hs_err_pid*
+
+# Node / Angular / Electron
+node_modules/
+frontend/dist/
+frontend/.angular/
+desktop/dist/
+desktop/out/
+desktop/release/
+
+# Test and coverage output
+coverage/
+e2e-results/
+test-results/
+playwright-report/
+perf-results/
+
+# IDE and OS
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# Logs and scratch
+*.log
+tmp/

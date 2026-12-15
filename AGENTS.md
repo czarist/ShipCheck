@@ -1,0 +1,225 @@
+# AGENTS.md – ShipCheck
+
+Rules for every agent working on this repository, and how several agents work on it in parallel.
+
+## Objective
+
+Modular desktop application (Electron + Angular + local Quarkus) for indie game QA. Name: **ShipCheck**. MIT license. Product details in `docs/SPEC.md`; phases in `ROADMAP.md`.
+
+## Principles
+
+- Modularity: a core plus pluggable analyzer modules.
+- Deterministic rules first; AI only for natural language, always optional.
+- Tests are required for every behavior change.
+- Desktop-first and local: the backend listens only on localhost.
+
+## Skills
+
+Installed at project level in `.claude/skills/`, pinned by commit in `skills-lock.json` (restore with `npx skills install`). The skill runs only in Claude Code; product code still runs only in Docker.
+
+| Area | Skill | Source | Lanes |
+| --- | --- | --- | --- |
+| Quarkus (REST, Panache, CDI) | `quarkus-patterns` | affaan-m/ecc | B |
+| Quarkus testing (JUnit 5, REST Assured, JaCoCo) | `quarkus-tdd` | affaan-m/ecc | B |
+| Quarkus hardening (validation, CORS, headers, CVE scan) | `quarkus-security` | affaan-m/ecc | B |
+| Modern Angular (signals, components, testing) | `angular-developer` | angular/angular (official) | F |
+| Electron + packaging | `electron-development` | Mindrally/skills | D |
+| Relational modeling | `postgresql-table-design` | wshobson/agents | B |
+| E2E, Electron and accessibility tests | `playwright-best-practices` | currents-dev | X, F, D |
+
+Skills are guidance, below this file in precedence. ShipCheck is a single-user local app: ignore their Apache Camel, messaging, JWT/OIDC, roles, Vault and cloud-native parts; authentication here is the per-session token of `SECURITY.md`.
+
+## Precedence
+
+1. The current request from the project owner.
+2. `DECISIONS.md`.
+3. This file.
+4. `docs/SPEC.md` and `ROADMAP.md`.
+
+## Repository layout (monorepo, one lane per folder)
+
+```text
+backend/    Quarkus (REST, Panache, RestClient), migrations, analyzer modules     lane B
+frontend/   Angular UI                                                           lane F
+desktop/    Electron shell, backend lifecycle, electron-builder packaging        lane D
+infra/      Docker Compose, root Makefile targets, CI workflows, fixtures env    lane X
+docs/       SPEC, candidate modules, contracts (api.md, module-interface.md, ...)  owned per contract
+logos/      brand assets, read-only; D3 takes the app icon from here                 no lane
+site/       OUT OF SCOPE: a sample page only, not part of this project               no lane
+```
+
+**`site/` is not built in this project.** It is a throwaway sample. No task, lane or agent reads, edits, builds, tests, lints or reviews it, and no search includes it. Reading it is blocked in `.claude/settings.json`. If a request seems to need it, stop and ask.
+
+Root files (`README.md`, `CHANGELOG.md`, `ROADMAP.md`, `SECURITY.md`, `AGENTS.md`, `DECISIONS.md`) are edited by the coordinator, or by an implementer only for the lines its own task requires (CHANGELOG entry, ROADMAP checkbox).
+
+## Roles
+
+| Role | How many | Does | Does not |
+| --- | --- | --- | --- |
+| Coordinator (main session) | 1 | Assigns tasks, checks dependencies, takes questions to the owner, updates `DECISIONS.md`, verifies integration, closes the wave | Write product code |
+| Implementer | at most 1 per lane | One task at a time, only inside its lane folder (`backend-implementer`, `frontend-implementer`, `desktop-implementer`, `infra-implementer`) | Edit another lane or a contract it does not own; commit |
+| Reviewer | 1 per finished task | Checks the diff against the acceptance criteria and this file (`.claude/agents/reviewer.md`) | Change files |
+
+- Subagents in `.claude/agents/` load directly from this folder: one implementer per lane (Sonnet, preloaded with the lane's skills), `explorer` (find code), `test-runner` (run tests, summarize failures), `reviewer` (review the diff). The coordinator delegates a task with the "Delegation template" to the implementer of that lane, never to a generic agent.
+- No `git worktree`: lanes share one working tree and one Compose project. Lanes never touch each other's folders, so parallel work does not conflict.
+- Commits are made by the coordinator, one per task, after review, so parallel lanes never race on the index. Implementers do not run `git add` or `git commit`.
+
+## Contracts
+
+A contract has one owner. Consumers read it (read-only) and **never invent** what is missing.
+
+| Contract | Owner | Where | Consumers | Ready at |
+| --- | --- | --- | --- | --- |
+| REST API (OpenAPI 3.1) | backend | `docs/api.md` | frontend, desktop | B1 (0.1), then each wave that adds endpoints |
+| Analyzer module interface | backend | `docs/module-interface.md` | backend modules | B3 |
+| Build manifest format | backend | `docs/manifest.md` | backend, fixtures | B7, approved by the owner |
+| Input sequence format | backend | `docs/input-sequence.md` | backend, frontend | B10, approved by the owner |
+| Desktop ↔ backend lifecycle (port, health, shutdown) | desktop | `docs/desktop.md` | backend, infra | D1 |
+| i18n (locales, key naming, locale files, finding/error codes → text, adding a language) | frontend | `docs/i18n.md` | backend (codes), desktop (menus) | F1, approved by the owner |
+| Environment variables and ports | each lane | `.env.example` (root) + lane README | infra | with each lane's base task |
+
+Change to an approved contract: the implementer **stops** and tells the coordinator, who asks the owner. Only the contract owner edits it; a change bumps its version and the coordinator opens follow-up tasks for consumers.
+
+## Tasks
+
+| ID | Lane | Task | Roadmap |
+| --- | --- | --- | --- |
+| X0 | infra | Folder skeleton, `.env.example`, root `Makefile`, Compose project `shipcheck` with PostgreSQL (internal only), `actionlint` via Docker, `VERSION` file (`0.1.0.0`) and `make version` (git repository, `.gitignore` and `CONTRIBUTING.md` already exist) | Phase 0 |
+| B1 | backend | `docs/api.md` 0.1: health, version, settings; error format with stable codes and parameters, no display text (draft shown to the owner before approval) | Phase 0 |
+| B2 | backend | Quarkus base in Docker (JDK 27.0.1.1, Maven), health checks, DB connection, migrations, `make test-backend` | Phase 0 |
+| F1 | frontend | Angular base in Docker, Tailwind CSS with the theme from `logos/cores.css`, Font Awesome Free (`fas fa-*`) and AOS bundled locally, i18n foundation (`docs/i18n.md`, `en` and `pt-BR`, runtime switch, missing-key check), API client typed from `docs/api.md`, mocked API, `make test-frontend` | Phase 0 |
+| D1 | desktop | Electron shell loading the Angular build, `docs/desktop.md`, menus from the i18n locale files, headless tests (xvfb) in Docker, `make test-desktop` | Phase 0 |
+| X1 | infra | CI workflow per lane (path filters), validated with `actionlint`; license check (no GPL/AGPL) and `make notices` → `THIRD_PARTY_NOTICES.md` | Phase 0 |
+| B3 | backend | Base data model (project, analysis run, artifact, finding, module) + module interface with per-engine adapters in `docs/module-interface.md`; findings carry code + parameters | Phase 1 |
+| B4 | backend | Generic ingestion: plain folders and zip into an analysis run | Phase 1 |
+| B5 | backend | `AiAnalysisService` + RestClient (OpenAI-compatible chat completions: base URL, model, user's key; answer in the UI language), can be disabled, fake client in tests | Phase 1 |
+| B6 | backend | Local settings (AI on/off, base URL, model, key stored locally, never logged; UI language) | Phase 1 |
+| B12 | backend | `desktop` profile: start/stop embedded PostgreSQL (bundled binaries, free port on 127.0.0.1, app-data folder, generated credentials, migrations on start); port and token from environment | Phase 1 |
+| F2 | frontend | Base UI: projects, runs, findings list, settings | Phase 1 |
+| D2 | desktop | Start/stop the backend from Electron, wait for health, clean shutdown | Phase 1 |
+| X2 | infra | Integrated environment: `make up`, `make smoke`, `make down` | Phase 1 |
+| B7 | backend | Build Integrity: `docs/manifest.md` + folder/manifest analysis | Phase 2 |
+| B8 | backend | Build Integrity: deterministic rules (missing assets, broken references) | Phase 2 |
+| B9 | backend | Build Integrity: findings + AI severity report | Phase 2 |
+| F3 | frontend | Build Integrity UI: expected vs actual diff, findings | Phase 2 |
+| X3 | infra | Sample builds (complete and broken) + smoke of the full Build Integrity flow | Phase 2 |
+| B10 | backend | Input Sequence: `docs/input-sequence.md` + ingestion | Phase 3 |
+| B11 | backend | Input Sequence: rules (dead zone, axis consistency, response) + AI summary | Phase 3 |
+| F4 | frontend | Input Sequence: timeline and curve charts | Phase 3 |
+| D3 | desktop | Packaging with electron-builder in Docker: Linux (AppImage, deb) and Windows (NSIS) with jlink'd JRE 27, backend fast-jar and embedded PostgreSQL binaries; unsigned, no auto-update, SHA-256 checksums; version from `VERSION` | Phase 4 |
+| X4 | infra | Release workflow (tag → installers) | Phase 4 |
+| F5 | frontend | UX polish and accessibility pass | Phase 4 |
+
+New tasks get the next free ID in their lane and are added here by the coordinator.
+
+## Waves
+
+Within a cell, tasks run sequentially in the order written. Cells in the same wave run in parallel. Approval happens **at the end of each wave**.
+
+| Wave | backend | frontend | desktop | infra |
+| --- | --- | --- | --- | --- |
+| 0 (alone) | — | — | — | X0 |
+| 1 (alone) | B1 | — | — | — |
+| 2 | B2 | F1 | D1 | X1 |
+| 3 | B3, B4, B5, B6, B12 | F2 | D2 | X2 |
+| 4 | B7, B8, B9 | F3 | — | X3 |
+| 5 | B10, B11 | F4 | — | — |
+| 6 | — | F5 | D3 | X4 |
+
+Dependencies not visible in the table:
+
+- **B1 blocks everything that calls the API.** Wave 2 starts only after `docs/api.md` 0.1 is approved.
+- **F1 starts with `docs/i18n.md`**, shown to the owner before the code; D1 reads its locale files.
+- **F1 and D1** use the mocked API; the coordinator checks them against the real B2 at the end of wave 2.
+- **F2** needs the `docs/api.md` version published in the B3/B4 plan, approved before implementing.
+- **X2** needs B2, F1 and D1 committed.
+- **B7 and B10**: the format document is shown to the owner before any code.
+- **B2, B12, D2, D3** follow `DECISIONS.md` #15–#17 (embedded PostgreSQL, jlink'd JRE, free port chosen by Electron). D2 runs with the dev profile until B12 is committed; the coordinator checks D2 + B12 together at the end of wave 3.
+
+## Task cycle
+
+1. **Entry:** the coordinator confirms dependencies are committed and the tree is clean for that lane (`git status -- <lane>/`).
+2. **Plan:** the implementer lists the files it will create or change. Ambiguity or a new contract: stop and return the question. Otherwise implement.
+3. **Implementation:** tests with the code; everything in Docker.
+4. **Verification:** the lane's `make test-<lane>` passes; workflows validated with `actionlint`.
+5. **Review:** the reviewer checks the diff. Problems go back to the implementer.
+6. **Commit (coordinator):** `<ID>: <summary>`, with the task's CHANGELOG line and ROADMAP checkbox. No `push`.
+7. **Report:** what was done, how to test, test output, open items and questions.
+
+## End of wave
+
+The coordinator:
+
+1. runs `make test` (all lanes changed in the wave);
+2. checks contracts between producer and consumer (from X2 on, `make up` and `make smoke`);
+3. presents the wave summary, stating failures and blocked items plainly;
+4. **waits for approval** before opening the next wave.
+
+A blocked task does not stop the other lanes. The wave closes only with everything done or the block accepted by the owner.
+
+## Docker (everything runs in Docker)
+
+- Nothing is installed or run on the host besides Docker, Docker Compose, git and Claude Code: no JDK, Maven, Node, npm or Electron on the machine.
+- One Compose project, name `shipcheck`; each lane has its own services and Make targets (`make test-backend`, `make test-frontend`, `make test-desktop`).
+- Electron is tested headless (xvfb) inside a container. Running the real desktop app is done from a packaged build (D3), not from source on the host.
+- Never touch containers, volumes or images of other projects (including QuantoFica). Never use `docker system prune`, `docker volume prune`, or `docker stop` on containers the task did not create.
+- PostgreSQL is not published on the host (port 5432 is taken on this machine). Published ports: backend 8080, frontend dev server 4200; override in the local `.env` (not versioned) if needed, without changing repository defaults.
+- When the task ends, run `make down` for what the task started.
+
+## Rules for all agents
+
+- Code, identifiers, commits and documentation in English.
+- No user-facing text in code: every string is an i18n key present in `en` and `pt-BR` (`docs/i18n.md`). The backend sends codes and parameters, never display text.
+- Versions: JDK 27.0.1.1, Maven; everything else the latest stable release when the task starts, pinned and recorded (`DECISIONS.md` #6).
+- Dependencies: no GPL or AGPL; LGPL, MPL or EPL only with approval in `DECISIONS.md`.
+- Free product: no accounts, payments, paid services or bundled keys. Linux and Windows only.
+- UI: Tailwind CSS for styling (no other CSS framework or component kit), Font Awesome Free `fas fa-*` icons, AOS for animations; all bundled locally, never from a CDN (`DECISIONS.md` #18).
+- No key or secret in a versioned file or in logs. AI keys live only in local settings.
+- The backend binds to `127.0.0.1` only. Analyzing a build never executes its binaries.
+- AI calls are optional and can be disabled; every AI feature has a deterministic result without it.
+- Every task meets the requirements in `SECURITY.md` that name it, with tests.
+- Ambiguous requirement: stop and ask, do not assume.
+- No external action (push, publish, release, paid service) without an explicit request.
+
+## Delegation template
+
+```text
+Lane: <backend | frontend | desktop | infra>. Task: <ID>.
+Read, in order: ./AGENTS.md, ./DECISIONS.md, the task's row and the docs it names.
+Write only inside <lane>/ (plus the CHANGELOG/ROADMAP lines of this task). Contracts you may read: <paths>.
+Dependencies already committed: <IDs and hashes>.
+Follow the "Task cycle" up to step 5. Do not commit or push.
+If you need a decision or a change in another lane or contract, stop and return the question.
+Answer with: changed files, test commands and results, open items.
+```
+
+## Testing doctrine
+
+Same doctrine as QuantoFica (decided there on 2026-12-08, trimmed 2026-12-09, item 5 on 2026-12-11). Before handing off, only the essentials; the full check is GitHub CI on the tag. Layers, tools and the coverage gate are in `docs/testing.md`.
+
+**Coverage rule:** every change keeps coverage at or above **80% of lines, methods and classes** (`make coverage`: backend with JaCoCo, frontend and desktop with the runner's coverage), and updates the test layers it touches (`docs/testing.md`). A class counts as covered only if at least one method ran and at least 80% of its methods were fully executed. A bug fix brings a regression test named after the bug.
+
+1. **Before handing off, only the essentials of what changed.** Lint, typecheck and the tests of the touched area (file, group or lane). Docs or text only: lint and content tests. Failed? Fix every failure at once (root cause; never lower a threshold or disable a rule) and rerun only what failed.
+2. **Full local pass only when touching CI, Docker or dependencies**, or for a large feature. Then run every workflow step once to the end, without stopping at the first error (a script that records exit code, duration and log per step; e2e without `--bail` or fail-fast).
+3. **GitHub CI on the tag is the full gate** (once the owner creates the remote). If it fails, fix it and release a fix version (next patch) instead of holding the push for hours.
+4. **Image built once.** `docker compose build` once per task; afterwards `run` without `--build`. Images and dependencies (Maven, npm caches in volumes) are not rebuilt at every step.
+5. **Free resources.** Local tests run without CPU or memory limits (no `--cpus` or `--memory` to imitate the runner). In the full pass of item 2, check the bind mount owned by a user different from the container's (uid 1001 on the GitHub runner). Time versus `timeout-minutes`, and anything else only GitHub can prove, goes in the report.
+6. **Changed content or UI? Find what tests it first.** `grep` texts, selectors and removed data in tests, e2e, smoke scripts, `docs/` and visual baselines; fix them together.
+7. **Visual baselines** only when the UI changes; regenerate once, at the end, and check them by opening the images.
+8. **Healthy Docker.** At most 2 heavy agents on the daemon at once; only one per lane. Use `timeout` on commands and kill only your own processes. `Dead` containers or a slow daemon: stop and tell the coordinator, without retrying (each try makes it worse).
+9. **When done:** stop only what your task started (`make down` or the lane's services).
+
+## Versioning
+
+- Version format `MAJOR.MINOR.PATCH.BUILD`, starting at `0.1.0.0`. The single source is the root `VERSION` file; `make version` propagates it.
+- `MAJOR`: incompatible change of data, settings or a public contract (after 1.0.0.0). `MINOR`: new module or feature. `PATCH`: fixes. `BUILD`: rebuild or packaging-only change with the same code behavior (also used for a fix release of a red tag).
+- Where four parts are not allowed: npm `package.json` takes the first three parts (`0.1.0`); electron-builder takes the full version as `buildVersion` (Windows file version); Maven uses all four.
+- Tags `v<version>` (e.g. `v0.1.0.0`) are created by the coordinator only when the owner asks; a tag triggers the release workflow (X4). `CHANGELOG.md` gets a section `[<version>] - <date>` from `[Unreleased]` at that moment.
+
+## Project documents (keep current)
+
+- Every task that changes behavior, a contract, a dependency or security posture adds a line to `CHANGELOG.md` under `[Unreleased]` (Added, Changed, Fixed, Security).
+- Finishing a task checks its item in `ROADMAP.md`.
+- A security-relevant change (localhost binding, key storage, build file handling, AI toggle) updates `SECURITY.md`. `SECURITY.md` only claims what code and tests prove.
+- A lockfile change runs `make notices` and commits `THIRD_PARTY_NOTICES.md` with it.
+- `README.md` and `README.pt-BR.md` say the same thing: a change to one changes the other in the same task. Versions and commands quoted in the READMEs and this file must stay true; the READMEs only claim what exists, planned items are marked as planned.
