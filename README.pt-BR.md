@@ -96,12 +96,14 @@ Os instaladores para Windows e Linux vão sair na página de releases, com check
 Requisitos: Docker, Docker Compose, git e GNU make 4.2 ou superior. Nada mais é instalado na sua máquina.
 
 ```sh
-make up      # backend, banco e frontend no Docker
+make env     # uma vez: um .env local com um token de sessão gerado (nunca impresso)
+make up      # banco, backend e servidor de desenvolvimento do frontend no Docker (FRONTEND=0: só o backend)
+make smoke   # verificações de HTTP, portas publicadas e logs do ambiente em execução
 make test    # testes rápidos de todas as partes
-make down
+make down    # remove os contêineres do banco, do backend e do servidor de desenvolvimento (não durante `make test-backend`)
 ```
 
-Esses comandos são criados pelas primeiras tarefas do roadmap (X0, X2).
+O ambiente integrado (`make env`, `make up`, `make smoke`, `make down`) é a primeira etapa da tarefa X2 e está descrito em `infra/README.md`; a execução do Electron contra ele ainda está planejada.
 
 ## Configurar a IA
 

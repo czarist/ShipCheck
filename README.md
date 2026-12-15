@@ -96,12 +96,14 @@ Installers for Windows and Linux will be published on the releases page with SHA
 Requirements: Docker, Docker Compose, git and GNU make 4.2 or newer. Nothing else is installed on your machine.
 
 ```sh
-make up      # backend, database and frontend in Docker
+make env     # once: a local .env with a generated session token (never printed)
+make up      # database, backend and frontend dev server in Docker (FRONTEND=0: backend only)
+make smoke   # HTTP, published-port and log checks of the running environment
 make test    # fast tests of every part
-make down
+make down    # removes the database, backend and dev-server containers (not while `make test-backend` runs)
 ```
 
-These targets are created by the first tasks of the roadmap (X0, X2).
+The integrated environment (`make env`, `make up`, `make smoke`, `make down`) is the first stage of task X2 and is described in `infra/README.md`; the Electron run against it is still planned.
 
 ## AI setup
 

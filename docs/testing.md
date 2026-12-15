@@ -51,6 +51,15 @@ Integration tests exercise one piece against a real service and assert what only
 | X0 | Workflows are validated with `actionlint` when any exists | `make lint-workflows` (part of `make test`) |
 | X1 | Workflows validated and follow the lane rules (SHA-pinned actions, read-only token, timeouts, `run:` calls only `make`) | `make lint-workflows`, `make test-infra` |
 | X1 | No GPL/AGPL dependency; notices match the lane inventories | `make license-check`, `make notices-check` (part of `make test-all`) |
+| X2 | `make up` fails before anything is built or started, with the rule and how to generate a token (`make env`, openssl, Docker) but never the token and not even its length, when `SHIPCHECK_SESSION_TOKEN` is unset, empty, shorter than 43 characters or has a character outside `[A-Za-z0-9_-]`, when a port is not a number from 1024 to 65535 or `BACKEND_PORT` equals `FRONTEND_PORT` (the dev server is part of `make up` by default), and when the host port is taken (Docker's own bind tells, the message names the variable) | `test_preflight.py`; `infra/tests/stack/Makefile` (`token_unset`, `token_short`, `token_charset`, `port_low`, `ports_equal`, `smoke_unset`, `port_busy`, `port_busy_frontend`, `port_free`, `port_free_frontend`) |
+| X2 | `make env` writes `.env` as a full copy of `.env.example` with a generated 43-character token that is on no terminal output, refuses to overwrite an existing file, leaves no temporary file when it fails, and the result passes the preflight; mode 0600 where the system has file modes | `test_mkenv.py`; `infra/tests/stack/Makefile` (`env_new`, `env_again`, `env_preflight`, `env_fail`); the real run below |
+| X2 | The wiring: the dev server is in `make up` by default and `FRONTEND=0`, `no` or `false` leave it out (the `backend` host default only with it); `make up` runs the preflight and the port probes first and, when the stack is not healthy, prints the state and the log tails and fails; `make smoke` runs every step to the end and fails when one failed; `make down` removes only the backend, frontend-dev and postgres containers, never a volume, `-v` or an orphan | `test_stack_files.py`; `infra/tests/stack/Makefile` (`dry_up`, `dry_up_backend_only`, `dry_up_no`, `dry_up_false`, `dry_smoke`, `dry_smoke_backend_only`, `dry_up_failed`, `up_failed`, `dry_down`, `dry_down_orphans_ignored`); the real runs below |
+| X2 | The integrated stack publishes only on `127.0.0.1` and never PostgreSQL; no host networking or shared namespaces, privileges, `extra_hosts`, unconfined `security_opt`, dangerous bind mount (`/`, `/run`, `/proc`, `/etc`, any socket, the Windows Docker pipe), Docker socket, unpinned image (a local-looking image needs a `build:`), wildcard origin | `make check-stack` (part of `make check-infra`; `test_check_stack.py` bends the configuration one rule at a time); `make smoke` step `ports` reads what Docker really published, and `test_smoke.py` (`RealCapture`) parses a real `docker compose ps --format json` capture and fails on each mutation of it |
+| X2 | `make smoke` is an HTTP-level check of the real backend from inside the project network: 401 `auth.token_missing` and `auth.token_invalid`, both with `WWW-Authenticate: Bearer`, 200 `UP` with the database, `/version` has the `VERSION` file's version and a semver-shaped `apiVersion`, a foreign `Host` is 403, for every configured origin a CORS preflight with exactly that origin, the methods, `Authorization` and `Content-Type`, max age 600 and `Vary: Origin`, an unknown route is 404 `resource.not_found` (401 without the token), `Cache-Control: no-store` on every response (CP5 to CP8 of `docs/desktop.md`); it fails on each injected fault and never prints the token | `test_smoke.py` (in-process fake backend, one failing test per fault); the real runs below, including a negative run |
+| X2 | The frontend dev proxy adds the bearer token, replaces a forged `Authorization`, keeps `no-store`; the dev server does not answer another `Host` with 200; the token is in no served file, header or proxied answer | `test_smoke.py` (fake dev proxy and faults); the real run `make smoke` (dev server on by default) |
+| X2 | Neither the session token nor the database password is in the output of the running services (CP13) | `make smoke` step `logs`; `test_smoke.py` (`Logs`) |
+| X2 | `infra.yml` runs when a lane Compose file that `make check-stack` merges changes, and its push and pull_request path lists are identical | `test_workflows.py` |
+| X2 | The Electron `external` run against the Compose backend (CP1, CP5 to CP8, CP13 with the real UI) | not yet: stage 2 of X2, after D2 |
 | B2 | `make test-backend` builds and runs every backend layer in Docker (JDK 27.0.1.1, Maven), then the coverage gate: lines, methods and classes each at least 80% | `make test-backend`; the gate itself: `tooling/CoverageGateTest` |
 | B2 | `GET /health` is 200 `UP` with the database and 503 `DOWN` without it (no stack trace, connection string or password in the answer or the log); `GET /version` answers without the database | `B2AcceptanceTest`, `api/HealthAndVersionTest`, `api/HealthWithoutDatabaseTest`, `db/JdbcDatabaseProbeTest` |
 | B2 | Migrations run from an empty database (Flyway baseline) | `db/FlywayMigrationTest` |
@@ -76,6 +85,21 @@ Integration tests exercise one piece against a real service and assert what only
 | --- | --- |
 | A failed restart that failed again with the same code never reached the page (the supervisor did not emit `starting` on restart) | `tests/regression/failed-restart-repeats.spec.ts`, `tests/unit/supervisor.test.ts`, `tests/unit/backend-managed.test.ts` (desktop) |
 
+## Real runs of the integrated environment (X2)
+
+Recorded on 2026-12-15 by the infra lane. Host: Windows 11, Docker Desktop with Docker Engine 29.10.1 and Compose v5.8.1, GNU make 4.4.1, Git Bash. Images: `python:3.15.3-alpine3.25` (tools), `postgres:19.0-alpine3.25`, `shipcheck-backend:dev` (built from the working tree of that day on `eclipse-temurin:27.0.1.1_4-jre-resolute`), `shipcheck-frontend:node26.15.0-pw1.66.0`. The runs used the isolated Compose project `shipcheck-x2` (`COMPOSE="docker compose -p shipcheck-x2 --env-file .env.x2run"`) and `BACKEND_PORT=18080 FRONTEND_PORT=14200`, so the shared project `shipcheck` and the default ports, which other lanes were using, were not touched. The environment file came from `make env ENV_TARGET=.env.x2run` (a second `make env` for the same file was refused and left no `.tmp`); the throwaway token and the project's volumes were deleted afterwards.
+
+| # | Command | Result | Time |
+| --- | --- | --- | --- |
+| 1 | `make up smoke` (the dev server is on by default; first start of the project: new network and volumes, backend image built) | exit 0; `preflight: ok`; `checks` 20 of 20, `ports` 4 of 4, `logs` 2 of 2; published as `127.0.0.1:18080` and `127.0.0.1:14200` | 172 s |
+| 2 | Negative, on the running stack: `make smoke-checks SHIPCHECK_ALLOWED_ORIGINS=http://other.example` (the smoke container is told an origin the backend does not know) | `smoke: 18 of 20 checks passed, 2 FAILED`: `cors.preflight_allowed` (HTTP 403, wanted 204) and `cors.exact_origin` for `http://other.example`; smoke exit 1, make exit 2 | 9 s |
+| 3 | `make down` | exit 0; the three containers stopped and removed; the network `shipcheck-x2_default` and the four volumes stayed | 12 s |
+| 4 | `make up smoke FRONTEND=0` (backend only, warm) | exit 0; `checks` 14 of 14, `ports` 3 of 3, `logs` 2 of 2 | 62 s |
+| 5 | Negative, `make up FRONTEND=0 SHIPCHECK_ALLOWED_ORIGINS='*'` (a value the backend refuses) | exit 2; the backend exited 78 (`SHIPCHECK_ALLOWED_ORIGINS: must not contain *`); `make up` printed `docker compose ps --all`, the log tail and the explanation | 49 s |
+| 6 | `make down` | exit 0 | not timed |
+
+Seen in run 1 and not asserted before: the real Angular dev server does not answer a foreign `Host` with 200 (`frontend.host_foreign` passes), the preflight of the real backend carries `Access-Control-Allow-Methods: GET, POST, PATCH, DELETE, OPTIONS`, `Access-Control-Allow-Headers: Authorization, Content-Type`, `Access-Control-Max-Age: 600` and `Vary: Origin`, `GET /api/v1/version` answers `apiVersion` `0.2.0` (the working tree of that day already held B3's backend; the smoke checks only the shape of `apiVersion`, and the methods as a floor, so a 0.1.x backend passes as well), an unknown route is `resource.not_found`, and the log of the services holds neither the token nor the database password. The `ps` fixture `infra/tests/fixtures/compose-ps-x2.ndjson` is the sanitized output of `docker compose ps --all --format json` taken from run 1.
+
 ## Coverage gate
 
 `make coverage` fails if any measure is below 80% in any lane.
@@ -92,11 +116,13 @@ Nothing is excluded except tests, generated code (API client generated from `doc
 
 | What | Tool | Version |
 | --- | --- | --- |
-| Container runtime | Docker Engine / Compose (host, not pinned) | 29.10.1 / v5.8.1 (used in X0) |
+| Container runtime | Docker Engine / Compose (host, not pinned) | 29.10.1 / v5.8.1 (used in X0 and X2; X2 also reads `docker compose config --format json` and `ps --format json`, a JSON array or one object per line) |
 | GNU make (host) | make | 4.4.1 (needs 4.2+ for `$(file <)`) |
 | Database (dev, tests) | `postgres` image | `19.0-alpine3.25` |
 | Workflow lint | `rhysd/actionlint` image | `1.7.12` |
 | Infra tooling (license check, notices, infra tests) | `python` image, standard library only (`infra-tools` service, X1) | `3.15.3-alpine3.25` |
+| Integrated environment tooling (`make up`, `smoke`, `env`, `check-stack`) | The same `python` image, standard library only, in the services `infra-preflight`, `infra-smoke`, `infra-portprobe-backend`, `infra-portprobe-frontend` and (`make env`, `infra/scripts/mkenv.py`) `infra-tools` (X2); no new image, no new dependency | `3.15.3-alpine3.25` |
+| Backend readiness probe of `make up --wait` | bash `/dev/tcp` inside the backend runtime image (Ubuntu 26.04 has bash, no curl); no tool added to the image (X2) | `eclipse-temurin` `27.0.1.1_4-jre-resolute` (see above) |
 | CI runner | GitHub-hosted runner label | `ubuntu-24.04` (X1) |
 | CI checkout | `actions/checkout`, pinned by commit SHA | `v7.0.1` = `3d3c42e5aac5ba805825da76410c181273ba90b1` (X1) |
 | OpenAPI lint | `redocly/cli` image | `2.92.0` (B1: `docker run --rm -v <repo>/docs:/spec:ro redocly/cli:2.92.0 lint /spec/api.openapi.yaml`) |

@@ -1,0 +1,82 @@
+# The integrated Docker environment (X2): `make up`, `make smoke`, `make down`.
+# Merged by the root Makefile after the lane files, in this order:
+#   docker-compose.yml, backend/docker-compose.backend.yml, frontend/docker-compose.yml, this file
+# so it only adds what the lanes cannot know about each other. It changes no lane file.
+# Published ports stay on 127.0.0.1 and PostgreSQL stays unpublished (`make check-stack` renders the
+# merged result and fails otherwise).
+
+services:
+  backend:
+    environment:
+      # The frontend dev proxy (changeOrigin) reaches the backend as `backend:8080`, so the Host `backend` must
+      # be accepted (docs/api.md: entries are host names without a port; honored by the dev profile only).
+      # The root Makefile sets STACK_ALLOWED_HOSTS=backend only when the dev server is part of the run
+      # (`make up FRONTEND=0` leaves the loopback names only). SHIPCHECK_ALLOWED_HOSTS in the environment or
+      # .env wins over both.
+      SHIPCHECK_ALLOWED_HOSTS: ${SHIPCHECK_ALLOWED_HOSTS:-${STACK_ALLOWED_HOSTS:-}}
+    # `up --wait` waits for this. A request without a token is answered 401 auth.token_missing once the
+    # HTTP port is open and the migrations have run (docs/api.md: clients may use that to probe a backend).
+    # The runtime image has bash but no curl, so the probe is bash's /dev/tcp. Not a check of the
+    # database or of the token: `make smoke` does those.
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080 || exit 1
+          printf 'GET /api/v1/health HTTP/1.0\r\nHost: 127.0.0.1\r\n\r\n' >&3
+          read -r status <&3
+          case "$$status" in *' 401 '*) exit 0 ;; esac
+          exit 1
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+
+  # Part of `make up` unless FRONTEND=0 (profile dev). The first start installs the npm dependencies into the
+  # frontend_node_modules volume (network needed once) and builds, hence the long start period.
+  frontend-dev:
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - |
+          require('http').get({ host: '127.0.0.1', port: 4200, path: '/', headers: { host: 'localhost:4200' } },
+            (res) => { res.resume(); process.exit(res.statusCode === 200 ? 0 : 1); })
+            .on('error', () => process.exit(1));
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 240s
+
+  # `make up` asks Docker whether the host port is free before the backend image is built: this container
+  # exits at once and only exists to try the same binding the backend will use (127.0.0.1:${BACKEND_PORT}).
+  # Started with `run --service-ports`; the only tool services that publish a port, and only briefly. They are
+  # here and not in docker-compose.yml so that a malformed BACKEND_PORT or FRONTEND_PORT cannot stop Compose
+  # from loading the root file: `make preflight` runs first and explains it.
+  infra-portprobe-backend:
+    image: python:3.15.3-alpine3.25
+    profiles: ["tools"]
+    entrypoint: ["python", "-I", "-B", "-c", "pass"]
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+
+  infra-portprobe-frontend:
+    image: python:3.15.3-alpine3.25
+    profiles: ["tools"]
+    entrypoint: ["python", "-I", "-B", "-c", "pass"]
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-4200}:4200"

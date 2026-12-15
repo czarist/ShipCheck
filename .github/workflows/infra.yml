@@ -2,6 +2,7 @@
 # actionlint on every workflow, and the tests of the infra tooling and workflow rules.
 # One `make -k` run, so a failure does not hide the others.
 # Path filters are not evaluated for tag pushes: a tag runs every workflow (full gate).
+# The two lane Compose files are inputs of `make check-stack`, which merges them with the root files.
 # Keep the push and pull_request path lists identical (checked by `make test-infra`).
 name: Infra
 
@@ -15,6 +16,8 @@ on:
       - 'VERSION'
       - 'Makefile'
       - 'docker-compose*.yml'
+      - 'backend/docker-compose.backend.yml'
+      - 'frontend/docker-compose.yml'
       - '.env.example'
   pull_request:
     paths:
@@ -23,6 +26,8 @@ on:
       - 'VERSION'
       - 'Makefile'
       - 'docker-compose*.yml'
+      - 'backend/docker-compose.backend.yml'
+      - 'frontend/docker-compose.yml'
       - '.env.example'
   workflow_dispatch:
 

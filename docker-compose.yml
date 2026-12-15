@@ -78,6 +78,93 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # Files of the integrated environment (X2) that infra/tests read.
+      - type: bind
+        source: ./docker-compose.integrated.yml
+        target: /repo/docker-compose.integrated.yml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./Makefile
+        target: /repo/Makefile
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./.env.example
+        target: /repo/.env.example
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # --- Integrated environment (X2): `make up`, `make smoke`, `make down` ------------------------
+  # Same unprivileged, read-only profile as infra-tools, except where a service must reach the stack.
+
+  # `make preflight`, run before anything is built: the environment rules of infra/scripts/preflight.py.
+  # Compose interpolates the values the backend would get (shell, then .env, then .env.example), so the
+  # check sees what `make up` will use. No network: it only reads its own environment.
+  infra-preflight:
+    image: python:3.15.3-alpine3.25
+    profiles: ["tools"]
+    entrypoint: ["python", "-I", "-B", "/repo/infra/scripts/preflight.py"]
+    working_dir: /repo
+    user: "65534:65534"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    environment:
+      SHIPCHECK_SESSION_TOKEN: ${SHIPCHECK_SESSION_TOKEN:-}
+      BACKEND_PORT: ${BACKEND_PORT:-8080}
+      FRONTEND_PORT: ${FRONTEND_PORT:-4200}
+    volumes:
+      - type: bind
+        source: ./infra
+        target: /repo/infra
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # `make smoke`: HTTP checks against the backend (and the frontend dev server) from inside the Compose
+  # network, plus the two stdin readers `ports` and `logs`. It sends the session token to the backend
+  # only. Network: the project network (it needs `backend` and `frontend-dev`), nothing published, no
+  # Docker socket. The defaults of SHIPCHECK_ALLOWED_* mirror docker-compose.integrated.yml.
+  infra-smoke:
+    image: python:3.15.3-alpine3.25
+    profiles: ["tools"]
+    entrypoint: ["python", "-I", "-B", "/repo/infra/scripts/smoke.py"]
+    working_dir: /repo
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    environment:
+      SHIPCHECK_SESSION_TOKEN: ${SHIPCHECK_SESSION_TOKEN:-}
+      SHIPCHECK_ALLOWED_ORIGINS: ${SHIPCHECK_ALLOWED_ORIGINS:-http://localhost:4200}
+      SHIPCHECK_ALLOWED_HOSTS: ${SHIPCHECK_ALLOWED_HOSTS:-${STACK_ALLOWED_HOSTS:-}}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      SMOKE_BACKEND_URL: http://backend:8080
+      SMOKE_BACKEND_PUBLISHED_PORT: ${BACKEND_PORT:-8080}
+      SMOKE_FRONTEND_URL: http://frontend-dev:4200
+      SMOKE_FRONTEND_PUBLISHED_PORT: ${FRONTEND_PORT:-4200}
+    volumes:
+      - type: bind
+        source: ./infra
+        target: /repo/infra
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
 
 volumes:
   pgdata:

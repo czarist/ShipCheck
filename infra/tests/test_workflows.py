@@ -125,6 +125,13 @@ class WorkflowRules(unittest.TestCase):
         infra = (ROOT / ".github" / "workflows" / "infra.yml").read_text(encoding="utf-8")
         self.assertIn("run: make -k check-infra\n", infra)
         self.assertTrue({"infra/**", ".github/**"} <= set(trigger_paths(infra, "push")))
+        # `make check-stack` merges the root files with the lane files, so a change to either runs the job.
+        for event in ("push", "pull_request"):
+            with self.subTest(event=event):
+                paths = set(trigger_paths(infra, event))
+                self.assertTrue(COMMON_PATHS <= paths, paths)
+                self.assertTrue({"backend/docker-compose.backend.yml", "frontend/docker-compose.yml"} <= paths, paths)
+        self.assertEqual(trigger_paths(infra, "push"), trigger_paths(infra, "pull_request"))
         licenses = (ROOT / ".github" / "workflows" / "licenses.yml").read_text(encoding="utf-8")
         self.assertIn("run: make -k license-check notices-check\n", licenses)
         paths = set(trigger_paths(licenses, "push"))

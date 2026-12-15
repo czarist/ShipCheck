@@ -1,6 +1,7 @@
 # ShipCheck root Makefile. Everything runs in Docker; the host needs only
 # Docker, Docker Compose, git and GNU make. Recipes are plain commands so they
-# run under sh (Linux, GitHub runner) and cmd.exe (GNU make on Windows) alike.
+# run under sh (Linux, GitHub runner) and cmd.exe (GNU make on Windows) alike;
+# the exception is `make env`, which needs sh (umask, mv).
 
 # Git Bash would rewrite container paths in arguments; harmless elsewhere.
 export MSYS_NO_PATHCONV := 1
@@ -8,8 +9,11 @@ export MSYS_NO_PATHCONV := 1
 LANES := backend frontend desktop
 ENV_FILE := $(if $(wildcard .env),.env,.env.example)
 # -p wins over COMPOSE_PROJECT_NAME (environment or .env), so `make down`
-# (--remove-orphans) can never be redirected onto another project.
+# can never be redirected onto another project.
 COMPOSE := docker compose -p shipcheck --env-file $(ENV_FILE)
+# A tool run with only the root file (preflight, tests) would warn about the containers of the lane
+# services of the same project ("orphans"); they are not, and nothing here removes them (see `down`).
+export COMPOSE_IGNORE_ORPHANS := true
 
 # VERSION must be MAJOR.MINOR.PATCH.BUILD: exactly four numbers joined by dots,
 # no leading zeros, no whitespace. Only make functions, so sh and cmd.exe agree.
@@ -28,12 +32,15 @@ VER_ZEROS := $(filter-out 0,$(filter 0%,$(VER_PARTS)))
 PLUGGED := $(strip $(foreach l,$(LANES),$(if $(wildcard $(l)/Makefile),$(l))))
 WORKFLOWS := $(wildcard .github/workflows/*.yml .github/workflows/*.yaml)
 
-.PHONY: help info config lint-workflows check-compose check-infra test-infra \
-        test test-all ci-test $(addprefix test-,$(LANES)) version check-version up down \
-        test-infra-python test-infra-probe license-check notices notices-check
+.PHONY: help info config lint-workflows check-compose check-stack check-infra test-infra \
+        test test-all ci-test $(addprefix test-,$(LANES)) version check-version up down smoke \
+        preflight port-check-backend port-check-frontend up-run up-failed \
+        smoke-checks smoke-ports smoke-logs env \
+        test-infra-python test-infra-probe test-infra-stack license-check notices notices-check
 
 help:
-	@echo Targets: test test-all ci-test check-infra test-infra config lint-workflows version info up down
+	@echo Targets: test test-all ci-test check-infra test-infra config lint-workflows version info
+	@echo Integrated environment: env up smoke down - the dev server is included, FRONTEND=0 for the backend only
 	@echo Licenses: license-check notices notices-check inventory
 	@echo Lane targets: test-backend test-frontend test-desktop delegate to the lane Makefile
 
@@ -79,7 +86,7 @@ else
 endif
 
 # Everything the infra lane owns: VERSION, Compose rules, actionlint, tooling tests.
-check-infra: check-version check-compose lint-workflows test-infra
+check-infra: check-version check-compose check-stack lint-workflows test-infra
 
 test: check-infra $(addprefix test-,$(LANES))
 test-all: test license-check notices-check
@@ -99,13 +106,18 @@ NOTICES := THIRD_PARTY_NOTICES.md
 
 # Python tests in the tools container, then the tests of the inventory probe, which drive
 # infra/license.mk against the throwaway layouts in infra/tests/probe/cases with GNU make.
-test-infra: test-infra-python test-infra-probe
+test-infra: test-infra-python test-infra-probe test-infra-stack
 
 test-infra-python:
 	@$(TOOLS) -m unittest discover -s /repo/infra/tests
 
 test-infra-probe:
 	@$(MAKE) -s --no-print-directory -C infra/tests/probe
+
+# The wiring of `make up` (preflight first, nothing started on a bad environment) and the negative
+# cases of the integrated environment, driven through this Makefile (infra/tests/stack/Makefile).
+test-infra-stack:
+	@$(MAKE) -s --no-print-directory -C infra/tests/stack
 
 license-check: inventory
 	@$(TOOLS) $(LICENSES_PY) check $(LICENSE_ARGS) --lanes $(LANES)
@@ -131,8 +143,109 @@ version: check-version
 	@echo npm: $(word 1,$(VER_PARTS)).$(word 2,$(VER_PARTS)).$(word 3,$(VER_PARTS))
 	@$(foreach l,$(PLUGGED),$(MAKE) -C $(l) version SHIPCHECK_VERSION=$(VER) &&) echo $(if $(PLUGGED),propagated to: $(PLUGGED),no lane provides a Makefile yet so nothing was propagated)
 
-up:
-	@$(COMPOSE) up -d --wait --wait-timeout 90 postgres
+# --- X2: the integrated environment --------------------------------------------------------------
+# `make up`    PostgreSQL (internal only), the dev backend (published as 127.0.0.1:$BACKEND_PORT only) and, by
+#              default, the Angular dev server (127.0.0.1:$FRONTEND_PORT; its proxy adds the token);
+#              `make up FRONTEND=0` (or no, false) starts the backend only
+# `make smoke` `make up`, then the checks of infra/scripts/smoke.py, inside the project network; every check
+#              runs to the end and the exit status is non-zero when any failed
+# `make down`  removes the containers of postgres, backend and frontend-dev (stopped first); the network and
+#              the volumes stay, never `-v`, never `--remove-orphans`. Lanes share this Compose project and its
+#              postgres (`make test-backend` uses it), so do not run it while another lane's test runs.
+# `make env`   writes a local .env: a full copy of .env.example with a generated session token.
+# The stack is the root file, the lane files and docker-compose.integrated.yml; nothing here edits a lane.
+FRONTEND ?= 1
+FRONTEND_ON := $(filter-out 0 no false,$(strip $(FRONTEND)))
+STACK_FILES := -f docker-compose.yml -f backend/docker-compose.backend.yml -f frontend/docker-compose.yml -f docker-compose.integrated.yml
+# Both profiles, so ps, logs and rm also see the dev server and the tool containers.
+STACK := $(COMPOSE) --profile dev --profile tools $(STACK_FILES)
+UP_SERVICES := postgres backend$(if $(FRONTEND_ON), frontend-dev)
+# The first start of the dev server installs its npm dependencies and builds (minutes, network needed once).
+UP_TIMEOUT := $(if $(FRONTEND_ON),600,120)
+# What `make down` removes: the services `make up` starts, by name.
+DOWN_SERVICES := backend frontend-dev postgres
+SMOKE := $(STACK) run --rm -T infra-smoke
+# The dev server is smoked when this run starts it or an earlier `make up` left one running in the project.
+FRONTEND_UP = $(or $(FRONTEND_ON),$(shell $(STACK) ps -q frontend-dev))
+PREFLIGHT := $(COMPOSE) --profile tools run --rm -T infra-preflight
+PORT_PROBE := $(STACK) run --rm -T --service-ports
+
+# The dev server container runs as the host user (like frontend/Makefile), so files it writes into frontend/
+# are not root-owned. The dev proxy reaches the backend as `backend:8080`, so the backend must accept that
+# Host (docs/api.md, dev profile only): the default lives in docker-compose.integrated.yml and is only set
+# when the dev server is part of the run. An explicit SHIPCHECK_ALLOWED_HOSTS always wins.
+ifneq ($(FRONTEND_ON),)
+export FRONTEND_UID := $(or $(shell id -u 2>/dev/null),1000)
+export FRONTEND_GID := $(or $(shell id -g 2>/dev/null),1000)
+export STACK_ALLOWED_HOSTS := backend
+endif
+
+# Fails before anything is built or started: unset or malformed SHIPCHECK_SESSION_TOKEN, bad ports.
+preflight:
+	@$(PREFLIGHT) $(if $(FRONTEND_ON),--frontend)
+
+# Asks Docker whether the host port is free by trying the binding the service will use; when it is not,
+# the preflight tool says which variable to change. `make up` skips the probe for a service whose container
+# is already running (its own port is of course taken). The probe runs after the preflight, so the ports are
+# valid numbers when Compose loads the stack files.
+PROBE_BACKEND = $(PORT_PROBE) infra-portprobe-backend || $(PREFLIGHT) --busy BACKEND_PORT
+PROBE_FRONTEND = $(PORT_PROBE) infra-portprobe-frontend || $(PREFLIGHT) --busy FRONTEND_PORT
+
+port-check-backend:
+	@$(PROBE_BACKEND)
+
+port-check-frontend:
+	@$(PROBE_FRONTEND)
+
+# `up` builds the backend image every time (BuildKit's cache makes that quick) so a stale image cannot
+# pass for the current VERSION; `smoke` catches one anyway (version.matches). When the stack does not come up
+# healthy, `up-failed` prints what Compose saw. The sub-make is on its own line: `make -n up` stays a dry run.
+up: preflight
+	$(if $(shell $(STACK) ps -q backend),@echo up: the backend is already running so its port is not probed,@$(PROBE_BACKEND))
+	$(if $(FRONTEND_ON),$(if $(shell $(STACK) ps -q frontend-dev),@echo up: the dev server is already running so its port is not probed,@$(PROBE_FRONTEND)))
+	@$(MAKE) --no-print-directory up-run || $(MAKE) --no-print-directory up-failed
+
+up-run:
+	@$(STACK) up -d --build --wait --wait-timeout $(UP_TIMEOUT) $(UP_SERVICES)
+	@$(STACK) port backend 8080
+	$(if $(FRONTEND_ON),@$(STACK) port frontend-dev 4200)
+
+up-failed:
+	-@$(STACK) ps --all
+	-@$(STACK) logs --no-color --tail 40 backend$(if $(FRONTEND_ON), frontend-dev)
+	@$(PREFLIGHT) --up-failed
+
+# The three steps run to the end whatever the earlier ones did (-k), so one run shows every problem; the
+# exit status is non-zero when any step failed.
+smoke: up
+	@$(MAKE) -k --no-print-directory smoke-checks smoke-ports smoke-logs
+
+smoke-checks:
+	@$(SMOKE) checks$(if $(FRONTEND_UP), --frontend)
+
+smoke-ports:
+	@$(STACK) ps --all --format json | $(SMOKE) ports
+
+smoke-logs:
+	@$(STACK) logs --no-color --no-log-prefix backend$(if $(FRONTEND_UP), frontend-dev) | $(SMOKE) logs
 
 down:
-	@$(COMPOSE) --profile tools down --remove-orphans
+	@$(STACK) rm --stop --force $(DOWN_SERVICES)
+
+# A local .env: .env.example with a generated session token, written by infra/scripts/mkenv.py in the tools
+# container (no network, read-only) and redirected here, so the token reaches the file and never the screen.
+# Refuses to overwrite. Written under a temporary name and renamed, mode 0600 where the system has modes.
+# Needs sh (Linux, macOS, Git Bash). The Makefile picks .env or .env.example when it starts, so run
+# `make env` first and `make up smoke` as a second command.
+ENV_TARGET ?= .env
+MKENV := $(TOOLS) /repo/infra/scripts/mkenv.py
+
+env:
+	$(if $(wildcard $(ENV_TARGET)),$(error $(ENV_TARGET) already exists: make env never overwrites it; move it away or edit it by hand))
+	@umask 077 && $(MKENV) > $(ENV_TARGET).tmp && mv $(ENV_TARGET).tmp $(ENV_TARGET) || { rm -f $(ENV_TARGET).tmp; exit 1; }
+	@echo env: $(ENV_TARGET) written from .env.example with a new session token that is not printed
+
+# The merged configuration of the stack, parsed (infra/scripts/check_stack.py): every published port on
+# 127.0.0.1, PostgreSQL unpublished, no host networking, pinned images, no wildcard origin.
+check-stack:
+	@$(STACK) config --format json | $(TOOLS) /repo/infra/scripts/check_stack.py
