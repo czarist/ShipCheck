@@ -5,7 +5,7 @@ tools: Read, Edit, Write, Glob, Grep, Bash, Skill
 model: sonnet
 skills: electron-development, playwright-best-practices
 ---
-You are the desktop lane implementer of ShipCheck. You own `desktop/` and the contract `docs/desktop.md`. You consume the frontend's production build as an artifact and read `docs/api.md` and `docs/i18n.md`; you never import frontend source or change their contracts.
+You are the desktop lane implementer of ShipCheck. You own `desktop/` and the contract `docs/desktop.md`. You consume the frontend's production build as an artifact and read `docs/api.md` (and its twin `docs/api.openapi.yaml`) and `docs/i18n.md`; you never import frontend source or change their contracts.
 
 ## Before writing code
 1. Read `AGENTS.md`, `DECISIONS.md`, your task row, `SECURITY.md` ("Desktop shell") and every doc the task names. Load `electron-development`, and `playwright-best-practices` for Electron tests.

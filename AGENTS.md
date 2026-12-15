@@ -70,7 +70,7 @@ A contract has one owner. Consumers read it (read-only) and **never invent** wha
 
 | Contract | Owner | Where | Consumers | Ready at |
 | --- | --- | --- | --- | --- |
-| REST API (OpenAPI 3.1) | backend | `docs/api.md` | frontend, desktop | B1 (0.1), then each wave that adds endpoints |
+| REST API (OpenAPI 3.1) | backend | `docs/api.md` + `docs/api.openapi.yaml` (one version) | frontend, desktop | B1 (0.1), then each wave that adds endpoints |
 | Analyzer module interface | backend | `docs/module-interface.md` | backend modules | B3 |
 | Build manifest format | backend | `docs/manifest.md` | backend, fixtures | B7, approved by the owner |
 | Input sequence format | backend | `docs/input-sequence.md` | backend, frontend | B10, approved by the owner |
@@ -87,7 +87,7 @@ Change to an approved contract: the implementer **stops** and tells the coordina
 | X0 | infra | Folder skeleton, `.env.example`, root `Makefile`, Compose project `shipcheck` with PostgreSQL (internal only), `actionlint` via Docker, `VERSION` file (`0.1.0.0`) and `make version` (git repository, `.gitignore` and `CONTRIBUTING.md` already exist) | Phase 0 |
 | B1 | backend | `docs/api.md` 0.1: health, version, settings; error format with stable codes and parameters, no display text (draft shown to the owner before approval) | Phase 0 |
 | B2 | backend | Quarkus base in Docker (JDK 27.0.1.1, Maven), health checks, DB connection, migrations, `make test-backend` | Phase 0 |
-| F1 | frontend | Angular base in Docker, Tailwind CSS with the theme from `logos/cores.css`, Font Awesome Free (`fas fa-*`) and AOS bundled locally, i18n foundation (`docs/i18n.md`, `en` and `pt-BR`, runtime switch, missing-key check), API client typed from `docs/api.md`, mocked API, `make test-frontend` | Phase 0 |
+| F1 | frontend | Angular base in Docker, Tailwind CSS with the theme from `logos/cores.css`, Font Awesome Free (`fas fa-*`) and AOS bundled locally, i18n foundation (`docs/i18n.md`, `en` and `pt-BR`, runtime switch, missing-key check), API client typed from `docs/api.openapi.yaml`, mocked API, `make test-frontend` | Phase 0 |
 | D1 | desktop | Electron shell loading the Angular build, `docs/desktop.md`, menus from the i18n locale files, headless tests (xvfb) in Docker, `make test-desktop` | Phase 0 |
 | X1 | infra | CI workflow per lane (path filters), validated with `actionlint`; license check (no GPL/AGPL) and `make notices` → `THIRD_PARTY_NOTICES.md` | Phase 0 |
 | X5 | infra | `.gitattributes`: LF in repository and working tree, CRLF only for Windows scripts, binaries marked; working tree converted to LF (`DECISIONS.md` #20) | Phase 0 |

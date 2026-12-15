@@ -1,0 +1,668 @@
+openapi: 3.1.0
+info:
+  title: ShipCheck local API
+  version: 0.1.0
+  summary: REST contract of the ShipCheck backend, scope 0.1 (health, version, settings, errors).
+  description: |
+    Machine-readable twin of `docs/api.md`; both files carry the same version and must agree.
+    Status: approved (2026-12-15). Owner: backend lane.
+    Errors carry a stable `code` and `params`, never display text; the frontend translates them.
+    404, 405 and 413 apply to every path. A 405 carries an `Allow` header listing the methods the path supports.
+    Check order (first failure wins): Host, CORS preflight, token, routing, body required but empty or absent
+    (400 `request.malformed`; only `PATCH /settings` requires a body, so a body-less `PATCH` without `Content-Type`
+    gets 400, not 415), media type (415; in 0.1 only `PATCH /settings` can return it, no `GET` declares it),
+    body size, JSON parse, validation (see `docs/api.md`).
+
+    Evolution. Breaking (major version, new path prefix `/api/v2`): removing or renaming an endpoint, member,
+    enum value or code; changing a type, an HTTP status or the meaning of a code; making an optional request
+    member required; tightening a request constraint (a limit, or a pattern such as `LanguageTag`). Not breaking
+    (minor version): new endpoints, new optional request members, new response members, new values of
+    response-only enums, new error or violation codes, new health checks, loosening a request constraint (a limit,
+    or a pattern such as `LanguageTag`). A new value of a request enum would be a minor change only because it is
+    additive. Before 1.0: while the contract version is 0.x, a breaking change raises the minor (0.2.0) and keeps
+    `/api/v1`; `/api/v2` starts with the first breaking change after 1.0.0.
+
+    Client rules. Clients ignore unknown response members and treat an unknown error or violation code as a
+    generic failure. Generated clients must not throw on an unknown enum value. Clients accept any language
+    string in responses, whatever the current pattern and length, because request constraints may be loosened in
+    a minor version.
+
+    Error `params` never echo submitted values. The one exception is the member name in a violation `field`
+    pointer (`validation.unknown_field`), truncated to 128 characters.
+
+    Environment variables (`DECISIONS.md` #23): `SHIPCHECK_PORT` (listen port; chosen by Electron in the packaged
+    app, 8080 in development), `SHIPCHECK_SESSION_TOKEN` (the session token; the backend refuses to start without it),
+    `SHIPCHECK_ALLOWED_ORIGINS` (comma-separated CORS origins, never `*`; development default `http://localhost:4200`)
+    and `SHIPCHECK_ALLOWED_HOSTS` (comma-separated extra `Host` values, Docker development only; the packaged app
+    accepts only `127.0.0.1` and `localhost`). Electron sets them as described in `docs/desktop.md` (D1); B2 lists
+    them in `.env.example` and the backend README. How the renderer learns the base URL and the token is defined by
+    `docs/desktop.md`; how a browser tab on :4200 gets the token in development is for F1/D1 to document and is not
+    defined here. The development token must be generated locally and kept in the untracked `.env`; `.env.example`
+    lists `SHIPCHECK_SESSION_TOKEN` without a value, and the backend (and Compose) refuse to start when it is unset.
+    A fixed value in a versioned file would be a published secret.
+
+    CORS (not modeled as operations). An `OPTIONS` preflight from an allowed origin is answered before the token
+    check with 204 and `Access-Control-Allow-Origin` (the request origin), `Access-Control-Allow-Methods: GET, PATCH, OPTIONS`,
+    `Access-Control-Allow-Headers: Authorization, Content-Type` and `Access-Control-Max-Age: 600`. A preflight from a
+    disallowed origin gets 403 with an empty body (not an Error body) and no CORS headers, so the browser blocks the
+    request. Every other response to a request from an allowed origin carries `Access-Control-Allow-Origin: <that origin>`
+    and `Vary: Origin`; responses to requests from other origins get no CORS headers.
+
+    Framework endpoints under `/q/*` are outside this contract: they are disabled outside the dev profile and,
+    in the dev profile, reachable only on the same 127.0.0.1-published port.
+
+    The examples in this file are the complete set: every response of every operation has one or more.
+    No example contains a real key; `<api-key>` is a placeholder.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://127.0.0.1:{port}/api/v1
+    description: Local backend. Packaged app binds to 127.0.0.1 only; the port (`SHIPCHECK_PORT`) is chosen by Electron (8080 in development). In the Docker development environment the backend listens on all interfaces inside its container and is published on the host only as 127.0.0.1:8080.
+    variables:
+      port:
+        default: "8080"
+security:
+  - sessionToken: []
+tags:
+  - name: system
+    description: Health and version.
+  - name: settings
+    description: Local settings, UI language and AI.
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      tags: [system]
+      summary: Liveness and readiness of the backend.
+      description: Requires the session token like every other endpoint. 200 when every check is UP, 503 with the same body when any check is DOWN.
+      responses:
+        "200":
+          description: Backend is ready.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+              examples:
+                up:
+                  summary: Every check is UP.
+                  value:
+                    status: UP
+                    checks:
+                      database: UP
+        "503":
+          description: At least one check is DOWN.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+              examples:
+                databaseDown:
+                  summary: The database check is DOWN.
+                  value:
+                    status: DOWN
+                    checks:
+                      database: DOWN
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /version:
+    get:
+      operationId: getVersion
+      tags: [system]
+      summary: Application and contract versions.
+      responses:
+        "200":
+          description: Versions.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VersionInfo" }
+              examples:
+                versions:
+                  summary: Application 0.1.0.0 serving contract 0.1.0.
+                  value:
+                    version: "0.1.0.0"
+                    apiVersion: "0.1.0"
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Read the local settings. The AI key is never returned.
+      description: A database or keystore failure while reading is `server.internal` (500).
+      responses:
+        "200":
+          description: Current settings.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+              examples:
+                fresh:
+                  summary: Fresh install, nothing configured.
+                  value:
+                    language: en
+                    ai:
+                      enabled: false
+                      baseUrl: null
+                      model: null
+                      apiKeyConfigured: false
+                aiEnabled:
+                  summary: Portuguese UI with AI configured and enabled.
+                  value:
+                    language: pt-BR
+                    ai:
+                      enabled: true
+                      baseUrl: https://api.example.com/v1
+                      model: glm-4.6
+                      apiKeyConfigured: true
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    patch:
+      operationId: updateSettings
+      tags: [settings]
+      summary: Partially update the local settings (JSON merge patch, RFC 7396).
+      description: |
+        Media type `application/merge-patch+json` only; parameters such as `; charset=utf-8` are accepted.
+        The body must be a JSON object. A missing or empty body is `request.malformed`, checked before the media
+        type, so a body-less `PATCH` without `Content-Type` gets 400, not 415; any other JSON value
+        (array, string, number, boolean, `null`) is `validation.failed` with one violation: `field` `""`
+        (the root JSON Pointer), `validation.invalid_type`, `params.expected` `object`.
+        Absent member: unchanged. `null` clears `ai.baseUrl`, `ai.model` and `ai.apiKey`; `null` for `language`,
+        `ai.enabled` or `ai` (and any non-object `ai`) is `validation.invalid_type`, for `ai` with `field` `/ai`
+        and `expected` `object`. An empty string for `ai.baseUrl`, `ai.model` or `ai.apiKey` is `validation.empty`
+        (use `null` to clear). `ai.baseUrl` must not contain userinfo (`user:pass@`), a query string or a
+        fragment (`validation.invalid_url`). The rule exists so credentials and keys are not accidentally placed in
+        the URL; it does not make the other free-text settings safe for secrets.
+        An empty JSON object `{}` or `"ai": {}` is a no-op that returns 200 with the current settings.
+        `ai.apiKey` is write-only. All violations are reported together, at most one per field; nothing is
+        saved when any exists. `settings.ai_incomplete` is a cross-field check evaluated only when the request has
+        no other violation; if there are other violations, only those are returned. A database or keystore failure
+        is `server.internal` (500).
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: "#/components/schemas/SettingsUpdate" }
+            examples:
+              languageOnly:
+                summary: Change only the UI language.
+                value:
+                  language: pt-BR
+              enableAi:
+                summary: Configure and enable AI in one request.
+                value:
+                  ai:
+                    enabled: true
+                    baseUrl: https://api.example.com/v1
+                    model: glm-4.6
+                    apiKey: "<api-key>"
+              clearKey:
+                summary: Turn AI off and clear the stored key with null. Without `enabled` false, clearing the key of an enabled AI is `settings.ai_incomplete`.
+                value:
+                  ai:
+                    enabled: false
+                    apiKey: null
+      responses:
+        "200":
+          description: Settings after the update.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+              examples:
+                languageOnly:
+                  summary: After the languageOnly request.
+                  value:
+                    language: pt-BR
+                    ai:
+                      enabled: false
+                      baseUrl: null
+                      model: null
+                      apiKeyConfigured: false
+                enableAi:
+                  summary: After the enableAi request. The key is not returned.
+                  value:
+                    language: en
+                    ai:
+                      enabled: true
+                      baseUrl: https://api.example.com/v1
+                      model: glm-4.6
+                      apiKeyConfigured: true
+                clearKey:
+                  summary: After the clearKey request.
+                  value:
+                    language: en
+                    ai:
+                      enabled: false
+                      baseUrl: https://api.example.com/v1
+                      model: glm-4.6
+                      apiKeyConfigured: false
+        "400":
+          description: Missing, empty or malformed body (`request.malformed`) or validation failure (`validation.failed`, every violation at once except that `settings.ai_incomplete` is withheld while other violations exist, nothing saved).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              examples:
+                malformed:
+                  summary: Body is missing, empty or not valid JSON.
+                  value:
+                    code: request.malformed
+                    params: {}
+                validationOneViolation:
+                  summary: One violation, `ai.baseUrl` is not an acceptable URL.
+                  value:
+                    code: validation.failed
+                    params:
+                      violations:
+                        - field: /ai/baseUrl
+                          code: validation.invalid_url
+                          params: {}
+                validationSeveralViolations:
+                  summary: Several violations from `{"language":"pt_BR","ai":{"enabled":"yes","baseUrl":"http://api.example.com/v1","model":"","extra":1}}`.
+                  value:
+                    code: validation.failed
+                    params:
+                      violations:
+                        - field: /language
+                          code: validation.invalid_language
+                          params: {}
+                        - field: /ai/enabled
+                          code: validation.invalid_type
+                          params:
+                            expected: boolean
+                        - field: /ai/baseUrl
+                          code: validation.insecure_url
+                          params: {}
+                        - field: /ai/model
+                          code: validation.empty
+                          params: {}
+                        - field: /ai/extra
+                          code: validation.unknown_field
+                          params: {}
+                validationTooLong:
+                  summary: A value over its limit, `ai.model` over 200 characters.
+                  value:
+                    code: validation.failed
+                    params:
+                      violations:
+                        - field: /ai/model
+                          code: validation.too_long
+                          params:
+                            max: 200
+                validationBodyNotObject:
+                  summary: The body is valid JSON but not an object (for example `[]`, `"x"`, `1` or `null`). The field is the root JSON Pointer, an empty string.
+                  value:
+                    code: validation.failed
+                    params:
+                      violations:
+                        - field: ""
+                          code: validation.invalid_type
+                          params:
+                            expected: object
+                validationAiNotObject:
+                  summary: '`ai` is `null` or not an object.'
+                  value:
+                    code: validation.failed
+                    params:
+                      violations:
+                        - field: /ai
+                          code: validation.invalid_type
+                          params:
+                            expected: object
+                settingsAiIncomplete:
+                  summary: AI would be enabled without a stored key. The field is always `/ai/enabled`.
+                  value:
+                    code: validation.failed
+                    params:
+                      violations:
+                        - field: /ai/enabled
+                          code: settings.ai_incomplete
+                          params:
+                            missing: [apiKey]
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415":
+          description: Content type is not `application/merge-patch+json` (`request.unsupported_media_type`, `params.expected`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              examples:
+                unsupportedMediaType:
+                  summary: Sent as `application/json`.
+                  value:
+                    code: request.unsupported_media_type
+                    params:
+                      expected: application/merge-patch+json
+        "500": { $ref: "#/components/responses/InternalError" }
+components:
+  securitySchemes:
+    sessionToken:
+      type: http
+      scheme: bearer
+      description: |
+        Per-session secret generated by Electron (at least 256 bits from a CSPRNG, base64url, 43+ characters)
+        and passed to the backend in the environment variable `SHIPCHECK_SESSION_TOKEN`. In development it is generated
+        locally and kept in the untracked `.env`; `.env.example` lists the variable without a value, and the backend
+        (and Compose) refuse to start when it is unset. Required on every request except a CORS preflight.
+        Compared in constant time; never logged, echoed or exported.
+  responses:
+    Unauthorized:
+      description: Token missing or wrong (`auth.token_missing`, `auth.token_invalid`). Carries `WWW-Authenticate` Bearer.
+      headers:
+        WWW-Authenticate:
+          description: Challenge for the bearer token scheme.
+          schema:
+            type: string
+            enum: [Bearer]
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          examples:
+            tokenMissing:
+              summary: No `Authorization` header.
+              value:
+                code: auth.token_missing
+                params: {}
+            tokenInvalid:
+              summary: Header present, token is not the session token.
+              value:
+                code: auth.token_invalid
+                params: {}
+    Forbidden:
+      description: Host header is not an allowed host (`request.host_not_allowed`).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          examples:
+            hostNotAllowed:
+              summary: The `Host` header is not `127.0.0.1`, `localhost` or a configured host.
+              value:
+                code: request.host_not_allowed
+                params: {}
+    NotFound:
+      description: No such path (`resource.not_found`). Only after the token check.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          examples:
+            notFound:
+              summary: Unknown path.
+              value:
+                code: resource.not_found
+                params: {}
+    MethodNotAllowed:
+      description: Path exists, method does not (`method.not_allowed`, `params.allowed`). Only after the token check. Carries an `Allow` header (RFC 9110) listing the same methods as `params.allowed`.
+      headers:
+        Allow:
+          description: Comma-separated methods the path supports; the same methods as `params.allowed`, in the same order.
+          schema:
+            type: string
+          examples:
+            readOnlyPath:
+              summary: Matches the `readOnlyPath` body.
+              value: GET
+            settingsPath:
+              summary: Matches the `settingsPath` body.
+              value: GET, PATCH
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          examples:
+            readOnlyPath:
+              summary: A path that only supports `GET`, such as `/health`.
+              value:
+                code: method.not_allowed
+                params:
+                  allowed: [GET]
+            settingsPath:
+              summary: The `/settings` path.
+              value:
+                code: method.not_allowed
+                params:
+                  allowed: [GET, PATCH]
+    PayloadTooLarge:
+      description: Body larger than 64 KiB (`request.too_large`, `params.max` in bytes).
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          examples:
+            tooLarge:
+              summary: Body over 64 KiB.
+              value:
+                code: request.too_large
+                params:
+                  max: 65536
+    InternalError:
+      description: Unexpected failure (`server.internal`), including a database or keystore failure on settings reads and writes. Details only in the local log.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          examples:
+            internal:
+              summary: Unexpected failure.
+              value:
+                code: server.internal
+                params: {}
+  schemas:
+    Health:
+      type: object
+      required: [status, checks]
+      properties:
+        status:
+          $ref: "#/components/schemas/HealthStatus"
+        checks:
+          type: object
+          required: [database]
+          description: One entry per check; 0.1 defines `database`. Later minor versions may add checks, so clients ignore entries they do not know.
+          propertyNames: { pattern: "^[a-z][a-z0-9_]*$" }
+          properties:
+            database:
+              $ref: "#/components/schemas/HealthStatus"
+          additionalProperties:
+            $ref: "#/components/schemas/HealthStatus"
+    HealthStatus:
+      type: string
+      description: Response-only enum. A new value is a minor change, not breaking; clients tolerate unknown values.
+      enum: [UP, DOWN]
+    VersionInfo:
+      type: object
+      required: [version, apiVersion]
+      properties:
+        version:
+          type: string
+          pattern: '^\d+\.\d+\.\d+\.\d+$'
+          description: Application version `MAJOR.MINOR.PATCH.BUILD`, from the root `VERSION` file.
+          examples: ["0.1.0.0"]
+        apiVersion:
+          type: string
+          pattern: '^\d+\.\d+\.\d+$'
+          description: Equals `info.version` of this document.
+          examples: ["0.1.0"]
+    Settings:
+      type: object
+      required: [language, ai]
+      properties:
+        language:
+          $ref: "#/components/schemas/LanguageTag"
+        ai:
+          type: object
+          required: [enabled, baseUrl, model, apiKeyConfigured]
+          properties:
+            enabled:
+              type: boolean
+              description: Default false. Can be true only when baseUrl, model and a key are set.
+            baseUrl:
+              type: [string, "null"]
+              description: Base URL of an OpenAI-compatible chat completions API.
+            model:
+              type: [string, "null"]
+            apiKeyConfigured:
+              type: boolean
+              description: Whether a key is stored. The key itself is never returned.
+    SettingsUpdate:
+      type: object
+      additionalProperties: false
+      description: JSON merge patch. `{}` is a valid no-op. Request bodies are strict, so unknown members are `validation.unknown_field`.
+      properties:
+        language:
+          $ref: "#/components/schemas/LanguageTag"
+        ai:
+          type: object
+          additionalProperties: false
+          description: Not nullable. `null` or a non-object is `validation.invalid_type` at `/ai`.
+          properties:
+            enabled:
+              type: boolean
+            baseUrl:
+              type: [string, "null"]
+              minLength: 1
+              maxLength: 2048
+              description: Absolute URL; `https`, or `http` only for loopback hosts (`127.0.0.1`, `localhost`, `[::1]`). No userinfo, query string or fragment. An empty string is `validation.empty`; use `null` to clear.
+            model:
+              type: [string, "null"]
+              minLength: 1
+              maxLength: 200
+              description: An empty string is `validation.empty`; use `null` to clear.
+            apiKey:
+              type: [string, "null"]
+              minLength: 1
+              maxLength: 4096
+              writeOnly: true
+              description: Write-only. Never returned, never logged, never echoed in an error. An empty string is `validation.empty`; use `null` to clear.
+    LanguageTag:
+      type: string
+      maxLength: 35
+      pattern: '^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$'
+      description: A lowercase language subtag of 2 or 3 letters followed by any number of hyphen-separated subtags of 2 to 8 ASCII letters or digits, as in the locale file name (`en`, `pt-BR`, `zh-Hant-TW`). The usual shapes are language[-script][-region]. Extension and private-use subtags are one-character singletons and are not accepted in 0.1. It is not checked against the IANA registry. In responses clients accept any language string, because request constraints such as this pattern and length may be loosened in a minor version (tightening is breaking). 0.1 UI languages are `en` (default) and `pt-BR`.
+      examples: ["en", "pt-BR"]
+    Error:
+      type: object
+      required: [code, params]
+      properties:
+        code:
+          $ref: "#/components/schemas/ErrorCode"
+        params:
+          type: object
+          description: Open object with values the frontend interpolates into the translated message. Never display text, never secrets, never submitted values (the only echoed text is the member name in a violation `field` pointer, truncated to 128 characters). Typed by the named schemas below and by the examples, not by `oneOf`. Clients ignore members they do not know.
+          additionalProperties: true
+          properties:
+            violations:
+              $ref: "#/components/schemas/ParamViolations"
+            expected:
+              $ref: "#/components/schemas/ParamExpectedMediaType"
+            max:
+              $ref: "#/components/schemas/ParamMaxBytes"
+            allowed:
+              $ref: "#/components/schemas/ParamAllowedMethods"
+      if:
+        properties:
+          code: { const: validation.failed }
+        required: [code]
+      then:
+        properties:
+          code: { const: validation.failed }
+          params:
+            required: [violations]
+            additionalProperties: true
+            properties:
+              violations: { $ref: "#/components/schemas/ParamViolations" }
+    ErrorCode:
+      type: string
+      description: Stable error code. Response-only enum. New codes are a minor change, not breaking, so clients treat an unknown code as a generic failure.
+      enum:
+        - auth.token_missing
+        - auth.token_invalid
+        - request.host_not_allowed
+        - request.malformed
+        - request.unsupported_media_type
+        - request.too_large
+        - validation.failed
+        - resource.not_found
+        - method.not_allowed
+        - server.internal
+    Violation:
+      type: object
+      required: [field, code, params]
+      properties:
+        field:
+          type: string
+          description: JSON Pointer (RFC 6901) into the request body, e.g. `/ai/baseUrl`. An empty string is the whole body. For `validation.unknown_field` the pointer ends with the submitted member name, the only submitted text ever echoed, truncated to 128 characters.
+        code:
+          $ref: "#/components/schemas/ViolationCode"
+        params:
+          type: object
+          description: Open object, typed by the named schemas below and by the examples. Clients ignore members they do not know.
+          additionalProperties: true
+          properties:
+            expected:
+              $ref: "#/components/schemas/ParamExpectedType"
+            max:
+              $ref: "#/components/schemas/ParamMaxLength"
+            missing:
+              $ref: "#/components/schemas/ParamMissing"
+    ViolationCode:
+      type: string
+      description: Stable violation code. `settings.ai_incomplete` is a cross-field check returned only when the request has no other violation. Response-only enum. New codes are a minor change, not breaking, so clients treat an unknown code as a generic failure.
+      enum:
+        - validation.required
+        - validation.empty
+        - validation.too_long
+        - validation.invalid_type
+        - validation.unknown_field
+        - validation.invalid_url
+        - validation.insecure_url
+        - validation.invalid_language
+        - settings.ai_incomplete
+    ParamViolations:
+      type: array
+      minItems: 1
+      description: "`params.violations` of `validation.failed`: every problem found."
+      items: { $ref: "#/components/schemas/Violation" }
+    ParamExpectedMediaType:
+      type: string
+      description: "`params.expected` of `request.unsupported_media_type`: the media type the endpoint accepts."
+      examples: ["application/merge-patch+json"]
+    ParamMaxBytes:
+      type: integer
+      minimum: 1
+      description: "`params.max` of `request.too_large`: the body limit in bytes (65536)."
+      examples: [65536]
+    ParamAllowedMethods:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      description: "`params.allowed` of `method.not_allowed`: the HTTP methods the path supports; the same methods as the `Allow` header of the 405 response."
+      items:
+        type: string
+        pattern: '^[A-Z]+$'
+      examples: [["GET", "PATCH"]]
+    ParamExpectedType:
+      type: string
+      enum: [string, boolean, object]
+      description: "Violation `params.expected` of `validation.invalid_type`: the JSON type the field must have. Response-only enum; a new value is a minor change and clients tolerate unknown values."
+    ParamMaxLength:
+      type: integer
+      minimum: 1
+      description: "Violation `params.max` of `validation.too_long`: the limit of the field, in characters."
+      examples: [200]
+    ParamMissing:
+      type: array
+      minItems: 1
+      uniqueItems: true
+      description: "Violation `params.missing` of `settings.ai_incomplete`: the AI settings that are not set. The item enum is response-only; a new value is a minor change and clients tolerate unknown values."
+      items:
+        type: string
+        enum: [baseUrl, model, apiKey]
+      examples: [["baseUrl", "apiKey"]]

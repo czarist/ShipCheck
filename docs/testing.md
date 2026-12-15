@@ -12,7 +12,7 @@ Rule for every change: **coverage stays at or above 80% (lines, methods and clas
 | --- | --- | --- | --- | --- |
 | 1 | Unit | `make test-unit` | Pure logic, no I/O: analyzer rules (missing asset, broken reference, dead zone, axis consistency), parsers, value objects; Angular services and pipes; desktop main-process helpers; i18n check (every key in every locale, every finding/error code has a translation, no hardcoded UI text) | B, F, D |
 | 2 | Integration | `make test-integration` | Code against a real boundary: PostgreSQL from the compose file (constraints, migrations, transactions), the file system (archive extraction, temp folders), the AI RestClient against a stub HTTP server | B |
-| 3 | Functional | `make test-functional` | Through the public interface: every REST endpoint (Quarkus tests + RestAssured, AI faked) validated against `docs/api.md`; every Angular component and page mounted with the mocked API; Electron IPC through the preload API | B, F, D |
+| 3 | Functional | `make test-functional` | Through the public interface: every REST endpoint (Quarkus tests + RestAssured, AI faked) validated against the API contract (`docs/api.md` + `docs/api.openapi.yaml`); every Angular component and page mounted with the mocked API; Electron IPC through the preload API | B, F, D |
 | 4 | End-to-end | `make e2e` | The real Electron app (Playwright for Electron, under xvfb) driving the real backend and database: open a sample build, get findings, AI on (stub) and off | X |
 | 5 | Regression | `make test-regression` | One test per bug fixed (CHANGELOG "Fixed"), named after the bug: JUnit tag `regression`, `regression/` folders in frontend and desktop, `@regression` in Playwright | all |
 | 6 | Acceptance | `make test-acceptance` | One file per task of `AGENTS.md`, named by the task ID (`B8AcceptanceTest`, `f3.acceptance.spec.ts`), in given/when/then form | all |
@@ -66,7 +66,7 @@ Integration tests exercise one piece against a real service and assert what only
 | Methods | fully covered methods over methods | executed functions over functions |
 | Classes | classes with at least one executed method **and** at least 80% of their methods fully covered | files with at least 80% of their functions executed |
 
-Nothing is excluded except tests, generated code (API client generated from `docs/api.md`) and type-only files. Reports go to `coverage/` (not versioned).
+Nothing is excluded except tests, generated code (API client generated from `docs/api.openapi.yaml`) and type-only files. Reports go to `coverage/` (not versioned).
 
 ## Tools
 
@@ -76,4 +76,5 @@ Nothing is excluded except tests, generated code (API client generated from `doc
 | GNU make (host) | make | 4.4.1 (needs 4.2+ for `$(file <)`) |
 | Database (dev, tests) | `postgres` image | `19.0-alpine3.25` |
 | Workflow lint | `rhysd/actionlint` image | `1.7.12` |
+| OpenAPI lint | `redocly/cli` image | `2.92.0` (B1: `docker run --rm -v <repo>/docs:/spec:ro redocly/cli:2.92.0 lint /spec/api.openapi.yaml`) |
 | (further rows added by the task that introduces each tool) | | |

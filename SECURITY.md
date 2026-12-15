@@ -39,9 +39,10 @@ ShipCheck runs on the developer's machine and reads files the developer points i
 
 ### Local backend (B2, D1, D2)
 
-- The backend binds to `127.0.0.1` only, never to `0.0.0.0`.
-- Every request carries a per-session secret token that Electron generates at start and passes to the backend; requests without it are rejected. This blocks other local processes and websites (CSRF, DNS rebinding) from calling the API.
-- The `Host` header must be `127.0.0.1` or `localhost`; CORS allows only the app's own origin, never `*`.
+- The backend binds to `127.0.0.1` only, never to `0.0.0.0`. The one exception is the Docker development environment, where it listens on all interfaces inside its container and is published on the host only as `127.0.0.1:8080` (`docs/api.md`, owner decision 15).
+- Every request carries a per-session secret token that Electron generates at start and passes to the backend; requests without it are rejected (outside `/api/v1`, the Docker development profile also serves Quarkus's `/q/*` developer endpoints on the same `127.0.0.1`-published port; B2 disables them in every other profile, `docs/api.md`). This blocks other local processes and websites (CSRF, DNS rebinding) from calling the API.
+- The `Host` header must be `127.0.0.1` or `localhost` (the Docker development environment may add configured hosts, `docs/api.md`, owner decision 16); CORS allows only the app's own origin, never `*`.
+- The session token has at least 256 bits from a CSPRNG, is compared in constant time, and the backend refuses to start without one. The token and the `Authorization` header are never logged, echoed in a response or exported.
 - The database is not published outside the backend's network and uses credentials generated per installation.
 
 ### Desktop shell (D1, D3)
@@ -56,6 +57,7 @@ ShipCheck runs on the developer's machine and reads files the developer points i
 - Only findings and short excerpts are sent to the AI, never whole files. The user can see what will be sent.
 - Text from analyzed files is treated as data in prompts, and AI output is shown as plain text: never rendered as HTML, never executed. A suggested fix command is only displayed, never run.
 - The API key is stored only on the local machine, encrypted with the operating system's keystore where available, and never written to logs, exports, crash reports or the database in plain text.
+- The AI key is write-only in the API: no response returns it and no error parameter echoes it. An `http` base URL is accepted only for loopback hosts, so the key is never sent in clear over a network.
 
 ### Supply chain (X1, X4, D3)
 

@@ -5,7 +5,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 ## Phase 0 – Foundation (1 week)
 - [x] LICENSE, CHANGELOG, README
 - [x] Repository structure, Docker Compose, Makefile (X0)
-- [ ] REST contract 0.1 (B1)
+- [x] REST contract 0.1 (B1)
 - [ ] Local Quarkus with health checks and database connection (B2)
 - [ ] Basic Angular setup with i18n (English, Portuguese) (F1)
 - [ ] Basic Electron shell (D1)
