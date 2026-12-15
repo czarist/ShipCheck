@@ -1,0 +1,665 @@
+# Desktop shell and backend lifecycle contract
+
+| | |
+| --- | --- |
+| Version | **0.1.0** |
+| Status | **approved (2026-12-15)** |
+| Owner | desktop lane (D1) |
+| Consumers | backend (B2, B12: environment, exit codes, shutdown), infra (X2: Compose for `external` runs), frontend (F1, F2: preload API, origin, CSP, build artifact), desktop (D2, D3) |
+| Reads | `docs/api.md` + `docs/api.openapi.yaml` 0.1.1 (health, token, Host, CORS, caching), `docs/i18n.md` (locale files, the normative list of `menu`, `dialog` and `backend` keys, language resolution), `SECURITY.md` ("Local backend", "Desktop shell"), `DECISIONS.md` #15, #16, #17, #18, #23, #24, #25 |
+
+This is the contract between the Electron shell and everything around it: the backend it starts, the frontend it hosts, and the tests that exercise both. It fixes the process model, how the backend is started, found, waited for and stopped, how the renderer learns where the backend is, the origin the packaged page runs under, the menus, the logs, and the observable points B2, B12 and X2 may rely on. Where `DECISIONS.md` #25 settled a cross-lane point, this document applies it and says so.
+
+## Changelog
+
+| Version | Date | Change |
+| --- | --- | --- |
+| 0.1.0 | 2026-12-15 | First version, written after the cross review with `docs/i18n.md` (`DECISIONS.md` #25) and approved on 2026-12-15 (open decisions settled by the coordinator, section 13). |
+
+Versioning follows `docs/api.md`: patch for clarifications, minor for additions (a new preload member, a new menu item, a new environment variable); before 1.0.0 a breaking change (a changed variable name, exit code, origin or preload member) raises the minor, after 1.0.0 the major. The contract version is independent of the application version (`VERSION`).
+
+## Conventions
+
+- "Must" and "must not" are normative. The numbers that code and tests share are the constants of the table below, listed once; code and tests use the constant, never a copy of the number. Other numbers in the text are derived from a constant (the 43 characters of the token follow from `TOKEN_BYTES`), or are examples.
+- **Packaged** means `app.isPackaged === true` (an installed ShipCheck). **Unpackaged** means everything else: `electron <dir>`, and the headless runs in Docker (`make test-desktop`, X2 `external` runs).
+- `<userData>` is `app.getPath('userData')` with the product name `ShipCheck`: `~/.config/ShipCheck` on Linux, `%APPDATA%\ShipCheck` on Windows. `<resources>` is `process.resourcesPath`; `<appPath>` is `app.getAppPath()`. Tests override `<userData>` with the standard `--user-data-dir` switch.
+- The backend origin is `http://127.0.0.1:<port>`; the API base URL is that origin plus `/api/v1` (`docs/api.md`).
+- Only Linux and Windows exist (`DECISIONS.md` #11): no macOS branches.
+
+## Constants
+
+| Constant | Value | Meaning |
+| --- | --- | --- |
+| `ORIGIN` | `app://shipcheck` | Origin of the packaged page and the only value of `SHIPCHECK_ALLOWED_ORIGINS` set by Electron |
+| `PARTITION` | `persist:shipcheck` | The Chromium session partition of the window |
+| `TOKEN_BYTES` | 32 | Random bytes of the session token (256 bits) |
+| `NONCE_BYTES` | 16 | Random bytes of a CSP nonce (128 bits) |
+| `PORT_MIN`, `PORT_MAX` | 1024, 65535 | Valid range of `SHIPCHECK_PORT` |
+| `PORT_PROBE_ATTEMPTS` | 3 | Tries to obtain a free port before `backend.port_unavailable` |
+| `MAX_START_ATTEMPTS` | 3 | Spawns in one start cycle when the backend exits before it is ready |
+| `HEALTH_INTERVAL_MS` | 250 | Pause between two health requests |
+| `HEALTH_REQUEST_TIMEOUT_MS` | 1000 | Timeout of one health request |
+| `START_TIMEOUT_MS` | 60000 | Budget of a whole start cycle, from the first spawn to the first healthy answer |
+| `CONFIG_EXIT_MS` | 10000 | Time a backend with an invalid configuration has to exit with 78 |
+| `STOP_GRACE_MS` | 10000 | Time the backend gets to exit by itself after the stop request |
+| `STOP_KILL_WAIT_MS` | 5000 | Time to wait for the exit after the forced kill |
+| `MAX_RESTARTS` | 3 | Automatic restarts allowed inside `RESTART_WINDOW_MS` |
+| `RESTART_WINDOW_MS` | 300000 | Sliding window for counting restarts |
+| `RESTART_BACKOFF_MS` | 1000, 2000, 4000 | Pause before the 1st, 2nd and 3rd restart in the window |
+| `RENDERER_CRASH_LIMIT` | 3 | Renderer crashes (one reload each) tolerated inside `RENDERER_CRASH_WINDOW_MS` before the fatal dialog |
+| `RENDERER_CRASH_WINDOW_MS` | 60000 | Window for counting renderer crashes |
+| `URL_MAX_CHARS` | 2048 | Longest URL accepted for `SHIPCHECK_DESKTOP_BACKEND_URL` and by `openExternalSafely` |
+| `EXTERNAL_TOKEN_MAX_CHARS` | 256 | Longest token accepted from `SHIPCHECK_SESSION_TOKEN` in `external` mode |
+| `LOG_MAX_BYTES` | 5242880 | Size at which a log file rotates |
+| `LOG_FILES` | 3 | Files kept per log (`<name>.log`, `.1`, `.2`) |
+| `LOG_LINE_MAX` | 8192 | Characters kept of one backend output line (after redaction) |
+| `WINDOW_DEFAULT` | 1280 x 800 | Initial window size |
+| `WINDOW_MIN` | 960 x 600 | Minimum window size (the frontend designs to it) |
+| `EXIT_CONFIG` | 78 | Backend exit code: invalid or missing configuration |
+| `EXIT_DATABASE` | 69 | Backend exit code: the database could not start |
+
+## Staging and task scope
+
+This document is written once, in D1, for the whole lifecycle. The tasks implement it in slices:
+
+| Capability | D1 | D2 | D3 |
+| --- | --- | --- | --- |
+| Window, security flags, CSP, `app://` protocol, navigation and egress lockdown (section 5) | implements | | |
+| Preload API and IPC with a `BackendSupervisor` seam; without a configured backend mode the status is `failed` / `backend.not_found` (sections 2.1, 4) | implements, tested with a fake supervisor | wires the real one | |
+| Menus, language switch, dialogs, bootstrap catalogue, locale manifest check (section 8) | implements | | |
+| Single instance, `desktop.log`, redaction (sections 6, 9) | implements | adds `backend.log` | |
+| Token, port probe, environment, spawn, two-phase health wait, restart policy, shutdown ladder (sections 2, 3, 6, 7) | contract only | implements; tests the supervisor against a fake backend process (a Node script that honors section 10; the desktop container has no JRE, so the real backend never runs there) | |
+| Lifecycle checks: CP4, CP10, CP17 to CP21 (section 10) | | implements, against the fake backend in the desktop container | re-verifies them on the packaged app |
+| Package layout, Electron fuses, JVM options, packaged start (sections 2.6, 5.4, 12) | contract only | | implements |
+
+Other scope the D1 base task carries, because other contracts depend on it:
+
+- **Build artifact:** D1 and D3 call `make -C frontend build` (an optional target of `frontend/Makefile`, `DECISIONS.md` #25 point 4) and copy `frontend/dist/shipcheck/browser/` into `desktop/renderer`. That folder is git-ignored through `desktop/.gitignore`. The desktop code never imports frontend source (`DECISIONS.md` #7). While `frontend/Makefile` has no `build` target (wave 2, before F1 delivers it), D1's tests use a built-in fixture renderer (a minimal `index.html` and `locales/` in the test folder) and the copy step is skipped with a clear message; `make test-desktop` starts using the real build as soon as the target exists (the step checks whether `make -C frontend -n build` is defined), with no change to D1's code.
+- **Real backend and Electron together:** the real backend never runs in the desktop container (no JRE). It meets Electron only in `external` mode against the Compose backend (X2's runs and the coordinator's wave-3 check) and, packaged, in D3.
+- **Bootstrap catalogue:** `desktop/locales/en.json` and `desktop/locales/pt-BR.json` (8.1, Appendix A.3), with a parity test.
+- **Dependency inventory:** `desktop/Makefile` provides the optional `licenses` target of `DECISIONS.md` #24 in the base task, next to `test` and `version` (format and CI contract in `infra/README.md`); D3 adds the JRE and the PostgreSQL binaries to the inventory.
+- **Testable platform branches:** code with platform-specific branches (the `taskkill` call, the environment allowlist, process-group handling, path rules) takes the platform as an injected parameter, so both branches run in the Linux container and the coverage gate (80% of lines, functions and files) is met there.
+
+## 1. Process model
+
+| Process | How many | Does | Must not |
+| --- | --- | --- | --- |
+| **Main** (Node, trusted) | 1 | Single-instance lock; session token and port; the backend supervisor (spawn, health wait, restart, stop); the `app://` protocol handler; window and session hardening; menus and dialogs; IPC handlers; logging | Load remote content; open a listening socket (the 127.0.0.1 port probe is the only exception, section 2.4); read or hold the AI key; read or parse any analyzed file; talk to the database |
+| **Preload** (sandboxed, one file, runs before page scripts) | 1 per window | Exposes the frozen object `window.shipcheckDesktop` through `contextBridge` (section 4); forwards each call to main on a fixed channel | Expose `ipcRenderer`, `require`, `process` or a generic send/invoke; keep state other than listener registrations |
+| **Renderer** (Chromium, `sandbox: true`, untrusted for privileges) | 1 window | The Angular production build served from `app://shipcheck`; REST calls to the backend; shows backend status | Use Node; touch the file system or shell; write the token to disk; load anything outside the allowlist of section 5.5 |
+| **Backend** (child of main) | 1 | REST API on `127.0.0.1` (`docs/api.md`); embedded PostgreSQL in the `desktop` profile (`DECISIONS.md` #15) | In the `desktop` profile: listen on another interface; outlive the app |
+
+```text
+main --spawn(env: port, token, origins, data dir; stdin = lifeline pipe)--> backend (JVM) --> PostgreSQL (desktop profile)
+ |  ^                                                                      ^
+ |  +-- GET /api/v1/health (no credentials, then Bearer <token>) -----------+
+ | IPC on fixed channels, sender checked
+ v
+preload --contextBridge--> renderer (origin app://shipcheck) --fetch, Bearer--> http://127.0.0.1:<port>/api/v1
+```
+
+- The renderer talks to the backend directly over loopback HTTP. Main never proxies REST calls and never sees request bodies.
+- Main makes exactly one kind of network request: `GET /api/v1/health` to the backend's own port (section 3). No telemetry, no update check, no crash reporter, no dictionary download (`spellcheck: false`).
+- Later tasks that need main (folder or zip picker, export) add methods to the preload allowlist by amending this document (minor version).
+
+## 2. Start sequence
+
+### 2.1 Backend modes
+
+Exactly one mode is chosen at start.
+
+| Mode | Selected when | Backend | Token and port |
+| --- | --- | --- | --- |
+| `packaged` | Packaged | Bundled JRE and fast-jar (2.6), profile `desktop` | Generated by Electron |
+| `spawn-dev` | Unpackaged and `SHIPCHECK_DESKTOP_BACKEND_COMMAND` is set | The command in that variable | Generated by Electron |
+| `external` | Unpackaged and `SHIPCHECK_DESKTOP_BACKEND_URL` is set | None started: Electron connects to a backend someone else runs (Docker development, X2 `external` runs, end-to-end) | Token read from `SHIPCHECK_SESSION_TOKEN`; port taken from the URL |
+| none | Unpackaged and neither variable is set | None | None. Status is `failed` / `backend.not_found`. This is also what D1 ships before D2 exists |
+
+- Both dev variables set is a configuration error: `failed` / `backend.config_invalid`.
+- A packaged app ignores every `SHIPCHECK_DESKTOP_*` variable except `SHIPCHECK_DESKTOP_LOG_LEVEL`, and ignores `SHIPCHECK_SESSION_TOKEN`.
+- `SHIPCHECK_DESKTOP_BACKEND_COMMAND`: a JSON array of strings, executable first, then arguments. No shell, no expansion. Invalid JSON or an empty array is `backend.config_invalid`.
+- `SHIPCHECK_DESKTOP_BACKEND_URL`: `http://<host>:<port>` and nothing else (no path, query, user info or trailing slash), at most `URL_MAX_CHARS` characters. The host is not restricted because this mode exists for Docker networks (`http://backend:8080`). `SHIPCHECK_SESSION_TOKEN` must then be non-empty, without whitespace, at most `EXTERNAL_TOKEN_MAX_CHARS` characters. Anything else is `backend.config_invalid`.
+- The token of `external` mode is the shared development token from the environment (`.env`). It is the same mechanism the frontend dev server uses: for `ng serve`, the dev-server proxy adds the bearer token from the environment, and the token is never in the bundle (`DECISIONS.md` #25 point 4).
+- For the Compose backend of an `external` run, `SHIPCHECK_ALLOWED_HOSTS` lists the service name as a host name without a port; it matches the host part of `Host` only (`docs/api.md` 0.1.1), so `Host: backend:8080` is accepted by the entry `backend`.
+- In `external` mode Electron does not spawn, restart, supervise or stop anything: it runs the readiness wait once (section 3), then reports `ready`.
+- Variables read by Electron (D1 lists them in `.env.example` under the desktop heading and in `desktop/README.md`):
+
+| Variable | Read when | Meaning |
+| --- | --- | --- |
+| `SHIPCHECK_DESKTOP_BACKEND_COMMAND` | Unpackaged | `spawn-dev` command, JSON array |
+| `SHIPCHECK_DESKTOP_BACKEND_URL` | Unpackaged | `external` backend origin |
+| `SHIPCHECK_SESSION_TOKEN` | Unpackaged, `external` only | Token of the external backend (the same value the backend runs with) |
+| `SHIPCHECK_DESKTOP_RENDERER_DIR` | Unpackaged | Directory with the frontend production build; default `desktop/renderer` (the copy of the artifact, git-ignored) |
+| `SHIPCHECK_DESKTOP_LOG_LEVEL` | Always | `error`, `warn`, `info` (default) or `debug` |
+
+### 2.2 The steps, in order
+
+1. **Before `ready`:** set the app name `ShipCheck`; register the `app` scheme as privileged (section 5.1; must happen before `ready`); `app.requestSingleInstanceLock()`. Without the lock: exit with code 0 and do nothing else (no window, no port, no token, no backend). The running instance restores and focuses its window (section 6).
+2. **On `ready`:** load the bootstrap catalogue (8.1); read and check the frontend locale manifest (8.1; an unusable one is fatal `renderer_missing`, shown in `en` because no `setLanguage` has happened yet, and the app exits with code 1 here, before any backend is started); take the session `PARTITION`, register the protocol handler and every hardening handler of section 5 **on that session**, and clear its HTTP cache (`session.clearCache()`) before the first load; build the menu in `en` (8.2).
+3. **Resolve the mode** (2.1). Managed modes (`packaged`, `spawn-dev`): generate the token (2.3), probe a free port (2.4) and compute the backend origin. `external`: parse the URL. none: skip, status `failed` / `backend.not_found`.
+4. **Create the window** hidden, with the backend origin already known, so the CSP of the first document contains it (5.3). Load `app://shipcheck/index.html`; show the window on `ready-to-show`. Status is `starting`.
+5. **Managed modes:** create `<userData>/data` if missing (owner-only permissions on Linux), spawn the backend (2.6), attach its output to `backend.log` (section 9), run the readiness wait (section 3).
+6. **First healthy answer:** status `ready`, pushed to the renderer (section 4).
+7. **Backend exits before it is ready:** section 2.8 (retry with a new port) or a final `failed`. **Backend exits after it was ready:** section 7.
+8. **Backend origin changes** (retry with a new port, or a restart that could not keep its port): update the CSP origin and the egress allowlist, then reload the window (`webContents.reload()`), because the CSP of the loaded document is fixed. After a reload the renderer subscribes again and receives the current status (section 4).
+
+The window never waits for the backend (this contract's own decision, approved by the coordinator, section 13). The renderer shows the `starting` state itself, with its own translated text (Appendix A.2).
+
+### 2.3 Session token
+
+- `crypto.randomBytes(TOKEN_BYTES)` encoded as base64url without padding: exactly 43 characters from `[A-Za-z0-9_-]`. `docs/api.md` requires "at least 256 bits, 43+ characters"; Electron always sends exactly 43.
+- Generated once per application run, before the first spawn, kept in memory only, reused when the backend restarts, regenerated at the next run. Never written to a file, never put on a command line, never in a URL, never logged (section 9).
+- Passed to the backend only in the environment variable `SHIPCHECK_SESSION_TOKEN` (`DECISIONS.md` #23). Given to the renderer only through `getBackendConnection()` (section 4).
+
+### 2.4 Port
+
+- Electron obtains a free port by binding a `net` server to `127.0.0.1` with port 0, reading the assigned port and closing the server immediately. This is the only listening socket main ever opens.
+- If the probe fails, retry up to `PORT_PROBE_ATTEMPTS`, then `failed` / `backend.port_unavailable`.
+- The port is passed as `SHIPCHECK_PORT`, a decimal integer in `PORT_MIN` to `PORT_MAX` without leading zeros. The probe-to-bind gap is a race. Retrying recovers from it functionally: if the backend cannot bind and exits before it is ready (2.8), the next spawn uses a new probe. The race also has a secrecy side, which is the accepted residual risk of section 3.
+- Electron always addresses the backend as `127.0.0.1`, never `localhost`, so the request always carries `Host: 127.0.0.1:<port>`.
+- Development keeps 8080 (`DECISIONS.md` #17); that is the backend's default when `SHIPCHECK_PORT` is absent in the dev profile only.
+
+### 2.5 Environment passed to the backend
+
+Variables set by Electron (managed modes). `SHIPCHECK_PORT`, `SHIPCHECK_SESSION_TOKEN`, `SHIPCHECK_ALLOWED_ORIGINS` and `SHIPCHECK_ALLOWED_HOSTS` are the names fixed by `DECISIONS.md` #23; `SHIPCHECK_DATA_DIR` is fixed by `DECISIONS.md` #25 point 7; the use of `QUARKUS_PROFILE` is this contract's own decision (approved by the coordinator, section 13).
+
+| Variable | Value | Notes |
+| --- | --- | --- |
+| `SHIPCHECK_PORT` | The probed port | Mandatory in the `desktop` profile (no default) |
+| `SHIPCHECK_SESSION_TOKEN` | The session token | The backend refuses to start without it |
+| `SHIPCHECK_ALLOWED_ORIGINS` | `app://shipcheck` | Exactly this one origin, no list |
+| `SHIPCHECK_ALLOWED_HOSTS` | **Not set** (the variable is absent, not empty) | The packaged app sets no extra hosts; Electron also removes it from an inherited environment |
+| `QUARKUS_PROFILE` | `desktop` in `packaged` mode; not touched in `spawn-dev` | A Quarkus-native variable, not a ShipCheck one: it only selects the Quarkus profile. See 2.7 |
+| `SHIPCHECK_DATA_DIR` | Absolute path `<userData>/data` | Set by Electron, read by B12: the data folder of the embedded PostgreSQL, local settings, key store and run temp folders |
+
+Environment construction:
+
+- **`packaged`:** the child environment is built from an allowlist: `PATH`, `HOME`, `USERPROFILE`, `APPDATA`, `LOCALAPPDATA`, `SystemRoot`, `TEMP`, `TMP`, `TMPDIR`, `LANG`, `LC_*`, plus the variables in the table. Everything else is dropped, including `JAVA_TOOL_OPTIONS`, `JAVA_OPTS`, `NODE_OPTIONS`, `ELECTRON_*` and any `SHIPCHECK_*` set in the user's shell. The builder takes the platform as a parameter (Staging).
+- **`spawn-dev`:** the child inherits Electron's environment (so the database variables of B2's `.env` reach it), then the table's variables are set, and `SHIPCHECK_ALLOWED_HOSTS` is removed.
+- The token is never on a command line. Electron never receives, passes or logs the AI key; the key lives in the backend's local settings only.
+- Residual risk, accepted by `DECISIONS.md` #23: environment variables of a process are readable by other processes of the same OS user. The token protects against other users, other machines and web pages, not against malware running as the same user.
+
+### 2.6 Locating and spawning the backend
+
+Package layout (D3 produces it with electron-builder `extraResources`; B12 relies on it):
+
+```text
+<resources>/
+  backend/                       working directory of the backend (packaged)
+    jre/bin/java[.exe]           jlink'd JRE 27 (DECISIONS.md #16)
+    quarkus-app/quarkus-run.jar  Quarkus fast-jar; lib/, app/, quarkus/ stay beside it
+    postgres/                    embedded PostgreSQL binaries (internal layout owned by B12 and D3)
+<appPath>/                       app.asar
+  main, preload                  Electron code
+  locales/<tag>.json             the desktop bootstrap catalogue (8.1), from desktop/locales/
+  renderer/index.html            the frontend production build, as built, at the root of this folder
+```
+
+- Command in `packaged` mode: `<resources>/backend/jre/bin/java` with `-jar <resources>/backend/quarkus-app/quarkus-run.jar`. Further JVM options (heap limit, GC) are decided by D3 from measurements; they must not contain secrets. Before spawning, Electron checks that both files exist; otherwise `backend.not_found`.
+- Spawn options: `shell: false`, `windowsHide: true`, `stdio: ['pipe', 'pipe', 'pipe']`, `detached: true` on Linux (own process group, used by the group kill of section 6) and `false` on Windows, `cwd` `<resources>/backend` (packaged) or Electron's own cwd (`spawn-dev`).
+- **stdin is a lifeline:** Electron keeps the pipe open for the whole life of the child and never writes to it. Closing it (on purpose, or because Electron died) is the stop request of the `desktop` profile (section 6, `DECISIONS.md` #25 point 7).
+- stdout and stderr are read continuously, line by line, into `backend.log` (section 9). Not reading them would block the backend when the pipe buffer fills.
+- A spawn error (`ENOENT`, `EACCES`, ...) is `failed` / `backend.start_failed`.
+
+### 2.7 Profiles
+
+| Period | `packaged` | `spawn-dev` | `external` |
+| --- | --- | --- | --- |
+| Until B12 is committed (D2, wave 3) | Not buildable yet (D3 is wave 6) | The command runs the backend in the **dev profile**; the database is the Compose PostgreSQL, its variables come from the inherited environment | The backend runs in the dev profile in Compose |
+| After B12 | `QUARKUS_PROFILE=desktop`: embedded PostgreSQL, data under `SHIPCHECK_DATA_DIR`, stdin lifeline active | The developer can select the `desktop` profile in the command's own environment; embedded PostgreSQL then needs the binaries (B12 documents how) | Still the dev profile in Compose |
+
+The stdin lifeline, the graceful stop on Windows and the exit code 69 exist in the `desktop` profile only. The dev profile in Docker has no meaningful stdin (it may be closed or `/dev/null`), so it must not exit on stdin EOF.
+
+The desktop container has no JRE. There `spawn-dev` runs the fake backend of D2's tests (a Node script that honors section 10). Running the real backend through `spawn-dev` needs a machine or image with a JDK and is not part of any `make` target; the real backend meets Electron through `external` mode and, packaged, in D3.
+
+### 2.8 Exit codes and early exit
+
+Exit codes of the backend (B2 and B12 implement them; Electron acts on them):
+
+| Code | Name | Meaning | Electron |
+| --- | --- | --- | --- |
+| 0 | OK | Clean shutdown | Expected after a stop request. Unexpected otherwise: treated as a crash (section 7) |
+| 78 | `EXIT_CONFIG` | Missing or invalid configuration: token missing or empty, `SHIPCHECK_PORT` missing or not an integer in `PORT_MIN` to `PORT_MAX` in the `desktop` profile, `SHIPCHECK_ALLOWED_ORIGINS` empty or containing `*`. The backend serves no request before this validation has passed | No retry. `failed` / `backend.config_invalid` |
+| 69 | `EXIT_DATABASE` | The embedded database could not start, migrations failed, or a live PostgreSQL still holding the data folder could not be stopped (B12) | No retry. `failed` / `backend.database_failed` |
+| any other, or a signal | | Crash, or failure to bind the port | Before ready: retry with a new port (below). After ready: section 7 |
+
+Early exit (before the first healthy answer), codes other than 78 and 69: Electron spawns again, with a new port, up to `MAX_START_ATTEMPTS` spawns in the cycle and within `START_TIMEOUT_MS` in total. When the attempts are used: `failed` / `backend.exited_early` with `exitCode` (the last one; `-1` when ended by a signal) and `attempts`.
+
+## 3. Readiness
+
+Electron polls `GET http://127.0.0.1:<port>/api/v1/health` (`Accept: application/json`, redirects not followed; a redirect is a contract violation) in two phases, so that the session token leaves Electron only after the server has shown that it enforces it (`DECISIONS.md` #25 point 2).
+
+- The first request goes out right after the spawn; then `HEALTH_INTERVAL_MS` after each finished request, except that the first phase 2 request follows the 401 of phase 1 at once. Each request times out after `HEALTH_REQUEST_TIMEOUT_MS`. The loop stops at once when the child exits, when the cycle budget `START_TIMEOUT_MS` is spent, or when shutdown starts.
+- **Phase 1, find the server, no credentials.** The request carries no `Authorization` header.
+
+| Answer | Electron does |
+| --- | --- |
+| 401 with the JSON error body `code: "auth.token_missing"` (`docs/api.md`) | Go to phase 2 |
+| Connection refused, reset, request timeout, or any 5xx | Keep polling |
+| 200 (health answered without credentials) or any other status or body | Contract violation: stop the child, `failed` / `backend.contract_mismatch` with `status`. No retry |
+| Child exited | Section 2.8 |
+| `START_TIMEOUT_MS` spent | Stop the child (section 6), `failed` / `backend.start_timeout` with `seconds` (`START_TIMEOUT_MS` / 1000) |
+
+- **A squatter on the port in phase 1.** If another process holds the probed port and answers phase 1 with anything other than the expected 401 (an unrelated web server answering 404, say), two outcomes are possible, and which one happens depends on what the supervisor observes first. (a) The answer is evaluated while the spawned child is still alive: the terminal `backend.contract_mismatch` wins, the child is stopped, there is no retry. (b) The spawned child has already exited (it could not bind) before the answer is evaluated: the exit is handled first, an answer still in flight is discarded, and the supervisor takes the early-exit path of 2.8 (retry with a new port). Either way no credential has been sent.
+- **Phase 2, with the token.** The request carries `Authorization: Bearer <token>`. In managed modes the token is sent only while the spawned child is alive at the moment of sending; it is never sent before phase 1 has ended with a 401 `auth.token_missing`.
+
+| Answer | Electron does |
+| --- | --- |
+| 200 with body `status: "UP"` | `ready` |
+| 503 (`status: "DOWN"`, for example the database is still starting) | Keep polling |
+| Connection refused, reset, request timeout, or any other 5xx | Keep polling |
+| 401, 403, 404 or 405 | Contract violation: stop the child, `failed` / `backend.contract_mismatch` with `status`. No retry |
+| 200 with a body that is not JSON or has no `status: "UP"` | Same as the line above, with `status: 200` |
+| Child exited | Section 2.8 |
+| `START_TIMEOUT_MS` spent | As in phase 1 |
+
+**Accepted residual risk** (`DECISIONS.md` #25 point 2). The port probe and the backend's bind are not atomic (2.4). A process of the same user that takes the port first, and imitates the 401 `auth.token_missing` answer, receives the token in phase 2, even though the spawned child is alive: it is alive while it starts, then fails to bind and exits, and Electron retries with a new port. The "child alive" condition and the retry do not prevent this; they only avoid sending the token to nothing. It is accepted because such a process already runs as the same user and can read the child's environment (2.5).
+
+What the user sees. Electron reports a state and a code; the frontend renders them with its own translated messages, under the `backend.<name>.*`, `fallback.backend.*` and `startup.*` keys of `docs/i18n.md` (Appendix A.2 maps each code to them), never from text sent by Electron:
+
+| State | Frontend shows |
+| --- | --- |
+| `starting` | The "starting the local engine" message |
+| `restarting` | The "restarting" message with `attempt` |
+| `failed` | The message of the code with its params (the unknown-code fallback of `docs/i18n.md` for a code it does not know), a hint to open the log folder from the Help menu, and a retry button (calls `restartBackend()`) when the code is retryable |
+
+| Code | When | Params | Retry button |
+| --- | --- | --- | --- |
+| `backend.not_found` | Packaged files missing; no mode in an unpackaged run | none | no |
+| `backend.config_invalid` | Exit 78; bad or conflicting dev variables | none | no |
+| `backend.start_failed` | The spawn failed | none | yes |
+| `backend.port_unavailable` | No free port after `PORT_PROBE_ATTEMPTS` | none | yes |
+| `backend.database_failed` | Exit 69 | none | yes |
+| `backend.exited_early` | Exits before ready, `MAX_START_ATTEMPTS` used | `exitCode`, `attempts` | yes |
+| `backend.start_timeout` | No healthy answer within `START_TIMEOUT_MS` | `seconds` | yes |
+| `backend.contract_mismatch` | A health answer that breaks the contract (phase 1 or 2) | `status` | no |
+| `backend.crashed` | Died after ready and the restart budget is spent | `exitCode`, `restarts` | yes |
+
+Params are numbers or strings; `exitCode` is `-1` when the process ended by a signal (the signal name is in the log).
+
+## 4. How the renderer learns the backend
+
+### 4.1 The preload API
+
+`contextBridge.exposeInMainWorld('shipcheckDesktop', api)`. The object is frozen and has exactly these members (a test compares the key list; adding one is a minor version of this document):
+
+```ts
+interface ShipCheckDesktop {
+  /** Version of this preload API (not of the REST contract). The frontend refuses an unknown value. */
+  readonly apiVersion: 1;
+
+  /** Calls the listener once, asynchronously, with the current status, then on every change.
+   *  Returns the function that unsubscribes. */
+  onBackendStatus(listener: (status: BackendStatus) => void): () => void;
+
+  /** Where the backend is and how to authenticate. Resolves only when the state is 'ready';
+   *  otherwise rejects with Error('desktop.not_ready'). Call it after every 'ready' event;
+   *  do not keep the result across 'restarting' or 'failed'. */
+  getBackendConnection(): Promise<BackendConnection>;
+
+  /** Starts a new start cycle with fresh counters. Only valid in 'failed'; otherwise rejects
+   *  with Error('desktop.not_applicable'). Resolves when the cycle has started, not when ready. */
+  restartBackend(): Promise<void>;
+
+  /** The frontend calls this on every change of its active language: first render, a pick,
+   *  the revert after a failed PATCH, a value applied from GET /settings. It is independent
+   *  of PATCH /settings. Menus and dialogs follow. One validation rule: it rejects with
+   *  Error('desktop.invalid_argument') only for a value that is not a string or not a
+   *  well-formed tag (the `LanguageTag` pattern of docs/api.md, at most 35 characters); any
+   *  other tag is resolved by main with "Resolving a tag" of docs/i18n.md. */
+  setLanguage(locale: string): Promise<void>;
+
+  /** Called when the user clicks a language in the Language menu. The frontend runs its normal
+   *  pick flow (docs/i18n.md: apply, PATCH /settings, revert on failure); the menu check moves
+   *  only through the setLanguage calls that flow makes. */
+  onLanguageRequested(listener: (locale: string) => void): () => void;
+}
+
+interface BackendConnection {
+  readonly baseUrl: string;   // 'http://127.0.0.1:<port>/api/v1'
+  readonly token: string;     // 43 characters; send as 'Authorization: Bearer <token>' to baseUrl only
+}
+
+type BackendStatus =
+  | { state: 'starting' }
+  | { state: 'ready' }
+  | { state: 'restarting'; attempt: number }
+  | { state: 'failed'; code: string; params: Record<string, string | number | boolean> }
+  | { state: 'stopping' };
+```
+
+Rejections carry the code as the `Error` message (codes of the `desktop` group: `desktop.not_ready`, `desktop.not_applicable`, `desktop.invalid_argument`, `desktop.forbidden_sender`).
+
+### 4.2 Rules
+
+- The token and the base URL reach the renderer only through `getBackendConnection()`: never in a URL, a query string, the DOM, `window.name`, a cookie or an event payload; never written to disk by Electron; never logged.
+- The frontend must keep the token in memory only: no `localStorage`, `sessionStorage`, IndexedDB, cookie, URL, DOM attribute, console output, error report or log; it uses it only as the `Authorization` header of requests to `baseUrl`. Browser storage persists between runs (5.4: the language hint of `docs/i18n.md` needs it), so a mistake would stay on disk; tests scan `<userData>` for the token (CP21).
+- When `restarting` or `failed` arrives, the frontend stops using the connection and shows the state; after `ready` it calls `getBackendConnection()` again (the port can change after a reload).
+- Outside Electron (`ng serve`, the mocked API of F1) `window.shipcheckDesktop` is `undefined`; the frontend then uses its own development configuration. For `ng serve` against a real backend, the dev-server proxy adds the bearer token from the environment; the token is never in the bundle (`DECISIONS.md` #25 point 4).
+- The sandboxed preload is one self-contained file (a sandboxed preload cannot `require` local files).
+
+### 4.3 IPC (internal, not part of the renderer-facing contract)
+
+Fixed channels, all prefixed `shipcheck:`: `backend-status` (main to renderer), `get-connection`, `restart-backend`, `set-language` (invoke), `language-requested` (main to renderer). A test asserts that main registers exactly these. Every handler checks that the sender is the main frame of the app window and that the sender origin is `app://shipcheck`; anything else rejects with `desktop.forbidden_sender` and is logged as a warning. Payloads are validated (`set-language` takes a string that is a well-formed tag, the one rule of 4.1). Events are sent to the main frame only and carry data, never an event object.
+
+## 5. Origin, protocol, CSP, window
+
+### 5.1 The packaged origin: `app://shipcheck`
+
+A page loaded from `file://` has the opaque origin `null`. Letting the backend answer CORS for `null` would allow any sandboxed frame, `data:` page or local HTML file to call the API (they only lack the token), which is exactly what the exact-origin rule of `SECURITY.md` forbids. Serving the build from an HTTP server in main would open a second listening port with a different origin on every run. Having the backend serve the UI would break the API contract and the lane split.
+
+Decision: Electron registers a custom, privileged, standard scheme `app` and serves the bundled build from it with `protocol.handle`. The page origin is `ORIGIN`, stable across runs, with no extra port. The backend allows exactly that string (`SHIPCHECK_ALLOWED_ORIGINS=app://shipcheck`, `DECISIONS.md` #25 point 7).
+
+- Scheme privileges: `standard`, `secure`, `supportFetchAPI`, `corsEnabled`. Not `bypassCSP`, not `allowServiceWorkers`, not `stream` unless D1 proves it is needed.
+- The scheme is not registered with the operating system (`setAsDefaultProtocolClient` is never called); there are no deep links.
+- `file://` is never loaded by any window and is cancelled by the egress allowlist (5.5).
+
+### 5.2 Protocol handler
+
+- Registered on the session `PARTITION` (5.4), not on the default session. Serves only GET and HEAD (others: 405), only host `shipcheck` (others: 404), only files under the renderer root (`<appPath>/renderer`, or `SHIPCHECK_DESKTOP_RENDERER_DIR` unpackaged). Nothing else: not `<userData>`, not the backend, not the bootstrap catalogue.
+- Path handling: decode once; reject NUL, backslash, an encoded separator, a drive letter and any `..` segment; resolve against the root; the resolved path (symlinks resolved when the file is on disk) must stay inside the root, else 404. No directory listing.
+- A path with no file extension and no matching file falls back to `index.html` (Angular routes). A path with an extension that does not exist is 404.
+- Content types come from a fixed table (html, js, mjs, css, json, svg, png, jpg, ico, woff, woff2, ttf, txt); an unknown extension is `application/octet-stream`. Every response carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and the CSP of 5.3; HTML responses carry `Cache-Control: no-store`.
+
+### 5.3 Content Security Policy
+
+Sent as a response header by the handler (not a `<meta>`), because the backend origin is dynamic:
+
+```text
+default-src 'none';
+script-src 'self';
+style-src 'self' 'nonce-<nonce>';
+img-src 'self' data:;
+font-src 'self';
+connect-src 'self' <backend origin>;
+base-uri 'self';
+form-action 'none';
+frame-ancestors 'none';
+object-src 'none'
+```
+
+- `<backend origin>` is `http://127.0.0.1:<port>` (or the `external` URL). Without a backend (mode none) the directive is `connect-src 'self'`.
+- Nonce mechanism: if `index.html` contains the literal `__CSP_NONCE__`, the handler replaces every occurrence with a fresh random nonce (base64url, `NONCE_BYTES` bytes) per response and adds `'nonce-<nonce>'` to `style-src`; otherwise `style-src` is `'self'` and the build must contain no inline style. Either way there is no `'unsafe-inline'`, no `'unsafe-eval'` and no remote source anywhere.
+- No `worker-src`, `media-src`, `frame-src` or `manifest-src`: they fall back to `default-src 'none'`. A frontend need (for example a worker for charts) is raised to the desktop lane and added here.
+- If `'self'` is not honoured for the custom scheme, D1 replaces it with the explicit origin `app://shipcheck`; the meaning does not change.
+
+### 5.4 Window and session
+
+| Setting | Value |
+| --- | --- |
+| Windows | One `BrowserWindow`. No tray, no second window; closing it quits the app. Nothing else creates a `BrowserWindow` or `WebContentsView` |
+| `webPreferences` | `partition: 'persist:shipcheck'` (`PARTITION`), `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, `webSecurity: true`, `allowRunningInsecureContent: false`, `nodeIntegrationInWorker: false`, `nodeIntegrationInSubFrames: false`, `webviewTag: false`, `navigateOnDragDrop: false`, `spellcheck: false`, `devTools: !app.isPackaged`, `preload` the absolute path of the preload file |
+| Session | `session.fromPartition(PARTITION)` is the session of the window. `protocol.handle` (5.2) and every hardening handler of 5.5 (navigation, permissions, `webRequest` egress filter) are registered **on that session**; none of them is attached to the default session only. The default session has no window; it also gets the deny-all permission handlers and the egress filter as defense in depth. Browser storage lives in `<userData>`, keyed by the stable origin `app://shipcheck`; the frontend uses it for the language hint `localStorage["shipcheck.language"]` (`docs/i18n.md`), which avoids a flash of English before `GET /settings` answers, and for nothing secret (4.2) |
+| HTTP cache | Cleared at every start, before the first load (2.2 step 2). Every API response carries `Cache-Control: no-store` (`docs/api.md` 0.1.1), so the cache holds no API response (`DECISIONS.md` #25 point 6) |
+| Window | `show: false` until `ready-to-show`; `backgroundColor: '#24282f'` (`--brand-bg` of `logos/cores.css`); `autoHideMenuBar: false`; size `WINDOW_DEFAULT`, minimum `WINDOW_MIN` |
+| Flags | Main never passes `--no-sandbox` or `--disable-web-security`. Test containers may need `--no-sandbox` (section 12); the `webPreferences` values are still asserted |
+| Fuses (D3) | `RunAsNode` off, `EnableNodeOptionsEnvironmentVariable` off, `EnableNodeCliInspectArguments` off, `GrantFileProtocolExtraPrivileges` off, `OnlyLoadAppFromAsar` on |
+
+### 5.5 Navigation, windows, permissions and egress
+
+Applied to every `webContents` (`app.on('web-contents-created')`) and to the session of 5.4:
+
+- `will-navigate`, `will-redirect`, `will-frame-navigate`: cancelled unless the target is the same document URL under `app://shipcheck`. `will-attach-webview` is cancelled.
+- `setWindowOpenHandler` always returns `{ action: 'deny' }`. A request to open an `https:` URL goes through `openExternalSafely(url)`; everything else is dropped and logged.
+- `openExternalSafely`: parse with `new URL`; scheme must be `https:`; no user info; at most `URL_MAX_CHARS` characters; then `shell.openExternal`. Other schemes (`http:`, `file:`, `javascript:`, `data:`, custom) are refused. The same function serves the Help menu.
+- Permissions: `setPermissionRequestHandler`, `setPermissionCheckHandler` and `setDevicePermissionHandler` deny everything.
+- Egress allowlist (`webRequest.onBeforeRequest`): requests are allowed only to `app://shipcheck/*`, to the current backend origin (`http://127.0.0.1:<port>/api/v1/*`), to `data:` URLs and to `blob:` URLs of the same origin; unpackaged also to `devtools:`. Everything else is cancelled and logged at warning level (URL without query string). This is what makes "no request leaves the app" testable.
+- No `http` or `https` URL is ever loaded in a window.
+
+### 5.6 What the production build must satisfy
+
+This is a requirement on the frontend artifact (`frontend/dist/shipcheck/browser/`), not a description of how Angular achieves it.
+
+- `index.html` at the root of the artifact and `<base href="/">`; routes either path-based (served through the `index.html` fallback) or hash-based.
+- No inline `<script>`; no inline event handler attribute; no inline style without the nonce; no `eval` or `new Function`; no remote URL of any kind (fonts, icons, scripts, styles all local, `DECISIONS.md` #18).
+- Runtime translation files load from the same origin (`connect-src 'self'`).
+- How F1 meets this is F1's choice. Candidates that its test must prove, not facts this contract relies on: disabling the critical-CSS inlining of the production optimization, and a CSP nonce on the root element (`ngCspNonce`) with the placeholder of 5.3.
+- Proof: F1's acceptance includes a test that loads the production build under exactly the CSP of 5.3 and asserts zero `securitypolicyviolation` events and zero blocked requests (`DECISIONS.md` #25 point 4). D1 asserts that the header is served exactly (CP16); when the artifact is available it may repeat the load in the desktop container as a cross-check.
+
+## 6. Shutdown and process lifecycle
+
+### 6.1 The stop ladder (managed modes)
+
+On every quit path the same ladder runs once (`shutdown(reason)`); a second trigger while it runs is ignored. In `external` mode and in mode none the ladder only hides the window and exits.
+
+1. Set the status `stopping`; cancel pending restart timers; stop the health loop.
+2. Hide the window at once (the user sees the app close immediately).
+3. Close the child's stdin (the lifeline). In the `desktop` profile this makes the backend shut down: stop serving requests, stop PostgreSQL, exit 0.
+4. Linux: also send `SIGTERM` to the child process (not the group). Windows: nothing else exists; step 3 is the only soft signal.
+5. Wait up to `STOP_GRACE_MS` for the exit.
+6. If the child is still alive, kill it and its descendants (assumptions in 6.3): Linux `kill(-pid, 'SIGKILL')` (the child leads its own process group, 2.6); Windows `%SystemRoot%\System32\taskkill.exe /PID <pid> /T /F` through `execFile` (no shell). Both branches take the platform as a parameter.
+7. Wait up to `STOP_KILL_WAIT_MS` for the exit; if the child is still not gone, log it and carry on.
+8. Flush the logs and `app.exit(code)`: 0, or 1 when the trigger was a fatal error (6.2).
+
+Total worst case: `STOP_GRACE_MS` + `STOP_KILL_WAIT_MS`, with the window already gone. A non-zero exit code during the ladder is logged as a warning, never shown.
+
+### 6.2 Scenarios
+
+| Scenario | What happens |
+| --- | --- |
+| Menu File > Quit, window close, last window closed | The ladder, then process exit code 0 |
+| `SIGTERM` or `SIGINT` to Electron (Linux) | The same ladder |
+| Windows logoff or shutdown (`session-end`) | The same ladder; the OS may end the app sooner, and then the lifeline stops the backend |
+| Quit while `starting` or `restarting` | The ladder; there may be no child yet; the pending spawn or backoff timer is cancelled |
+| Uncaught exception in main | Log (redacted message and stack), show the fatal dialog (`unexpected`) best-effort, run the ladder, exit code 1. An unhandled promise rejection is logged and the app continues |
+| Electron killed hard (SIGKILL, crash, power loss) | Nothing in Electron runs. In the `desktop` profile the backend sees stdin EOF and shuts itself down within `STOP_GRACE_MS`, stopping PostgreSQL. Without the lifeline (dev profile) an orphan can remain; the next run uses a new port and token and is not affected |
+| Next start after a hard kill | Electron never kills a process it did not spawn in the current run and keeps no PID file. B12 stops a live PostgreSQL still holding the data folder, or exits 69 (`DECISIONS.md` #25 point 7) |
+| Backend dies while the app runs | Section 7. Before any restart, Electron makes a best-effort cleanup of the dead child's process group (Linux, `kill(-pid, 'SIGKILL')`) or tree (Windows, `taskkill /T /F`) so that a leftover PostgreSQL does not keep the data folder (assumptions in 6.3; B12's handling of a live PostgreSQL is the backstop) |
+| Second launch | The second process fails `requestSingleInstanceLock()` in step 1 and exits with code 0 before touching anything; its command line is ignored. The first instance handles `second-instance`: restores the window if minimized, shows and focuses it |
+| Renderer crash (`render-process-gone`) | Log, `webContents.reload()` once per crash. After `RENDERER_CRASH_LIMIT` crashes inside `RENDERER_CRASH_WINDOW_MS`, show the fatal dialog (`renderer_crashed`, 8.4) and quit through the ladder. The backend is not touched |
+| `index.html` missing or the window cannot load; `locales/index.json` unreadable or its `version` not 1 (8.1) | Fatal dialog (`renderer_missing`), then exit code 1 |
+
+Electron process exit codes: 0 for a normal quit and for a refused second instance; 1 for a fatal error.
+
+### 6.3 Assumptions D2 and D3 must prove
+
+These are not guarantees of this contract. D2 proves them in the desktop container where the platform allows it, D3 on the packaged app on Windows and Linux; a failed assumption goes back to the coordinator.
+
+- **Linux:** `kill(-pid, 'SIGKILL')` still reaches a leftover PostgreSQL after the group leader (the JVM) has died, because the group lives on while a member is alive, and the pid is not reused for another group in the meantime.
+- **Windows:** `taskkill /PID <pid> /T /F` ends the whole tree while the root process is alive. What it finds once the root has already died is not guaranteed, because the tree is rebuilt from recorded parent ids.
+- **Both:** closing stdin of the child delivers EOF to the backend promptly, also when the JVM runs hidden (`windowsHide`).
+
+## 7. Backend crash and restart
+
+Applies to managed modes only, once the backend has been `ready`.
+
+- An exit that Electron did not ask for (any code, any signal, including 0) is a crash. Exit 78 or 69 after ready is not retried: `failed` with `backend.config_invalid` or `backend.database_failed`.
+- Otherwise: do the cleanup of 6.2, count the restarts in the last `RESTART_WINDOW_MS`. If that count is below `MAX_RESTARTS`: status `restarting` with `attempt` (count + 1); wait `RESTART_BACKOFF_MS[count]`; start again. A restart is a start cycle with one spawn: same port if it can still be bound, else a new one (then the window reloads, 2.2 step 8); same token; the readiness wait of section 3 with `START_TIMEOUT_MS`.
+- Any failure of a restart (exit before ready, timeout, spawn error) is another crash and uses up one restart. When the budget is spent: `failed` / `backend.crashed` with `exitCode` and `restarts`. `backend.contract_mismatch` still fails at once.
+- Successful restart: status `ready`. The frontend reads `getBackendConnection()` again and retries what failed; requests in flight during the crash fail with network errors, which the frontend reports as a transient state, not as a data error.
+- `failed` is final until the user triggers `restartBackend()` (the retry button), which resets the counters and begins a new start cycle.
+- Not in 0.1: a watchdog for a hung backend (a live process that stops answering). The REST errors and the 503 health state are shown by the frontend; no automatic kill.
+
+## 8. Menus, dialogs and language
+
+### 8.1 Where the text comes from
+
+Two catalogues, because the renderer files can be the very thing that is broken (`DECISIONS.md` #25 point 1):
+
+- **Frontend locale files** (`locales/index.json` and `locales/<tag>.json` in the build root that main already serves, 5.2): every menu label and the About dialog. `docs/i18n.md` ("Locale files", "Menus and dialogs") and its list "Keys supplied to the desktop" are normative for them. Main never imports frontend source and never edits a locale file. Their values are simple messages (text with `{name}` arguments, no `plural`, no `select`), so main needs no ICU library; in `menu` values `&` before a letter or digit is the mnemonic (Windows and Linux) and `&&` a literal ampersand.
+- **Bootstrap catalogue** (desktop-owned): `desktop/locales/<tag>.json`, packaged as `<appPath>/locales/<tag>.json`, holds only the `dialog.fatal.*` strings, in `en` and `pt-BR` and nothing else (Appendix A.3). A fatal dialog must be showable from text that main owns even when the renderer or the locale folder is missing, which is why these strings do not come from the frontend files. Be plain about the language: at start-up no `setLanguage` has happened yet, so `renderer_missing` (and any other fatal dialog shown before the first `setLanguage`) is always in `en`. The `pt-BR` file serves the fatal dialogs shown after the first `setLanguage` (`renderer_crashed`, `unexpected`). A desktop test checks parity between the two files: the same keys, the same arguments, no other key.
+
+Rules:
+
+- Lookup in the frontend files: the active catalog, then `en`. A key that main references and the `en` file lacks cannot be shown. To make that impossible at run time, main validates at start (2.2 step 2) that `locales/index.json` is readable and has `version` 1, and that `en.json` is readable and contains every key main references (a fixed list in code). If any check fails, the build is damaged: the fatal dialog `renderer_missing` is shown from the bootstrap catalogue and the app exits with code 1. A non-`en` file that cannot be read is logged and the menu stays on `en`.
+- There is no "show the key path" fallback: the start-up validation above makes the last step of the lookup in `docs/i18n.md` ("then the key path") unreachable in a working build, and tests throw on any referenced key a locale lacks.
+- Every menu item takes its label from a key, built-in roles included (Electron's role labels follow the OS language, not the app's). The development-only items (Reload, Toggle developer tools) are the exception: they use the role defaults, are not translated and never exist in a packaged build (`DECISIONS.md` #25 point 8).
+- The desktop lane does not edit locale files. The keys main uses are the `menu.*` and `dialog.about.*` keys of the list in `docs/i18n.md` (Appendix A.1 names them; none is missing today). A key an item of 8.3 or 8.4 needs that the list lacks goes to the coordinator, who opens a frontend task. The desktop tests fail on a key that main references and a locale lacks, and on a `menu.*` or `dialog.*` key that no code references.
+- **Language of the fatal dialogs:** the tag last passed to `setLanguage` and resolved against the manifest (8.2); before any call, `en`. This is the normal case for `renderer_missing`, which is raised at start-up (2.2 step 2) or when the first load fails, both before the renderer could call `setLanguage`: that dialog is always shown in `en`. The dialog reads the bootstrap file of exactly that tag, else `en` (the lookup of `docs/i18n.md`, "Desktop bootstrap catalogue"). There is no nearest-language search here. A language added to the frontend later needs a desktop task that adds its `desktop/locales/<tag>.json`; until then its fatal dialogs are shown in `en`.
+
+### 8.2 Choosing and switching the language
+
+- **Single source of truth:** the backend `settings.language`, handled by the frontend (`docs/i18n.md`, "Where the choice lives"). Main stores nothing and follows.
+- **`setLanguage` on every change of the active language** (`DECISIONS.md` #25 point 3): the first render, a pick, the revert after a failed `PATCH /settings`, a value applied from `GET /settings`. The call is independent of `PATCH /settings`; one validation rule (4.1); main resolves the tag with the i18n rule and uses the result.
+- **Initial language** (before the frontend reports one): `en`. The operating system language is not read in 0.1 (`docs/i18n.md`). The menu therefore shows English until the first `setLanguage`; the frontend's localStorage hint makes that moment short.
+- **Language submenu** (View > Language): one radio item per manifest entry, in manifest order, labelled with its autonym (`name`, not a key), checked on the language last resolved from `setLanguage`. Clicking an item calls `onLanguageRequested(tag)` in the renderer, which runs the normal pick flow; the check follows `setLanguage` only, so a failed pick leaves the check where it was. No restart is needed.
+- On `setLanguage`, main rebuilds the whole menu; dialogs read the current language each time they open.
+
+### 8.3 Menu items in 0.1
+
+Linux and Windows only, one window menu bar, always visible. The keys are the 18 `menu.*` keys of "Keys supplied to the desktop" in `docs/i18n.md` (Appendix A.1).
+
+| Menu | Item | Behavior | Packaged |
+| --- | --- | --- | --- |
+| File | Quit | `role: quit`, runs the ladder of 6.1 | yes |
+| Edit | Undo, Redo, Cut, Copy, Paste, Select all | Built-in roles | yes |
+| View | Reload | `role: reload`, not translated | no |
+| View | Toggle developer tools | `role: toggleDevTools`, not translated | no |
+| View | Zoom in, Zoom out, Actual size | Built-in roles | yes |
+| View | Toggle full screen | `role: togglefullscreen` | yes |
+| View | Language | Submenu of 8.2 | yes |
+| Help | About ShipCheck | Opens the About dialog | yes |
+| Help | Open logs folder | `shell.openPath(<userData>/logs)` | yes |
+
+New menu items need new keys in every locale (a frontend task) and a minor version of this document.
+
+### 8.4 Dialogs
+
+Native, modal to the window when it exists.
+
+| Dialog | When | Text from | Content |
+| --- | --- | --- | --- |
+| About | Help > About | Frontend locale files | `dialog.about.title`, `dialog.about.message` with the argument `version`, `dialog.about.detail`, button `dialog.about.close`. `version` is the full four-part `VERSION`, read from the build metadata that `desktop/Makefile version` writes (D1 decides the file). `app.getVersion()` is only three parts and is not used |
+| Fatal | The window cannot load the build or the locale manifest is unusable (`renderer_missing`), the renderer keeps crashing (`renderer_crashed`), an uncaught exception in main (`unexpected`) | Bootstrap catalogue | `dialog.fatal.title`, the message `dialog.fatal.<reason>`, button `dialog.fatal.close`; then the app quits through the ladder with exit code 1 (6.2) |
+
+Backend status and failures are not native dialogs: they are shown by the renderer (section 3), so the user keeps the window.
+
+## 9. Logging
+
+- Folder `<userData>/logs` (`app.getPath('logs')`). Files: `desktop.log` (main process) and `backend.log` (the child's stdout and stderr, interleaved by arrival, each line prefixed with the arrival timestamp and its stream).
+- Rotation by size: at `LOG_MAX_BYTES` rename to `.1`, `.2`, keep `LOG_FILES` files; also rotate at application start if the file is already over the limit. No logging dependency is mandated (no GPL).
+- A `desktop.log` line: `<ISO-8601 UTC> <LEVEL> <component> <message> key=value ...`. Components: `main`, `supervisor`, `protocol`, `menu`. Levels `error`, `warn`, `info`, `debug`; default `info`, `debug` through `SHIPCHECK_DESKTOP_LOG_LEVEL`. Unpackaged runs also mirror to the console; the packaged app writes files only.
+- Each application run starts with one `info` line: app version, mode, platform. State transitions, port, pid, exit code or signal, durations and the executable path are logged. The child's environment, request or response bodies and the AI key are never logged.
+- **Redaction** runs on every line before it is written, for both files: the exact session token becomes `[redacted]`; `Bearer <anything>` becomes `Bearer [redacted]`; `SHIPCHECK_SESSION_TOKEN=<anything>` becomes `SHIPCHECK_SESSION_TOKEN=[redacted]`. Backend lines are redacted too, as a second line of defense: the backend itself must not log the token or the header (`SECURITY.md`).
+- **Redact first, then truncate:** a backend line is redacted in full and only then cut at `LOG_LINE_MAX` (with a marker), so a cut can never leave a fragment of the token. The renderer never receives log content.
+- Uninstalling leaves the logs and the data folder (D3 documents it).
+
+## 10. What B2, B12 and X2 can assume
+
+### 10.1 Observable contract points
+
+Three kinds of check, kept apart (`DECISIONS.md` #25 point 5):
+
+- **Backend** tests belong to B2 or B12, against the real backend.
+- **Desktop** tests run in the desktop container against a fake backend process (a Node script that honors this table; the container has no JRE, so the real backend never runs there). Each check has one owning task: D1 owns CP16 and the page-fetch half of CP7; D2 owns every other desktop cell, and in particular the lifecycle checks CP4, CP10, CP17 to CP21, the same list as the staging table; D3 re-verifies CP4, CP10, CP15 and CP18 to CP21 on the packaged app. D1 still unit-tests its own modules for the coverage gate.
+- **X2** `external` runs cover only the API contract points (health, token, CORS, Host, output hygiene: CP1, CP5 to CP8, CP13). X2 does not check process listings, single instance, orphans after quit or crash, logs on disk or the data folder.
+
+| # | Point | Backend (B2, B12) | Desktop (D1, D2; D3 on the packaged app) | X2 (`external` runs) |
+| --- | --- | --- | --- | --- |
+| CP1 | The environment of 2.5: exact names and formats; in `packaged` mode no `SHIPCHECK_ALLOWED_HOSTS` | Reads only these for the four settings | Environment builder asserted key by key for both platforms (injected), forbidden variables absent | Compose uses the same names; `SHIPCHECK_ALLOWED_ORIGINS` adds `app://shipcheck` |
+| CP2 | Missing or empty token: exit 78 within `CONFIG_EXIT_MS`; the backend serves no request before the validation | Starts the process without a token, polls its port during the run (every attempt is refused or reset, none gets an HTTP response), asserts exit 78 | A fake exiting 78 gives `backend.config_invalid`, no retry | |
+| CP3 | `desktop` profile: `SHIPCHECK_PORT` missing or invalid, or `SHIPCHECK_ALLOWED_ORIGINS` empty or with `*`: exit 78 | yes | Same handling | |
+| CP4 | The `desktop` profile binds `127.0.0.1:<SHIPCHECK_PORT>` only | A connect through a non-loopback local address is refused | D2, fake: Electron probes and addresses only `127.0.0.1` and passes the port (the fake sees `Host: 127.0.0.1:<port>`). D3, packaged: a socket listing shows the backend and PostgreSQL listening on loopback only | |
+| CP5 | `GET /api/v1/health`: unauthenticated 401 `auth.token_missing`; with the token 200 `{"status":"UP",...}`; before that a refused connection or, with the token, 503; the first 200 within `START_TIMEOUT_MS` of the spawn | yes | Two-phase client against the fake: the token is never sent before the 401, never when the fake has exited; 200 without credentials or 401 in phase 2 is `backend.contract_mismatch` | The readiness signal of `external` runs; X2 never parses logs |
+| CP6 | Wrong token: 401 `auth.token_invalid`; the token is never in a response body | yes | | The same against the real backend |
+| CP7 | CORS preflight `OPTIONS /api/v1/settings` with `Origin: app://shipcheck`, `Access-Control-Request-Method: PATCH`, `Access-Control-Request-Headers: authorization,content-type`: 204 and `Access-Control-Allow-Origin: app://shipcheck`, exactly; with `Origin: null` or an origin that is not configured: no CORS headers | yes (exact match, no `*`, no `null`) | A page served as `app://shipcheck` fetches the fake backend end to end | Real UI against the real backend |
+| CP8 | `Host: 127.0.0.1:<port>` is accepted (it is what Electron sends); another host: 403 `request.host_not_allowed`; extra hosts match the host part only (`docs/api.md` 0.1.1) | yes | | `Host: backend:<port>` accepted through `SHIPCHECK_ALLOWED_HOSTS=backend` |
+| CP9 | Linux: `SIGTERM` makes the backend exit within `STOP_GRACE_MS`, with any exit code | yes | Ladder against the fake | |
+| CP10 | `desktop` profile: stdin EOF makes the backend exit within `STOP_GRACE_MS` with PostgreSQL stopped (no leftover process, no `postmaster.pid`) | yes (B12) | D2: ladder with the fake, including a fake that ignores stdin and `SIGTERM` and is force-killed. D3, packaged: no backend and no PostgreSQL process remain after quit | |
+| CP11 | After the backend was killed with SIGKILL while PostgreSQL may still run, the next start succeeds (B12 stops the live PostgreSQL or recovers) or exits 69; it never hangs | yes (B12) | | |
+| CP12 | Exit codes 78 and 69 as in 2.8; 0 only for a requested shutdown | yes | Policy table of sections 2.8 and 7 | |
+| CP13 | The backend logs only to stdout and stderr, UTF-8, one event per line, no ANSI color codes in the `desktop` profile; it never prints the token, the `Authorization` header or its environment | A scan of the captured output | Redaction test: a fake prints the token, `backend.log` does not contain it | The real backend's output contains no token |
+| CP14 | The backend needs no TTY and uses stdin only to detect EOF | yes | | |
+| CP15 | Package layout of 2.6 (`jre/`, `quarkus-app/quarkus-run.jar`, `postgres/` under `<resources>/backend`, working directory `<resources>/backend`) | B12 resolves the PostgreSQL binaries from it | Existence check before spawn; D3 on the package | |
+| CP16 | The packaged page's origin is `app://shipcheck`; its CSP, window flags and session are those of section 5 | | `webPreferences` read back (partition included); the handlers are on that session; renderer has no `require`, `process`, `Buffer`; the exact preload key list; CSP header exact; navigation, `window.open` and a request to a remote URL are blocked | UI layer, not X2: `make test-ui` (no request leaves the app) |
+| CP17 | Electron opens no listening socket besides the probe, and makes no request except health | | Static check and a runtime check against stubs | |
+| CP18 | A second launch exits 0 at once and never starts a second backend | | D2: two real Electron launches on the same `<userData>` against a fake backend: the second exits 0, exactly one fake-backend process. D3 repeats on the packaged app | |
+| CP19 | After quit (menu, window close, `SIGTERM`) and after a crash of the Electron process, no backend and no PostgreSQL process remains | | D2: process listing in the desktop container against the fake (ladder, and lifeline after a hard kill of Electron). D3 repeats on the packaged app | |
+| CP20 | Logs: `<userData>/logs/desktop.log` and `backend.log`, rotated, no token | | D2: both files in the desktop container against the fake backend: location, rotation, redaction (a fake prints the token). D3 repeats on the packaged app | |
+| CP21 | The token is never on disk: no file under `<userData>` (logs, browser storage, the partition's HTTP cache) contains it, and the cache holds no `GET /settings` response | | D2: after a run against a fake that sends `Cache-Control: no-store` (as `docs/api.md` 0.1.1 requires), a recursive scan of `<userData>` including the cache finds neither the token nor a settings body; after a run against a fake that omits `no-store`, the next start has cleared the cache and the scan is clean again. D3 repeats on the packaged app | |
+
+### 10.2 What each side must not do
+
+**Electron must not:** put the token on a command line, in a URL, in a file or in a log; send it to any host except the backend it spawned (or the configured `external` URL); send it before phase 1 of section 3 has ended with a 401 `auth.token_missing`, or when the spawned child is not alive; bind or probe anything but `127.0.0.1`; set `SHIPCHECK_ALLOWED_HOSTS` in the packaged app; use `file://`, `webSecurity: false` or any CORS workaround; kill a process it did not spawn in this run; open a server socket; import frontend source or edit a locale file; write to the backend's data folder or read the database; read or hold the AI key.
+
+**The backend must not:** require anything other than the variables of 2.5 and the stdin pipe; serve any request before its configuration is validated; bind to a non-loopback interface in the `desktop` profile; use 8080 when `SHIPCHECK_PORT` is missing in the `desktop` profile; accept `*` or `null` as an origin; print the token, the `Authorization` header or the environment; require an `Origin` header (Electron's health polling has none); exit on stdin EOF in the dev profile; open a window or a browser; exit with other codes for the conditions of 2.8; send a response without `Cache-Control: no-store` (`docs/api.md` 0.1.1).
+
+**X2 and infra must not:** assume a fixed port, a token file or a log line as a readiness signal; run Electron on the host; publish the backend beyond `127.0.0.1`; check process listings, single instance or orphans in `external` runs (those are D2 and D3). For `external` runs, Compose gives the backend `SHIPCHECK_ALLOWED_ORIGINS` containing `app://shipcheck` (plus `http://localhost:4200` for the dev server), `SHIPCHECK_ALLOWED_HOSTS` containing the Compose service name the Electron container uses (a host name without a port, `docs/api.md` 0.1.1), and the shared token from `.env`; the Electron container gets `SHIPCHECK_DESKTOP_BACKEND_URL` and `SHIPCHECK_SESSION_TOKEN`.
+
+**The frontend must not:** store or log the token (4.2); call `ipcRenderer` or anything outside `window.shipcheckDesktop`; use `window.open`, remote URLs, inline scripts, `eval`; put the token or any secret in browser storage (only the language hint of `docs/i18n.md` belongs there).
+
+## 11. What other lanes must provide
+
+| From | What | Why |
+| --- | --- | --- |
+| Frontend (F1, `docs/i18n.md`) | The keys of "Keys supplied to the desktop" in `en` and `pt-BR` (the one normative list; Appendix A.1 and A.2 only point at them); the desktop lane never edits frontend files. The build root `frontend/dist/shipcheck/browser/` and `locales/` served from the renderer origin | Menus, About dialog, status and error text |
+| Frontend (F1) | An optional `build` target in `frontend/Makefile` that produces `frontend/dist/shipcheck/browser/` in Docker (`make -C frontend build`); a production build that satisfies 5.6 and a test that proves zero CSP violations; a dev-server proxy that adds the bearer token from the environment, never in the bundle | The artifact D1 and D3 copy into `desktop/renderer`; the CSP; `ng serve` against a real backend (`DECISIONS.md` #25 point 4) |
+| Frontend (F1, F2) | A start and failure screen driven by `onBackendStatus`; `setLanguage` on every change of the active language; handling of `restarting` (stop using the connection, retry after `ready`) | Status, language |
+| Backend (B2) | CP1 to CP3, CP5 to CP9, CP12 to CP14, and the backend half of CP4; the CORS configuration accepts the exact string `app://shipcheck`; `SHIPCHECK_PORT` mandatory in the `desktop` profile; `Cache-Control: no-store` on every response; `.env.example` lists the four variables | Section 10 |
+| Backend (B12) | CP4 (bind), CP10, CP11, CP15; stdin EOF as the stop request in the `desktop` profile; exit 69; stops a live PostgreSQL still holding the data folder or exits 69; reads `SHIPCHECK_DATA_DIR` | Section 6 |
+| Infra (X2) | The Compose variables of 10.2 for `external` runs; the API contract points of 10.1 | CP1, CP5 to CP8, CP13 |
+| Desktop (D2) | The lifecycle checks CP4, CP10, CP17 to CP21 against a fake backend in the desktop container | Section 10 |
+| Desktop (D3) | The package layout of 2.6; the fuses of 5.4; JVM options; the same lifecycle checks on the packaged app; the assumptions of 6.3 | Packaging |
+
+## 12. Residual risks and what only a real desktop proves
+
+- **Docker cannot prove the OS sandbox.** Headless Electron in a container usually needs `--no-sandbox` (no SUID helper, restricted user namespaces); with it the Chromium process sandbox is off even though `webPreferences.sandbox` is `true`. Tests assert the preferences; only a packaged run on a real desktop proves the sandbox. AppImage and recent Linux distributions that restrict unprivileged user namespaces may need an AppArmor profile or the SUID helper (D3 investigates).
+- **Windows behavior:** `taskkill /T /F` (assumptions in 6.3), hidden-console spawn of `java.exe`, the stdin lifeline, `session-end`, SmartScreen on the unsigned installer, antivirus slowing the first start (this is why `START_TIMEOUT_MS` is generous).
+- **Port race and the token** (section 3): a same-user process that wins the port and imitates the 401 receives the token. Accepted by `DECISIONS.md` #25 point 2.
+- **Things to verify in D1 on the pinned Electron, and to report if false:** `'self'` honored for the custom scheme in CSP; a fetch from `app://shipcheck` to `http://127.0.0.1:<port>` is not blocked as mixed content or by Chromium's private-network checks (if a preflight carrying `Access-Control-Request-Private-Network` appears, the backend lane must be told); a sandboxed single-file preload; that `Cache-Control: no-store` really keeps API responses out of the partition cache (CP21).
+- **Timing:** the real start time of JVM plus embedded PostgreSQL, and the real stop time, are measured in D3 and may adjust the constants (a minor version).
+- **Same-user processes** can read the child's environment (2.5) and can attach a debugger; ShipCheck does not defend against malware running as the user.
+- The token travels to the renderer, so a script injection in the renderer could use it; the strict CSP and the absence of remote content are the controls, and `SECURITY.md` is updated only with what the tests prove.
+
+## 13. Decisions for the owner
+
+Every row is decided and applied above. Rows 1, 3, 4, 7, 8 and 13 to 15 were settled by `DECISIONS.md` #25, and row 5 in part (`SHIPCHECK_DATA_DIR`). Rows 2, 6 and 9 to 12, and the `QUARKUS_PROFILE` half of row 5, are this contract's own decisions, approved by the coordinator on 2026-12-15 acting on the owner's standing instruction to decide. The owner can overturn any row before wave 2 code depends on it; a change bumps the version of this contract and the coordinator opens follow-up tasks for the consumers.
+
+| # | Choice | Alternatives |
+| --- | --- | --- |
+| 1 | **Decided (DECISIONS #25 point 7).** Packaged origin `app://shipcheck`, a privileged custom scheme served by main (5.1). | `file://` (origin `null`; the backend would have to allow `null`, which any sandboxed frame can use); a loopback HTTP server in main (extra port, different origin every run); the backend serves the UI (breaks the API contract). |
+| 2 | **Decided (coordinator, 2026-12-15).** The renderer gets the token through the preload `getBackendConnection()` (as requested for D1). | Main injects the `Authorization` header with `webRequest.onBeforeSendHeaders` so the renderer never sees the token (needs verification, relies on Chromium behavior); all REST calls proxied through main over IPC (strongest, but the typed client needs an IPC transport). |
+| 3 | **Decided (DECISIONS #25 point 7).** Graceful stop and orphan prevention by a stdin lifeline plus `SIGTERM` on Linux, `taskkill` as the last resort on Windows (6.1); B12 treats stdin EOF as the stop request. | A new authenticated shutdown endpoint (API contract change); forced kill only (PostgreSQL crash recovery at every quit, slower next start, orphans possible on Electron crashes). |
+| 4 | **Decided (DECISIONS #25 point 7).** Exit codes 78 (configuration) and 69 (database) are part of the contract (2.8); the backend serves no request before validation. | Electron infers the cause from log text (fragile); one generic failure code. |
+| 5 | **Decided.** Variables beyond #23: `SHIPCHECK_DATA_DIR`, set by Electron to `<userData>/data` (DECISIONS #25 point 7); and `QUARKUS_PROFILE` (Quarkus-native, not a ShipCheck variable) to select the profile, which is this contract's own decision (coordinator, 2026-12-15). | Command-line arguments (visible in the process list); B12 derives the data folder itself. |
+| 6 | **Decided (this contract's own decision, coordinator, 2026-12-15).** The window opens at once and the frontend draws the start and failure screens; `DECISIONS.md` #25 point 3 only fixes that the backend-status texts are frontend keys under `backend.*`. | The window stays hidden until the backend is ready (nothing visible for seconds, no frontend work, simpler CSP). |
+| 7 | **Decided (DECISIONS #25 point 6).** Persistent browser session `persist:shipcheck`, because `docs/i18n.md` keeps the language hint in `localStorage`; the HTTP cache is cleared at start and API responses are `no-store`; CP21 proves the token and settings bodies never reach disk. | An in-memory session (nothing survives, nothing can reach disk by mistake, but every start shows English until `GET /settings` answers; the hint would have to move into main). |
+| 8 | **Decided (DECISIONS #25 point 4) as a requirement:** a strict CSP without `'unsafe-inline'`, proved by an F1 test with zero violations; how Angular meets it is F1's choice (5.6). | `style-src 'self' 'unsafe-inline'` (simpler for Angular, weaker): only if F1's test cannot pass the strict policy, and then through the owner. |
+| 9 | **Decided (coordinator, 2026-12-15).** Start cycle budget `START_TIMEOUT_MS` (60 s); up to `MAX_RESTARTS` (3) automatic restarts per `RESTART_WINDOW_MS` (5 minutes) with the 1, 2, 4 s backoff; `STOP_GRACE_MS` (10 s) stop grace. | No automatic restart (fail and let the user retry); other values. |
+| 10 | **Decided (coordinator, 2026-12-15).** Closing the window quits the app and stops the backend; no tray, no background mode. | A tray icon that keeps the backend running (unreliable on Linux desktops). |
+| 11 | **Decided (coordinator, 2026-12-15).** DevTools and Reload exist in unpackaged builds only; the packaged app has `devTools: false` (`DECISIONS.md` #25 point 8 settles that Reload and DevTools are untranslated and unpackaged-only). | DevTools in release builds (the token would be inspectable in the console). |
+| 12 | **Decided (coordinator, 2026-12-15).** Development modes `spawn-dev` and `external` driven by `SHIPCHECK_DESKTOP_*` variables, unpackaged builds only (2.1). | A single mode (always spawn); a config file. |
+| 13 | **Decided (DECISIONS #25 point 1).** Fatal dialogs come from the desktop-owned bootstrap catalogue `desktop/locales/<tag>.json` (`en`, `pt-BR`); an unusable locale manifest is `renderer_missing`; a fatal dialog shown before the first `setLanguage`, `renderer_missing` at start-up included, is in `en`. | Fatal dialogs from the frontend files (blank when the renderer is missing); English only. |
+| 14 | **Decided (DECISIONS #25 point 2).** Two-phase health polling: no credentials until the child answers 401 `auth.token_missing`, then the bearer token; the residual risk of section 3 is accepted. | Bearer token from the first request (simpler, sends the token to whatever holds the port); an open health endpoint (API contract change). |
+| 15 | **Decided (DECISIONS #25 point 5).** Process-listing lifecycle checks belong to D2 (fake backend, desktop container) and D3 (packaged app); X2 `external` runs cover API contract points only. | X2 checks processes in its smoke run (needs the packaged app or a real backend in the same container). |
+
+## Appendix A. Requests to other contracts
+
+### A.1 Keys main uses from `docs/i18n.md`
+
+The one normative list, with texts, is "Keys supplied to the desktop" in `docs/i18n.md`; texts are not repeated here. Main uses exactly these keys of it, and no key is missing (nothing is requested):
+
+| Where | Keys | Arguments |
+| --- | --- | --- |
+| Menu bar and menus (8.3) | The 18 `menu.*` keys: `menu.file.title`, `menu.file.quit`, `menu.edit.title`, `menu.edit.undo`, `menu.edit.redo`, `menu.edit.cut`, `menu.edit.copy`, `menu.edit.paste`, `menu.edit.select_all`, `menu.view.title`, `menu.view.zoom_in`, `menu.view.zoom_out`, `menu.view.zoom_reset`, `menu.view.fullscreen`, `menu.view.language`, `menu.help.title`, `menu.help.about`, `menu.help.open_logs` | none |
+| About dialog (8.4) | `dialog.about.title`, `dialog.about.message`, `dialog.about.detail`, `dialog.about.close` | `dialog.about.message`: `version` (the full four-part version, string) |
+
+Language items are labelled with the manifest autonym and need no key; Reload and Toggle developer tools are not translated. The five `dialog.fatal.*` keys are not in that list: they are the bootstrap catalogue of A.3. If a later change of 8.3 or 8.4 needs a key the list lacks, the desktop lane asks for it through the coordinator (key, `en` text, arguments, where used), who opens a frontend task.
+
+### A.2 Where the renderer shows backend status
+
+The renderer, not main, shows these; the keys are those of `docs/i18n.md`, "Keys supplied to the desktop", and this table only fixes which key serves which state or code of section 3 and with which arguments:
+
+| When | Keys | Arguments |
+| --- | --- | --- |
+| State `starting` | `startup.starting` | none |
+| State `restarting` | `startup.restarting` | `attempt` |
+| Retry button; the hint under every failure | `startup.retry`; `startup.hint` | none |
+| State `failed`, code `backend.<name>` | `backend.<name>.title` and `backend.<name>.description`, for the nine codes of section 3 | `backend.exited_early`: `exitCode`, `attempts`; `backend.start_timeout`: `seconds`; `backend.contract_mismatch`: `status`; `backend.crashed`: `exitCode`, `restarts`; the other five: none |
+| State `failed`, a code not listed in section 3 | `fallback.backend.title` and `fallback.backend.description` | `code` (the raw code) |
+
+These codes are not API error codes and are not under `errors.*`, which `docs/i18n.md` keeps equal to the `ErrorCode` enum of the YAML. `exitCode` is `-1` when the process ended by a signal.
+
+### A.3 Bootstrap catalogue (desktop-owned, normative here)
+
+`desktop/locales/en.json` and `desktop/locales/pt-BR.json`, nothing else in the folder, in the file format of `docs/i18n.md` ("File format": UTF-8 without BOM, LF, two-space indent, sorted keys, string leaves). Exactly these five keys in each file; the values are simple text without arguments:
+
+| Key | `en` | `pt-BR` |
+| --- | --- | --- |
+| `dialog.fatal.close` | `Close` | `Fechar` |
+| `dialog.fatal.renderer_crashed` | `The window keeps crashing. Restart ShipCheck. If this continues, open the logs folder from the Help menu.` | `A janela continua falhando. Reinicie o ShipCheck. Se persistir, abra a pasta de logs pelo menu Ajuda.` |
+| `dialog.fatal.renderer_missing` | `The application files are missing or damaged. Reinstall ShipCheck.` | `Os arquivos do aplicativo estão ausentes ou danificados. Reinstale o ShipCheck.` |
+| `dialog.fatal.title` | `ShipCheck cannot continue` | `O ShipCheck não pode continuar` |
+| `dialog.fatal.unexpected` | `ShipCheck hit an unexpected error and will close. Details were written to the logs folder.` | `O ShipCheck encontrou um erro inesperado e será fechado. Os detalhes foram gravados na pasta de logs.` |
+
+A desktop test checks that the two files have the same keys, that they are exactly these five, and that every `dialog.fatal.*` key referenced in code exists in both.

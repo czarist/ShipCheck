@@ -40,16 +40,19 @@ ShipCheck runs on the developer's machine and reads files the developer points i
 ### Local backend (B2, D1, D2)
 
 - The backend binds to `127.0.0.1` only, never to `0.0.0.0`. The one exception is the Docker development environment, where it listens on all interfaces inside its container and is published on the host only as `127.0.0.1:8080` (`docs/api.md`, owner decision 15).
-- Every request carries a per-session secret token that Electron generates at start and passes to the backend; requests without it are rejected (outside `/api/v1`, the Docker development profile also serves Quarkus's `/q/*` developer endpoints on the same `127.0.0.1`-published port; B2 disables them in every other profile, `docs/api.md`). This blocks other local processes and websites (CSRF, DNS rebinding) from calling the API.
+- Every API request must carry a per-session secret token that Electron generates at start and passes to the backend; a request without it is rejected with 401 and no data (outside `/api/v1`, the Docker development profile also serves Quarkus's `/q/*` developer endpoints on the same `127.0.0.1`-published port; B2 disables them in every other profile, `docs/api.md`). This blocks other local processes and websites (CSRF, DNS rebinding) from calling the API.
 - The `Host` header must be `127.0.0.1` or `localhost` (the Docker development environment may add configured hosts, `docs/api.md`, owner decision 16); CORS allows only the app's own origin, never `*`.
 - The session token has at least 256 bits from a CSPRNG, is compared in constant time, and the backend refuses to start without one. The token and the `Authorization` header are never logged, echoed in a response or exported.
 - The database is not published outside the backend's network and uses credentials generated per installation.
+- In the desktop profile the backend exits with code 78 on an invalid token, port or origin list, before serving any request. Every response carries `Cache-Control: no-store`.
+- The desktop supervisor probes readiness without credentials until the backend answers 401 `auth.token_missing`, and sends the token only after that and only while the child it spawned is alive (accepted residual risk: a same-user process that wins the port race and imitates that answer; `docs/desktop.md`).
 
 ### Desktop shell (D1, D3)
 
 - `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true` in every window; the renderer talks to the main process only through an allowlisted preload API.
 - The app loads only its own bundled files, with a strict Content Security Policy; navigation and new windows to other origins are blocked, and external links open in the system browser only after URL validation.
 - No automatic update: installers are unsigned (the product is free and has no paid certificate), so new versions are downloaded manually from the release page, with SHA-256 checksums published next to each installer.
+- The packaged page is served from the `app://shipcheck` scheme under a strict CSP and an egress allowlist, one app instance at a time, and the backend child is stopped through a stdin lifeline. The session token is never written to disk, argv, a URL or a log, and the persistent browser partition holds no token or settings response (cache cleared at start). Logs redact the token and the AI key before truncating (`docs/desktop.md`).
 
 ### AI (B5, B6, B9)
 
@@ -68,4 +71,7 @@ ShipCheck runs on the developer's machine and reads files the developer points i
 
 ## What is proved
 
-Nothing yet.
+- License policy: `make license-check` fails on GPL/AGPL, and on LGPL/MPL/EPL or unknown licenses without an approval in `DECISIONS.md`; tested in `infra/tests/test_licenses.py`. It covers a lane only once that lane publishes its dependency inventory (`DECISIONS.md` #24).
+- Workflows: read-only `GITHUB_TOKEN`, actions pinned by commit SHA, no secrets, `run:` lines that only call `make`; tested by `make test-infra`.
+
+Everything else in this file is still a requirement, including dependency vulnerability scanning and secret scanning (planned as X6).

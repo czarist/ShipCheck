@@ -74,8 +74,8 @@ A contract has one owner. Consumers read it (read-only) and **never invent** wha
 | Analyzer module interface | backend | `docs/module-interface.md` | backend modules | B3 |
 | Build manifest format | backend | `docs/manifest.md` | backend, fixtures | B7, approved by the owner |
 | Input sequence format | backend | `docs/input-sequence.md` | backend, frontend | B10, approved by the owner |
-| Desktop ↔ backend lifecycle (port, health, shutdown) | desktop | `docs/desktop.md` | backend, infra | D1 |
-| i18n (locales, key naming, locale files, finding/error codes → text, adding a language) | frontend | `docs/i18n.md` | backend (codes), desktop (menus) | F1, approved by the owner |
+| Desktop ↔ backend lifecycle (port, health, shutdown) | desktop | `docs/desktop.md` | backend, infra, frontend (preload API) | D1 |
+| i18n (locales, key naming, locale files, finding/error codes → text, adding a language) | frontend | `docs/i18n.md` | backend (codes), desktop (menus), infra (test mount) | F1, approved 2026-12-15 (`DECISIONS.md` "Approvals") |
 | Environment variables and ports | each lane | `.env.example` (root) + lane README | infra | with each lane's base task |
 
 Change to an approved contract: the implementer **stops** and tells the coordinator, who asks the owner. Only the contract owner edits it; a change bumps its version and the coordinator opens follow-up tasks for consumers.
@@ -86,18 +86,19 @@ Change to an approved contract: the implementer **stops** and tells the coordina
 | --- | --- | --- | --- |
 | X0 | infra | Folder skeleton, `.env.example`, root `Makefile`, Compose project `shipcheck` with PostgreSQL (internal only), `actionlint` via Docker, `VERSION` file (`0.1.0.0`) and `make version` (git repository, `.gitignore` and `CONTRIBUTING.md` already exist) | Phase 0 |
 | B1 | backend | `docs/api.md` 0.1: health, version, settings; error format with stable codes and parameters, no display text (draft shown to the owner before approval) | Phase 0 |
-| B2 | backend | Quarkus base in Docker (JDK 27.0.1.1, Maven), health checks, DB connection, migrations, `make test-backend` | Phase 0 |
-| F1 | frontend | Angular base in Docker, Tailwind CSS with the theme from `logos/cores.css`, Font Awesome Free (`fas fa-*`) and AOS bundled locally, i18n foundation (`docs/i18n.md`, `en` and `pt-BR`, runtime switch, missing-key check), API client typed from `docs/api.openapi.yaml`, mocked API, `make test-frontend` | Phase 0 |
-| D1 | desktop | Electron shell loading the Angular build, `docs/desktop.md`, menus from the i18n locale files, headless tests (xvfb) in Docker, `make test-desktop` | Phase 0 |
+| B2 | backend | Quarkus base in Docker (JDK 27.0.1.1, Maven), health checks, DB connection, migrations, `make test-backend`; the four environment variables (`DECISIONS.md` #23) and the desktop-profile rules of #25 point 7 (exit 78 before serving any request, mandatory `SHIPCHECK_PORT`, exact origin `app://shipcheck`, SIGTERM within the grace period, `Cache-Control: no-store`); `licenses` target (#24) | Phase 0 |
+| F1 | frontend | Angular base in Docker, Tailwind CSS with the theme from `logos/cores.css`, Font Awesome Free (`fas fa-*`) and AOS bundled locally, i18n foundation (`docs/i18n.md`, `en` and `pt-BR`, runtime switch, missing-key check), API client typed from `docs/api.openapi.yaml`, mocked API, `make test-frontend`; production build in `frontend/dist/shipcheck/browser/` that passes the strict CSP of `docs/desktop.md`, starter menu, dialog, backend, startup and `fallback.backend` keys in `en` and `pt-BR` (an allow-list entry for `startup.*` until F2 builds the screen), dev proxy with the token, optional `build` and `licenses` targets in `frontend/Makefile` (`DECISIONS.md` #24, #25) | Phase 0 |
+| D1 | desktop | Electron shell loading the Angular build, `docs/desktop.md`, menus from the i18n locale files, headless tests (xvfb) in Docker, `make test-desktop`; desktop-owned bootstrap catalogue `desktop/locales/` with a parity test, `make -C frontend build` copied into the git-ignored `desktop/renderer`, `licenses` target (`DECISIONS.md` #24, #25) | Phase 0 |
 | X1 | infra | CI workflow per lane (path filters), validated with `actionlint`; license check (no GPL/AGPL) and `make notices` → `THIRD_PARTY_NOTICES.md` | Phase 0 |
 | X5 | infra | `.gitattributes`: LF in repository and working tree, CRLF only for Windows scripts, binaries marked; working tree converted to LF (`DECISIONS.md` #20) | Phase 0 |
-| B3 | backend | Base data model (project, analysis run, artifact, finding, module) + module interface with per-engine adapters in `docs/module-interface.md`; findings carry code + parameters | Phase 1 |
+| X6 | infra | Security scanners: `make security` (dependency audit, secret scan, static analysis) over the lane lockfiles once they exist, run in CI; moves the matching items of `SECURITY.md` "Supply chain" to "What is proved" | Phase 1 |
+| B3 | backend | Base data model (project, analysis run, artifact, finding, module) + module interface with per-engine adapters in `docs/module-interface.md`; findings carry code + parameters; the `FindingCode` enum and its param naming rules are published in `docs/api.openapi.yaml` (contract bump, `docs/i18n.md`) | Phase 1 |
 | B4 | backend | Generic ingestion: plain folders and zip into an analysis run | Phase 1 |
 | B5 | backend | `AiAnalysisService` + RestClient (OpenAI-compatible chat completions: base URL, model, user's key; answer in the UI language), can be disabled, fake client in tests | Phase 1 |
 | B6 | backend | Local settings (AI on/off, base URL, model, key stored locally, never logged; UI language) | Phase 1 |
-| B12 | backend | `desktop` profile: start/stop embedded PostgreSQL (bundled binaries, free port on 127.0.0.1, app-data folder, generated credentials, migrations on start); port and token from environment | Phase 1 |
+| B12 | backend | `desktop` profile: start/stop embedded PostgreSQL (bundled binaries, free port on 127.0.0.1, app-data folder, generated credentials, migrations on start); port and token from environment; stdin EOF as the stop request, exit 69 on database failure, a live orphan PostgreSQL stopped or refused, `SHIPCHECK_DATA_DIR` (`DECISIONS.md` #25 point 7) | Phase 1 |
 | F2 | frontend | Base UI: projects, runs, findings list, settings | Phase 1 |
-| D2 | desktop | Start/stop the backend from Electron, wait for health, clean shutdown | Phase 1 |
+| D2 | desktop | Start/stop the backend from Electron, wait for health (two-phase), clean shutdown; the lifecycle checks CP4, CP10 and CP17-21 of `docs/desktop.md` against a fake backend in the desktop container (`DECISIONS.md` #25 point 5) | Phase 1 |
 | X2 | infra | Integrated environment: `make up`, `make smoke`, `make down` | Phase 1 |
 | B7 | backend | Build Integrity: `docs/manifest.md` + folder/manifest analysis | Phase 2 |
 | B8 | backend | Build Integrity: deterministic rules (missing assets, broken references) | Phase 2 |
@@ -122,7 +123,7 @@ Within a cell, tasks run sequentially in the order written. Cells in the same wa
 | 0 (alone) | — | — | — | X0 |
 | 1 | B1 | — | — | X5 |
 | 2 | B2 | F1 | D1 | X1 |
-| 3 | B3, B4, B5, B6, B12 | F2 | D2 | X2 |
+| 3 | B3, B4, B5, B6, B12 | F2 | D2 | X2, X6 |
 | 4 | B7, B8, B9 | F3 | — | X3 |
 | 5 | B10, B11 | F4 | — | — |
 | 6 | — | F5 | D3 | X4 |
@@ -161,7 +162,7 @@ A blocked task does not stop the other lanes. The wave closes only with everythi
 ## Docker (everything runs in Docker)
 
 - Nothing is installed or run on the host besides Docker, Docker Compose, git, GNU make 4.2 or newer (it runs the root `Makefile`) and Claude Code: no JDK, Maven, Node, npm or Electron on the machine.
-- One Compose project, name `shipcheck`; each lane has its own services and Make targets (`make test-backend`, `make test-frontend`, `make test-desktop`). A lane plugs in through its own `<lane>/Makefile` (targets `test` and `version`), never by editing the root `Makefile` (`DECISIONS.md` #21).
+- One Compose project, name `shipcheck`; each lane has its own services and Make targets (`make test-backend`, `make test-frontend`, `make test-desktop`). A lane plugs in through its own `<lane>/Makefile` (targets `test` and `version`, plus the optional `licenses` and `build` targets of `DECISIONS.md` #24 and #25), never by editing the root `Makefile` (`DECISIONS.md` #21).
 - Electron is tested headless (xvfb) inside a container. Running the real desktop app is done from a packaged build (D3), not from source on the host.
 - Never touch containers, volumes or images of other projects (including QuantoFica). Never use `docker system prune`, `docker volume prune`, or `docker stop` on containers the task did not create.
 - PostgreSQL is not published on the host (port 5432 is taken on this machine). Published ports: backend 8080, frontend dev server 4200; override in the local `.env` (not versioned) if needed, without changing repository defaults.
@@ -170,7 +171,7 @@ A blocked task does not stop the other lanes. The wave closes only with everythi
 ## Rules for all agents
 
 - Code, identifiers, commits and documentation in English.
-- No user-facing text in code: every string is an i18n key present in `en` and `pt-BR` (`docs/i18n.md`). The backend sends codes and parameters, never display text.
+- No user-facing text in code: every string is an i18n key present in `en` and `pt-BR` (`docs/i18n.md`). The backend sends codes and parameters, never display text. By design not translated: language autonyms and the development-only menu items; the desktop's `dialog.fatal.*` strings live in its own bootstrap catalogue `desktop/locales/` (`DECISIONS.md` #25).
 - Versions: JDK 27.0.1.1, Maven; everything else the latest stable release when the task starts, pinned and recorded (`DECISIONS.md` #6).
 - Dependencies: no GPL or AGPL; LGPL, MPL or EPL only with approval in `DECISIONS.md`.
 - Free product: no accounts, payments, paid services or bundled keys. Linux and Windows only.

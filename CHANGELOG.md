@@ -17,6 +17,11 @@ All notable changes to this project are documented here. Format based on [Keep a
 - X5: `.gitattributes` keeps LF in the repository and the working tree (CRLF only for `*.bat`, `*.cmd`, `*.ps1`), binaries marked; tracked files converted to LF in the working tree.
 - B1: `docs/api.md` and `docs/api.openapi.yaml` 0.1.0 (approved 2026-12-15, one version for both files): health, version, settings and the error format with stable codes and parameters; evolution and client rules, complete examples for every response, OpenAPI lint with `redocly/cli` 2.92.0 recorded in `docs/testing.md`.
 - Backend environment variables fixed in `DECISIONS.md` #23 (`SHIPCHECK_PORT`, `SHIPCHECK_SESSION_TOKEN`, `SHIPCHECK_ALLOWED_ORIGINS`, `SHIPCHECK_ALLOWED_HOSTS`).
+- X1: CI workflows per lane plus infra and licenses (path filters, SHA-pinned actions, read-only token, `make` targets only; a `v<version>` tag runs all of them), `make license-check` (fails on GPL/AGPL and on unapproved LGPL/MPL/EPL, approvals read from `DECISIONS.md`), `make notices` and `make notices-check` for `THIRD_PARTY_NOTICES.md`, the optional lane target `licenses` (`DECISIONS.md` #24), the `infra-tools` Compose service (`python:3.15.3-alpine3.25`) and `make test-infra`.
+- F1 stage 1: `docs/i18n.md` 0.1.0 (approved 2026-12-15): runtime ICU messages, locale files and build path, key naming, code-to-text mapping, language flow, the `i18n check` rules and the desktop key list.
+- D1 stage 1: `docs/desktop.md` 0.1.0 (approved 2026-12-15): process model, two-phase health polling, `app://shipcheck` origin and CSP, shutdown and crash policy, menus from the locale files, logging, 21 contract points and who asserts them.
+- `docs/api.md` and `docs/api.openapi.yaml` 0.1.1: `Cache-Control: no-store` on every response and `SHIPCHECK_ALLOWED_HOSTS` entries matched by host name only.
+- Decisions #24 (dependency inventory and license approvals) and #25 (F1/D1 reconciliation); task X6 (security scanners) added.
 
 ### Changed
 - `ROADMAP.md` items mapped to task IDs.

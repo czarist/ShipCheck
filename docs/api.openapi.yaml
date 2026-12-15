@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ShipCheck local API
-  version: 0.1.0
+  version: 0.1.1
   summary: REST contract of the ShipCheck backend, scope 0.1 (health, version, settings, errors).
   description: |
     Machine-readable twin of `docs/api.md`; both files carry the same version and must agree.
@@ -27,14 +27,19 @@ info:
     string in responses, whatever the current pattern and length, because request constraints may be loosened in
     a minor version.
 
+    Caching. Every response, success or error, carries `Cache-Control: no-store`, because the packaged app keeps
+    a persistent browser partition (`DECISIONS.md` #25), so no response is stored in the browser cache.
+
     Error `params` never echo submitted values. The one exception is the member name in a violation `field`
     pointer (`validation.unknown_field`), truncated to 128 characters.
 
     Environment variables (`DECISIONS.md` #23): `SHIPCHECK_PORT` (listen port; chosen by Electron in the packaged
     app, 8080 in development), `SHIPCHECK_SESSION_TOKEN` (the session token; the backend refuses to start without it),
     `SHIPCHECK_ALLOWED_ORIGINS` (comma-separated CORS origins, never `*`; development default `http://localhost:4200`)
-    and `SHIPCHECK_ALLOWED_HOSTS` (comma-separated extra `Host` values, Docker development only; the packaged app
-    accepts only `127.0.0.1` and `localhost`). Electron sets them as described in `docs/desktop.md` (D1); B2 lists
+    and `SHIPCHECK_ALLOWED_HOSTS` (comma-separated extra host names without a port, Docker development only; the
+    packaged app accepts only `127.0.0.1` and `localhost`). Entries match the host part of the `Host` header only,
+    ignoring the port (the Docker dev proxy sends e.g. `backend:8080` and the entry is `backend`); `127.0.0.1` and
+    `localhost` always match with any port. Electron sets them as described in `docs/desktop.md` (D1); B2 lists
     them in `.env.example` and the backend README. How the renderer learns the base URL and the token is defined by
     `docs/desktop.md`; how a browser tab on :4200 gets the token in development is for F1/D1 to document and is not
     defined here. The development token must be generated locally and kept in the untracked `.env`; `.env.example`
@@ -75,10 +80,12 @@ paths:
       operationId: getHealth
       tags: [system]
       summary: Liveness and readiness of the backend.
-      description: Requires the session token like every other endpoint. 200 when every check is UP, 503 with the same body when any check is DOWN.
+      description: Requires the session token like every other endpoint. Without it the answer is 401 `auth.token_missing` (with `WWW-Authenticate` Bearer), which clients may use to probe whether a backend is listening before they send the token. 200 when every check is UP, 503 with the same body when any check is DOWN.
       responses:
         "200":
           description: Backend is ready.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
@@ -91,6 +98,8 @@ paths:
                       database: UP
         "503":
           description: At least one check is DOWN.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
@@ -115,15 +124,17 @@ paths:
       responses:
         "200":
           description: Versions.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/VersionInfo" }
               examples:
                 versions:
-                  summary: Application 0.1.0.0 serving contract 0.1.0.
+                  summary: Application 0.1.0.0 serving contract 0.1.1.
                   value:
                     version: "0.1.0.0"
-                    apiVersion: "0.1.0"
+                    apiVersion: "0.1.1"
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -139,6 +150,8 @@ paths:
       responses:
         "200":
           description: Current settings.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Settings" }
@@ -215,6 +228,8 @@ paths:
       responses:
         "200":
           description: Settings after the update.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Settings" }
@@ -248,6 +263,8 @@ paths:
                       apiKeyConfigured: false
         "400":
           description: Missing, empty or malformed body (`request.malformed`) or validation failure (`validation.failed`, every violation at once except that `settings.ai_incomplete` is withheld while other violations exist, nothing saved).
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -335,6 +352,8 @@ paths:
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "415":
           description: Content type is not `application/merge-patch+json` (`request.unsupported_media_type`, `params.expected`).
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -357,6 +376,15 @@ components:
         locally and kept in the untracked `.env`; `.env.example` lists the variable without a value, and the backend
         (and Compose) refuse to start when it is unset. Required on every request except a CORS preflight.
         Compared in constant time; never logged, echoed or exported.
+        A request without the token gets 401 `auth.token_missing` (with `WWW-Authenticate: Bearer`), and clients may
+        use exactly that answer to probe whether a backend is listening before they send the token (the desktop
+        supervisor does so); the token rule itself does not change.
+  headers:
+    CacheControl:
+      description: Always `no-store`. Every response, success or error, carries it, because the packaged app keeps a persistent browser partition.
+      schema:
+        type: string
+        enum: [no-store]
   responses:
     Unauthorized:
       description: Token missing or wrong (`auth.token_missing`, `auth.token_invalid`). Carries `WWW-Authenticate` Bearer.
@@ -366,6 +394,7 @@ components:
           schema:
             type: string
             enum: [Bearer]
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -382,6 +411,8 @@ components:
                 params: {}
     Forbidden:
       description: Host header is not an allowed host (`request.host_not_allowed`).
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -393,6 +424,8 @@ components:
                 params: {}
     NotFound:
       description: No such path (`resource.not_found`). Only after the token check.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -416,6 +449,7 @@ components:
             settingsPath:
               summary: Matches the `settingsPath` body.
               value: GET, PATCH
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -434,6 +468,8 @@ components:
                   allowed: [GET, PATCH]
     PayloadTooLarge:
       description: Body larger than 64 KiB (`request.too_large`, `params.max` in bytes).
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -446,6 +482,8 @@ components:
                   max: 65536
     InternalError:
       description: Unexpected failure (`server.internal`), including a database or keystore failure on settings reads and writes. Details only in the local log.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -489,7 +527,7 @@ components:
           type: string
           pattern: '^\d+\.\d+\.\d+$'
           description: Equals `info.version` of this document.
-          examples: ["0.1.0"]
+          examples: ["0.1.1"]
     Settings:
       type: object
       required: [language, ai]
