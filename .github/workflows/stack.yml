@@ -1,6 +1,7 @@
 # The integrated environment (task X2): the Compose stack (PostgreSQL, the dev backend, the Angular dev server)
 # started with docker-compose.external.yml, the smoke checks against the real backend (every configured origin,
-# the Host rules, the token, no secret in the logs, only loopback ports) and, last, the real Electron app
+# the Host rules, the token, no secret in the logs, only loopback ports, and the Build Integrity flow of the
+# sample builds of `make samples`, X3 stage 2) and, last, the real Electron app
 # (headless, `external` mode) against that backend, with the flags of its container checked while it runs.
 # Everything is a `make` target (infra/external.mk, Makefile); this file only orders them.
 # `make -k` runs the smoke and the Electron run even when the other failed, so one run shows every problem; the
@@ -63,6 +64,8 @@ jobs:
         run: make frontend-build
       - name: Desktop test image, which the Electron run uses
         run: make desktop-image
+      - name: Sample builds, which the Build Integrity smoke runs through the backend (read-only volume)
+        run: make samples
       - name: Start the stack, smoke it, then run the Electron external check
         run: make -k up smoke smoke-external EXTERNAL=1
       - name: Remove what the stack run started

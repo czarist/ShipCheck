@@ -130,6 +130,15 @@ class Rules(unittest.TestCase):
                 self.assertEqual(check_stack.problems(bent(lambda s: s["backend"].update(volumes=[{"type": kind, "source": source, "target": "/x"}]))), [])
         self.assertEqual(check_stack.problems(bent(lambda s: s["backend"].update(volumes=[{"type": "tmpfs", "target": "/tmp"}]))), [])
 
+    def test_the_sample_builds_volume_is_read_only_everywhere_but_in_the_service_that_writes_it(self):
+        mount = {"type": "volume", "source": "samples", "target": "/samples"}
+        for name in ("backend", "infra-smoke"):
+            with self.subTest(service=name):
+                self.assert_problem(bent(lambda s: s[name].update(volumes=[mount])), f"{name}: the volume samples is mounted read-write")
+                self.assertEqual(check_stack.problems(bent(lambda s: s[name].update(volumes=[{**mount, "read_only": True}]))), [])
+        writer = bent(lambda s: s.update({"infra-samples": {"image": "shipcheck-infra-samples:py3.15.3", "build": {"context": "infra/samples"}, "volumes": [mount]}}))
+        self.assertEqual(check_stack.problems(writer), [])
+
     def test_images_must_be_pinned(self):
         for image in ("postgres", "postgres:latest", "python@", "ghcr.io/x/y"):
             with self.subTest(image=image):

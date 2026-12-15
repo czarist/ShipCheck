@@ -161,12 +161,14 @@ class WorkflowRules(unittest.TestCase):
         text = (ROOT / ".github" / "workflows" / "stack.yml").read_text(encoding="utf-8")
         runs = re.findall(r"^\s*run: (.*)$", text, re.M)
         self.assertEqual(runs, [
-            "make info", "make env", "make frontend-build", "make desktop-image",
+            "make info", "make env", "make frontend-build", "make desktop-image", "make samples",
             "make -k up smoke smoke-external EXTERNAL=1", "make down EXTERNAL=1",
         ])
         # The environment is made before anything reads it, the builds before the stack, the stack before the run.
         self.assertLess(runs.index("make env"), runs.index("make frontend-build"))
         self.assertLess(runs.index("make desktop-image"), runs.index("make -k up smoke smoke-external EXTERNAL=1"))
+        # The sample builds exist before the stack is smoked: the Build Integrity smoke reads them (X3 stage 2).
+        self.assertLess(runs.index("make samples"), runs.index("make -k up smoke smoke-external EXTERNAL=1"))
         # The last step runs whatever happened before it, and nothing else does.
         steps = re.split(r"(?m)^      - name:", text)[1:]
         self.assertEqual([("if: always()" in step) for step in steps], [False] * (len(steps) - 1) + [True])

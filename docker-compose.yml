@@ -214,6 +214,9 @@ services:
       SMOKE_BACKEND_PUBLISHED_PORT: ${BACKEND_PORT:-8080}
       SMOKE_FRONTEND_URL: http://frontend-dev:4200
       SMOKE_FRONTEND_PUBLISHED_PORT: ${FRONTEND_PORT:-4200}
+      # How long one sample run of `make smoke-build-integrity` may take (seconds). SMOKE_SAMPLES_DIR and
+      # SMOKE_BACKEND_SAMPLES (the two places of the samples, /samples) are for the unit tests only.
+      SMOKE_RUN_TIMEOUT_S: ${SMOKE_RUN_TIMEOUT_S:-180}
     volumes:
       - type: bind
         source: ./infra
@@ -227,6 +230,12 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # The sample builds of `make samples` (X3), read-only: `smoke.py build-integrity` reads their index
+      # (samples.json). The backend mounts the same volume at the same place (docker-compose.integrated.yml).
+      - type: volume
+        source: samples
+        target: /samples
+        read_only: true
 
 volumes:
   pgdata:

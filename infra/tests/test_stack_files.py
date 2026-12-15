@@ -67,9 +67,11 @@ class Services(unittest.TestCase):
         self.assertIn('    entrypoint: ["python", "-I", "-B", "/repo/infra/scripts/smoke.py"]\n', block)
         mounts = block.count("      - type: bind\n")
         self.assertEqual(mounts, 2)  # infra/ and VERSION
-        self.assertEqual(block.count("        read_only: true\n"), mounts)
+        self.assertEqual(block.count("        read_only: true\n"), mounts + 1)  # the two binds and the samples volume
         self.assertEqual(block.count("          create_host_path: false\n"), mounts)
-        self.assertNotIn("type: volume", block)
+        # The one named volume is the sample builds, read-only (X3 stage 2): the smoke reads samples.json.
+        self.assertEqual(re.findall(r"(?m)^      - type: volume\n        source: (\w+)\n        target: (\S+)\n        read_only: true$", block), [("samples", "/samples")])
+        self.assertEqual(block.count("type: volume"), 1)
 
     def test_smoke_gets_the_token_only_from_interpolation_never_as_a_literal(self):
         for name in ("infra-preflight", "infra-smoke"):
@@ -193,6 +195,13 @@ class IntegratedOverride(unittest.TestCase):
         self.assertNotIn("SHIPCHECK_ALLOWED_ORIGINS", self.text)
         self.assertNotIn("app://", self.text)
 
+    def test_the_backend_mounts_the_sample_builds_read_only_at_the_path_the_smoke_sends(self):
+        # X3 stage 2: `smoke.py build-integrity` asks for /samples/folders/<name> and /samples/zips/<name>.zip.
+        backend = self.text.split("  frontend-dev:")[0]
+        self.assertEqual(re.findall(r"(?m)^      - type: volume\n        source: (\w+)\n        target: (\S+)\n        read_only: true$", backend), [("samples", "/samples")])
+        self.assertEqual(self.text.count("type: volume"), 1)
+        self.assertNotIn("type: bind", self.text)  # nothing of the host is mounted into the backend from here
+
     def test_the_backend_healthcheck_uses_bash_because_the_image_has_no_curl(self):
         self.assertIn("        - bash\n", self.text)
         self.assertIn("/dev/tcp/127.0.0.1/8080", self.text)
@@ -258,7 +267,7 @@ class Makefile(unittest.TestCase):
                     for forbidden in ("docker", "$(STACK)", "$(COMPOSE)", "$(PREFLIGHT)", "$(PORT_PROBE)", "$(SMOKE)", "$(TOOLS)", ";", "&&"):
                         self.assertNotIn(forbidden, line)
                     self.assertRegex(line, r"^\t@\$\(MAKE\) [^|]*( \|\| \$\(MAKE\) [^|]*)?$")
-        for target in ("up-run", "up-failed", "port-check-backend", "port-check-frontend", "preflight", "smoke-checks", "smoke-ports", "smoke-logs", "down", "env"):
+        for target in ("up-run", "up-failed", "port-check-backend", "port-check-frontend", "preflight", "smoke-checks", "smoke-build-integrity", "smoke-ports", "smoke-logs", "down", "env"):
             self.assertNotIn("$(MAKE)", recipe(self.text, target), target)
 
     def test_a_busy_port_is_reported_by_the_preflight_tool(self):
@@ -267,14 +276,15 @@ class Makefile(unittest.TestCase):
 
     def test_smoke_runs_every_step_to_the_end_and_fails_when_one_failed(self):
         self.assertRegex(self.text, r"(?m)^smoke: up$")
-        self.assertEqual(recipe(self.text, "smoke").splitlines(), ["\t@$(MAKE) -k --no-print-directory smoke-checks smoke-ports smoke-logs"])
+        self.assertEqual(recipe(self.text, "smoke").splitlines(), ["\t@$(MAKE) -k --no-print-directory smoke-checks smoke-build-integrity smoke-ports smoke-logs"])
         # No `;`, `||` or `-` prefix that would swallow a status, anywhere in the smoke steps.
-        for target in ("smoke-checks", "smoke-ports", "smoke-logs"):
+        for target in ("smoke-checks", "smoke-build-integrity", "smoke-ports", "smoke-logs"):
             body = recipe(self.text, target)
             self.assertEqual(len(body.splitlines()), 1, target)
             for swallowed in (";", "||", "\t-"):
                 self.assertNotIn(swallowed, body)
         self.assertIn("checks$(if $(FRONTEND_UP), --frontend)", recipe(self.text, "smoke-checks"))
+        self.assertEqual(recipe(self.text, "smoke-build-integrity"), "\t@$(SMOKE) build-integrity\n")
         self.assertIn("ps --all --format json | $(SMOKE) ports", recipe(self.text, "smoke-ports"))
         logs = recipe(self.text, "smoke-logs")
         self.assertIn("logs --no-color --no-log-prefix backend$(if $(FRONTEND_UP), frontend-dev) | $(SMOKE) logs", logs)
@@ -308,7 +318,7 @@ class Makefile(unittest.TestCase):
         self.assertNotIn("$(shell", body)
         self.assertNotIn("$(MKENV)", say)
         phony = re.search(r"(?ms)^\.PHONY:(.*?)\n\n", self.text).group(1).replace("\\\n", " ").split()
-        for target in ("env", "up-run", "up-failed", "smoke-checks", "smoke-ports", "smoke-logs"):
+        for target in ("env", "up-run", "up-failed", "smoke-checks", "smoke-build-integrity", "smoke-ports", "smoke-logs"):
             self.assertIn(target, phony)
 
     def test_the_project_name_is_fixed(self):

@@ -121,6 +121,9 @@ def problems(config, external=False):
             if "unconfined" in lowered or lowered in ("label=disable", "no-new-privileges=false"):
                 found.append(f"{name}: security_opt {option} removes a confinement and is not allowed")
         for volume in service.get("volumes") or []:
+            # X3: only `make samples` (infra-samples) writes the sample builds; the backend and the smoke only read them.
+            if volume.get("type") == "volume" and volume.get("source") == "samples" and name != "infra-samples" and not volume.get("read_only"):
+                found.append(f"{name}: the volume samples is mounted read-write; only infra-samples (make samples) may write the sample builds")
             if volume.get("source"):
                 issue = bind_problem(str(volume.get("source") or ""))
                 if issue:

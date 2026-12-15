@@ -156,6 +156,11 @@ def codes(*names):
     return [PREFIX + name for name in names]
 
 
+def core_finding(code, severity, path, **params):
+    """What the core must say about a sample (docs/api.md catalogue of core): read by the smoke of X3 stage 2."""
+    return {"code": code, "severity": severity, "path": path, "params": params}
+
+
 def build_samples():
     broken_codes = codes("file_case_mismatch", "file_missing", "broken_reference", "broken_reference", "file_hash_mismatch",
                          "file_size_mismatch", "unexpected_file")
@@ -176,15 +181,16 @@ def build_samples():
         Sample("starfall-no-manifest", "8.6", "The broken build without shipcheck.manifest.json: manifest_missing.", broken_files(),
                expected={"codes": codes("manifest_missing"), "manifestState": "missing"}),
         Sample("starfall-invalid-manifest", "8.6", "The broken build with a manifest of three content errors.", broken_tree(lf(MANIFEST_INVALID)),
-               expected={"codes": invalid * 3, "manifestState": "invalid", "problems": ["wrong_type", "invalid_path", "unknown_member"]}),
+               expected={"codes": invalid * 3, "manifestState": "invalid", "problems": ["wrong_type", "invalid_path", "unknown_member"],
+                         "pointers": ["/files/0/size", "/files/1/path", "/files/2/sise"]}),
         Sample("starfall-syntax-error", "8.6", "The broken build with a manifest that is cut off in line 1.", broken_tree(lf(MANIFEST_SYNTAX)),
-               expected={"codes": invalid, "manifestState": "invalid", "problems": ["syntax"], "line": 1}),
+               expected={"codes": invalid, "manifestState": "invalid", "problems": ["syntax"], "pointers": [""], "line": 1}),
         Sample("starfall-syntax-error-crlf", "8.6", "A manifest with CRLF line ends and the error on the third line.",
                broken_tree(lf(MANIFEST_SYNTAX_CRLF)),
-               expected={"codes": invalid, "manifestState": "invalid", "problems": ["syntax"], "line": 3}),
+               expected={"codes": invalid, "manifestState": "invalid", "problems": ["syntax"], "pointers": [""], "line": 3}),
         Sample("starfall-version-2", "8.6", "A manifest of an unsupported format version: the only finding, the rest is not judged.",
                broken_tree(lf(MANIFEST_VERSION_2)),
-               expected={"codes": invalid, "manifestState": "invalid", "problems": ["unsupported_version"]}),
+               expected={"codes": invalid, "manifestState": "invalid", "problems": ["unsupported_version"], "pointers": ["/formatVersion"]}),
         # Hostile manifests (section 7): each ends in findings, in bounded time and memory, never a crash.
         Sample("hostile-manifest-too-large", "7", "A manifest of 9 MiB (the limit is 8 MiB).",
                only_manifest("", raw=b" " * (9 * 1024 * 1024 - 1) + b"\n"), deflate=True, hostile=True,
@@ -199,9 +205,9 @@ def build_samples():
                hostile=True, expected={"codes": invalid}),
         Sample("hostile-manifest-utf16", "7", "A manifest encoded as UTF-16 (with a byte order mark).",
                only_manifest("", raw=MINIMAL.encode("utf-16")), hostile=True, expected={"codes": invalid}),
-        Sample("hostile-manifest-long-path", "7", "A manifest with a path of 5000 segments.",
+        Sample("hostile-manifest-long-path", "7", "A manifest with a path of 5000 segments (9999 characters: a string over 1024 is too_long, docs/manifest.md 3.7).",
                only_manifest(f'{{ "format": "shipcheck.manifest", "formatVersion": 1, "files": [ {{ "path": "{segments}" }} ] }}'),
-               hostile=True, expected={"codes": invalid, "problems": ["invalid_path"]}),
+               hostile=True, expected={"codes": invalid, "problems": ["too_long"]}),
         Sample("hostile-manifest-path-outside", "7", "A manifest that names /etc/passwd and ../etc/passwd (never followed).",
                only_manifest('{ "format": "shipcheck.manifest", "formatVersion": 1, '
                              '"files": [ { "path": "/etc/passwd" }, { "path": "../etc/passwd" } ] }'),
@@ -214,14 +220,19 @@ def build_samples():
                expected={"codes": invalid * 21, "problems": ["wrong_type"] * 20 + ["more_problems"]}),
         Sample("hostile-manifest-symlink", "7", "shipcheck.manifest.json is a symbolic link to /etc/passwd (skipped by the core as a symlink).",
                {MANIFEST_NAME: Link("/etc/passwd"), "Starfall.exe": lf("MZ-starfall-executable")}, hostile=True,
-               expected={"codes": invalid, "problems": ["unreadable"]}),
+               expected={"codes": invalid, "problems": ["unreadable"],
+                         "core": [core_finding("core.entry_skipped", "low", MANIFEST_NAME, skipReason="symlink")]}),
         Sample("hostile-manifest-200-candidates", "7", "200 wrapper folders that each have a manifest: manifest_ambiguous with candidatesTotal 200.",
                {f"wrapper-{n:03d}/{MANIFEST_NAME}": lf(MINIMAL) for n in range(200)}, hostile=True,
                expected={"codes": codes("manifest_ambiguous"), "candidatesTotal": 200}),
         Sample("hostile-manifest-long-wrapper", "7", "A wrapper folder of 1000 characters with a path of 100 characters in the manifest "
-               "(a zip only: no file system takes a 1000 character folder name).",
+               "(a zip only: no file system takes a 1000 character folder name, so the backend cannot extract it either: the core skips the entry as "
+               "unreadable, docs/api.md rule 13, the input is empty and the module is skipped).",
                {f"{'w' * 1000}/{MANIFEST_NAME}": lf('{ "format": "shipcheck.manifest", "formatVersion": 1, "files": [ { "path": "' + "p" * 100 + '" } ] }')},
-               folder=False, hostile=True, expected={"codes": invalid, "problems": ["invalid_path"]}),
+               folder=False, hostile=True,
+               expected={"codes": [], "moduleStatus": "skipped",
+                         "core": [core_finding("core.entry_skipped", "medium", f"{'w' * 1000}/{MANIFEST_NAME}", skipReason="unreadable"),
+                                  core_finding("core.input_empty", "medium", None)]}),
     ]
     for sample in samples:
         if sample.folder and any(len(segment.encode()) > NAME_MAX for path in sample.tree for segment in path.split("/")):

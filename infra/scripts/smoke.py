@@ -1,11 +1,12 @@
 """Smoke checks of the integrated Docker environment (task X2): `make smoke`.
 
-Five commands, all standard library only, all run in the `infra-smoke` container (unprivileged,
+Six commands, all standard library only, all run in the `infra-smoke` container (unprivileged,
 read-only, on the project network only; no Docker socket):
 
   checks [--frontend] [--external]
                         HTTP checks against the real backend (and, with --frontend, the dev server); --external
                         also requires the origins and Host name of docker-compose.external.yml
+  build-integrity       the Build Integrity flow of the sample builds through the real backend (smoke_bi.py, X3 stage 2)
   ports                 reads `docker compose ps --format json` on stdin: what is published, and where
   logs                  reads `docker compose logs` on stdin: no secret in the output (CP13)
   container             reads `docker inspect` of the running Electron `external` container on stdin: the flags
@@ -28,6 +29,7 @@ import urllib.parse
 
 START_TIMEOUT_S = 60  # docs/desktop.md START_TIMEOUT_MS (60 s): the first 200 of /health after the start
 REQUEST_TIMEOUT_S = 10
+RUN_TIMEOUT_S = 180  # one sample run of the Build Integrity smoke (the largest sample is a 9 MiB manifest)
 MAX_BODY_BYTES = 8 * 1024 * 1024
 HEALTH = "/api/v1/health"
 VERSION_PATH = "/api/v1/version"
@@ -75,7 +77,7 @@ class Client:
         self.host, self.port = parts.hostname, parts.port or 80
         self.seen = []
 
-    def request(self, method, path, host=None, headers=None):
+    def request(self, method, path, host=None, headers=None, body=None):
         connection = http.client.HTTPConnection(self.host, self.port, timeout=REQUEST_TIMEOUT_S)
         try:
             connection.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
@@ -83,7 +85,9 @@ class Client:
             connection.putheader("Connection", "close")
             for name, value in (headers or {}).items():
                 connection.putheader(name, value)
-            connection.endheaders()
+            if body is not None:
+                connection.putheader("Content-Length", str(len(body)))
+            connection.endheaders(body)
             raw = connection.getresponse()
             body = raw.read(MAX_BODY_BYTES + 1)[:MAX_BODY_BYTES]
             received = {}
@@ -168,6 +172,10 @@ class Config:
         self.version_file = env.get("SMOKE_VERSION_FILE", "/repo/VERSION")
         self.external_network = env.get("SMOKE_EXTERNAL_NETWORK", "")
         self.start_timeout = float(env.get("SMOKE_START_TIMEOUT_S", START_TIMEOUT_S))
+        # X3 stage 2 (smoke_bi.py): where this container sees the sample builds, where the backend does, and how long a run may take.
+        self.samples_dir = env.get("SMOKE_SAMPLES_DIR", "/samples")
+        self.backend_samples = env.get("SMOKE_BACKEND_SAMPLES", "/samples")
+        self.run_timeout = float(env.get("SMOKE_RUN_TIMEOUT_S", RUN_TIMEOUT_S))
         self.secrets = [self.token]
         password = env.get("POSTGRES_PASSWORD", "")
         if len(password) >= 12:  # a short password would match ordinary words in a log
@@ -183,6 +191,9 @@ def attempt(report, name, function):
         function()
     except (OSError, http.client.HTTPException) as error:
         report.check(name, False, f"{type(error).__name__}: {error}")
+    except (TypeError, KeyError, ValueError, AttributeError, IndexError) as error:
+        # An answer that is not the shape of the contract: a failed check with a clean line, never a traceback.
+        report.check(name, False, f"unexpected answer: {type(error).__name__}: {error}")
 
 
 def wait_until_ready(client, config, report, sleep=time.sleep, clock=time.monotonic):
@@ -603,6 +614,20 @@ def main(argv, env, stdin, out, err, sleep=time.sleep, clock=time.monotonic):
             if "--frontend" in flags:
                 frontend_checks(config, report)
         return report.finish()
+    if command == "build-integrity" and not flags:
+        if not config.token:
+            print("smoke: SHIPCHECK_SESSION_TOKEN is not set in the smoke container", file=err)
+            return 2
+        client = Client(config.backend_url)
+        if wait_until_ready(client, config, report, sleep, clock):
+            client.seen.clear()
+            # Imported here: `python -I` does not put this folder on the path, and the other commands do not need it.
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import smoke_bi
+            attempt(report, "bi", lambda: smoke_bi.build_integrity_checks(config, report, client, f"{LOOPBACK}:{config.backend_port}", sleep, clock))
+            bad = [f"{what} HTTP {r.status}" for what, r in client.seen if r.headers.get("cache-control", "").lower() != "no-store"]
+            report.check(f"bi.no_store: Cache-Control: no-store on all {len(client.seen)} responses", not bad, "; ".join(bad[:5]))
+        return report.finish()
     if command == "container" and not flags:
         if not config.external_network:
             print("smoke: SMOKE_EXTERNAL_NETWORK is not set in the smoke container", file=err)
@@ -623,7 +648,7 @@ def main(argv, env, stdin, out, err, sleep=time.sleep, clock=time.monotonic):
     if command == "logs" and not flags:
         scan_logs(stdin.read(), report, config.secrets)
         return report.finish()
-    print("usage: smoke.py checks [--frontend] [--external] | ports | logs | container | output", file=err)
+    print("usage: smoke.py checks [--frontend] [--external] | build-integrity | ports | logs | container | output", file=err)
     return 2
 
 

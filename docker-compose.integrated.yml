@@ -14,6 +14,14 @@ services:
       # (`make up FRONTEND=0` leaves the loopback names only). SHIPCHECK_ALLOWED_HOSTS in the environment or
       # .env wins over both.
       SHIPCHECK_ALLOWED_HOSTS: ${SHIPCHECK_ALLOWED_HOSTS:-${STACK_ALLOWED_HOSTS:-}}
+    # The sample builds of `make samples` (X3), read-only: `make smoke` runs the Build Integrity flow on
+    # /samples/folders/<name> and /samples/zips/<name>.zip. The backend reads a path in place (docs/api.md, "Ingestion")
+    # and extracts a zip into its own work volume, so it never writes here. The volume is empty until `make samples`.
+    volumes:
+      - type: volume
+        source: samples
+        target: /samples
+        read_only: true
     # `up --wait` waits for this. A request without a token is answered 401 auth.token_missing once the
     # HTTP port is open and the migrations have run (docs/api.md: clients may use that to probe a backend).
     # The runtime image has bash but no curl, so the probe is bash's /dev/tcp. Not a check of the
