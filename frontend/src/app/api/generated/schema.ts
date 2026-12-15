@@ -157,7 +157,9 @@ export interface paths {
          *     executes, loads or modifies it; a zip is extracted, with the protections of `docs/api.md`, into a temporary
          *     folder of the run that is deleted when the run ends. The input is never uploaded, because a build is large and
          *     the backend runs on the same machine. A run is processed asynchronously, one at a time in the order of
-         *     creation: the answer is 202 with the run in status `queued`, and the client polls `GET /runs/{runId}`.
+         *     creation: the answer is 202 with the run in status `queued` and `Location: /api/v1/runs/<id>`, and the client
+         *     polls `GET /runs/{runId}`. The backend first waits, at most 5 seconds, for the recovery of its start-up, so a run
+         *     is never taken for one that the last process left (0.2.2, "Settled by the first implementation" of `docs/api.md`).
          *     Checks after the body is valid: the project exists (404), then the path exists (422 `input.not_found`), can be
          *     read (422 `input.not_readable`), is of the requested kind (422 `input.kind_mismatch`) and, for a zip, has a
          *     readable central directory (422 `input.archive_unreadable`). These checks only stat the path (following the
@@ -304,7 +306,7 @@ export interface components {
             version: string;
             /**
              * @description Equals `info.version` of this document.
-             * @example 0.2.1
+             * @example 0.2.2
              */
             apiVersion: string;
         };

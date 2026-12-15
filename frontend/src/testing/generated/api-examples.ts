@@ -97,7 +97,7 @@ export const API_EXAMPLES = {
     "200": {
       "versions": {
         "version": "0.1.0.0",
-        "apiVersion": "0.2.1"
+        "apiVersion": "0.2.2"
       }
     },
     "401": {

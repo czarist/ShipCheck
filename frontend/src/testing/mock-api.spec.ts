@@ -558,7 +558,7 @@ describe('MockApi findings, artifacts and modules', () => {
   });
 });
 
-describe('MockApi and the examples of API 0.2.1', () => {
+describe('MockApi and the examples of API 0.2.2', () => {
   it('lists the projects exactly as the listProjects example does (three runs, the latest one failed)', () => {
     const example = API_EXAMPLES.listProjects['200'].page;
     const listed = get(new MockApi(), '/projects');
@@ -599,7 +599,7 @@ describe('MockApi and the examples of API 0.2.1', () => {
   it('serves the version example with the contract version of the generated client', () => {
     const version = get(new MockApi(), '/version').data;
     expect(version.apiVersion).toBe(API_CONTRACT_VERSION);
-    expect(API_CONTRACT_VERSION).toBe('0.2.1');
+    expect(API_CONTRACT_VERSION).toBe('0.2.2');
   });
 });
 

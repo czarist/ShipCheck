@@ -1,7 +1,7 @@
 // The mocked backend of the frontend lane (F1, extended by F2): answers the endpoints of docs/api.openapi.yaml.
 // Error answers are the examples of that file (src/testing/generated/api-examples.ts is generated from it) and
 // the data of a fresh instance is built from its examples, so tests never depend on a real backend and never
-// invent an answer the contract does not show. The behavior follows docs/api.md 0.2.1: ids, paging, sorting,
+// invent an answer the contract does not show. The behavior follows docs/api.md 0.2.2: ids, paging, sorting,
 // filters, the run lifecycle (a request for an active run moves it one step: queued, ingesting, analyzing, done),
 // project and run deletion with 409, and the settings rules (a new base URL clears the key).
 // Framework free on purpose: unit and component tests use it as a `fetch`, Playwright tests as a route handler.
