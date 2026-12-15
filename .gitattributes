@@ -39,3 +39,7 @@ frontend/src/app/api/generated/** linguist-generated
 frontend/src/testing/generated/** linguist-generated
 package-lock.json linguist-generated
 **/package-lock.json linguist-generated
+
+# Markdown is documentation and HTML (Angular templates, index.html) is markup, not product logic.
+*.md linguist-documentation
+*.html linguist-vendored
