@@ -62,6 +62,8 @@ The owner approved wave 0 and asked the coordinator to choose these points.
 
 - `docs/api.md` + `docs/api.openapi.yaml` 0.2.2 (B4b: clarifications settled by the first implementation of runs, no wire shape change), acknowledged on 2026-12-15 by the coordinator under the same standing instruction after one review pass of B4b; for the owner to ratify at the end of wave 3.
 
+- `docs/module-interface.md` 0.1.3 (B5: patch, names `AiAnalysisService.complete` and `AiResult`, no rule changed), acknowledged on 2026-12-15 by the coordinator under the same standing instruction after one review pass of B5; for the owner to ratify at the end of wave 3.
+
 ### License approvals
 
 Read by `make license-check` (decision #24): approval is per package (`*` allowed) and per SPDX id. A GPL or AGPL row is an error.
