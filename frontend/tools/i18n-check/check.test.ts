@@ -68,6 +68,55 @@ describe('loadInput', () => {
     expect(loadInput(project({ 'i18n.check.json': '{}' }), OPENAPI).allowed).toEqual([]);
   });
 
+  it('reads the enum label configuration of I18N-11, and the closed sets of the OpenAPI document', () => {
+    const input = loadInput(
+      project({
+        'i18n.check.json': JSON.stringify({
+          enumLabels: [
+            { schema: 'Severity', prefix: 'results.severity' },
+            { schema: 'HealthStatus', prefix: 'app.health', extra: ['checking', 'unknown'] },
+            { schema: 3 },
+          ],
+          enumExempt: [{ schema: 'HealthStatus', reason: 'elsewhere' }, { schema: 'X' }],
+        }),
+      }),
+      OPENAPI,
+    );
+    expect(input.enumLabels).toEqual([
+      { schema: 'Severity', prefix: 'results.severity', extra: [] },
+      { schema: 'HealthStatus', prefix: 'app.health', extra: ['checking', 'unknown'] },
+      { schema: '3', prefix: '', extra: [] },
+    ]);
+    expect(input.enumExempt).toEqual([
+      { schema: 'HealthStatus', reason: 'elsewhere' },
+      { schema: 'X', reason: '' },
+    ]);
+    expect(input.openapi.enums.get('Severity')).toEqual([
+      'critical',
+      'high',
+      'medium',
+      'low',
+      'info',
+    ]);
+    expect(input.openapi.enums.get('RunStatus')).toEqual([
+      'queued',
+      'running',
+      'completed',
+      'failed',
+    ]);
+    const none = loadInput(project({}), OPENAPI);
+    expect([none.enumLabels, none.enumExempt]).toEqual([[], []]);
+  });
+
+  it('collects the enum schemas that the params of errors, violations and findings reference', () => {
+    const { paramEnumSchemas, enums } = loadInput(project({}), OPENAPI).openapi;
+    expect([...paramEnumSchemas].every((name) => enums.has(name))).toBe(true);
+    expect(paramEnumSchemas.has('FindingParamSkipReason')).toBe(true);
+    expect(paramEnumSchemas.has('FindingParamCause')).toBe(true);
+    for (const resource of ['Severity', 'RunStatus', 'ErrorCode', 'ViolationCode', 'FindingCode'])
+      expect(paramEnumSchemas.has(resource)).toBe(false);
+  });
+
   it('keeps going when the manifest does not parse, and reports it', () => {
     const input = loadInput(project({ 'src/locales/index.json': '{' }), OPENAPI);
     expect(input.manifestError).toContain('expected a string key');
@@ -139,6 +188,7 @@ describe('runChecks and formatProblems', () => {
       'I18N-07',
       'I18N-08',
       'I18N-10',
+      'I18N-11',
     ]);
   });
 

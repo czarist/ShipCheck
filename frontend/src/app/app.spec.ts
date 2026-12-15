@@ -46,7 +46,8 @@ describe('App', () => {
     const { el } = await renderApp();
     expect(text(el.querySelector('a[href="#main"]'))).toBe('Skip to main content');
     expect(el.querySelector('app-backend-status')).not.toBeNull();
-    expect(text(el.querySelector('h1'))).toBe('Local QA for your game builds');
+    expect(el.querySelector('app-header nav')).not.toBeNull();
+    expect(text(el.querySelector('main#main h1'))).toBe('Projects');
     const live = el.querySelector('[aria-live="polite"]');
     expect(live?.getAttribute('role')).toBe('status');
   });
@@ -58,14 +59,25 @@ describe('App', () => {
     link.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(true);
     expect(document.activeElement?.id).toBe('main');
-    expect(router.url).toBe('/');
+    expect(router.url).toBe('/projects');
   });
 
-  it('sends unknown paths to the shell page', async () => {
+  it('sends the root and unknown paths to the projects page', async () => {
     const { router, el } = await renderApp();
+    expect(router.url).toBe('/projects');
     await router.navigateByUrl('/does/not/exist');
-    expect(router.url).toBe('/');
-    expect(el.querySelector('h1')).not.toBeNull();
+    expect(router.url).toBe('/projects');
+    expect(text(el.querySelector('h1'))).toBe('Projects');
+  });
+
+  it('does not take the focus on the first page, and gives it to the main region after a navigation', async () => {
+    const { fixture, router } = await renderApp();
+    expect(document.activeElement?.id).not.toBe('main');
+    await router.navigateByUrl('/settings');
+    await TestBed.inject(ApplicationRef).whenStable();
+    fixture.detectChanges();
+    await flush(20);
+    expect(document.activeElement?.id).toBe('main');
   });
 
   it('takes the language from the backend over the hint, with no PATCH', async () => {
@@ -75,7 +87,7 @@ describe('App', () => {
     await flush(20);
     fixture.detectChanges();
     expect(TestBed.inject(I18nService).active()).toBe('pt-BR');
-    expect(text(el.querySelector('h1'))).toBe('QA local para as builds do seu jogo');
+    expect(text(el.querySelector('h1'))).toBe('Projetos');
     expect(harness.api.requests.filter((request) => request.method === 'PATCH')).toHaveLength(0);
   });
 

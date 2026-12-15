@@ -1,7 +1,7 @@
 // The mocked API is what every other test relies on, so it is tested against the contract examples too.
 import { describe, expect, it } from 'vitest';
 import { API_EXAMPLES } from './generated/api-examples';
-import { MockApi, type MockRequest, createMockFetch } from './mock-api';
+import { MockApi, type MockRequest, createMockFetch, exampleFindings } from './mock-api';
 
 const request = (method: string, path: string, init: Partial<MockRequest> = {}): MockRequest => ({
   method,
@@ -88,14 +88,22 @@ describe('MockApi', () => {
     it('merges the language and the ai members, and keeps the key write-only', () => {
       const api = new MockApi();
       const answer = api.handle(
-        patch({ language: 'pt-BR', ai: { enabled: true, model: 'm', apiKey: 'sk-secret' } }),
+        patch({
+          language: 'pt-BR',
+          ai: {
+            enabled: true,
+            baseUrl: 'https://api.example.com/v1',
+            model: 'm',
+            apiKey: 'sk-secret',
+          },
+        }),
       );
       expect(answer.status).toBe(200);
       const settings = body(answer) as { language: string; ai: Record<string, unknown> };
       expect(settings.language).toBe('pt-BR');
       expect(settings.ai).toMatchObject({ enabled: true, model: 'm', apiKeyConfigured: true });
       expect(JSON.stringify(settings)).not.toContain('sk-secret');
-      expect(body(api.handle(patch({ ai: { apiKey: null } })))).toMatchObject({
+      expect(body(api.handle(patch({ ai: { enabled: false, apiKey: null } })))).toMatchObject({
         ai: { apiKeyConfigured: false },
       });
       expect(body(api.handle(request('GET', '/settings')))).toMatchObject({ language: 'pt-BR' });
@@ -120,6 +128,483 @@ describe('MockApi', () => {
         params: { violations: [{ field: '/language', code: 'validation.invalid_language' }] },
       });
     });
+  });
+});
+
+// ---------------------------------------------------------------- F2: projects, runs, findings, artifacts
+
+const json = (method: string, path: string, value: unknown, query = ''): MockRequest =>
+  request(method, path, {
+    headers: { 'content-type': 'application/json' },
+    body: typeof value === 'string' ? value : JSON.stringify(value),
+    query,
+  });
+const get = (api: MockApi, path: string, query = ''): { status: number; data: any } => {
+  const answer = api.handle(request('GET', path, { query }));
+  return { status: answer.status, data: answer.body === '' ? undefined : body(answer) };
+};
+const violationsOf = (answer: { data: any }): { field: string; code: string }[] =>
+  (answer.data.params.violations as { field: string; code: string }[]).map(({ field, code }) => ({
+    field,
+    code,
+  }));
+
+describe('MockApi projects', () => {
+  it('lists the projects of the contract examples, newest first, paged and sorted', () => {
+    const api = new MockApi();
+    const all = get(api, '/projects');
+    expect(all.status).toBe(200);
+    expect(all.data.items.map((p: { name: string }) => p.name)).toEqual([
+      'Starfall',
+      'Moonlit Courier',
+    ]);
+    expect(all.data).toMatchObject({ total: 2, limit: 50, offset: 0 });
+    expect(get(api, '/projects', 'sort=name').data.items[0].name).toBe('Moonlit Courier');
+    expect(get(api, '/projects', 'sort=-name').data.items[0].name).toBe('Starfall');
+    expect(get(api, '/projects', 'sort=createdAt').data.items[0].name).toBe('Moonlit Courier');
+    const second = get(api, '/projects', 'limit=1&offset=1');
+    expect(second.data).toMatchObject({ total: 2, limit: 1, offset: 1 });
+    expect(second.data.items).toHaveLength(1);
+  });
+
+  it('shows the run count and the latest run of each project', () => {
+    const api = new MockApi();
+    const starfall = api.allProjects().find((p) => p.name === 'Starfall');
+    expect(starfall?.runCount).toBe(3);
+    expect(starfall?.lastRun).not.toBeNull();
+    expect(api.allProjects().find((p) => p.name === 'Moonlit Courier')).toMatchObject({
+      runCount: 0,
+      lastRun: null,
+    });
+    expect(new MockApi({ empty: true }).allProjects()).toEqual([]);
+  });
+
+  it('rejects an invalid query with every violation at once', () => {
+    const api = new MockApi();
+    const answer = get(api, '/projects', 'limit=0&offset=x&sort=bogus');
+    expect(answer.status).toBe(400);
+    expect(violationsOf(answer)).toEqual([
+      { field: '/query/limit', code: 'validation.out_of_range' },
+      { field: '/query/offset', code: 'validation.invalid_type' },
+      { field: '/query/sort', code: 'validation.invalid_value' },
+    ]);
+    expect(violationsOf(get(api, '/projects', 'limit=1&limit=2&sort=name&sort=-name'))).toEqual([
+      { field: '/query/limit', code: 'validation.invalid_value' },
+      { field: '/query/sort', code: 'validation.invalid_value' },
+    ]);
+  });
+
+  it('creates a project and answers 201 with the new resource', () => {
+    const api = new MockApi({ empty: true });
+    const answer = api.handle(json('POST', '/projects', { name: '  Nebula  ' }));
+    expect(answer.status).toBe(201);
+    expect(body(answer)).toMatchObject({ name: 'Nebula', runCount: 0, lastRun: null });
+    expect(api.allProjects()).toHaveLength(1);
+  });
+
+  it.each([
+    [{ name: '' }, 'validation.empty'],
+    [{ name: '   ' }, 'validation.empty'],
+    [{ name: 'x'.repeat(121) }, 'validation.too_long'],
+    [{ name: 'a\u0007b' }, 'validation.invalid_characters'],
+    [{ name: 'a\u{202E}b' }, 'validation.invalid_characters'],
+    [{}, 'validation.required'],
+    [{ name: 3 }, 'validation.invalid_type'],
+    [{ name: 'ok', other: 1 }, 'validation.unknown_field'],
+  ])('rejects the project body %j with %s', (value, code) => {
+    const answer = new MockApi().handle(json('POST', '/projects', value));
+    expect(answer.status).toBe(400);
+    expect(violationsOf({ data: body(answer) })[0]?.code).toBe(code);
+  });
+
+  it('rejects an empty body, invalid JSON, a body that is not an object and a wrong media type', () => {
+    const api = new MockApi();
+    expect(api.handle(json('POST', '/projects', '')).status).toBe(400);
+    expect(api.handle(json('POST', '/projects', '{')).status).toBe(400);
+    expect(body(api.handle(json('POST', '/projects', '[]')))).toMatchObject({
+      code: 'validation.failed',
+    });
+    const wrong = api.handle(
+      request('POST', '/projects', { headers: { 'content-type': 'text/plain' }, body: '{}' }),
+    );
+    expect(wrong.status).toBe(415);
+  });
+
+  it('gets and deletes a project, and answers 404 for an unknown one', () => {
+    const api = new MockApi();
+    const [project] = api.allProjects();
+    expect(get(api, `/projects/${project?.id}`).data.name).toBe(project?.name);
+    expect(get(api, '/projects/nope').status).toBe(404);
+    expect(api.handle(request('DELETE', '/projects/nope')).status).toBe(404);
+    const deleted = api.handle(request('DELETE', `/projects/${project?.id}`));
+    expect(deleted.status).toBe(204);
+    expect(deleted.body).toBe('');
+    expect(deleted.headers['Content-Type']).toBeUndefined();
+    expect(get(api, `/projects/${project?.id}`).status).toBe(404);
+  });
+
+  it('refuses to delete a project that has a running run (409) and cancels its queued runs with it', () => {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('P');
+    const queued = api.addRun(project.id, { status: 'queued', phase: null });
+    const running = api.addRun(project.id, { status: 'running', phase: 'analyzing' });
+    const blocked = api.handle(request('DELETE', `/projects/${project.id}`));
+    expect(blocked.status).toBe(409);
+    api.advance(running.id);
+    expect(api.handle(request('DELETE', `/projects/${project.id}`)).status).toBe(204);
+    expect(api.run(queued.id)).toBeUndefined();
+  });
+});
+
+describe('MockApi runs', () => {
+  const start = (api: MockApi, projectId: string, input: unknown): ReturnType<MockApi['handle']> =>
+    api.handle(json('POST', `/projects/${projectId}/runs`, { input }));
+  const folder = (path = '/home/dev/builds/new'): { kind: string; path: string } => ({
+    kind: 'folder',
+    path,
+  });
+
+  it('starts a run: 202, queued, no engine yet, and listed first', () => {
+    const api = new MockApi();
+    const [project] = api.allProjects();
+    const answer = start(api, project?.id ?? '', folder());
+    expect(answer.status).toBe(202);
+    expect(body(answer)).toMatchObject({
+      status: 'queued',
+      phase: null,
+      engine: null,
+      startedAt: null,
+      modules: [],
+      input: { kind: 'folder', path: '/home/dev/builds/new' },
+    });
+    const listed = get(api, `/projects/${project?.id}/runs`, 'limit=1');
+    expect(listed.data.items[0].input.path).toBe('/home/dev/builds/new');
+  });
+
+  it('walks a run through queued, ingesting, analyzing and completed, one step per request', () => {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('P');
+    api.runPlan = () => ({
+      artifacts: 4,
+      outcome: 'completed',
+      findings: [
+        {
+          moduleId: 'core',
+          code: 'core.input_empty',
+          severity: 'medium',
+          params: {},
+          location: { path: null, line: null },
+          evidence: { excerpt: null },
+        },
+      ],
+    });
+    const run = body(start(api, project.id, folder())) as { id: string };
+    const states = [1, 2, 3, 4].map(() => {
+      const current = get(api, `/runs/${run.id}`).data;
+      return `${current.status}/${current.phase}`;
+    });
+    expect(states).toEqual([
+      'running/ingesting',
+      'running/analyzing',
+      'completed/null',
+      'completed/null',
+    ]);
+    const done = get(api, `/runs/${run.id}`).data;
+    expect(done.summary).toMatchObject({ artifacts: 4, findings: 1, bySeverity: { medium: 1 } });
+    expect(done.modules).toEqual([
+      { moduleId: 'core', version: '0.1.0', status: 'completed', findings: 1 },
+    ]);
+    expect(done.finishedAt).not.toBeNull();
+    expect(get(api, '/runs/nope').status).toBe(404);
+  });
+
+  it('adds core.run_failed to a run whose plan fails, and moves runs of a listing', () => {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('P');
+    api.runPlan = () => ({ artifacts: 1, findings: [], outcome: 'failed' });
+    const run = body(start(api, project.id, folder())) as { id: string };
+    for (let i = 0; i < 3; i++) get(api, `/projects/${project.id}/runs`);
+    expect(api.run(run.id)?.status).toBe('failed');
+    expect(api.findingsOf(run.id).map((f) => f.code)).toEqual(['core.run_failed']);
+    expect(api.run(run.id)?.modules[0]?.status).toBe('failed');
+  });
+
+  it('does not move a run by itself when autoAdvance is off, and a finished run stays as it is', () => {
+    const api = new MockApi({ empty: true });
+    api.autoAdvance = false;
+    const project = api.addProject('P');
+    const run = body(start(api, project.id, folder())) as { id: string };
+    get(api, `/runs/${run.id}`);
+    get(api, `/projects/${project.id}/runs`);
+    expect(api.run(run.id)?.status).toBe('queued');
+    for (let i = 0; i < 4; i++) api.advance(run.id);
+    expect(api.run(run.id)?.status).toBe('completed');
+    api.advance('unknown');
+  });
+
+  it.each([
+    ['no path', { kind: 'folder' }, '/input/path', 'validation.required'],
+    ['no kind', { path: '/x' }, '/input/kind', 'validation.required'],
+    ['unknown kind', { kind: 'tar', path: '/x' }, '/input/kind', 'validation.invalid_value'],
+    ['kind of a wrong type', { kind: 3, path: '/x' }, '/input/kind', 'validation.invalid_type'],
+    ['empty path', { kind: 'folder', path: '' }, '/input/path', 'validation.empty'],
+    ['path of a wrong type', { kind: 'folder', path: 3 }, '/input/path', 'validation.invalid_type'],
+    ['relative path', { kind: 'folder', path: 'a/b' }, '/input/path', 'validation.invalid_path'],
+    ['UNC path', { kind: 'folder', path: '//s/share' }, '/input/path', 'validation.invalid_path'],
+    ['path with ..', { kind: 'folder', path: '/a/../b' }, '/input/path', 'validation.invalid_path'],
+    [
+      'path too long',
+      { kind: 'folder', path: `/${'a'.repeat(4096)}` },
+      '/input/path',
+      'validation.too_long',
+    ],
+    [
+      'unknown member',
+      { kind: 'folder', path: '/x', extra: 1 },
+      '/input/extra',
+      'validation.unknown_field',
+    ],
+    ['input that is not an object', 'text', '/input', 'validation.invalid_type'],
+  ])('rejects the input with %s: %s -> %s', (_label, input, field, code) => {
+    const api = new MockApi();
+    const [project] = api.allProjects();
+    const answer = start(api, project?.id ?? '', input);
+    expect(answer.status).toBe(400);
+    expect(violationsOf({ data: body(answer) })).toContainEqual({ field, code });
+  });
+
+  it('rejects a run body without input, with an unknown member, that is not an object, or malformed', () => {
+    const api = new MockApi();
+    const [project] = api.allProjects();
+    const path = `/projects/${project?.id}/runs`;
+    expect(violationsOf({ data: body(api.handle(json('POST', path, {}))) })).toEqual([
+      { field: '/input', code: 'validation.required' },
+    ]);
+    expect(
+      violationsOf({ data: body(api.handle(json('POST', path, { input: folder(), more: 1 }))) }),
+    ).toContainEqual({ field: '/more', code: 'validation.unknown_field' });
+    expect(body(api.handle(json('POST', path, '[]')))).toMatchObject({
+      code: 'validation.failed',
+    });
+    expect(api.handle(json('POST', path, '')).status).toBe(400);
+    expect(
+      api.handle(request('POST', path, { headers: { 'content-type': 'text/plain' }, body: '{}' }))
+        .status,
+    ).toBe(415);
+  });
+
+  it('answers 404 when the project of a run does not exist', () => {
+    const api = new MockApi();
+    expect(start(api, 'nope', folder()).status).toBe(404);
+    expect(get(api, '/projects/nope/runs').status).toBe(404);
+  });
+
+  it('checks the input against the fake file system when one is set (422)', () => {
+    const api = new MockApi();
+    api.fileSystem = {
+      '/ok': 'folder',
+      '/file': 'file',
+      '/pipe': 'other',
+      '/locked': 'unreadable',
+      '/build.zip': 'zip',
+      '/broken.zip': 'bad_zip',
+    };
+    const [project] = api.allProjects();
+    const code = (kind: string, path: string): string =>
+      (body(start(api, project?.id ?? '', { kind, path })) as { code: string }).code;
+    expect(start(api, project?.id ?? '', { kind: 'folder', path: '/ok' }).status).toBe(202);
+    expect(start(api, project?.id ?? '', { kind: 'zip', path: '/build.zip' }).status).toBe(202);
+    expect(code('folder', '/missing')).toBe('input.not_found');
+    expect(code('folder', '/locked')).toBe('input.not_readable');
+    expect(code('folder', '/file')).toBe('input.kind_mismatch');
+    expect(body(start(api, project?.id ?? '', { kind: 'folder', path: '/build.zip' }))).toEqual({
+      code: 'input.kind_mismatch',
+      params: { actualKind: 'file' },
+    });
+    expect(body(start(api, project?.id ?? '', { kind: 'zip', path: '/ok' }))).toMatchObject({
+      params: { actualKind: 'folder' },
+    });
+    expect(body(start(api, project?.id ?? '', { kind: 'zip', path: '/pipe' }))).toMatchObject({
+      params: { actualKind: 'other' },
+    });
+    expect(code('zip', '/broken.zip')).toBe('input.archive_unreadable');
+  });
+
+  it('cancels a queued run, deletes a finished one, refuses a running one and answers 404', () => {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('P');
+    const queued = api.addRun(project.id, { status: 'queued', phase: null });
+    const running = api.addRun(project.id, { status: 'running', phase: 'ingesting' });
+    const done = api.addRun(project.id, {});
+    expect(api.handle(request('DELETE', `/runs/${running.id}`)).status).toBe(409);
+    expect(api.handle(request('DELETE', `/runs/${queued.id}`)).status).toBe(204);
+    expect(api.handle(request('DELETE', `/runs/${done.id}`)).status).toBe(204);
+    expect(api.handle(request('DELETE', `/runs/${done.id}`)).status).toBe(404);
+    expect(api.run(done.id)).toBeUndefined();
+  });
+
+  it('refuses to change a run or artifacts that do not exist', () => {
+    const api = new MockApi({ empty: true });
+    expect(() => api.setFindings('nope', [])).toThrow('No run nope');
+    expect(() => api.setArtifacts('nope', [])).toThrow('No run nope');
+  });
+});
+
+describe('MockApi findings, artifacts and modules', () => {
+  const finding = (
+    code: string,
+    severity: string,
+    path: string | null,
+    moduleId = 'core',
+  ): Parameters<MockApi['setFindings']>[1][number] =>
+    ({
+      moduleId,
+      code,
+      severity,
+      params: {},
+      location: { path, line: path === null ? null : 3 },
+      evidence: { excerpt: path === null ? null : 'excerpt' },
+    }) as never;
+  const setup = (): { api: MockApi; runId: string } => {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('P');
+    const run = api.addRun(project.id, { artifacts: 5 });
+    api.setFindings(run.id, [
+      finding('core.input_empty', 'medium', null),
+      finding('core.entry_skipped', 'low', 'b/two.txt'),
+      finding('core.entry_skipped', 'high', 'a/one.txt'),
+      finding('core.run_failed', 'critical', 'a/zero.txt'),
+      finding('core.module_failed', 'info', 'c/three.txt', 'other'),
+    ]);
+    return { api, runId: run.id };
+  };
+  const codes = (answer: { data: any }): string[] =>
+    answer.data.items.map(
+      (f: { severity: string; location: { path: string | null } }) =>
+        `${f.severity}:${f.location.path}`,
+    );
+
+  it('sorts by severity (most severe first by default), code and path', () => {
+    const { api, runId } = setup();
+    const path = `/runs/${runId}/findings`;
+    expect(codes(get(api, path))).toEqual([
+      'critical:a/zero.txt',
+      'high:a/one.txt',
+      'medium:null',
+      'low:b/two.txt',
+      'info:c/three.txt',
+    ]);
+    expect(codes(get(api, path, 'sort=severity'))[0]).toBe('info:c/three.txt');
+    expect(codes(get(api, path, 'sort=path'))[0]).toBe('medium:null');
+    expect(codes(get(api, path, 'sort=-path'))[0]).toBe('info:c/three.txt');
+    expect(get(api, path, 'sort=code').data.items[0].code).toBe('core.entry_skipped');
+    expect(get(api, path, 'sort=-code').data.items[0].code).toBe('core.run_failed');
+  });
+
+  it('filters by severity, module, code and path prefix, and pages the result', () => {
+    const { api, runId } = setup();
+    const path = `/runs/${runId}/findings`;
+    expect(get(api, path, 'severity=high&severity=low').data.total).toBe(2);
+    expect(get(api, path, 'moduleId=other').data.total).toBe(1);
+    expect(get(api, path, 'code=core.entry_skipped').data.total).toBe(2);
+    expect(get(api, path, 'pathPrefix=a/').data.total).toBe(2);
+    expect(get(api, path, 'code=core.nothing').data.total).toBe(0);
+    expect(get(api, path, 'limit=2&offset=4').data).toMatchObject({ total: 5, offset: 4 });
+    expect(get(api, path, 'limit=2&offset=4').data.items).toHaveLength(1);
+  });
+
+  it('rejects malformed filters like the contract: a severity or code outside its set, an empty or repeated pathPrefix', () => {
+    const { api, runId } = setup();
+    const answer = get(
+      api,
+      `/runs/${runId}/findings`,
+      'severity=bogus&moduleId=Bad&code=nodots&pathPrefix=',
+    );
+    expect(violationsOf(answer)).toEqual([
+      { field: '/query/severity', code: 'validation.invalid_value' },
+      { field: '/query/moduleId', code: 'validation.invalid_value' },
+      { field: '/query/code', code: 'validation.invalid_value' },
+      { field: '/query/pathPrefix', code: 'validation.empty' },
+    ]);
+    expect(violationsOf(get(api, `/runs/${runId}/findings`, 'pathPrefix=a&pathPrefix=b'))).toEqual([
+      { field: '/query/pathPrefix', code: 'validation.invalid_value' },
+    ]);
+    expect(get(api, '/runs/nope/findings').status).toBe(404);
+  });
+
+  it('lists artifacts sorted by path or size and filtered by prefix; 404 for an unknown run', () => {
+    const { api, runId } = setup();
+    const path = `/runs/${runId}/artifacts`;
+    expect(get(api, path).data).toMatchObject({ total: 5 });
+    expect(get(api, path, 'sort=-sizeBytes').data.items[0].sizeBytes).toBeGreaterThan(
+      get(api, path, 'sort=sizeBytes').data.items[0].sizeBytes,
+    );
+    expect(
+      get(api, path, 'sort=-path').data.items[0].path >= get(api, path).data.items[0].path,
+    ).toBe(true);
+    expect(get(api, path, 'pathPrefix=Assets/pack-0004').data.total).toBe(1);
+    expect(get(api, '/runs/nope/artifacts').status).toBe(404);
+    api.setArtifacts(runId, [{ id: 'x', path: 'only.bin', sizeBytes: 9 }]);
+    expect(get(api, path).data.items).toEqual([{ id: 'x', path: 'only.bin', sizeBytes: 9 }]);
+    expect(api.run(runId)?.summary.artifacts).toBe(1);
+  });
+
+  it('answers the module catalogue, and the findings of a contract example', () => {
+    const api = new MockApi();
+    expect(get(api, '/modules').data.items.map((m: { id: string }) => m.id)).toEqual(['core']);
+    expect(exampleFindings('page').length).toBeGreaterThan(0);
+    expect(() => exampleFindings('nope')).toThrow('The contract has no example');
+  });
+});
+
+describe('MockApi settings rules of 0.2.0', () => {
+  it('clears the stored key when the base URL changes, unless the same request sets a key', () => {
+    const api = new MockApi();
+    api.handle(patch({ ai: { baseUrl: 'https://one.example/v1', apiKey: 'k' } }));
+    expect(get(api, '/settings').data.ai.apiKeyConfigured).toBe(true);
+    api.handle(patch({ ai: { baseUrl: 'https://one.example/v1' } }));
+    expect(get(api, '/settings').data.ai.apiKeyConfigured).toBe(true);
+    api.handle(patch({ ai: { baseUrl: 'https://two.example/v1' } }));
+    expect(get(api, '/settings').data.ai.apiKeyConfigured).toBe(false);
+    api.handle(patch({ ai: { baseUrl: 'https://three.example/v1', apiKey: 'k2' } }));
+    expect(get(api, '/settings').data.ai.apiKeyConfigured).toBe(true);
+  });
+
+  it('turns AI on only with an address, a model and a key (settings.ai_incomplete, field /ai/enabled)', () => {
+    const api = new MockApi();
+    const answer = api.handle(patch({ ai: { enabled: true, baseUrl: 'https://one.example/v1' } }));
+    expect(answer.status).toBe(400);
+    expect(body(answer)).toMatchObject({
+      params: {
+        violations: [
+          {
+            field: '/ai/enabled',
+            code: 'settings.ai_incomplete',
+            params: { missing: ['model', 'apiKey'] },
+          },
+        ],
+      },
+    });
+    expect(get(api, '/settings').data.ai.enabled).toBe(false);
+  });
+
+  it.each([
+    ['', 'validation.empty'],
+    ['not a url', 'validation.invalid_url'],
+    ['ftp://one.example', 'validation.invalid_url'],
+    ['https://user:pw@one.example', 'validation.invalid_url'],
+    ['https://one.example/v1?x=1', 'validation.invalid_url'],
+    ['https://one.example/v1#frag', 'validation.invalid_url'],
+    ['http://one.example/v1', 'validation.insecure_url'],
+  ])('rejects the base URL %j with %s', (baseUrl, code) => {
+    const answer = new MockApi().handle(patch({ ai: { baseUrl } }));
+    expect(answer.status).toBe(400);
+    expect(violationsOf({ data: body(answer) })).toEqual([{ field: '/ai/baseUrl', code }]);
+  });
+
+  it('accepts plain http for this computer', () => {
+    const answer = new MockApi().handle(patch({ ai: { baseUrl: 'http://localhost:11434/v1' } }));
+    expect(answer.status).toBe(200);
   });
 });
 

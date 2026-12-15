@@ -1,0 +1,68 @@
+<header class="border-b border-line bg-surface">
+  <div
+    class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3"
+  >
+    <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+      <a routerLink="/projects" class="flex items-center gap-2 text-lg font-semibold">
+        <i class="fas fa-cube text-accent" aria-hidden="true"></i>
+        <span>{{ 'app.name' | t }}</span>
+      </a>
+      <nav [attr.aria-label]="'nav.main.aria_label' | t">
+        <ul class="flex flex-wrap gap-1">
+          <li>
+            <a
+              routerLink="/projects"
+              routerLinkActive="bg-bg text-accent"
+              ariaCurrentWhenActive="page"
+              class="flex items-center gap-2 rounded-md px-3 py-1.5 hover:bg-bg"
+            >
+              <i class="fas fa-folder-open" aria-hidden="true"></i>
+              <span>{{ 'nav.projects' | t }}</span>
+            </a>
+          </li>
+          <li>
+            <a
+              routerLink="/settings"
+              routerLinkActive="bg-bg text-accent"
+              ariaCurrentWhenActive="page"
+              class="flex items-center gap-2 rounded-md px-3 py-1.5 hover:bg-bg"
+            >
+              <i class="fas fa-gear" aria-hidden="true"></i>
+              <span>{{ 'nav.settings' | t }}</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+      <p class="flex items-center gap-2 text-sm" role="status">
+        @switch (health().kind) {
+          @case ('up') {
+            <i class="fas fa-circle-check text-accent" aria-hidden="true"></i>
+            <span>{{ 'app.health.up' | t }}</span>
+          }
+          @case ('down') {
+            <i class="fas fa-circle-xmark text-accent" aria-hidden="true"></i>
+            <span>{{ 'app.health.down' | t }}</span>
+          }
+          @case ('unknown') {
+            <i class="fas fa-circle-question text-accent" aria-hidden="true"></i>
+            <span>{{ 'app.health.unknown' | t }}</span>
+          }
+          @case ('failed') {
+            <i class="fas fa-circle-exclamation text-accent" aria-hidden="true"></i>
+            <span>{{ healthFailure() }}</span>
+          }
+          @default {
+            <i class="fas fa-spinner fa-spin text-accent" aria-hidden="true"></i>
+            <span>{{ 'app.health.checking' | t }}</span>
+          }
+        }
+      </p>
+      @if (!onSettings()) {
+        <app-language-picker />
+      }
+    </div>
+  </div>
+</header>

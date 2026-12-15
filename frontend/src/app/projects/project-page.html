@@ -1,0 +1,210 @@
+<section class="flex flex-col gap-8" data-aos="fade-up">
+  <a
+    class="inline-flex w-fit items-center gap-2 text-sm underline underline-offset-4"
+    routerLink="/projects"
+  >
+    <i class="fas fa-arrow-left" aria-hidden="true"></i>
+    <span>{{ 'projects.back' | t }}</span>
+  </a>
+
+  @let current = project();
+  @switch (current.kind) {
+    @case ('loading') {
+      <p class="flex items-center gap-2 text-muted" role="status">
+        <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+        <span>{{ 'common.loading' | t }}</span>
+      </p>
+    }
+    @case ('failed') {
+      <app-failure-alert
+        [failure]="current.failure"
+        [heading]="'projects.page.failed' | t"
+        [retryable]="true"
+        (retry)="reloadProject()"
+      />
+    }
+    @case ('ready') {
+      <header class="flex flex-col gap-2">
+        <h1 class="break-words text-3xl font-bold">
+          <bdi>{{ neutral(current.data.name) }}</bdi>
+        </h1>
+        <p class="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+          <span>{{ 'projects.item.created' | t: { when: current.data.createdAt } }}</span>
+          <span>{{ 'projects.item.runs' | t: { count: current.data.runCount } }}</span>
+        </p>
+      </header>
+
+      <form class="card flex flex-col gap-3" novalidate (submit)="start($event)">
+        <h2 class="text-xl font-semibold">{{ 'runs.start.heading' | t }}</h2>
+        <p class="max-w-prose text-muted">{{ 'runs.start.description' | t }}</p>
+        <div class="flex flex-col gap-1">
+          <label for="run-kind" class="font-medium">{{ 'runs.start.kind_label' | t }}</label>
+          <select id="run-kind" class="field w-fit" (change)="onKind($event)">
+            <option value="folder" [selected]="kind() === 'folder'">
+              {{ 'runs.input_kind.folder' | t }}
+            </option>
+            <option value="zip" [selected]="kind() === 'zip'">
+              {{ 'runs.input_kind.zip' | t }}
+            </option>
+          </select>
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="run-path" class="font-medium">{{ 'runs.start.path_label' | t }}</label>
+          <div class="flex flex-wrap items-start gap-3">
+            <input
+              #pathInput
+              id="run-path"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              class="field min-w-0 flex-1 font-mono"
+              [value]="path()"
+              [attr.aria-invalid]="pathProblem() === null ? null : 'true'"
+              [attr.aria-describedby]="
+                pathProblem() === null ? 'run-path-hint' : 'run-path-hint run-path-error'
+              "
+              (input)="onPath($event)"
+            />
+            <button type="submit" class="btn-primary" [disabled]="starting()">
+              <i class="fas fa-play" aria-hidden="true"></i>
+              <span>{{ 'runs.start.submit' | t }}</span>
+            </button>
+          </div>
+          <p id="run-path-hint" class="text-sm text-muted">{{ 'runs.start.path_hint' | t }}</p>
+          @if (pathProblemText(); as problem) {
+            <p
+              id="run-path-error"
+              class="flex items-start gap-2 text-sm font-semibold text-accent"
+              role="alert"
+            >
+              <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+              <span>{{ problem }}</span>
+            </p>
+          }
+        </div>
+        @if (startFailure(); as failure) {
+          <app-failure-alert
+            [failure]="failure"
+            [heading]="'runs.start.failed' | t"
+            [placedFields]="['/input/path']"
+          />
+        }
+      </form>
+
+      <section class="flex flex-col gap-4" aria-labelledby="runs-title">
+        <h2 id="runs-title" tabindex="-1" class="text-xl font-semibold">
+          {{ 'runs.list.heading' | t }}
+        </h2>
+
+        @if (runFailure(); as failure) {
+          <app-failure-alert [failure]="failure" [heading]="'runs.remove.failed' | t" />
+        }
+
+        @let list = runs();
+        @switch (list.kind) {
+          @case ('loading') {
+            <p class="flex items-center gap-2 text-muted" role="status">
+              <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+              <span>{{ 'common.loading' | t }}</span>
+            </p>
+          }
+          @case ('failed') {
+            <app-failure-alert
+              [failure]="list.failure"
+              [heading]="'runs.list.failed' | t"
+              [retryable]="true"
+              (retry)="reloadRuns()"
+            />
+          }
+          @case ('ready') {
+            @if (list.data.items.length === 0) {
+              <div class="card flex flex-col items-center gap-2 text-center">
+                <i class="fas fa-circle-play text-3xl text-accent" aria-hidden="true"></i>
+                <h3 class="text-lg font-semibold">{{ 'runs.empty.title' | t }}</h3>
+                <p class="max-w-prose text-muted">{{ 'runs.empty.description' | t }}</p>
+              </div>
+            } @else {
+              <ul class="flex flex-col gap-3">
+                @for (run of list.data.items; track run.id) {
+                  <li class="card flex flex-col gap-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                      <app-run-status-badge [status]="run.status" [phase]="run.phase" />
+                      <span class="text-sm text-muted">
+                        {{ 'runs.item.created' | t: { when: run.createdAt } }}
+                      </span>
+                    </div>
+                    <p class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <span class="text-sm text-muted">{{ labels.inputKind(run.input.kind) }}</span>
+                      <bdi class="break-all font-mono text-sm">{{ neutral(run.input.path) }}</bdi>
+                    </p>
+                    <p class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                      <span>{{ 'runs.item.findings' | t: { count: run.summary.findings } }}</span>
+                      <span>{{ 'runs.item.artifacts' | t: { count: run.summary.artifacts } }}</span>
+                    </p>
+                    <div class="flex flex-wrap gap-3">
+                      <a
+                        class="btn-secondary"
+                        [routerLink]="['/runs', run.id]"
+                        [attr.aria-label]="
+                          'runs.item.open_label' | t: { path: isolate(run.input.path) }
+                        "
+                      >
+                        <i class="fas fa-list-check" aria-hidden="true"></i>
+                        <span>{{ 'runs.item.open' | t }}</span>
+                      </a>
+                      @if (run.status === 'queued') {
+                        <button
+                          type="button"
+                          class="btn-secondary"
+                          [disabled]="busyRuns().has(run.id)"
+                          [attr.aria-label]="
+                            'runs.item.cancel_label' | t: { path: isolate(run.input.path) }
+                          "
+                          (click)="cancel(run)"
+                        >
+                          <i class="fas fa-ban" aria-hidden="true"></i>
+                          <span>{{ 'runs.item.cancel' | t }}</span>
+                        </button>
+                      } @else if (!isActive(run)) {
+                        <button
+                          type="button"
+                          class="btn-secondary"
+                          [disabled]="busyRuns().has(run.id)"
+                          [attr.aria-label]="
+                            'runs.item.delete_label' | t: { path: isolate(run.input.path) }
+                          "
+                          (click)="askDelete(run)"
+                        >
+                          <i class="fas fa-trash" aria-hidden="true"></i>
+                          <span>{{ 'common.delete' | t }}</span>
+                        </button>
+                      }
+                    </div>
+                  </li>
+                }
+              </ul>
+              <app-pager
+                [total]="list.data.total"
+                [limit]="pageSize"
+                [offset]="list.data.offset"
+                (offsetChange)="offset.set($event)"
+              />
+            }
+          }
+        }
+      </section>
+    }
+  }
+</section>
+
+@if (deleting()) {
+  <app-confirm-dialog
+    [title]="'runs.delete.title' | t"
+    [message]="deleteMessage()"
+    [confirmLabel]="'common.delete' | t"
+    [cancelLabel]="'common.cancel' | t"
+    [busy]="deleteBusy()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
+}

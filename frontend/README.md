@@ -11,10 +11,35 @@ The Angular UI of ShipCheck. It is built here, served by the Electron shell as `
 | Angular 22 app `shipcheck`: standalone components, signals, zoneless, OnPush | done |
 | Tailwind CSS 4 with the brand tokens of `logos/cores.css` (dark theme), Font Awesome Free (`fas fa-*`) and AOS, all bundled | done |
 | i18n per `docs/i18n.md`: ICU messages, `en` and `pt-BR`, runtime switch, `setLanguage` on every change, locale files copied verbatim to `locales/` in the build | done |
-| i18n check (rules I18N-01 to I18N-10), part of `make test-frontend` | done |
+| i18n check (rules I18N-01 to I18N-11), part of `make test-frontend` | done |
 | API client typed from `docs/api.openapi.yaml` (never throws on unknown enum values or members), mocked API from the YAML examples | done |
-| Shell page: theme, one AOS element, icons, language switch, one health call | done; the real screens are F2 |
 | Strict CSP of `docs/desktop.md` 5.3 (no `unsafe-inline`, no `unsafe-eval`), proved with the production build | done |
+
+## What exists (task F2)
+
+The base UI, against the mocked API generated from the examples of `docs/api.openapi.yaml` 0.2.0 (the real backend for
+these endpoints is B3 to B6).
+
+| Area | Status |
+| --- | --- |
+| Shell: header with brand, navigation (`Projects`, `Settings`), the health of the engine and the language picker (hidden on Settings, which has its own); skip link; focus moves to the main region after each navigation | done |
+| Projects: paged and sorted list, create with name checks, delete after a confirmation, empty state (`/projects`) | done |
+| Project: its runs with status and phase, start a run from an absolute path typed or pasted (one pair of quotes is removed; no native picker), the `422 input.*` answers translated, polling about once a second while a run is `queued` or `running`, cancel a queued run, delete a finished one after a confirmation, `409 run.in_progress` shown (`/projects/:projectId`) | done |
+| Run: summary, modules, findings with filters (severity, module, code, path prefix), sort and paging, each finding written from its code and params, location and excerpt as plain text, hint when a limit stopped the reading of the input, the file inventory in a disclosure (`/runs/:runId`) | done |
+| Settings: AI on or off, address, model, write-only API key (only `apiKeyConfigured` is known; changing the address warns that the saved key is removed), the language, the analyzer modules read only (`/settings`) | done |
+| Untrusted text (names, paths, excerpts, module ids, string params) is plain text in a bidi isolate (`<bdi>` in templates, U+2068 and U+2069 inside messages) after `neutralize` (`bidi.ts`) replaced any of U+2066 to U+2069 in it with U+FFFD, so a pop in the text cannot close the isolate early; no `[innerHTML]`, no `bypassSecurityTrust*` | done |
+| Polling stops for good when a page is destroyed (`Poller.dispose`, and the counters of the loaders): an answer that arrives later starts nothing | done |
+| Focus after an action that removes the pressed button: Clear filters moves it to the filters group, cancelling a queued run to the heading of the runs list, deleting to the main region | done |
+| Accessibility: WCAG 2.1 A and AA with axe on every screen in `en` and `pt-BR`, keyboard use, native `<dialog>` confirmations, no horizontal overflow at 960 x 600, reduced motion | done |
+
+## Bundle size
+
+`angular.json` keeps the hard limit of the initial bundle at 600 kB (`maximumError`) and warns from 450 kB
+(`maximumWarning`, raised from 400 kB in F2 because the base UI measured 437 kB raw: `main` 322.9 kB plus `styles`
+114.6 kB). Most of the styles are the stylesheet of Font Awesome Free (every icon rule, about 72 kB minified, bundled
+whole) and of AOS; F5 lowers the warning again after it reduces Font Awesome to the icons that are used. A warning does
+not fail `make test-frontend` (the build step exits 0 with it, as it did with the old 400 kB limit); only the 600 kB
+error does.
 
 ## Targets
 
@@ -36,11 +61,13 @@ Inside the container (`make shell`): `npm run lint`, `npm run format`, `npm run 
 
 | Path | Content |
 | --- | --- |
-| `src/app/i18n/` | ICU message formatter, `I18nService`, `LanguageService` (backend language is the source of truth, `localStorage` is a hint), `TranslatePipe`, `code-messages.ts` (finding and error codes to text) |
-| `src/app/api/` | `ApiClient` and the generated types (`generated/`, from the YAML, never edited) |
-| `src/app/desktop/` | `window.shipcheckDesktop` bridge, backend status screen (`startup.*` keys) |
-| `src/app/core/` | tokens, live-region announcer, AOS service |
-| `src/app/shell/` | the shell page |
+| `src/app/i18n/` | ICU message formatter, `I18nService`, `LanguageService` (backend language is the source of truth, `localStorage` is a hint), `TranslatePipe`, `code-messages.ts` (finding and error codes to text), `enum-labels.ts` (labels of the enums of the API), `bidi.ts` (isolates) |
+| `src/app/api/` | `ApiClient` (projects, runs, findings, artifacts, modules, settings, health) and the generated types (`generated/`, from the YAML, never edited) |
+| `src/app/desktop/` | `window.shipcheckDesktop` bridge, backend status screen (`startup.*` keys), `whenBackendReady` (a screen asks nothing until the shell says `ready`, and asks again after a restart) |
+| `src/app/core/` | tokens (`POLL_INTERVAL_MS`), `Poller`, live-region announcer, page focus, AOS service |
+| `src/app/shared/` | `FailureAlert`, `Pager`, `ConfirmDialog`, severity and run status badges, `bytes` pipe, `Loadable` |
+| `src/app/shell/` | the header (brand, navigation, health, language picker) |
+| `src/app/projects/`, `runs/`, `settings/` | the screens, lazy loaded one by one |
 | `src/locales/` | `index.json` (manifest), `en.json`, `pt-BR.json`; copied verbatim to `locales/` in the build |
 | `src/testing/` | harness, mocked API (`mock-api.ts`), generated examples |
 | `tools/` | i18n check, API generator, build and coverage checks, license inventory, version setter (all tested) |
@@ -54,7 +81,14 @@ Inside the container (`make shell`): `npm run lint`, `npm run format`, `npm run 
   template `{{ 'key' | t }}` and `{{ 'key' | t: { name: value } }}`; code `x.t('key', ...)` and
   `x.i18n.format('key', ...)`. The only dynamic keys are built in `code-messages.ts` (codes to keys); the one other call
   that takes a key it was given is `TranslatePipe.transform`, which only receives the literals of templates.
-- `startup.*` has no entry in `i18n.check.json` (`unused`): all four keys are used literally by the backend status screen.
+- `i18n.check.json` configures the check: `unused` (keys allowed to have no use; none now), `enumLabels` (rule I18N-11: for
+  each enum of the API that the UI shows, the key prefix that must have one label per value in every language, plus
+  an optional `extra` list of client states under the prefix, such as `checking` and `unknown` for `HealthStatus`; the
+  labels are read by literal keys in `enum-labels.ts` and `app-header.html`) and `enumExempt` (an enum that has no
+  frontend labels, with a reason; empty now). An enum is skipped only when it is `ErrorCode`, `ViolationCode` or
+  `FindingCode`, or when a `params` property of `Error`, `Violation` or a `Finding*` schema references it (its labels
+  are the `values.*` keys of I18N-06). The name of a schema skips nothing: a new enum called `FooCode` or `ParamFoo`
+  that nothing references fails the check until it is listed. `docs/i18n.md` 0.2.0 documents the rule.
 - Backend codes and parameters become text in `code-messages.ts`: `errors.<code>`, `violations.<code>`,
   `findings.<code>.<part>`, `backend.<name>.<part>` and the labels `values.<param>.<value>`; failures of the client itself
   use `client_errors.*` (`desktop_incompatible` is the text for a preload API of an unknown version). An unknown
@@ -82,7 +116,9 @@ The production build runs under the policy of `docs/desktop.md` 5.3 with zero vi
   inlining from the network); no component `styles`, only Tailwind in `src/styles.css`.
 - No inline script or handler in `index.html`; the skip link uses a click handler because of `<base href="/">`.
 
-`tools/build/build-output.ts` also checks the build statically (no inline code, no remote URL, no `eval`), and fails
+`tools/build/build-output.ts` also checks the build statically (no inline code, no remote URL, no `eval`; the only URL
+strings allowed are XML namespace names, the router's dummy base `http://fake` and the one documentation link inside
+Angular's URL sanitizer warning, which comes with `routerLink`: none of them is ever requested), and fails
 when `SHIPCHECK_SESSION_TOKEN` is set in the environment of `make test` and appears in any file of the build.
 
 ## Tests and coverage
@@ -90,8 +126,12 @@ when `SHIPCHECK_SESSION_TOKEN` is set in the environment of `make test` and appe
 `make test` gates 80 % of lines, functions and files (a file counts when at least 80 % of its functions ran):
 the Angular unit tests (`src/**/*.spec.ts`, Vitest through `ng test`) and the tool tests (`tools/**/*.test.ts`)
 are measured separately and both must pass the gate. Acceptance tests are named after the task:
-`src/app/f1.acceptance.spec.ts`, `tools/acceptance/f1.acceptance.test.ts`, `tests/browser/f1.acceptance.pw.ts`.
-Reports go to `coverage/` (not versioned).
+`src/app/f1.acceptance.spec.ts`, `tools/acceptance/f1.acceptance.test.ts`, `tests/browser/f1.acceptance.pw.ts`,
+`src/app/f2.acceptance.spec.ts`, `tools/acceptance/f2.acceptance.test.ts` (no HTML sink in the sources),
+`tests/browser/f2.acceptance.pw.ts`. Screens are tested with the stateful mocked API
+(`src/testing/mock-api.ts`, which also enforces the rules of the contract: paging, filters, name and path grammar,
+`settings.ai_incomplete`, a run that advances each time it is read); `src/testing/page-helpers.ts` has the small helpers
+(type, pick, submit, wait until). Reports go to `coverage/` (not versioned).
 
 What the gate measures, and what it does not:
 

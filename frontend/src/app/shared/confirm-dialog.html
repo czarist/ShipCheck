@@ -1,0 +1,25 @@
+<dialog
+  #dialog
+  role="alertdialog"
+  [attr.aria-labelledby]="titleId"
+  [attr.aria-describedby]="messageId"
+  class="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-lg border border-muted bg-surface p-0 text-fg backdrop:bg-bg/80"
+  (cancel)="onNativeCancel($event)"
+  (click)="onClick($event)"
+>
+  <div class="flex flex-col gap-4 p-6">
+    <h2 [id]="titleId" class="flex items-center gap-2 text-lg font-semibold">
+      <i class="fas fa-triangle-exclamation text-accent" aria-hidden="true"></i>
+      <span>{{ title() }}</span>
+    </h2>
+    <p [id]="messageId" class="break-words">{{ message() }}</p>
+    <div class="flex flex-wrap justify-end gap-3">
+      <button type="button" class="btn-secondary" [disabled]="busy()" (click)="cancelled.emit()">
+        {{ cancelLabel() }}
+      </button>
+      <button type="button" class="btn-primary" [disabled]="busy()" (click)="confirmed.emit()">
+        {{ confirmLabel() }}
+      </button>
+    </div>
+  </div>
+</dialog>

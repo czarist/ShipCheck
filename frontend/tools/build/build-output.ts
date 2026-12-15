@@ -5,11 +5,14 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 /**
- * Strings that look like URLs but are never requested: XML namespace names that Angular writes as strings, and
- * the dummy base `http://fake` of the Angular router, used only to parse relative URLs. The browser test proves
- * that the page makes no remote request.
+ * Strings that look like URLs but are never requested: XML namespace names that Angular writes as strings, the
+ * dummy base `http://fake` of the Angular router, used only to parse relative URLs, and the one documentation link
+ * of the warning that Angular's URL sanitizer logs for an unsafe `href` (it comes with `routerLink`, and is text
+ * in a message, never a request). Exact matches only: any other URL, even on the same host, is a problem. The
+ * browser tests prove that the page makes no remote request.
  */
-const NAMESPACE_URIS = /^(?:https?:\/\/www\.w3\.org\/|http:\/\/fake$)/;
+const INERT_URLS =
+  /^(?:https?:\/\/www\.w3\.org\/|http:\/\/fake$|https:\/\/angular\.dev\/best-practices\/security#preventing-cross-site-scripting-xss$)/;
 
 /**
  * `sessionToken` defaults to the `SHIPCHECK_SESSION_TOKEN` of the environment (the one the dev proxy uses): the
@@ -57,7 +60,7 @@ export function inspectBuild(
     if (name.startsWith('locales/') || !/\.(js|css|mjs)$/.test(name)) continue;
     const text = readFileSync(path, 'utf8');
     for (const url of text.match(/https?:\/\/[^\s"'`)\\]+/g) ?? []) {
-      if (!NAMESPACE_URIS.test(url)) problems.push(`${name} has a remote URL: ${url}`);
+      if (!INERT_URLS.test(url)) problems.push(`${name} has a remote URL: ${url}`);
     }
     if (/\beval\s*\(/.test(text)) problems.push(`${name} calls eval()`);
     if (/\bnew\s+Function\s*\(/.test(text)) problems.push(`${name} uses new Function()`);

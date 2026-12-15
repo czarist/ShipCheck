@@ -1,0 +1,24 @@
+@if (total() > 0) {
+  <div class="flex flex-wrap items-center justify-between gap-3 text-sm">
+    <p class="text-muted" role="status">
+      {{ 'common.pager.range' | t: { from: from(), to: to(), total: total() } }}
+    </p>
+    @if (hasPrevious() || hasNext()) {
+      <nav class="flex gap-2" [attr.aria-label]="'common.pager.aria_label' | t">
+        <button
+          type="button"
+          class="btn-secondary"
+          [disabled]="!hasPrevious()"
+          (click)="previous()"
+        >
+          <i class="fas fa-chevron-left" aria-hidden="true"></i>
+          <span>{{ 'common.pager.previous' | t }}</span>
+        </button>
+        <button type="button" class="btn-secondary" [disabled]="!hasNext()" (click)="next()">
+          <span>{{ 'common.pager.next' | t }}</span>
+          <i class="fas fa-chevron-right" aria-hidden="true"></i>
+        </button>
+      </nav>
+    }
+  </div>
+}

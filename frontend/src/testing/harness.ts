@@ -186,13 +186,21 @@ export async function startI18n(options: HarnessOptions = {}): Promise<Harness> 
   return harness;
 }
 
+export interface RenderOptions extends HarnessOptions {
+  /** Inputs set before the first render, as the router does for the route params of a page. */
+  inputs?: Readonly<Record<string, unknown>>;
+}
+
 /** Starts i18n, creates the component, renders it and waits until it is stable. */
 export async function renderComponent<T>(
   component: Type<T>,
-  options: HarnessOptions = {},
+  options: RenderOptions = {},
 ): Promise<{ fixture: ComponentFixture<T>; el: HTMLElement; harness: Harness }> {
-  const harness = await startI18n(options);
+  const { inputs, ...harnessOptions } = options;
+  const harness = await startI18n(harnessOptions);
   const fixture = TestBed.createComponent(component);
+  for (const [name, value] of Object.entries(inputs ?? {}))
+    fixture.componentRef.setInput(name, value);
   document.body.appendChild(fixture.nativeElement as HTMLElement);
   fixture.detectChanges();
   await fixture.whenStable();

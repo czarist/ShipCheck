@@ -1,4 +1,4 @@
-// The suite `i18n check` of docs/i18n.md: rules I18N-01 to I18N-08 and I18N-10 against the real locale files,
+// The suite `i18n check` of docs/i18n.md: rules I18N-01 to I18N-08, I18N-10 and I18N-11 against the real locale files,
 // the real OpenAPI document and the real sources. I18N-09 needs the production build and runs in
 // scripts/check-build.ts right after `ng build`.
 import { resolve } from 'node:path';

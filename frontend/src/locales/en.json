@@ -3,7 +3,6 @@
     "health": {
       "checking": "Checking the local engine...",
       "down": "The local engine is running but not ready.",
-      "title": "Local engine",
       "unknown": "The local engine answered with a status this version does not know.",
       "up": "The local engine is ready."
     },
@@ -12,15 +11,8 @@
       "label": "Language"
     },
     "name": "ShipCheck",
-    "shell": {
-      "description": "Check game builds for missing assets and broken references, and analyze input recordings. Everything runs on this computer.",
-      "title": "Local QA for your game builds"
-    },
     "skip_link": {
       "action": "Skip to main content"
-    },
-    "theme": {
-      "title": "Dark theme"
     },
     "title": "ShipCheck – QA for indie games"
   },
@@ -72,6 +64,18 @@
     "timeout": "The local engine took too long to answer.",
     "unreadable_response": "The local engine sent an answer that could not be read."
   },
+  "common": {
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "loading": "Loading...",
+    "pager": {
+      "aria_label": "Pages",
+      "next": "Next",
+      "previous": "Previous",
+      "range": "{from, number} to {to, number} of {total, number}"
+    },
+    "retry": "Try again"
+  },
   "dialog": {
     "about": {
       "close": "Close",
@@ -85,8 +89,17 @@
       "token_invalid": "The local engine rejected the session token.",
       "token_missing": "The app could not authenticate with the local engine (token missing)."
     },
+    "input": {
+      "archive_unreadable": "The file is empty or is not a zip archive that can be read.",
+      "kind_mismatch": "The path is {actualKind}, which does not match the kind of input you chose.",
+      "not_found": "Nothing exists at this path on this computer.",
+      "not_readable": "ShipCheck is not allowed to read this path."
+    },
     "method": {
       "not_allowed": "This action is not allowed here (allowed methods: {allowed})."
+    },
+    "project": {
+      "not_found": "This project was not found. It may have been deleted."
     },
     "request": {
       "host_not_allowed": "The local engine does not accept requests from this address.",
@@ -96,6 +109,10 @@
     },
     "resource": {
       "not_found": "The requested resource was not found."
+    },
+    "run": {
+      "in_progress": "The run is still being processed and cannot be removed now. Try again when it has finished.",
+      "not_found": "This run was not found. It may have been deleted."
     },
     "server": {
       "internal": "The local engine hit an unexpected error. Details are in the logs."
@@ -115,6 +132,44 @@
       "title": "Unrecognized finding"
     },
     "violation": "This value is not valid (code: {code})."
+  },
+  "findings": {
+    "core": {
+      "bytes_limit_exceeded": {
+        "description": "Extracting the archive would write more than {maxBytes, number} bytes, so ShipCheck stopped. The analysis is incomplete.",
+        "remediation": "Use a smaller archive, or point the run at the folder with the files already extracted.",
+        "title": "The input is too large to extract"
+      },
+      "entry_skipped": {
+        "description": "ShipCheck did not read this entry because {skipReason}.",
+        "remediation": "Rename or remove the entry in the build, then run the analysis again if it should be checked.",
+        "title": "An entry was not read"
+      },
+      "files_limit_exceeded": {
+        "description": "The input has more than {maxFiles, plural, one {# file} other {# files}}, so ShipCheck stopped reading it. The analysis is incomplete.",
+        "remediation": "Point the run at a smaller folder or archive, or split the build into parts.",
+        "title": "Too many files in the input"
+      },
+      "findings_truncated": {
+        "description": "The code {findingCode} produced more findings than the limit: {keptPerCode, plural, one {# was kept} other {# were kept}} and {dropped, plural, one {# was left out} other {# were left out}}.",
+        "title": "Some findings were left out"
+      },
+      "input_empty": {
+        "description": "ShipCheck found nothing to analyze in this input.",
+        "remediation": "Check that the path points to the build and that the build is not empty.",
+        "title": "The input has no readable files"
+      },
+      "module_failed": {
+        "description": "The module {module} stopped because {cause}. The findings it had already reported are kept.",
+        "remediation": "Run the analysis again. If it fails again, look in the logs.",
+        "title": "An analyzer module failed"
+      },
+      "run_failed": {
+        "description": "The run stopped because {cause}.",
+        "remediation": "Check the input and start a new run. Details are in the logs.",
+        "title": "The run failed"
+      }
+    }
   },
   "menu": {
     "edit": {
@@ -144,6 +199,249 @@
       "zoom_reset": "&Actual Size"
     }
   },
+  "modules": {
+    "name": {
+      "core": "Core"
+    },
+    "state": {
+      "ready": "Ready",
+      "unavailable": "Unavailable"
+    },
+    "status": {
+      "completed": "Completed",
+      "failed": "Failed",
+      "running": "Running",
+      "skipped": "Skipped"
+    }
+  },
+  "nav": {
+    "main": {
+      "aria_label": "Main"
+    },
+    "projects": "Projects",
+    "settings": "Settings"
+  },
+  "projects": {
+    "back": "All projects",
+    "create": {
+      "done": "Project {name} created.",
+      "failed": "The project could not be created.",
+      "heading": "New project",
+      "name_hint": "Up to 120 characters.",
+      "name_label": "Project name",
+      "submit": "Create project"
+    },
+    "delete": {
+      "done": "Project {name} deleted.",
+      "failed": "The project could not be deleted.",
+      "message": "The project {name} and all its runs, files and findings will be deleted. This cannot be undone.",
+      "title": "Delete this project?"
+    },
+    "description": "A project groups the runs that analyze the builds of one game.",
+    "empty": {
+      "description": "Create a project to start checking a build.",
+      "title": "No projects yet"
+    },
+    "item": {
+      "created": "Created {when, date, medium}",
+      "delete_label": "Delete project {name}",
+      "last_run": "Last run:",
+      "runs": "{count, plural, one {# run} other {# runs}}"
+    },
+    "list": {
+      "failed": "The projects could not be loaded.",
+      "heading": "Your projects"
+    },
+    "page": {
+      "failed": "The project could not be loaded."
+    },
+    "sort": {
+      "label": "Sort by",
+      "name_asc": "Name, A to Z",
+      "name_desc": "Name, Z to A",
+      "newest": "Newest first",
+      "oldest": "Oldest first"
+    },
+    "title": "Projects"
+  },
+  "results": {
+    "artifacts": {
+      "empty": "No files were read.",
+      "failed": "The files could not be loaded.",
+      "heading": "Files read ({count, number})",
+      "sort": {
+        "path_asc": "Path, A to Z",
+        "path_desc": "Path, Z to A",
+        "size_asc": "Smallest first",
+        "size_desc": "Largest first"
+      }
+    },
+    "filters": {
+      "all_codes": "All codes",
+      "all_modules": "All modules",
+      "clear": "Clear filters",
+      "code": "Finding code",
+      "heading": "Filter findings",
+      "module": "Module",
+      "path_prefix": "Path starts with",
+      "severity": "Severity"
+    },
+    "finding": {
+      "code": "Code",
+      "evidence": "Evidence from the file",
+      "line": "line {line}",
+      "location": "Location",
+      "location_run": "The whole run",
+      "module": "Module",
+      "remediation": "What to do:"
+    },
+    "findings": {
+      "empty_description": "The analyzers found nothing to report in this run.",
+      "empty_filtered_description": "Change or clear the filters to see more findings.",
+      "empty_filtered_title": "No findings match the filters",
+      "empty_title": "No findings",
+      "failed": "The findings could not be loaded.",
+      "heading": "Findings"
+    },
+    "severity": {
+      "critical": "Critical",
+      "high": "High",
+      "info": "Info",
+      "low": "Low",
+      "medium": "Medium"
+    },
+    "sort": {
+      "code_asc": "Code, A to Z",
+      "code_desc": "Code, Z to A",
+      "label": "Sort by",
+      "path_asc": "Path, A to Z",
+      "path_desc": "Path, Z to A",
+      "severity_asc": "Least severe first",
+      "severity_desc": "Most severe first"
+    }
+  },
+  "runs": {
+    "announce": {
+      "finished": "The run on {path} finished: {status}."
+    },
+    "cancel": {
+      "done": "The run was cancelled."
+    },
+    "delete": {
+      "done": "The run was deleted.",
+      "message": "The run on {path} and its files and findings will be deleted. This cannot be undone.",
+      "title": "Delete this run?"
+    },
+    "empty": {
+      "description": "Start a run above to analyze a build.",
+      "title": "No runs yet"
+    },
+    "engine": {
+      "generic": "Generic (no specific game engine)"
+    },
+    "incomplete": {
+      "description": "A limit stopped the reading of the input, so some files were not analyzed. A result without problems here does not mean the build is clean. The findings about the limit are listed below.",
+      "title": "The input was not read completely"
+    },
+    "input_kind": {
+      "folder": "Folder",
+      "zip": "Zip file"
+    },
+    "item": {
+      "artifacts": "{count, plural, one {# file} other {# files}}",
+      "cancel": "Cancel run",
+      "cancel_label": "Cancel run on {path}",
+      "created": "Created {when, date, medium} at {when, time, short}",
+      "delete_label": "Delete the run on {path}",
+      "findings": "{count, plural, one {# finding} other {# findings}}",
+      "open": "View results",
+      "open_label": "View results of the run on {path}"
+    },
+    "list": {
+      "failed": "The runs could not be loaded.",
+      "heading": "Runs"
+    },
+    "modules": {
+      "empty": "No module has started yet.",
+      "findings": "Findings",
+      "heading": "Analyzer modules",
+      "module": "Module",
+      "status": "Status",
+      "version": "Version"
+    },
+    "page": {
+      "back": "Back to the project",
+      "failed": "The run could not be loaded.",
+      "in_progress": "This run is still being processed. The results below update as they arrive.",
+      "title": "Run results"
+    },
+    "phase": {
+      "analyzing": "Analyzing",
+      "ingesting": "Reading the input"
+    },
+    "remove": {
+      "failed": "The run could not be removed."
+    },
+    "start": {
+      "description": "A run reads a folder or a zip file on this computer and checks it. The files are only read, never run.",
+      "done": "The run was queued.",
+      "failed": "The run could not be started.",
+      "heading": "Start a run",
+      "kind_label": "Kind of input",
+      "path_hint": "Type or paste the full path. Quotes around it are removed.",
+      "path_label": "Path on this computer",
+      "submit": "Start run"
+    },
+    "status": {
+      "completed": "Completed",
+      "failed": "Failed",
+      "queued": "Queued",
+      "running": "Running"
+    },
+    "status_with_phase": "{status} · {phase}",
+    "summary": {
+      "by_severity": "Findings by severity",
+      "counts": "Totals",
+      "counts_value": "{files, plural, one {# file} other {# files}}, {findings, plural, one {# finding} other {# findings}}",
+      "created": "Created",
+      "engine": "Game engine",
+      "finished": "Finished",
+      "input": "Input",
+      "started": "Started"
+    },
+    "when": "{when, date, medium} at {when, time, short}"
+  },
+  "settings": {
+    "ai": {
+      "api_key": "API key",
+      "api_key_missing": "No key is saved. Type it here to store it on this computer.",
+      "api_key_saved": "A key is saved on this computer and is never shown again. Type a new one to replace it.",
+      "base_url": "Service address (base URL)",
+      "base_url_clears_key": "Changing the address removes the saved key. Type the key again below, or leave AI off.",
+      "base_url_hint": "Of an OpenAI-compatible chat completions API, for example https://api.example.com/v1. Plain http is accepted only for this computer (localhost).",
+      "description": "Optional. Every result exists without it. When it is on, only the short excerpts that findings carry may be sent to the service you configure.",
+      "enabled": "Use AI assistance",
+      "enabled_hint": "It can be turned on only when an address, a model and a key are set.",
+      "heading": "AI assistance",
+      "model": "Model",
+      "remove_key": "Remove the saved key when I save"
+    },
+    "description": "Everything here is stored on this computer.",
+    "failed": "The settings could not be loaded.",
+    "language": {
+      "description": "The language of the whole app. A change applies at once.",
+      "heading": "Language"
+    },
+    "modules": {
+      "description": "The modules that analyze builds. This list is read only.",
+      "failed": "The modules could not be loaded.",
+      "heading": "Analyzer modules"
+    },
+    "save": "Save settings",
+    "save_failed": "The settings could not be saved.",
+    "saved": "Settings saved.",
+    "title": "Settings"
+  },
   "startup": {
     "hint": "Details are in the logs folder. Open it from the Help menu.",
     "restarting": "The local engine stopped and is restarting (attempt {attempt, number}).",
@@ -151,8 +449,21 @@
     "starting": "Starting the local engine..."
   },
   "values": {
+    "actual_kind": {
+      "file": "a file",
+      "folder": "a folder",
+      "other": "something else (not a regular file or a folder)"
+    },
+    "cause": {
+      "input_unavailable": "the input could not be reached any more",
+      "internal": "of an unexpected internal error",
+      "interrupted": "the app was closed or restarted while it was running",
+      "no_space": "there was not enough free disk space",
+      "timeout": "it took longer than the time allowed"
+    },
     "expected": {
       "boolean": "true or false",
+      "integer": "a whole number",
       "object": "an object",
       "string": "text"
     },
@@ -160,6 +471,21 @@
       "api_key": "the API key",
       "base_url": "the base URL",
       "model": "the model"
+    },
+    "skip_reason": {
+      "absolute_path": "its path is absolute instead of relative to the input",
+      "duplicate_name": "another entry has the same name",
+      "encrypted": "it is encrypted",
+      "invalid_name": "its name is not valid",
+      "path_too_long": "its path is too long",
+      "path_traversal": "its path tries to leave the input",
+      "ratio_exceeded": "it expands far more than its compressed size allows",
+      "special_file": "it is a special file, such as a device or a pipe",
+      "symlink": "it is a symbolic link",
+      "too_deep": "it is nested too deeply",
+      "too_large": "it is too large",
+      "unreadable": "it could not be read",
+      "unsupported_compression": "it uses a compression method that is not supported"
     }
   },
   "violations": {
@@ -169,9 +495,13 @@
     "validation": {
       "empty": "This value cannot be empty.",
       "insecure_url": "Use https, or http only for this computer (localhost).",
+      "invalid_characters": "The name has a character that is not allowed (a control character or one that changes the text direction).",
       "invalid_language": "This language is not supported.",
+      "invalid_path": "Enter the full path on this computer, starting at the root (for example /home/you/build or C:\\builds\\game). Paths with .. parts are not accepted.",
       "invalid_type": "This value must be {expected}.",
       "invalid_url": "Enter a valid web address without credentials, query string or fragment.",
+      "invalid_value": "This value is not one of the allowed values.",
+      "out_of_range": "Use a number from {min, number} to {max, number}.",
       "required": "This value is required.",
       "too_long": "Use at most {max, plural, one {# character} other {# characters}}.",
       "unknown_field": "This field is not recognized."

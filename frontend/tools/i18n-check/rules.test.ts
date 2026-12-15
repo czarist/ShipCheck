@@ -18,6 +18,7 @@ import {
 import {
   type Problem,
   checkArguments,
+  checkEnumLabels,
   checkFormat,
   checkKeyUse,
   checkManifest,
@@ -72,6 +73,7 @@ describe('baseline', () => {
       checkKeyUse,
       checkTemplates,
       checkMenusAndDialogs,
+      checkEnumLabels,
     ]) {
       expect(lines(check(input))).toEqual([]);
     }
@@ -656,6 +658,154 @@ describe('I18N-10 menus and dialogs', () => {
     expect(lines(checkMenusAndDialogs(makeInput(withKey('menu.file.qa', 'Q&&A'))))).toEqual([]);
     expect(lines(checkMenusAndDialogs(makeInput(withKey('menu.file.about', 'About'))))).toEqual([]);
     expect(lines(checkMenusAndDialogs(makeInput(withKey('menu.file.copy', '&Copy'))))).toEqual([]);
+  });
+});
+
+describe('I18N-11 enum labels', () => {
+  const enums = new Map([
+    ['Level', ['low', 'high']],
+    ['ErrorCode', ['x.y']],
+    ['ParamKind', ['a']],
+    ['FindingParamCause', ['a']],
+  ]);
+  const labelled = (extra: Changes = {}): Changes => ({
+    ...withKeys(['app.level.low', 'Low'], ['app.level.high', 'High']),
+    openapi: { ...OPENAPI, enums, paramEnumSchemas: new Set(['ParamKind', 'FindingParamCause']) },
+    enumLabels: [{ schema: 'Level', prefix: 'app.level' }],
+    scan: {
+      ...makeInput().scan,
+      keys: ['app.greeting', 'app.items', 'app.title', 'app.level.low', 'app.level.high'].map(
+        (key) => ({ key, where: 'src/app/x.html' }),
+      ),
+    },
+    ...extra,
+  });
+
+  it('accepts labels for every value, and leaves the code and param enums to the other rules', () => {
+    expect(lines(checkEnumLabels(makeInput(labelled())))).toEqual([]);
+  });
+
+  it('reports a value without a label and a key under the prefix without a value', () => {
+    expectLine(
+      checkEnumLabels(makeInput(labelled(withKey('app.level.high', undefined)))),
+      'I18N-11 [-] app.level.high: no label for a value of Level',
+    );
+    expectLine(
+      checkEnumLabels(
+        makeInput(
+          labelled(
+            withKeys(
+              ['app.level.low', 'Low'],
+              ['app.level.high', 'High'],
+              ['app.level.extra', 'Extra'],
+            ),
+          ),
+        ),
+      ),
+      'I18N-11 [en] app.level.extra: key has no value of Level',
+    );
+  });
+
+  it('turns a value into its snake case segment, like the code mapping does', () => {
+    const input = makeInput({
+      ...withKeys(['app.state.in_progress', 'In progress']),
+      openapi: { ...OPENAPI, enums: new Map([['State', ['inProgress']]]) },
+      enumLabels: [{ schema: 'State', prefix: 'app.state' }],
+    });
+    expect(lines(checkEnumLabels(input))).toEqual([]);
+  });
+
+  it.each(['ThingCode', 'ParamThing', 'FindingParamThing', 'ErrorCodes'])(
+    'does not skip a future enum named %s that no params property references',
+    (name) => {
+      const input = makeInput({
+        openapi: { ...OPENAPI, enums: new Map([[name, ['a']]]) },
+      });
+      expectLine(checkEnumLabels(input), `I18N-11 [-] ${name}: enum has no labels`);
+    },
+  );
+
+  it('skips the three code catalogues and the enums that a params property references', () => {
+    const input = makeInput({
+      openapi: {
+        ...OPENAPI,
+        enums: new Map([
+          ['ErrorCode', ['a.b']],
+          ['ViolationCode', ['c.d']],
+          ['FindingCode', ['e.f']],
+          ['ParamThing', ['g']],
+        ]),
+        paramEnumSchemas: new Set(['ParamThing']),
+      },
+    });
+    expect(lines(checkEnumLabels(input))).toEqual([]);
+  });
+
+  it('wants a key for each client state in "extra", and nothing else without a value', () => {
+    const base = {
+      ...withKeys(['app.level.low', 'Low'], ['app.level.high', 'High']),
+      openapi: { ...OPENAPI, enums: new Map([['Level', ['low', 'high']]]) },
+    };
+    const withExtra = {
+      enumLabels: [{ schema: 'Level', prefix: 'app.level', extra: ['unknown'] }],
+    };
+    expectLine(
+      checkEnumLabels(makeInput({ ...base, ...withExtra })),
+      'I18N-11 [-] app.level.unknown: no label for the client state listed in "extra"',
+    );
+    const labelled = makeInput({
+      ...withKeys(
+        ['app.level.low', 'Low'],
+        ['app.level.high', 'High'],
+        ['app.level.unknown', 'Unknown'],
+      ),
+      openapi: base.openapi,
+      ...withExtra,
+    });
+    expect(lines(checkEnumLabels(labelled))).toEqual([]);
+    expectLine(
+      checkEnumLabels(
+        makeInput({
+          ...base,
+          ...withKeys(
+            ['app.level.low', 'Low'],
+            ['app.level.high', 'High'],
+            ['app.level.stray', 'Stray'],
+          ),
+          enumLabels: [{ schema: 'Level', prefix: 'app.level' }],
+        }),
+      ),
+      'I18N-11 [en] app.level.stray: key has no value of Level',
+    );
+  });
+
+  it('reports a configured schema that the OpenAPI document does not have', () => {
+    expectLine(
+      checkEnumLabels(makeInput({ enumLabels: [{ schema: 'Gone', prefix: 'app.gone' }] })),
+      'I18N-11 [-] Gone: schema has no closed set of strings',
+    );
+  });
+
+  it('reports an enum with neither labels nor an exemption, and accepts an exemption with a reason', () => {
+    const open = makeInput({ openapi: { ...OPENAPI, enums: new Map([['Mood', ['calm']]]) } });
+    expectLine(checkEnumLabels(open), 'I18N-11 [-] Mood: enum has no labels');
+    const exempt = makeInput({
+      openapi: { ...OPENAPI, enums: new Map([['Mood', ['calm']]]) },
+      enumExempt: [{ schema: 'Mood', reason: 'labelled elsewhere' }],
+    });
+    expect(lines(checkEnumLabels(exempt))).toEqual([]);
+  });
+
+  it('reports an exemption without a reason or for a schema that is gone', () => {
+    const input = makeInput({
+      openapi: { ...OPENAPI, enums: new Map([['Mood', ['calm']]]) },
+      enumExempt: [
+        { schema: 'Mood', reason: ' ' },
+        { schema: 'Gone', reason: 'was removed' },
+      ],
+    });
+    expectLine(checkEnumLabels(input), 'I18N-11 [-] Mood: enum exemption has no reason');
+    expectLine(checkEnumLabels(input), 'I18N-11 [-] Gone: exempt schema has no closed set');
   });
 });
 

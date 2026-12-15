@@ -17,7 +17,11 @@
 
 @layer base {
   app-root,
-  app-shell-page {
+  app-header,
+  app-projects-page,
+  app-project-page,
+  app-run-page,
+  app-settings-page {
     display: block;
   }
 
@@ -39,11 +43,49 @@
   }
 }
 
-/* Animations never hide content: with reduced motion, AOS elements are shown as they are. */
+/* The few shapes that many screens share, written once with the theme utilities. */
+@layer components {
+  .card {
+    @apply rounded-lg border border-line bg-surface p-5;
+  }
+
+  /*
+   * The border is the only thing that shows where a field is (WCAG 1.4.11, 3:1). `line` is 2.56:1 on a card
+   * (surface) and 3.17:1 on the page (bg) in the dark theme; `muted` is 6.65:1 and 8.22:1.
+   */
+  .field {
+    @apply rounded-md border border-muted bg-bg px-3 py-1.5 text-fg;
+  }
+
+  .btn-primary,
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 font-semibold;
+  }
+
+  .btn-primary {
+    @apply bg-accent text-on-accent hover:opacity-90;
+  }
+
+  .btn-secondary {
+    @apply border border-line bg-transparent text-fg hover:bg-surface;
+  }
+
+  .btn-primary:disabled,
+  .btn-secondary:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+}
+
+/* Animations never hide content: with reduced motion, AOS elements are shown as they are and the
+   spinners stand still (the icon and the text say that something is loading). */
 @media (prefers-reduced-motion: reduce) {
   [data-aos] {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
+  }
+
+  .fa-spin {
+    animation: none !important;
   }
 }

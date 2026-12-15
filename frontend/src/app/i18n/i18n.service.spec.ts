@@ -55,7 +55,7 @@ describe('I18nService.init', () => {
   it('writes the language of the hint into the page and the title', async () => {
     await startI18n({ hint: 'pt-BR' });
     expect(document.title).toBe(ptBR.app.title);
-    expect(TestBed.inject(I18nService).t('app.shell.title')).toBe(ptBR.app.shell.title);
+    expect(TestBed.inject(I18nService).t('app.language.label')).toBe(ptBR.app.language.label);
   });
 
   it('starts in en when only the hinted language cannot be loaded', async () => {

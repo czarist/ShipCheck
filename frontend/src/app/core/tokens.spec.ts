@@ -6,6 +6,7 @@ import {
   DEV_API_BASE_URL,
   FETCH,
   HINT_STORAGE,
+  POLL_INTERVAL_MS,
   PREFERS_REDUCED_MOTION,
   STRICT_I18N,
 } from './tokens';
@@ -54,6 +55,10 @@ describe('injection tokens (defaults)', () => {
   it('DEV_API_BASE_URL is /api/v1 under the base of the page, API_TIMEOUT_MS is ten seconds', () => {
     expect(TestBed.inject(DEV_API_BASE_URL)).toBe(new URL('api/v1', document.baseURI).href);
     expect(TestBed.inject(API_TIMEOUT_MS)).toBe(10_000);
+  });
+
+  it('POLL_INTERVAL_MS is one second: about one request per second for a run in progress (docs/api.md)', () => {
+    expect(TestBed.inject(POLL_INTERVAL_MS)).toBe(1000);
   });
 
   it('PREFERS_REDUCED_MOTION asks the browser each time, and is false when it cannot be asked', () => {

@@ -3,7 +3,6 @@
     "health": {
       "checking": "Verificando o mecanismo local...",
       "down": "O mecanismo local está em execução, mas ainda não está pronto.",
-      "title": "Mecanismo local",
       "unknown": "O mecanismo local respondeu com um estado que esta versão não conhece.",
       "up": "O mecanismo local está pronto."
     },
@@ -12,15 +11,8 @@
       "label": "Idioma"
     },
     "name": "ShipCheck",
-    "shell": {
-      "description": "Verifique builds de jogos em busca de assets ausentes e referências quebradas, e analise gravações de entrada. Tudo é executado neste computador.",
-      "title": "QA local para as builds do seu jogo"
-    },
     "skip_link": {
       "action": "Ir para o conteúdo principal"
-    },
-    "theme": {
-      "title": "Tema escuro"
     },
     "title": "ShipCheck – QA para jogos indie"
   },
@@ -72,6 +64,18 @@
     "timeout": "O mecanismo local demorou demais para responder.",
     "unreadable_response": "O mecanismo local enviou uma resposta que não pôde ser lida."
   },
+  "common": {
+    "cancel": "Cancelar",
+    "delete": "Excluir",
+    "loading": "Carregando...",
+    "pager": {
+      "aria_label": "Páginas",
+      "next": "Próxima",
+      "previous": "Anterior",
+      "range": "{from, number} a {to, number} de {total, number}"
+    },
+    "retry": "Tentar novamente"
+  },
   "dialog": {
     "about": {
       "close": "Fechar",
@@ -85,8 +89,17 @@
       "token_invalid": "O mecanismo local rejeitou o token da sessão.",
       "token_missing": "O aplicativo não conseguiu se autenticar no mecanismo local (token ausente)."
     },
+    "input": {
+      "archive_unreadable": "O arquivo está vazio ou não é um arquivo zip que possa ser lido.",
+      "kind_mismatch": "O caminho é {actualKind}, o que não corresponde ao tipo de entrada escolhido.",
+      "not_found": "Não existe nada neste caminho neste computador.",
+      "not_readable": "O ShipCheck não tem permissão para ler este caminho."
+    },
     "method": {
       "not_allowed": "Esta ação não é permitida aqui (métodos permitidos: {allowed})."
+    },
+    "project": {
+      "not_found": "Este projeto não foi encontrado. Ele pode ter sido excluído."
     },
     "request": {
       "host_not_allowed": "O mecanismo local não aceita requisições deste endereço.",
@@ -96,6 +109,10 @@
     },
     "resource": {
       "not_found": "O recurso solicitado não foi encontrado."
+    },
+    "run": {
+      "in_progress": "A execução ainda está sendo processada e não pode ser removida agora. Tente novamente quando ela terminar.",
+      "not_found": "Esta execução não foi encontrada. Ela pode ter sido excluída."
     },
     "server": {
       "internal": "O mecanismo local encontrou um erro inesperado. Os detalhes estão nos logs."
@@ -115,6 +132,44 @@
       "title": "Achado não reconhecido"
     },
     "violation": "Este valor não é válido (código: {code})."
+  },
+  "findings": {
+    "core": {
+      "bytes_limit_exceeded": {
+        "description": "A extração do arquivo gravaria mais de {maxBytes, number} bytes, então o ShipCheck parou. A análise está incompleta.",
+        "remediation": "Use um arquivo menor ou aponte a execução para a pasta com os arquivos já extraídos.",
+        "title": "A entrada é grande demais para extrair"
+      },
+      "entry_skipped": {
+        "description": "O ShipCheck não leu esta entrada porque {skipReason}.",
+        "remediation": "Renomeie ou remova a entrada na build e execute a análise novamente se ela precisar ser verificada.",
+        "title": "Uma entrada não foi lida"
+      },
+      "files_limit_exceeded": {
+        "description": "A entrada tem mais de {maxFiles, plural, one {# arquivo} many {# de arquivos} other {# arquivos}}, então o ShipCheck parou de lê-la. A análise está incompleta.",
+        "remediation": "Aponte a execução para uma pasta ou um arquivo menor, ou divida a build em partes.",
+        "title": "Arquivos demais na entrada"
+      },
+      "findings_truncated": {
+        "description": "O código {findingCode} gerou mais achados que o limite: {keptPerCode, plural, one {# achado foi mantido} many {# de achados foram mantidos} other {# achados foram mantidos}} e {dropped, plural, one {# achado foi omitido} many {# de achados foram omitidos} other {# achados foram omitidos}}.",
+        "title": "Alguns achados foram omitidos"
+      },
+      "input_empty": {
+        "description": "O ShipCheck não encontrou nada para analisar nesta entrada.",
+        "remediation": "Confira se o caminho aponta para a build e se a build não está vazia.",
+        "title": "A entrada não tem arquivos legíveis"
+      },
+      "module_failed": {
+        "description": "O módulo {module} parou porque {cause}. Os achados que ele já tinha informado foram mantidos.",
+        "remediation": "Execute a análise novamente. Se falhar de novo, consulte os logs.",
+        "title": "Um módulo de análise falhou"
+      },
+      "run_failed": {
+        "description": "A execução parou porque {cause}.",
+        "remediation": "Confira a entrada e inicie uma nova execução. Os detalhes estão nos logs.",
+        "title": "A execução falhou"
+      }
+    }
   },
   "menu": {
     "edit": {
@@ -144,6 +199,249 @@
       "zoom_reset": "&Tamanho real"
     }
   },
+  "modules": {
+    "name": {
+      "core": "Núcleo"
+    },
+    "state": {
+      "ready": "Pronto",
+      "unavailable": "Indisponível"
+    },
+    "status": {
+      "completed": "Concluído",
+      "failed": "Falhou",
+      "running": "Em execução",
+      "skipped": "Ignorado"
+    }
+  },
+  "nav": {
+    "main": {
+      "aria_label": "Principal"
+    },
+    "projects": "Projetos",
+    "settings": "Configurações"
+  },
+  "projects": {
+    "back": "Todos os projetos",
+    "create": {
+      "done": "Projeto {name} criado.",
+      "failed": "Não foi possível criar o projeto.",
+      "heading": "Novo projeto",
+      "name_hint": "Até 120 caracteres.",
+      "name_label": "Nome do projeto",
+      "submit": "Criar projeto"
+    },
+    "delete": {
+      "done": "Projeto {name} excluído.",
+      "failed": "Não foi possível excluir o projeto.",
+      "message": "O projeto {name} e todas as suas execuções, arquivos e achados serão excluídos. Isso não pode ser desfeito.",
+      "title": "Excluir este projeto?"
+    },
+    "description": "Um projeto reúne as execuções que analisam as builds de um jogo.",
+    "empty": {
+      "description": "Crie um projeto para começar a verificar uma build.",
+      "title": "Nenhum projeto ainda"
+    },
+    "item": {
+      "created": "Criado em {when, date, medium}",
+      "delete_label": "Excluir o projeto {name}",
+      "last_run": "Última execução:",
+      "runs": "{count, plural, one {# execução} many {# de execuções} other {# execuções}}"
+    },
+    "list": {
+      "failed": "Não foi possível carregar os projetos.",
+      "heading": "Seus projetos"
+    },
+    "page": {
+      "failed": "Não foi possível carregar o projeto."
+    },
+    "sort": {
+      "label": "Ordenar por",
+      "name_asc": "Nome, de A a Z",
+      "name_desc": "Nome, de Z a A",
+      "newest": "Mais recentes primeiro",
+      "oldest": "Mais antigos primeiro"
+    },
+    "title": "Projetos"
+  },
+  "results": {
+    "artifacts": {
+      "empty": "Nenhum arquivo foi lido.",
+      "failed": "Não foi possível carregar os arquivos.",
+      "heading": "Arquivos lidos ({count, number})",
+      "sort": {
+        "path_asc": "Caminho, de A a Z",
+        "path_desc": "Caminho, de Z a A",
+        "size_asc": "Menores primeiro",
+        "size_desc": "Maiores primeiro"
+      }
+    },
+    "filters": {
+      "all_codes": "Todos os códigos",
+      "all_modules": "Todos os módulos",
+      "clear": "Limpar filtros",
+      "code": "Código do achado",
+      "heading": "Filtrar achados",
+      "module": "Módulo",
+      "path_prefix": "Caminho começa com",
+      "severity": "Gravidade"
+    },
+    "finding": {
+      "code": "Código",
+      "evidence": "Evidência do arquivo",
+      "line": "linha {line}",
+      "location": "Local",
+      "location_run": "A execução inteira",
+      "module": "Módulo",
+      "remediation": "O que fazer:"
+    },
+    "findings": {
+      "empty_description": "Os analisadores não encontraram nada a relatar nesta execução.",
+      "empty_filtered_description": "Altere ou limpe os filtros para ver mais achados.",
+      "empty_filtered_title": "Nenhum achado corresponde aos filtros",
+      "empty_title": "Nenhum achado",
+      "failed": "Não foi possível carregar os achados.",
+      "heading": "Achados"
+    },
+    "severity": {
+      "critical": "Crítica",
+      "high": "Alta",
+      "info": "Informativa",
+      "low": "Baixa",
+      "medium": "Média"
+    },
+    "sort": {
+      "code_asc": "Código, de A a Z",
+      "code_desc": "Código, de Z a A",
+      "label": "Ordenar por",
+      "path_asc": "Caminho, de A a Z",
+      "path_desc": "Caminho, de Z a A",
+      "severity_asc": "Menos graves primeiro",
+      "severity_desc": "Mais graves primeiro"
+    }
+  },
+  "runs": {
+    "announce": {
+      "finished": "A execução em {path} terminou: {status}."
+    },
+    "cancel": {
+      "done": "A execução foi cancelada."
+    },
+    "delete": {
+      "done": "A execução foi excluída.",
+      "message": "A execução em {path} e seus arquivos e achados serão excluídos. Isso não pode ser desfeito.",
+      "title": "Excluir esta execução?"
+    },
+    "empty": {
+      "description": "Inicie uma execução acima para analisar uma build.",
+      "title": "Nenhuma execução ainda"
+    },
+    "engine": {
+      "generic": "Genérico (nenhuma engine de jogo específica)"
+    },
+    "incomplete": {
+      "description": "Um limite interrompeu a leitura da entrada, então alguns arquivos não foram analisados. Um resultado sem problemas aqui não significa que a build esteja limpa. Os achados sobre o limite aparecem abaixo.",
+      "title": "A entrada não foi lida por completo"
+    },
+    "input_kind": {
+      "folder": "Pasta",
+      "zip": "Arquivo zip"
+    },
+    "item": {
+      "artifacts": "{count, plural, one {# arquivo} many {# de arquivos} other {# arquivos}}",
+      "cancel": "Cancelar execução",
+      "cancel_label": "Cancelar execução em {path}",
+      "created": "Criada em {when, date, medium} às {when, time, short}",
+      "delete_label": "Excluir a execução em {path}",
+      "findings": "{count, plural, one {# achado} many {# de achados} other {# achados}}",
+      "open": "Ver resultados",
+      "open_label": "Ver resultados da execução em {path}"
+    },
+    "list": {
+      "failed": "Não foi possível carregar as execuções.",
+      "heading": "Execuções"
+    },
+    "modules": {
+      "empty": "Nenhum módulo começou ainda.",
+      "findings": "Achados",
+      "heading": "Módulos de análise",
+      "module": "Módulo",
+      "status": "Situação",
+      "version": "Versão"
+    },
+    "page": {
+      "back": "Voltar ao projeto",
+      "failed": "Não foi possível carregar a execução.",
+      "in_progress": "Esta execução ainda está sendo processada. Os resultados abaixo são atualizados à medida que chegam.",
+      "title": "Resultados da execução"
+    },
+    "phase": {
+      "analyzing": "Analisando",
+      "ingesting": "Lendo a entrada"
+    },
+    "remove": {
+      "failed": "Não foi possível excluir a execução."
+    },
+    "start": {
+      "description": "Uma execução lê uma pasta ou um arquivo zip deste computador e o verifica. Os arquivos só são lidos, nunca executados.",
+      "done": "A execução foi colocada na fila.",
+      "failed": "Não foi possível iniciar a execução.",
+      "heading": "Iniciar uma execução",
+      "kind_label": "Tipo de entrada",
+      "path_hint": "Digite ou cole o caminho completo. Aspas ao redor dele são removidas.",
+      "path_label": "Caminho neste computador",
+      "submit": "Iniciar execução"
+    },
+    "status": {
+      "completed": "Concluída",
+      "failed": "Falhou",
+      "queued": "Na fila",
+      "running": "Em execução"
+    },
+    "status_with_phase": "{status} · {phase}",
+    "summary": {
+      "by_severity": "Achados por gravidade",
+      "counts": "Totais",
+      "counts_value": "{files, plural, one {# arquivo} many {# de arquivos} other {# arquivos}}, {findings, plural, one {# achado} many {# de achados} other {# achados}}",
+      "created": "Criada em",
+      "engine": "Engine do jogo",
+      "finished": "Concluída em",
+      "input": "Entrada",
+      "started": "Iniciada em"
+    },
+    "when": "{when, date, medium} às {when, time, short}"
+  },
+  "settings": {
+    "ai": {
+      "api_key": "Chave de API",
+      "api_key_missing": "Nenhuma chave salva. Digite-a aqui para guardá-la neste computador.",
+      "api_key_saved": "Há uma chave salva neste computador e ela nunca é exibida novamente. Digite uma nova para substituí-la.",
+      "base_url": "Endereço do serviço (URL base)",
+      "base_url_clears_key": "Alterar o endereço remove a chave salva. Digite a chave novamente abaixo ou deixe a IA desativada.",
+      "base_url_hint": "De uma API de chat completions compatível com OpenAI, por exemplo https://api.example.com/v1. HTTP sem criptografia só é aceito para este computador (localhost).",
+      "description": "Opcional. Todo resultado existe sem ela. Quando está ativada, somente os trechos curtos que os achados carregam podem ser enviados ao serviço que você configurar.",
+      "enabled": "Usar assistência de IA",
+      "enabled_hint": "Só pode ser ativada quando um endereço, um modelo e uma chave estão definidos.",
+      "heading": "Assistência de IA",
+      "model": "Modelo",
+      "remove_key": "Remover a chave salva ao salvar"
+    },
+    "description": "Tudo aqui é guardado neste computador.",
+    "failed": "Não foi possível carregar as configurações.",
+    "language": {
+      "description": "O idioma de todo o aplicativo. A mudança vale na hora.",
+      "heading": "Idioma"
+    },
+    "modules": {
+      "description": "Os módulos que analisam builds. Esta lista é somente leitura.",
+      "failed": "Não foi possível carregar os módulos.",
+      "heading": "Módulos de análise"
+    },
+    "save": "Salvar configurações",
+    "save_failed": "Não foi possível salvar as configurações.",
+    "saved": "Configurações salvas.",
+    "title": "Configurações"
+  },
   "startup": {
     "hint": "Os detalhes estão na pasta de logs. Abra-a pelo menu Ajuda.",
     "restarting": "O mecanismo local parou e está sendo reiniciado (tentativa {attempt, number}).",
@@ -151,8 +449,21 @@
     "starting": "Iniciando o mecanismo local..."
   },
   "values": {
+    "actual_kind": {
+      "file": "um arquivo",
+      "folder": "uma pasta",
+      "other": "outra coisa (nem um arquivo comum nem uma pasta)"
+    },
+    "cause": {
+      "input_unavailable": "a entrada deixou de estar acessível",
+      "internal": "ocorreu um erro interno inesperado",
+      "interrupted": "o aplicativo foi fechado ou reiniciado durante a execução",
+      "no_space": "não havia espaço livre suficiente em disco",
+      "timeout": "o tempo permitido foi excedido"
+    },
     "expected": {
       "boolean": "verdadeiro ou falso",
+      "integer": "um número inteiro",
       "object": "um objeto",
       "string": "texto"
     },
@@ -160,6 +471,21 @@
       "api_key": "a chave de API",
       "base_url": "a URL base",
       "model": "o modelo"
+    },
+    "skip_reason": {
+      "absolute_path": "o caminho é absoluto em vez de relativo à entrada",
+      "duplicate_name": "outra entrada tem o mesmo nome",
+      "encrypted": "está criptografada",
+      "invalid_name": "o nome não é válido",
+      "path_too_long": "o caminho é longo demais",
+      "path_traversal": "o caminho tenta sair da entrada",
+      "ratio_exceeded": "ela se expande muito mais do que a compressão permite",
+      "special_file": "é um arquivo especial, como um dispositivo ou um pipe",
+      "symlink": "é um link simbólico",
+      "too_deep": "está aninhada fundo demais",
+      "too_large": "é grande demais",
+      "unreadable": "não pôde ser lida",
+      "unsupported_compression": "usa um método de compressão não compatível"
     }
   },
   "violations": {
@@ -168,10 +494,14 @@
     },
     "validation": {
       "empty": "Este valor não pode ficar vazio.",
-      "insecure_url": "Use https, ou http somente para este computador (localhost).",
+      "insecure_url": "Use HTTPS, ou HTTP somente para este computador (localhost).",
+      "invalid_characters": "O nome tem um caractere não permitido (um caractere de controle ou que muda a direção do texto).",
       "invalid_language": "Este idioma não é compatível.",
+      "invalid_path": "Informe o caminho completo neste computador, a partir da raiz (por exemplo /home/voce/build ou C:\\builds\\jogo). Caminhos com partes .. não são aceitos.",
       "invalid_type": "Este valor deve ser {expected}.",
       "invalid_url": "Informe um endereço web válido, sem credenciais, parâmetros de consulta ou fragmento.",
+      "invalid_value": "Este valor não é um dos valores permitidos.",
+      "out_of_range": "Use um número de {min, number} a {max, number}.",
       "required": "Este valor é obrigatório.",
       "too_long": "Use no máximo {max, plural, one {# caractere} many {# de caracteres} other {# caracteres}}.",
       "unknown_field": "Este campo não é reconhecido."

@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../locales/en.json';
 import { type HarnessOptions, startI18n } from '../../testing/harness';
 import type { ApiFailure } from '../api/api-result';
-import { ERROR_CODES, VIOLATION_CODES } from '../api/generated/api-meta';
+import { ERROR_CODES, FINDING_CODES, VIOLATION_CODES } from '../api/generated/api-meta';
+import { isolate } from './bidi';
 import { CodeMessages } from './code-messages';
 import { I18nService } from './i18n.service';
 import { MissingArgumentError } from './message';
@@ -16,6 +17,7 @@ afterEach(() => vi.restoreAllMocks());
 
 /** Params that make every message of a code complete (docs/api.openapi.yaml). */
 const ERROR_PARAMS: Record<string, Record<string, unknown>> = {
+  'input.kind_mismatch': { actualKind: 'file' },
   'method.not_allowed': { allowed: ['GET', 'PATCH'] },
   'request.too_large': { max: 1048576 },
   'request.unsupported_media_type': { expected: 'application/json' },
@@ -26,6 +28,7 @@ const ERROR_PARAMS: Record<string, Record<string, unknown>> = {
 const VIOLATION_PARAMS: Record<string, Record<string, unknown>> = {
   'settings.ai_incomplete': { missing: ['api_key', 'base_url'] },
   'validation.invalid_type': { expected: 'object' },
+  'validation.out_of_range': { min: 1, max: 200 },
   'validation.too_long': { max: 2048 },
 };
 
@@ -167,7 +170,95 @@ describe.each(['en', 'pt-BR'])('CodeMessages in %s', (tag) => {
   });
 });
 
-// No FindingCode exists in docs/api.openapi.yaml yet (B3 adds it): these tests give `en` finding keys of their own.
+/** Params that make every message of a finding code complete (the catalogue of docs/api.md). */
+const SKIP_REASONS = [
+  'path_traversal',
+  'absolute_path',
+  'invalid_name',
+  'duplicate_name',
+  'symlink',
+  'special_file',
+  'encrypted',
+  'unsupported_compression',
+  'path_too_long',
+  'too_deep',
+  'too_large',
+  'ratio_exceeded',
+  'unreadable',
+] as const;
+const CAUSES = ['interrupted', 'input_unavailable', 'internal', 'timeout', 'no_space'] as const;
+const FINDING_CASES: readonly (readonly [string, Record<string, unknown>])[] = [
+  ['core.files_limit_exceeded', { maxFiles: 200000 }],
+  ['core.bytes_limit_exceeded', { maxBytes: 21474836480 }],
+  ...SKIP_REASONS.map((skipReason) => ['core.entry_skipped', { skipReason }] as const),
+  ['core.input_empty', {}],
+  ...CAUSES.map((cause) => ['core.run_failed', { cause }] as const),
+  ['core.module_failed', { module: 'build_integrity', cause: 'internal' }],
+  ['core.module_failed', { module: 'build_integrity', cause: 'timeout' }],
+  [
+    'core.findings_truncated',
+    { findingCode: 'core.entry_skipped', keptPerCode: 1000, dropped: 4210 },
+  ],
+];
+
+describe.each(['en', 'pt-BR'])('CodeMessages: findings of the core in %s', (tag) => {
+  it('has real text for every FindingCode of the contract with every value of its enum params, never the fallback', async () => {
+    await startI18n({ hint: tag });
+    const codes = TestBed.inject(CodeMessages);
+    const i18n = TestBed.inject(I18nService);
+    expect(new Set(FINDING_CASES.map(([code]) => code))).toEqual(new Set(FINDING_CODES));
+    for (const [code, params] of FINDING_CASES) {
+      const text = codes.findingText(code, params);
+      const label = `${code} ${JSON.stringify(params)}`;
+      expect(text.title, label).not.toBe(i18n.format('fallback.finding.title', { code }));
+      expect(text.description, label).not.toBe(
+        i18n.format('fallback.finding.description', { code }),
+      );
+      expect(`${text.title} ${text.description} ${text.remediation ?? ''}`, label).not.toMatch(
+        /[{}]/,
+      );
+      // Only core.findings_truncated has no remediation (docs/api.md).
+      expect(text.remediation === undefined, label).toBe(code === 'core.findings_truncated');
+    }
+  });
+
+  it('writes the label of an enum param as words of the sentence, and the numbers with the separators of the language', async () => {
+    await startI18n({ hint: tag });
+    const codes = TestBed.inject(CodeMessages);
+    const i18n = TestBed.inject(I18nService);
+    const skipped = codes.findingText('core.entry_skipped', { skipReason: 'symlink' });
+    expect(skipped.description).toContain(i18n.format('values.skip_reason.symlink'));
+    const failed = codes.findingText('core.run_failed', { cause: 'no_space' });
+    expect(failed.description).toContain(i18n.format('values.cause.no_space'));
+    const bytes = codes.findingText('core.bytes_limit_exceeded', { maxBytes: 21474836480 });
+    expect(bytes.description).toContain(tag === 'en' ? '21,474,836,480' : '21.474.836.480');
+  });
+
+  it('puts the params that come from the input in a bidi isolate, and the code of a truncated finding too', async () => {
+    await startI18n({ hint: tag });
+    const codes = TestBed.inject(CodeMessages);
+    const hostile = 'build\u{202E}exe.txt';
+    const module = codes.findingText('core.module_failed', { module: hostile, cause: 'internal' });
+    expect(module.description).toContain(`\u{2068}${hostile}\u{2069}`);
+    const cut = codes.findingText('core.findings_truncated', {
+      findingCode: 'core.entry_skipped',
+      keptPerCode: 1000,
+      dropped: 1,
+    });
+    expect(cut.description).toContain('\u{2068}core.entry_skipped\u{2069}');
+  });
+
+  it('uses the generic text for a code this build does not know, with the code, and never throws', async () => {
+    await startI18n({ hint: tag });
+    const codes = TestBed.inject(CodeMessages);
+    const i18n = TestBed.inject(I18nService);
+    expect(codes.findingText('future_module.new_thing', { x: 1 })).toEqual({
+      title: i18n.format('fallback.finding.title', { code: 'future_module.new_thing' }),
+      description: i18n.format('fallback.finding.description', { code: 'future_module.new_thing' }),
+    });
+  });
+});
+
 describe('CodeMessages findings', () => {
   it('formats title, description and remediation with the finding params', async () => {
     await startI18n({
@@ -189,10 +280,11 @@ describe('CodeMessages findings', () => {
       },
     });
     const codes = TestBed.inject(CodeMessages);
+    // The strings of a finding come from the analyzed input: each one is in a bidi isolate (docs/api.md).
     expect(codes.findingText('demo.missing_asset', { path: 'a.png', paths: ['x', 'y'] })).toEqual({
-      title: 'Missing a.png',
-      description: 'Referenced in x and y (2 places).',
-      remediation: 'Add a.png to the build.',
+      title: `Missing ${isolate('a.png')}`,
+      description: `Referenced in ${isolate('x')} and ${isolate('y')} (2 places).`,
+      remediation: `Add ${isolate('a.png')} to the build.`,
     });
     expect(codes.findingText('demo.plain')).toEqual({
       title: 'Plain',

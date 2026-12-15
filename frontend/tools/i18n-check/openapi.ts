@@ -21,7 +21,17 @@ export interface OpenApiInfo {
   readonly errorParams: ReadonlyMap<string, ParamInfo>;
   readonly violationParams: ReadonlyMap<string, ParamInfo>;
   readonly findingParams: ReadonlyMap<string, ParamInfo>;
+  /** Every top-level schema that is a closed set of strings, `schema name -> values` (rule I18N-11). */
+  readonly enums: ReadonlyMap<string, readonly string[]>;
+  /**
+   * The enum schemas that a `params` property of `Error`, `Violation` or a `Finding*` schema references: their
+   * labels are the `values.*` keys of rule I18N-06, not resource labels (rule I18N-11 skips them).
+   */
+  readonly paramEnumSchemas: ReadonlySet<string>;
 }
+
+/** The schemas whose `params` are finding params: `Finding`, `FindingParams...`, not the `FindingCode` enum. */
+const isFindingSchema = (name: string): boolean => /^Finding(?!Code$)/.test(name);
 
 const isNode = (value: unknown): value is Node =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -73,6 +83,50 @@ function paramsOf(doc: Node, schemaNames: (name: string) => boolean): Map<string
   return result;
 }
 
+const REF_PREFIX = '#/components/schemas/';
+
+const schemaNameOf = (value: unknown): string | undefined => {
+  const ref = isNode(value) ? value['$ref'] : undefined;
+  return typeof ref === 'string' && ref.startsWith(REF_PREFIX)
+    ? ref.slice(REF_PREFIX.length)
+    : undefined;
+};
+
+/**
+ * Names of the top-level enum schemas that a `params` property of the given schemas references, directly or as
+ * the items of an array: the values the params rule I18N-06 already requires labels for (`values.*`).
+ */
+function paramEnumSchemasOf(doc: Node, schemaNames: (name: string) => boolean): Set<string> {
+  const result = new Set<string>();
+  const schemas = deref(doc, { $ref: '#/components/schemas' }) ?? {};
+  for (const [schemaName, schema] of Object.entries(schemas)) {
+    if (!schemaNames(schemaName) || !isNode(schema) || !isNode(schema['properties'])) continue;
+    const params = deref(doc, schema['properties']['params']);
+    if (!params || !isNode(params['properties'])) continue;
+    for (const raw of Object.values(params['properties'])) {
+      const direct = schemaNameOf(raw);
+      const items = isNode(raw) ? schemaNameOf(raw['items']) : undefined;
+      for (const name of [direct, items])
+        if (
+          name !== undefined &&
+          enumOf(deref(doc, { $ref: `${REF_PREFIX}${name}` })) !== undefined
+        )
+          result.add(name);
+    }
+  }
+  return result;
+}
+
+function enumsOf(doc: Node): Map<string, string[]> {
+  const result = new Map<string, string[]>();
+  const schemas = deref(doc, { $ref: '#/components/schemas' }) ?? {};
+  for (const [name, schema] of Object.entries(schemas)) {
+    const values = isNode(schema) ? enumOf(schema) : undefined;
+    if (values !== undefined) result.set(name, values);
+  }
+  return result;
+}
+
 export function readOpenApi(yamlText: string): OpenApiInfo {
   const doc = parse(yamlText) as Node;
   const catalogue = (name: string): string[] | undefined =>
@@ -83,6 +137,12 @@ export function readOpenApi(yamlText: string): OpenApiInfo {
     findingCodes: catalogue('FindingCode'),
     errorParams: paramsOf(doc, (name) => name === 'Error'),
     violationParams: paramsOf(doc, (name) => name === 'Violation'),
-    findingParams: paramsOf(doc, (name) => /^Finding(?!Code$)/.test(name)),
+    findingParams: paramsOf(doc, isFindingSchema),
+    enums: enumsOf(doc),
+    paramEnumSchemas: new Set([
+      ...paramEnumSchemasOf(doc, (name) => name === 'Error'),
+      ...paramEnumSchemasOf(doc, (name) => name === 'Violation'),
+      ...paramEnumSchemasOf(doc, isFindingSchema),
+    ]),
   };
 }

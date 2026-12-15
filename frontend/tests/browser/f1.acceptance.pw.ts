@@ -24,9 +24,7 @@ test.describe('F1 acceptance: production build under the strict CSP', () => {
     await routeBackend(page, api);
 
     await page.goto(`${server.origin}/`);
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
-      'Local QA for your game builds',
-    );
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Projects');
     await expect(page.getByText('The local engine is ready.')).toBeVisible();
 
     // The policy has the shape of section 5.3 with a per-response nonce on style-src; its exact text is compared

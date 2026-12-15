@@ -106,7 +106,7 @@ describe('f1.acceptance: keys supplied to the desktop', () => {
     expect(problems).toEqual([]);
   });
 
-  it('passes I18N-01 to I18N-08 and I18N-10 (I18N-09 runs after the production build)', () => {
+  it('passes I18N-01 to I18N-08, I18N-10 and I18N-11 (I18N-09 runs after the production build)', () => {
     const problems = runChecks(loadInput(FRONTEND, OPENAPI));
     expect(problems.map((p) => `${p.rule} [${p.locale}] ${p.key}: ${p.message}`)).toEqual([]);
   });

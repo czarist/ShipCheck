@@ -50,6 +50,24 @@ export const API_EXAMPLES = {
             "PATCH"
           ]
         }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
       }
     },
     "413": {
@@ -79,7 +97,7 @@ export const API_EXAMPLES = {
     "200": {
       "versions": {
         "version": "0.1.0.0",
-        "apiVersion": "0.1.1"
+        "apiVersion": "0.2.0"
       }
     },
     "401": {
@@ -119,6 +137,24 @@ export const API_EXAMPLES = {
           "allowed": [
             "GET",
             "PATCH"
+          ]
+        }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
           ]
         }
       }
@@ -198,6 +234,24 @@ export const API_EXAMPLES = {
             "PATCH"
           ]
         }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
       }
     },
     "413": {
@@ -224,6 +278,15 @@ export const API_EXAMPLES = {
           "baseUrl": null,
           "model": null,
           "apiKeyConfigured": false
+        }
+      },
+      "changeBaseUrl": {
+        "language": "en",
+        "ai": {
+          "enabled": true,
+          "baseUrl": "https://api.other.example.org/v1",
+          "model": "glm-4.6",
+          "apiKeyConfigured": true
         }
       },
       "enableAi": {
@@ -394,6 +457,24 @@ export const API_EXAMPLES = {
             "PATCH"
           ]
         }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
       }
     },
     "413": {
@@ -422,6 +503,12 @@ export const API_EXAMPLES = {
       "languageOnly": {
         "language": "pt-BR"
       },
+      "changeBaseUrl": {
+        "ai": {
+          "baseUrl": "https://api.other.example.org/v1",
+          "apiKey": "<api-key>"
+        }
+      },
       "enableAi": {
         "ai": {
           "enabled": true,
@@ -435,6 +522,1940 @@ export const API_EXAMPLES = {
           "enabled": false,
           "apiKey": null
         }
+      }
+    }
+  },
+  "listProjects": {
+    "200": {
+      "page": {
+        "items": [
+          {
+            "id": "0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11",
+            "name": "Starfall",
+            "createdAt": "2026-12-15T14:03:22.418Z",
+            "runCount": 2,
+            "lastRun": {
+              "id": "0198f3d4-90ab-7b3c-b6e2-4f1a8c0d7e19",
+              "projectId": "0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11",
+              "status": "completed",
+              "phase": null,
+              "input": {
+                "kind": "folder",
+                "path": "/home/dev/builds/starfall-0.3.2"
+              },
+              "engine": "generic",
+              "createdAt": "2026-12-15T14:21:07.332Z",
+              "startedAt": "2026-12-15T14:21:07.410Z",
+              "finishedAt": "2026-12-15T14:21:09.874Z",
+              "summary": {
+                "artifacts": 842,
+                "findings": 0,
+                "bySeverity": {
+                  "critical": 0,
+                  "high": 0,
+                  "medium": 0,
+                  "low": 0,
+                  "info": 0
+                }
+              },
+              "modules": [
+                {
+                  "moduleId": "core",
+                  "version": "0.1.0",
+                  "status": "completed",
+                  "findings": 0
+                }
+              ]
+            }
+          },
+          {
+            "id": "0198f3a0-11c4-7e22-a0b3-91d4c7e5f2a6",
+            "name": "Moonlit Courier",
+            "createdAt": "2026-12-14T09:12:40.105Z",
+            "runCount": 0,
+            "lastRun": null
+          }
+        ],
+        "total": 2,
+        "limit": 50,
+        "offset": 0
+      },
+      "empty": {
+        "items": [],
+        "total": 0,
+        "limit": 50,
+        "offset": 0
+      }
+    },
+    "400": {
+      "limitOutOfRange": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/query/limit",
+              "code": "validation.out_of_range",
+              "params": {
+                "min": 1,
+                "max": 200
+              }
+            }
+          ]
+        }
+      },
+      "offsetNotInteger": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/query/offset",
+              "code": "validation.invalid_type",
+              "params": {
+                "expected": "integer"
+              }
+            }
+          ]
+        }
+      },
+      "invalidSort": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/query/sort",
+              "code": "validation.invalid_value",
+              "params": {}
+            }
+          ]
+        }
+      },
+      "repeatedLimit": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/query/limit",
+              "code": "validation.invalid_value",
+              "params": {}
+            }
+          ]
+        }
+      }
+    },
+    "401": {
+      "tokenMissing": {
+        "code": "auth.token_missing",
+        "params": {}
+      },
+      "tokenInvalid": {
+        "code": "auth.token_invalid",
+        "params": {}
+      }
+    },
+    "403": {
+      "hostNotAllowed": {
+        "code": "request.host_not_allowed",
+        "params": {}
+      }
+    },
+    "404": {
+      "notFound": {
+        "code": "resource.not_found",
+        "params": {}
+      }
+    },
+    "405": {
+      "readOnlyPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET"
+          ]
+        }
+      },
+      "settingsPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "PATCH"
+          ]
+        }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
+      }
+    },
+    "413": {
+      "tooLarge": {
+        "code": "request.too_large",
+        "params": {
+          "max": 65536
+        }
+      }
+    },
+    "500": {
+      "internal": {
+        "code": "server.internal",
+        "params": {}
+      }
+    }
+  },
+  "createProject": {
+    "201": {
+      "starfall": {
+        "id": "0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11",
+        "name": "Starfall",
+        "createdAt": "2026-12-15T14:03:22.418Z",
+        "runCount": 0,
+        "lastRun": null
+      }
+    },
+    "400": {
+      "malformed": {
+        "code": "request.malformed",
+        "params": {}
+      },
+      "nameRequired": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/name",
+              "code": "validation.required",
+              "params": {}
+            }
+          ]
+        }
+      },
+      "nameBlank": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/name",
+              "code": "validation.empty",
+              "params": {}
+            }
+          ]
+        }
+      },
+      "nameTooLong": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/name",
+              "code": "validation.too_long",
+              "params": {
+                "max": 120
+              }
+            }
+          ]
+        }
+      },
+      "nameInvalidCharacters": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/name",
+              "code": "validation.invalid_characters",
+              "params": {}
+            }
+          ]
+        }
+      },
+      "severalViolations": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/name",
+              "code": "validation.invalid_type",
+              "params": {
+                "expected": "string"
+              }
+            },
+            {
+              "field": "/color",
+              "code": "validation.unknown_field",
+              "params": {}
+            }
+          ]
+        }
+      },
+      "bodyNotObject": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "",
+              "code": "validation.invalid_type",
+              "params": {
+                "expected": "object"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "401": {
+      "tokenMissing": {
+        "code": "auth.token_missing",
+        "params": {}
+      },
+      "tokenInvalid": {
+        "code": "auth.token_invalid",
+        "params": {}
+      }
+    },
+    "403": {
+      "hostNotAllowed": {
+        "code": "request.host_not_allowed",
+        "params": {}
+      }
+    },
+    "404": {
+      "notFound": {
+        "code": "resource.not_found",
+        "params": {}
+      }
+    },
+    "405": {
+      "readOnlyPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET"
+          ]
+        }
+      },
+      "settingsPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "PATCH"
+          ]
+        }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
+      }
+    },
+    "413": {
+      "tooLarge": {
+        "code": "request.too_large",
+        "params": {
+          "max": 65536
+        }
+      }
+    },
+    "415": {
+      "unsupportedMediaTypeJson": {
+        "code": "request.unsupported_media_type",
+        "params": {
+          "expected": "application/json"
+        }
+      }
+    },
+    "500": {
+      "internal": {
+        "code": "server.internal",
+        "params": {}
+      }
+    },
+    "request": {
+      "starfall": {
+        "name": "Starfall"
+      }
+    }
+  },
+  "getProject": {
+    "200": {
+      "withRuns": {
+        "id": "0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11",
+        "name": "Starfall",
+        "createdAt": "2026-12-15T14:03:22.418Z",
+        "runCount": 3,
+        "lastRun": {
+          "id": "0198f3ee-1c58-7d92-b374-5e8a9f0c6b21",
+          "projectId": "0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11",
+          "status": "failed",
+          "phase": null,
+          "input": {
+            "kind": "folder",
+            "path": "/home/dev/builds/starfall-0.3.3"
+          },
+          "engine": null,
+          "createdAt": "2026-12-15T14:40:12.018Z",
+          "startedAt": "2026-12-15T14:40:12.077Z",
+          "finishedAt": "2026-12-15T14:44:02.610Z",
+          "summary": {
+            "artifacts": 311,
+            "findings": 1,
+            "bySeverity": {
+              "critical": 1,
+              "high": 0,
+              "medium": 0,
+              "low": 0,
+              "info": 0
+            }
+          },
+          "modules": [
+            {
+              "moduleId": "core",
+              "version": "0.1.0",
+              "status": "failed",
+              "findings": 1
+            }
+          ]
+        }
+      },
+      "withoutRuns": {
+        "id": "0198f3a0-11c4-7e22-a0b3-91d4c7e5f2a6",
+        "name": "Moonlit Courier",
+        "createdAt": "2026-12-14T09:12:40.105Z",
+        "runCount": 0,
+        "lastRun": null
+      }
+    },
+    "401": {
+      "tokenMissing": {
+        "code": "auth.token_missing",
+        "params": {}
+      },
+      "tokenInvalid": {
+        "code": "auth.token_invalid",
+        "params": {}
+      }
+    },
+    "403": {
+      "hostNotAllowed": {
+        "code": "request.host_not_allowed",
+        "params": {}
+      }
+    },
+    "404": {
+      "projectNotFound": {
+        "code": "project.not_found",
+        "params": {}
+      }
+    },
+    "405": {
+      "readOnlyPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET"
+          ]
+        }
+      },
+      "settingsPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "PATCH"
+          ]
+        }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
+      }
+    },
+    "413": {
+      "tooLarge": {
+        "code": "request.too_large",
+        "params": {
+          "max": 65536
+        }
+      }
+    },
+    "500": {
+      "internal": {
+        "code": "server.internal",
+        "params": {}
+      }
+    }
+  },
+  "deleteProject": {
+    "401": {
+      "tokenMissing": {
+        "code": "auth.token_missing",
+        "params": {}
+      },
+      "tokenInvalid": {
+        "code": "auth.token_invalid",
+        "params": {}
+      }
+    },
+    "403": {
+      "hostNotAllowed": {
+        "code": "request.host_not_allowed",
+        "params": {}
+      }
+    },
+    "404": {
+      "projectNotFound": {
+        "code": "project.not_found",
+        "params": {}
+      }
+    },
+    "405": {
+      "readOnlyPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET"
+          ]
+        }
+      },
+      "settingsPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "PATCH"
+          ]
+        }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
+      }
+    },
+    "409": {
+      "runInProgress": {
+        "code": "run.in_progress",
+        "params": {}
+      }
+    },
+    "413": {
+      "tooLarge": {
+        "code": "request.too_large",
+        "params": {
+          "max": 65536
+        }
+      }
+    },
+    "500": {
+      "internal": {
+        "code": "server.internal",
+        "params": {}
+      }
+    }
+  },
+  "listRuns": {
+    "200": {
+      "page": {
+        "items": [
+          {
+            "id": "0198f3d4-90ab-7b3c-b6e2-4f1a8c0d7e19",
+            "projectId": "0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11",
+            "status": "completed",
+            "phase": null,
+            "input": {
+              "kind": "folder",
+              "path": "/home/dev/builds/starfall-0.3.2"
+            },
+            "engine": "generic",
+            "createdAt": "2026-12-15T14:21:07.332Z",
+            "startedAt": "2026-12-15T14:21:07.410Z",
+            "finishedAt": "2026-12-15T14:21:09.874Z",
+            "summary": {
+              "artifacts": 842,
+              "findings": 0,
+              "bySeverity": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              }
+            },
+            "modules": [
+              {
+                "moduleId": "core",
+                "version": "0.1.0",
+                "status": "completed",
+                "findings": 0
+              }
+            ]
+          },
+          {
+            "id": "0198f3c9-4d02-7a10-8e55-2c9b7d6a1f30",
+            "projectId": "0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11",
+            "status": "completed",
+            "phase": null,
+            "input": {
+              "kind": "zip",
+              "path": "/home/dev/builds/starfall-0.3.1.zip"
+            },
+            "engine": "generic",
+            "createdAt": "2026-12-15T14:05:41.220Z",
+            "startedAt": "2026-12-15T14:05:41.301Z",
+            "finishedAt": "2026-12-15T14:05:58.907Z",
+            "summary": {
+              "artifacts": 1280,
+              "findings": 3,
+              "bySeverity": {
+                "critical": 0,
+                "high": 1,
+                "medium": 2,
+                "low": 0,
+                "info": 0
+              }
+            },
+            "modules": [
+              {
+                "moduleId": "core",
+                "version": "0.1.0",
+                "status": "completed",
+                "findings": 3
+              }
+            ]
+          }
+        ],
+        "total": 2,
+        "limit": 50,
+        "offset": 0
+      },
+      "empty": {
+        "items": [],
+        "total": 0,
+        "limit": 50,
+        "offset": 0
+      }
+    },
+    "400": {
+      "limitOutOfRange": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/query/limit",
+              "code": "validation.out_of_range",
+              "params": {
+                "min": 1,
+                "max": 200
+              }
+            }
+          ]
+        }
+      },
+      "offsetNotInteger": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/query/offset",
+              "code": "validation.invalid_type",
+              "params": {
+                "expected": "integer"
+              }
+            }
+          ]
+        }
+      },
+      "invalidSort": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/query/sort",
+              "code": "validation.invalid_value",
+              "params": {}
+            }
+          ]
+        }
+      },
+      "repeatedLimit": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/query/limit",
+              "code": "validation.invalid_value",
+              "params": {}
+            }
+          ]
+        }
+      }
+    },
+    "401": {
+      "tokenMissing": {
+        "code": "auth.token_missing",
+        "params": {}
+      },
+      "tokenInvalid": {
+        "code": "auth.token_invalid",
+        "params": {}
+      }
+    },
+    "403": {
+      "hostNotAllowed": {
+        "code": "request.host_not_allowed",
+        "params": {}
+      }
+    },
+    "404": {
+      "projectNotFound": {
+        "code": "project.not_found",
+        "params": {}
+      }
+    },
+    "405": {
+      "readOnlyPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET"
+          ]
+        }
+      },
+      "settingsPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "PATCH"
+          ]
+        }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
+      }
+    },
+    "413": {
+      "tooLarge": {
+        "code": "request.too_large",
+        "params": {
+          "max": 65536
+        }
+      }
+    },
+    "500": {
+      "internal": {
+        "code": "server.internal",
+        "params": {}
+      }
+    }
+  },
+  "startRun": {
+    "202": {
+      "queued": {
+        "id": "0198f3e6-6a30-7b15-a8d9-0c3e7f1b2d94",
+        "projectId": "0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11",
+        "status": "queued",
+        "phase": null,
+        "input": {
+          "kind": "zip",
+          "path": "/home/dev/builds/starfall-0.3.1.zip"
+        },
+        "engine": null,
+        "createdAt": "2026-12-15T14:30:00.512Z",
+        "startedAt": null,
+        "finishedAt": null,
+        "summary": {
+          "artifacts": 0,
+          "findings": 0,
+          "bySeverity": {
+            "critical": 0,
+            "high": 0,
+            "medium": 0,
+            "low": 0,
+            "info": 0
+          }
+        },
+        "modules": []
+      }
+    },
+    "400": {
+      "malformed": {
+        "code": "request.malformed",
+        "params": {}
+      },
+      "inputRequired": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/input",
+              "code": "validation.required",
+              "params": {}
+            }
+          ]
+        }
+      },
+      "inputNotObject": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/input",
+              "code": "validation.invalid_type",
+              "params": {
+                "expected": "object"
+              }
+            }
+          ]
+        }
+      },
+      "kindInvalid": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/input/kind",
+              "code": "validation.invalid_value",
+              "params": {}
+            }
+          ]
+        }
+      },
+      "pathNotAbsolute": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/input/path",
+              "code": "validation.invalid_path",
+              "params": {}
+            }
+          ]
+        }
+      },
+      "pathTooLong": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/input/path",
+              "code": "validation.too_long",
+              "params": {
+                "max": 4096
+              }
+            }
+          ]
+        }
+      },
+      "severalViolations": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/input/kind",
+              "code": "validation.invalid_type",
+              "params": {
+                "expected": "string"
+              }
+            },
+            {
+              "field": "/input/path",
+              "code": "validation.required",
+              "params": {}
+            },
+            {
+              "field": "/input/extra",
+              "code": "validation.unknown_field",
+              "params": {}
+            }
+          ]
+        }
+      }
+    },
+    "401": {
+      "tokenMissing": {
+        "code": "auth.token_missing",
+        "params": {}
+      },
+      "tokenInvalid": {
+        "code": "auth.token_invalid",
+        "params": {}
+      }
+    },
+    "403": {
+      "hostNotAllowed": {
+        "code": "request.host_not_allowed",
+        "params": {}
+      }
+    },
+    "404": {
+      "projectNotFound": {
+        "code": "project.not_found",
+        "params": {}
+      }
+    },
+    "405": {
+      "readOnlyPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET"
+          ]
+        }
+      },
+      "settingsPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "PATCH"
+          ]
+        }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
+      }
+    },
+    "413": {
+      "tooLarge": {
+        "code": "request.too_large",
+        "params": {
+          "max": 65536
+        }
+      }
+    },
+    "415": {
+      "unsupportedMediaTypeJson": {
+        "code": "request.unsupported_media_type",
+        "params": {
+          "expected": "application/json"
+        }
+      }
+    },
+    "422": {
+      "notFound": {
+        "code": "input.not_found",
+        "params": {}
+      },
+      "notReadable": {
+        "code": "input.not_readable",
+        "params": {}
+      },
+      "kindMismatch": {
+        "code": "input.kind_mismatch",
+        "params": {
+          "actualKind": "folder"
+        }
+      },
+      "archiveUnreadable": {
+        "code": "input.archive_unreadable",
+        "params": {}
+      }
+    },
+    "500": {
+      "internal": {
+        "code": "server.internal",
+        "params": {}
+      }
+    },
+    "request": {
+      "folder": {
+        "input": {
+          "kind": "folder",
+          "path": "/home/dev/builds/starfall-0.3.2"
+        }
+      },
+      "zip": {
+        "input": {
+          "kind": "zip",
+          "path": "/home/dev/builds/starfall-0.3.1.zip"
+        }
+      },
+      "windowsZip": {
+        "input": {
+          "kind": "zip",
+          "path": "C:\\Builds\\starfall-0.3.1.zip"
+        }
+      }
+    }
+  },
+  "getRun": {
+    "200": {
+      "completed": {
+        "id": "0198f3c9-4d02-7a10-8e55-2c9b7d6a1f30",
+        "projectId": "0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11",
+        "status": "completed",
+        "phase": null,
+        "input": {
+          "kind": "zip",
+          "path": "/home/dev/builds/starfall-0.3.1.zip"
+        },
+        "engine": "generic",
+        "createdAt": "2026-12-15T14:05:41.220Z",
+        "startedAt": "2026-12-15T14:05:41.301Z",
+        "finishedAt": "2026-12-15T14:05:58.907Z",
+        "summary": {
+          "artifacts": 1280,
+          "findings": 3,
+          "bySeverity": {
+            "critical": 0,
+            "high": 1,
+            "medium": 2,
+            "low": 0,
+            "info": 0
+          }
+        },
+        "modules": [
+          {
+            "moduleId": "core",
+            "version": "0.1.0",
+            "status": "completed",
+            "findings": 3
+          }
+        ]
+      },
+      "running": {
+        "id": "0198f3e1-2f6d-7e48-91c3-7a0b5d4e8f62",
+        "projectId": "0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11",
+        "status": "running",
+        "phase": "ingesting",
+        "input": {
+          "kind": "folder",
+          "path": "/home/dev/builds/starfall-0.3.2"
+        },
+        "engine": null,
+        "createdAt": "2026-12-15T14:27:03.844Z",
+        "startedAt": "2026-12-15T14:27:03.902Z",
+        "finishedAt": null,
+        "summary": {
+          "artifacts": 2310,
+          "findings": 0,
+          "bySeverity": {
+            "critical": 0,
+            "high": 0,
+            "medium": 0,
+            "low": 0,
+            "info": 0
+          }
+        },
+        "modules": [
+          {
+            "moduleId": "core",
+            "version": "0.1.0",
+            "status": "running",
+            "findings": 0
+          }
+        ]
+      },
+      "failed": {
+        "id": "0198f3ee-1c58-7d92-b374-5e8a9f0c6b21",
+        "projectId": "0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11",
+        "status": "failed",
+        "phase": null,
+        "input": {
+          "kind": "folder",
+          "path": "/home/dev/builds/starfall-0.3.3"
+        },
+        "engine": null,
+        "createdAt": "2026-12-15T14:40:12.018Z",
+        "startedAt": "2026-12-15T14:40:12.077Z",
+        "finishedAt": "2026-12-15T14:44:02.610Z",
+        "summary": {
+          "artifacts": 311,
+          "findings": 1,
+          "bySeverity": {
+            "critical": 1,
+            "high": 0,
+            "medium": 0,
+            "low": 0,
+            "info": 0
+          }
+        },
+        "modules": [
+          {
+            "moduleId": "core",
+            "version": "0.1.0",
+            "status": "failed",
+            "findings": 1
+          }
+        ]
+      }
+    },
+    "401": {
+      "tokenMissing": {
+        "code": "auth.token_missing",
+        "params": {}
+      },
+      "tokenInvalid": {
+        "code": "auth.token_invalid",
+        "params": {}
+      }
+    },
+    "403": {
+      "hostNotAllowed": {
+        "code": "request.host_not_allowed",
+        "params": {}
+      }
+    },
+    "404": {
+      "runNotFound": {
+        "code": "run.not_found",
+        "params": {}
+      }
+    },
+    "405": {
+      "readOnlyPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET"
+          ]
+        }
+      },
+      "settingsPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "PATCH"
+          ]
+        }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
+      }
+    },
+    "413": {
+      "tooLarge": {
+        "code": "request.too_large",
+        "params": {
+          "max": 65536
+        }
+      }
+    },
+    "500": {
+      "internal": {
+        "code": "server.internal",
+        "params": {}
+      }
+    }
+  },
+  "deleteRun": {
+    "401": {
+      "tokenMissing": {
+        "code": "auth.token_missing",
+        "params": {}
+      },
+      "tokenInvalid": {
+        "code": "auth.token_invalid",
+        "params": {}
+      }
+    },
+    "403": {
+      "hostNotAllowed": {
+        "code": "request.host_not_allowed",
+        "params": {}
+      }
+    },
+    "404": {
+      "runNotFound": {
+        "code": "run.not_found",
+        "params": {}
+      }
+    },
+    "405": {
+      "readOnlyPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET"
+          ]
+        }
+      },
+      "settingsPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "PATCH"
+          ]
+        }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
+      }
+    },
+    "409": {
+      "runInProgress": {
+        "code": "run.in_progress",
+        "params": {}
+      }
+    },
+    "413": {
+      "tooLarge": {
+        "code": "request.too_large",
+        "params": {
+          "max": 65536
+        }
+      }
+    },
+    "500": {
+      "internal": {
+        "code": "server.internal",
+        "params": {}
+      }
+    }
+  },
+  "listFindings": {
+    "200": {
+      "page": {
+        "items": [
+          {
+            "id": "0198f3c9-5e11-7d04-9a77-3b2c8e1f6a50",
+            "runId": "0198f3c9-4d02-7a10-8e55-2c9b7d6a1f30",
+            "moduleId": "core",
+            "code": "core.entry_skipped",
+            "severity": "high",
+            "params": {
+              "skipReason": "path_traversal"
+            },
+            "location": {
+              "path": null,
+              "line": null
+            },
+            "evidence": {
+              "excerpt": null
+            }
+          },
+          {
+            "id": "0198f3c9-5e12-7d04-9a77-4c1d9f2a7b61",
+            "runId": "0198f3c9-4d02-7a10-8e55-2c9b7d6a1f30",
+            "moduleId": "core",
+            "code": "core.entry_skipped",
+            "severity": "medium",
+            "params": {
+              "skipReason": "invalid_name"
+            },
+            "location": {
+              "path": "Docs/notes:v2.txt",
+              "line": null
+            },
+            "evidence": {
+              "excerpt": null
+            }
+          },
+          {
+            "id": "0198f3c9-5e13-7d04-9a77-5d2e0a3b8c72",
+            "runId": "0198f3c9-4d02-7a10-8e55-2c9b7d6a1f30",
+            "moduleId": "core",
+            "code": "core.entry_skipped",
+            "severity": "medium",
+            "params": {
+              "skipReason": "duplicate_name"
+            },
+            "location": {
+              "path": "textures/hero.png",
+              "line": null
+            },
+            "evidence": {
+              "excerpt": null
+            }
+          }
+        ],
+        "total": 3,
+        "limit": 50,
+        "offset": 0
+      },
+      "filesLimitExceeded": {
+        "items": [
+          {
+            "id": "0198f3f2-7a40-7c19-8b26-1e5d3f7a9c04",
+            "runId": "0198f3f1-0b9e-7a63-9c48-2d6e4a8b0f15",
+            "moduleId": "core",
+            "code": "core.files_limit_exceeded",
+            "severity": "high",
+            "params": {
+              "maxFiles": 200000
+            },
+            "location": {
+              "path": null,
+              "line": null
+            },
+            "evidence": {
+              "excerpt": null
+            }
+          }
+        ],
+        "total": 1,
+        "limit": 50,
+        "offset": 0
+      },
+      "bytesLimitExceeded": {
+        "items": [
+          {
+            "id": "0198f3f4-5d71-7e2a-9f13-3b4c5d6e7f80",
+            "runId": "0198f3f3-4c6d-7b81-9e02-6f7a8b9c0d1e",
+            "moduleId": "core",
+            "code": "core.bytes_limit_exceeded",
+            "severity": "high",
+            "params": {
+              "maxBytes": 21474836480
+            },
+            "location": {
+              "path": null,
+              "line": null
+            },
+            "evidence": {
+              "excerpt": null
+            }
+          }
+        ],
+        "total": 1,
+        "limit": 50,
+        "offset": 0
+      },
+      "skippedByLimits": {
+        "items": [
+          {
+            "id": "0198f3fd-6e82-7f3b-8a24-4c5d6e7f8091",
+            "runId": "0198f3fc-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+            "moduleId": "core",
+            "code": "core.entry_skipped",
+            "severity": "high",
+            "params": {
+              "skipReason": "ratio_exceeded"
+            },
+            "location": {
+              "path": "Data/level3.bundle",
+              "line": null
+            },
+            "evidence": {
+              "excerpt": null
+            }
+          },
+          {
+            "id": "0198f3fd-6e83-7f3b-8a24-5d6e7f8091a2",
+            "runId": "0198f3fc-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+            "moduleId": "core",
+            "code": "core.entry_skipped",
+            "severity": "medium",
+            "params": {
+              "skipReason": "too_large"
+            },
+            "location": {
+              "path": "Data/video/intro_raw.mov",
+              "line": null
+            },
+            "evidence": {
+              "excerpt": null
+            }
+          }
+        ],
+        "total": 2,
+        "limit": 50,
+        "offset": 0
+      },
+      "failedRun": {
+        "items": [
+          {
+            "id": "0198f3ee-2a01-7b02-8c03-9d04e5f6a7b8",
+            "runId": "0198f3ee-1c58-7d92-b374-5e8a9f0c6b21",
+            "moduleId": "core",
+            "code": "core.run_failed",
+            "severity": "critical",
+            "params": {
+              "cause": "interrupted"
+            },
+            "location": {
+              "path": null,
+              "line": null
+            },
+            "evidence": {
+              "excerpt": null
+            }
+          }
+        ],
+        "total": 1,
+        "limit": 50,
+        "offset": 0
+      },
+      "moduleProblems": {
+        "items": [
+          {
+            "id": "0198f3fa-3c14-7d52-8b63-7e8f9a0b1c2d",
+            "runId": "0198f3f9-2b03-7c41-9a52-6d7e8f9a0b1c",
+            "moduleId": "core",
+            "code": "core.module_failed",
+            "severity": "high",
+            "params": {
+              "module": "build_integrity",
+              "cause": "timeout"
+            },
+            "location": {
+              "path": null,
+              "line": null
+            },
+            "evidence": {
+              "excerpt": null
+            }
+          },
+          {
+            "id": "0198f3fa-3c15-7d52-8b63-8f9a0b1c2d3e",
+            "runId": "0198f3f9-2b03-7c41-9a52-6d7e8f9a0b1c",
+            "moduleId": "core",
+            "code": "core.findings_truncated",
+            "severity": "low",
+            "params": {
+              "findingCode": "core.entry_skipped",
+              "keptPerCode": 1000,
+              "dropped": 4210
+            },
+            "location": {
+              "path": null,
+              "line": null
+            },
+            "evidence": {
+              "excerpt": null
+            }
+          }
+        ],
+        "total": 2,
+        "limit": 50,
+        "offset": 0
+      },
+      "inputEmpty": {
+        "items": [
+          {
+            "id": "0198f3fe-7f93-7a4c-9b35-6e7f8091a2b3",
+            "runId": "0198f3fe-7f01-7b2d-8c46-7a8b9c0d1e2f",
+            "moduleId": "core",
+            "code": "core.input_empty",
+            "severity": "medium",
+            "params": {},
+            "location": {
+              "path": null,
+              "line": null
+            },
+            "evidence": {
+              "excerpt": null
+            }
+          }
+        ],
+        "total": 1,
+        "limit": 50,
+        "offset": 0
+      },
+      "empty": {
+        "items": [],
+        "total": 0,
+        "limit": 50,
+        "offset": 0
+      }
+    },
+    "400": {
+      "invalidSeverity": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/query/severity",
+              "code": "validation.invalid_value",
+              "params": {}
+            }
+          ]
+        }
+      },
+      "invalidCode": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/query/code",
+              "code": "validation.invalid_value",
+              "params": {}
+            }
+          ]
+        }
+      },
+      "emptyPathPrefix": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/query/pathPrefix",
+              "code": "validation.empty",
+              "params": {}
+            }
+          ]
+        }
+      },
+      "severalViolations": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/query/limit",
+              "code": "validation.out_of_range",
+              "params": {
+                "min": 1,
+                "max": 200
+              }
+            },
+            {
+              "field": "/query/offset",
+              "code": "validation.invalid_type",
+              "params": {
+                "expected": "integer"
+              }
+            },
+            {
+              "field": "/query/sort",
+              "code": "validation.invalid_value",
+              "params": {}
+            }
+          ]
+        }
+      }
+    },
+    "401": {
+      "tokenMissing": {
+        "code": "auth.token_missing",
+        "params": {}
+      },
+      "tokenInvalid": {
+        "code": "auth.token_invalid",
+        "params": {}
+      }
+    },
+    "403": {
+      "hostNotAllowed": {
+        "code": "request.host_not_allowed",
+        "params": {}
+      }
+    },
+    "404": {
+      "runNotFound": {
+        "code": "run.not_found",
+        "params": {}
+      }
+    },
+    "405": {
+      "readOnlyPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET"
+          ]
+        }
+      },
+      "settingsPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "PATCH"
+          ]
+        }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
+      }
+    },
+    "413": {
+      "tooLarge": {
+        "code": "request.too_large",
+        "params": {
+          "max": 65536
+        }
+      }
+    },
+    "500": {
+      "internal": {
+        "code": "server.internal",
+        "params": {}
+      }
+    }
+  },
+  "listArtifacts": {
+    "200": {
+      "page": {
+        "items": [
+          {
+            "id": "0198f3c9-5a01-7001-8c10-6d2e4f9a1b01",
+            "path": "Data/levels/level01.json",
+            "sizeBytes": 48213
+          },
+          {
+            "id": "0198f3c9-5a02-7001-8c10-7e3f5a0b2c02",
+            "path": "Starfall.exe",
+            "sizeBytes": 18874368
+          },
+          {
+            "id": "0198f3c9-5a03-7001-8c10-8f406b1c3d03",
+            "path": "Textures/hero.png",
+            "sizeBytes": 1048576
+          }
+        ],
+        "total": 1280,
+        "limit": 3,
+        "offset": 0
+      },
+      "empty": {
+        "items": [],
+        "total": 0,
+        "limit": 50,
+        "offset": 0
+      }
+    },
+    "400": {
+      "limitOutOfRange": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/query/limit",
+              "code": "validation.out_of_range",
+              "params": {
+                "min": 1,
+                "max": 200
+              }
+            }
+          ]
+        }
+      },
+      "offsetNotInteger": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/query/offset",
+              "code": "validation.invalid_type",
+              "params": {
+                "expected": "integer"
+              }
+            }
+          ]
+        }
+      },
+      "invalidSort": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/query/sort",
+              "code": "validation.invalid_value",
+              "params": {}
+            }
+          ]
+        }
+      },
+      "repeatedLimit": {
+        "code": "validation.failed",
+        "params": {
+          "violations": [
+            {
+              "field": "/query/limit",
+              "code": "validation.invalid_value",
+              "params": {}
+            }
+          ]
+        }
+      }
+    },
+    "401": {
+      "tokenMissing": {
+        "code": "auth.token_missing",
+        "params": {}
+      },
+      "tokenInvalid": {
+        "code": "auth.token_invalid",
+        "params": {}
+      }
+    },
+    "403": {
+      "hostNotAllowed": {
+        "code": "request.host_not_allowed",
+        "params": {}
+      }
+    },
+    "404": {
+      "runNotFound": {
+        "code": "run.not_found",
+        "params": {}
+      }
+    },
+    "405": {
+      "readOnlyPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET"
+          ]
+        }
+      },
+      "settingsPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "PATCH"
+          ]
+        }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
+      }
+    },
+    "413": {
+      "tooLarge": {
+        "code": "request.too_large",
+        "params": {
+          "max": 65536
+        }
+      }
+    },
+    "500": {
+      "internal": {
+        "code": "server.internal",
+        "params": {}
+      }
+    }
+  },
+  "listModules": {
+    "200": {
+      "coreOnly": {
+        "items": [
+          {
+            "id": "core",
+            "version": "0.1.0",
+            "state": "ready",
+            "findingCodes": [
+              "core.bytes_limit_exceeded",
+              "core.entry_skipped",
+              "core.files_limit_exceeded",
+              "core.findings_truncated",
+              "core.input_empty",
+              "core.module_failed",
+              "core.run_failed"
+            ]
+          }
+        ]
+      }
+    },
+    "401": {
+      "tokenMissing": {
+        "code": "auth.token_missing",
+        "params": {}
+      },
+      "tokenInvalid": {
+        "code": "auth.token_invalid",
+        "params": {}
+      }
+    },
+    "403": {
+      "hostNotAllowed": {
+        "code": "request.host_not_allowed",
+        "params": {}
+      }
+    },
+    "404": {
+      "notFound": {
+        "code": "resource.not_found",
+        "params": {}
+      }
+    },
+    "405": {
+      "readOnlyPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET"
+          ]
+        }
+      },
+      "settingsPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "PATCH"
+          ]
+        }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
+      }
+    },
+    "413": {
+      "tooLarge": {
+        "code": "request.too_large",
+        "params": {
+          "max": 65536
+        }
+      }
+    },
+    "500": {
+      "internal": {
+        "code": "server.internal",
+        "params": {}
       }
     }
   }

@@ -1,4 +1,5 @@
 import { DATE_TIME_PARAMS } from '../api/generated/api-meta';
+import { isolate } from './bidi';
 import type { MessageArg, MessageArgs } from './message';
 import { numberFormat } from './message';
 
@@ -19,6 +20,11 @@ export interface ArgsContext {
   readonly label: (param: string, value: string) => string | undefined;
   /** Param names whose string value is a date-time; defaults to the ones of the YAML. */
   readonly dateParams?: readonly string[];
+  /**
+   * The strings that are not labels come from an analyzed file (the params of a finding): each is put in a
+   * bidirectional isolate, so a control character inside it cannot reorder the sentence around it.
+   */
+  readonly isolateStrings?: boolean;
 }
 
 const LABELLED_VALUE = /^[A-Za-z][A-Za-z0-9_]*$/;
@@ -35,7 +41,7 @@ function scalar(name: string, value: unknown, ctx: ArgsContext): MessageArg | un
     const label = ctx.label(toSegment(name), toSegment(value));
     if (label !== undefined) return label;
   }
-  return value;
+  return ctx.isolateStrings ? isolate(value) : value;
 }
 
 /**

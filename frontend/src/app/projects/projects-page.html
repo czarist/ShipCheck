@@ -1,0 +1,165 @@
+<section class="flex flex-col gap-8" data-aos="fade-up">
+  <header class="flex flex-col gap-2">
+    <h1 class="text-3xl font-bold">{{ 'projects.title' | t }}</h1>
+    <p class="max-w-prose text-muted">{{ 'projects.description' | t }}</p>
+  </header>
+
+  <form class="card flex flex-col gap-3" novalidate (submit)="create($event)">
+    <h2 class="text-xl font-semibold">{{ 'projects.create.heading' | t }}</h2>
+    <div class="flex flex-col gap-1">
+      <label for="project-name" class="font-medium">{{ 'projects.create.name_label' | t }}</label>
+      <div class="flex flex-wrap items-start gap-3">
+        <input
+          #nameInput
+          id="project-name"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          class="field min-w-0 flex-1"
+          [value]="name()"
+          [attr.aria-invalid]="nameProblem() === null ? null : 'true'"
+          [attr.aria-describedby]="
+            nameProblem() === null ? 'project-name-hint' : 'project-name-hint project-name-error'
+          "
+          (input)="onName($event)"
+        />
+        <button type="submit" class="btn-primary" [disabled]="creating()">
+          <i class="fas fa-plus" aria-hidden="true"></i>
+          <span>{{ 'projects.create.submit' | t }}</span>
+        </button>
+      </div>
+      <p id="project-name-hint" class="text-sm text-muted">{{ 'projects.create.name_hint' | t }}</p>
+      @if (nameProblemText(); as problem) {
+        <p
+          id="project-name-error"
+          class="flex items-start gap-2 text-sm font-semibold text-accent"
+          role="alert"
+        >
+          <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+          <span>{{ problem }}</span>
+        </p>
+      }
+    </div>
+    @if (createFailure(); as failure) {
+      <app-failure-alert
+        [failure]="failure"
+        [heading]="'projects.create.failed' | t"
+        [placedFields]="['/name']"
+      />
+    }
+  </form>
+
+  <section class="flex flex-col gap-4" aria-labelledby="projects-list-title">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <h2 id="projects-list-title" class="text-xl font-semibold">
+        {{ 'projects.list.heading' | t }}
+      </h2>
+      <div class="flex items-center gap-2">
+        <label for="project-sort" class="text-sm text-muted">{{ 'projects.sort.label' | t }}</label>
+        <select id="project-sort" class="field" (change)="onSort($event)">
+          <option value="-createdAt" [selected]="sort() === '-createdAt'">
+            {{ 'projects.sort.newest' | t }}
+          </option>
+          <option value="createdAt" [selected]="sort() === 'createdAt'">
+            {{ 'projects.sort.oldest' | t }}
+          </option>
+          <option value="name" [selected]="sort() === 'name'">
+            {{ 'projects.sort.name_asc' | t }}
+          </option>
+          <option value="-name" [selected]="sort() === '-name'">
+            {{ 'projects.sort.name_desc' | t }}
+          </option>
+        </select>
+      </div>
+    </div>
+
+    @if (deleteFailure(); as failure) {
+      <app-failure-alert [failure]="failure" [heading]="'projects.delete.failed' | t" />
+    }
+
+    @let state = list();
+    @switch (state.kind) {
+      @case ('loading') {
+        <p class="flex items-center gap-2 text-muted" role="status">
+          <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+          <span>{{ 'common.loading' | t }}</span>
+        </p>
+      }
+      @case ('failed') {
+        <app-failure-alert
+          [failure]="state.failure"
+          [heading]="'projects.list.failed' | t"
+          [retryable]="true"
+          (retry)="reload()"
+        />
+      }
+      @case ('ready') {
+        @if (state.data.items.length === 0) {
+          <div class="card flex flex-col items-center gap-2 text-center">
+            <i class="fas fa-folder-open text-3xl text-accent" aria-hidden="true"></i>
+            <h3 class="text-lg font-semibold">{{ 'projects.empty.title' | t }}</h3>
+            <p class="max-w-prose text-muted">{{ 'projects.empty.description' | t }}</p>
+          </div>
+        } @else {
+          <ul class="flex flex-col gap-3">
+            @for (project of state.data.items; track project.id) {
+              <li class="card flex flex-wrap items-center justify-between gap-4">
+                <div class="flex min-w-0 flex-col gap-1">
+                  <a
+                    class="text-lg font-semibold underline underline-offset-4"
+                    [routerLink]="['/projects', project.id]"
+                  >
+                    <bdi class="break-words">{{ neutral(project.name) }}</bdi>
+                  </a>
+                  <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted">
+                    <span>
+                      {{ 'projects.item.created' | t: { when: project.createdAt } }}
+                    </span>
+                    <span>
+                      {{ 'projects.item.runs' | t: { count: project.runCount } }}
+                    </span>
+                    @if (project.lastRun; as last) {
+                      <span class="inline-flex items-center gap-2">
+                        <span>{{ 'projects.item.last_run' | t }}</span>
+                        <app-run-status-badge [status]="last.status" [phase]="last.phase" />
+                      </span>
+                    }
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  class="btn-secondary"
+                  [attr.aria-label]="
+                    'projects.item.delete_label' | t: { name: isolate(project.name) }
+                  "
+                  (click)="askDelete(project)"
+                >
+                  <i class="fas fa-trash" aria-hidden="true"></i>
+                  <span>{{ 'common.delete' | t }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+          <app-pager
+            [total]="state.data.total"
+            [limit]="pageSize"
+            [offset]="state.data.offset"
+            (offsetChange)="offset.set($event)"
+          />
+        }
+      }
+    }
+  </section>
+</section>
+
+@if (deleting()) {
+  <app-confirm-dialog
+    [title]="'projects.delete.title' | t"
+    [message]="deleteMessage()"
+    [confirmLabel]="'common.delete' | t"
+    [cancelLabel]="'common.cancel' | t"
+    [busy]="deleteBusy()"
+    (confirmed)="confirmDelete()"
+    (cancelled)="cancelDelete()"
+  />
+}

@@ -46,6 +46,19 @@ describe('inspectBuild (docs/desktop.md 5.6)', () => {
     ]);
   });
 
+  it('allows the documentation link of the URL sanitizer warning of Angular (routerLink) and no other URL of that host', () => {
+    const link = 'https://angular.dev/best-practices/security#preventing-cross-site-scripting-xss';
+    expect(
+      inspectBuild(build({ 'main-ABC.js': `console.warn("unsafe URL (see ${link})");` })),
+    ).toEqual([]);
+    expect(
+      inspectBuild(build({ 'main-ABC.js': 'const a = "https://angular.dev/other";' })),
+    ).toEqual(['main-ABC.js has a remote URL: https://angular.dev/other']);
+    expect(inspectBuild(build({ 'main-ABC.js': `const a = "${link}-and-more";` }))).toEqual([
+      `main-ABC.js has a remote URL: ${link}-and-more`,
+    ]);
+  });
+
   it('reports a missing index.html', () => {
     const root = mkdtempSync(join(tmpdir(), 'shipcheck-out-'));
     roots.push(root);

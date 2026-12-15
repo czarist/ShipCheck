@@ -230,3 +230,189 @@ describe('api-result helpers', () => {
     ).toEqual([]);
   });
 });
+
+describe('ApiClient projects, runs, findings, artifacts and modules (API 0.2.0)', () => {
+  const sent = (h: ReturnType<typeof configureHarness>, index = 0): URL =>
+    new URL(h.seen[index]?.url ?? '');
+
+  it('lists projects with paging and sorting in the query string', async () => {
+    const h = configureHarness();
+    const result = await TestBed.inject(ApiClient).listProjects({
+      limit: 1,
+      offset: 1,
+      sort: 'name',
+    });
+    expect(result).toMatchObject({ ok: true, data: { total: 2, limit: 1, offset: 1 } });
+    expect(sent(h).pathname).toBe('/api/v1/projects');
+    expect(Object.fromEntries(sent(h).searchParams)).toEqual({
+      limit: '1',
+      offset: '1',
+      sort: 'name',
+    });
+  });
+
+  it('creates a project with a JSON body, gets it, and deletes it with a 204 that has no body', async () => {
+    const h = configureHarness();
+    const api = TestBed.inject(ApiClient);
+    const created = await api.createProject('Nebula');
+    expect(created).toMatchObject({ ok: true, status: 201, data: { name: 'Nebula' } });
+    expect(h.api.requests[0]?.headers['content-type']).toBe('application/json');
+    expect(JSON.parse(h.api.requests[0]?.body ?? '')).toEqual({ name: 'Nebula' });
+    const id = created.ok ? created.data.id : '';
+    expect(await api.getProject(id)).toMatchObject({ ok: true, data: { id, name: 'Nebula' } });
+    expect(await api.deleteProject(id)).toEqual({ ok: true, status: 204, data: undefined });
+    expect(await api.deleteProject(id)).toMatchObject({
+      ok: false,
+      failure: { code: 'project.not_found', status: 404 },
+    });
+  });
+
+  it('starts a run with the kind and the path, and lists, gets and deletes runs', async () => {
+    const h = configureHarness();
+    h.api.autoAdvance = false; // a run that is looked at moves on, and a running run cannot be deleted
+    const api = TestBed.inject(ApiClient);
+    const [project] = h.api.allProjects();
+    const started = await api.startRun(project?.id ?? '', {
+      kind: 'folder',
+      path: '/home/dev/builds/new',
+    });
+    expect(started).toMatchObject({
+      ok: true,
+      status: 202,
+      data: { status: 'queued', input: { kind: 'folder', path: '/home/dev/builds/new' } },
+    });
+    expect(JSON.parse(h.api.requests[0]?.body ?? '')).toEqual({
+      input: { kind: 'folder', path: '/home/dev/builds/new' },
+    });
+    const runId = started.ok ? started.data.id : '';
+    const listed = await api.listRuns(project?.id ?? '', { limit: 2 });
+    expect(listed).toMatchObject({ ok: true, data: { total: 4, limit: 2 } });
+    expect(await api.getRun(runId)).toMatchObject({ ok: true, data: { id: runId } });
+    expect(await api.deleteRun(runId)).toEqual({ ok: true, status: 204, data: undefined });
+    expect(await api.getRun(runId)).toMatchObject({
+      ok: false,
+      failure: { code: 'run.not_found' },
+    });
+  });
+
+  it('turns the 422 of a path and the 409 of a running run into failures with code and params', async () => {
+    const h = configureHarness();
+    h.api.fileSystem = { '/a-file': 'file' };
+    const api = TestBed.inject(ApiClient);
+    const [project] = h.api.allProjects();
+    expect(
+      await api.startRun(project?.id ?? '', { kind: 'folder', path: '/missing' }),
+    ).toMatchObject({
+      ok: false,
+      failure: { source: 'api', status: 422, code: 'input.not_found' },
+    });
+    expect(
+      await api.startRun(project?.id ?? '', { kind: 'folder', path: '/a-file' }),
+    ).toMatchObject({
+      ok: false,
+      failure: { status: 422, code: 'input.kind_mismatch', params: { actualKind: 'file' } },
+    });
+    const running = h.api.addRun(project?.id ?? '', { status: 'running', phase: 'analyzing' });
+    expect(await api.deleteRun(running.id)).toMatchObject({
+      ok: false,
+      failure: { status: 409, code: 'run.in_progress' },
+    });
+  });
+
+  it('repeats a filter for each value, and sends only the filters that are set', async () => {
+    const h = configureHarness();
+    const api = TestBed.inject(ApiClient);
+    await api.listFindings('0198f3c9-4d02-7a10-8e55-2c9b7d6a1f30', {
+      limit: 25,
+      sort: '-severity',
+      severity: ['high', 'critical'],
+      code: ['core.entry_skipped'],
+      moduleId: ['core'],
+      pathPrefix: 'Assets/',
+    });
+    const url = sent(h);
+    expect(url.pathname).toBe('/api/v1/runs/0198f3c9-4d02-7a10-8e55-2c9b7d6a1f30/findings');
+    expect(url.searchParams.getAll('severity')).toEqual(['high', 'critical']);
+    expect(url.searchParams.getAll('code')).toEqual(['core.entry_skipped']);
+    expect(url.searchParams.getAll('moduleId')).toEqual(['core']);
+    expect(url.searchParams.get('pathPrefix')).toBe('Assets/');
+    expect(url.searchParams.get('limit')).toBe('25');
+    await api.listFindings('0198f3c9-4d02-7a10-8e55-2c9b7d6a1f30');
+    expect(sent(h, 1).search).toBe('');
+  });
+
+  it('encodes a space, &, #, % and / in an id, so the id stays one segment of the path', async () => {
+    const id = 'a b&c#d%e/f';
+    const encoded = 'a%20b%26c%23d%25e%2Ff';
+    const calls: [string, string, (api: ApiClient) => Promise<unknown>][] = [
+      ['getProject', `/api/v1/projects/${encoded}`, (api) => api.getProject(id)],
+      ['deleteProject', `/api/v1/projects/${encoded}`, (api) => api.deleteProject(id)],
+      ['listRuns', `/api/v1/projects/${encoded}/runs`, (api) => api.listRuns(id)],
+      [
+        'startRun',
+        `/api/v1/projects/${encoded}/runs`,
+        (api) => api.startRun(id, { kind: 'folder', path: '/x' }),
+      ],
+      ['getRun', `/api/v1/runs/${encoded}`, (api) => api.getRun(id)],
+      ['deleteRun', `/api/v1/runs/${encoded}`, (api) => api.deleteRun(id)],
+      ['listFindings', `/api/v1/runs/${encoded}/findings`, (api) => api.listFindings(id)],
+      ['listArtifacts', `/api/v1/runs/${encoded}/artifacts`, (api) => api.listArtifacts(id)],
+    ];
+    for (const [name, path, call] of calls) {
+      const h = configureHarness();
+      await call(TestBed.inject(ApiClient));
+      const url = new URL(h.seen[0]?.url ?? '');
+      expect(url.pathname, name).toBe(path);
+      expect(url.search, name).toBe('');
+      TestBed.resetTestingModule();
+    }
+  });
+
+  it('encodes & # % and spaces in a path prefix, so the phrase that was typed reaches the backend', async () => {
+    const phrase = 'Docs & Notes/#1 100%/';
+    const h = configureHarness();
+    await TestBed.inject(ApiClient).listFindings('0198f3c9-4d02-7a10-8e55-2c9b7d6a1f30', {
+      pathPrefix: phrase,
+      severity: ['high'],
+    });
+    const url = sent(h);
+    expect(url.searchParams.get('pathPrefix')).toBe(phrase);
+    expect(url.searchParams.getAll('severity')).toEqual(['high']);
+    expect(url.hash).toBe('');
+    expect(url.search).toMatch(/%26/);
+    expect(url.search).toMatch(/%23/);
+    expect(url.search).toMatch(/%25/);
+    expect(url.search).not.toMatch(/[ #]|&Notes/);
+  });
+
+  it('lists the findings, the artifacts and the modules of the contract examples', async () => {
+    const h = configureHarness();
+    const api = TestBed.inject(ApiClient);
+    const runId = '0198f3c9-4d02-7a10-8e55-2c9b7d6a1f30';
+    const findings = await api.listFindings(runId);
+    expect(findings.ok && findings.data.items.length).toBeGreaterThan(0);
+    const artifacts = await api.listArtifacts(runId, { sort: '-sizeBytes', limit: 2 });
+    expect(artifacts).toMatchObject({ ok: true, data: { limit: 2 } });
+    expect(Object.fromEntries(sent(h, 1).searchParams)).toEqual({ sort: '-sizeBytes', limit: '2' });
+    expect(await api.listModules()).toMatchObject({ ok: true, data: { items: [{ id: 'core' }] } });
+    expect(await api.listFindings('nope')).toMatchObject({
+      ok: false,
+      failure: { code: 'run.not_found' },
+    });
+  });
+
+  it('sends the session token of the desktop on every new endpoint', async () => {
+    const desktop = createFakeDesktop();
+    const h = configureHarness({ desktop });
+    h.api.requireToken = SESSION_TOKEN;
+    const api = TestBed.inject(ApiClient);
+    desktop.emitStatus({ state: 'ready' });
+    await api.listProjects();
+    await api.listModules();
+    expect(h.seen.map((request) => request.authorization)).toEqual([
+      `Bearer ${SESSION_TOKEN}`,
+      `Bearer ${SESSION_TOKEN}`,
+    ]);
+    expect(h.seen.every((request) => request.url.startsWith(DESKTOP_BASE_URL))).toBe(true);
+  });
+});

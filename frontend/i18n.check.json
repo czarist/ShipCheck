@@ -1,3 +1,17 @@
 {
-  "unused": []
+  "unused": [],
+  "enumLabels": [
+    { "schema": "Severity", "prefix": "results.severity" },
+    { "schema": "RunStatus", "prefix": "runs.status" },
+    { "schema": "RunPhase", "prefix": "runs.phase" },
+    { "schema": "ModuleRunStatus", "prefix": "modules.status" },
+    { "schema": "ModuleState", "prefix": "modules.state" },
+    { "schema": "InputKind", "prefix": "runs.input_kind" },
+    {
+      "schema": "HealthStatus",
+      "prefix": "app.health",
+      "extra": ["checking", "unknown"]
+    }
+  ],
+  "enumExempt": []
 }

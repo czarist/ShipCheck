@@ -1,5 +1,6 @@
-// The rules I18N-01 to I18N-08 and I18N-10 of docs/i18n.md ("The i18n check"). Each rule is a pure function of
-// `CheckInput` that returns every problem it finds; I18N-09 (the build output) is in build.ts.
+// The rules I18N-01 to I18N-08, I18N-10 and I18N-11 of docs/i18n.md ("The i18n check"; I18N-11 is the rule that
+// decision 12 leaves to the task that introduces the labels of resource enums, F2). Each rule is a pure function
+// of `CheckInput` that returns every problem it finds; I18N-09 (the build output) is in build.ts.
 import { type MessageFormatElement, TYPE, parse } from '@formatjs/icu-messageformat-parser';
 import { canonicalJson, flatten } from './json.ts';
 import type { OpenApiInfo, ParamInfo } from './openapi.ts';
@@ -26,6 +27,24 @@ export interface AllowEntry {
   readonly reason: string;
 }
 
+/** `i18n.check.json` "enumLabels": the enum schema of the OpenAPI document and the key prefix of its labels. */
+export interface EnumLabelEntry {
+  readonly schema: string;
+  readonly prefix: string;
+  /**
+   * Key segments under the prefix that label states of the client, not values of the schema (for example
+   * `checking` before the first health answer). They need a key like a value does, and are the only keys under
+   * the prefix that no value explains.
+   */
+  readonly extra?: readonly string[];
+}
+
+/** `i18n.check.json` "enumExempt": an enum schema that is labelled elsewhere, with the reason. */
+export interface EnumExemptEntry {
+  readonly schema: string;
+  readonly reason: string;
+}
+
 export interface CheckInput {
   readonly manifestText: string;
   /** The parsed manifest, or `undefined` when it could not be read. */
@@ -37,6 +56,8 @@ export interface CheckInput {
   readonly openapi: OpenApiInfo;
   readonly scan: SourceScan;
   readonly allowed: readonly AllowEntry[];
+  readonly enumLabels: readonly EnumLabelEntry[];
+  readonly enumExempt: readonly EnumExemptEntry[];
 }
 
 export const EN = 'en';
@@ -582,6 +603,74 @@ export function checkTemplates(input: CheckInput): Problem[] {
   return input.scan.issues.map((issue) => problem('I18N-08', '-', issue.where, issue.message));
 }
 
+// ---------------------------------------------------------------- I18N-11
+
+/** The code catalogues, labelled by the namespaces `errors`, `violations` and `findings` (rule I18N-05). */
+const CATALOGUE_ENUM_SCHEMAS: ReadonlySet<string> = new Set([
+  'ErrorCode',
+  'ViolationCode',
+  'FindingCode',
+]);
+
+/**
+ * Labels of enums that are fields of a resource (docs/i18n.md decision 12): every value of a configured enum
+ * schema has a key `<prefix>.<value>` in `en` (the other locales follow by I18N-03), no key under the prefix
+ * lacks a value, and no enum schema of the OpenAPI document is left without labels or an exemption.
+ */
+export function checkEnumLabels(input: CheckInput): Problem[] {
+  const out: Problem[] = [];
+  const en = enLeaves(input);
+  const add = (key: string, message: string, locale = '-'): number =>
+    out.push(problem('I18N-11', locale, key, message));
+  const covered = new Set<string>();
+
+  for (const entry of input.enumLabels) {
+    covered.add(entry.schema);
+    const values = input.openapi.enums.get(entry.schema);
+    if (values === undefined) {
+      add(entry.schema, 'schema has no closed set of strings in docs/api.openapi.yaml');
+      continue;
+    }
+    const valueKeys = new Set(values.map((value) => `${entry.prefix}.${toSegment(value)}`));
+    const wanted = new Set([
+      ...valueKeys,
+      ...(entry.extra ?? []).map((segment) => `${entry.prefix}.${segment}`),
+    ]);
+    for (const key of wanted)
+      if (!en.has(key))
+        add(
+          key,
+          valueKeys.has(key)
+            ? `no label for a value of ${entry.schema} in docs/api.openapi.yaml`
+            : 'no label for the client state listed in "extra" of frontend/i18n.check.json',
+        );
+    for (const key of en.keys())
+      if (key.startsWith(`${entry.prefix}.`) && !wanted.has(key))
+        add(key, `key has no value of ${entry.schema} in docs/api.openapi.yaml`, EN);
+  }
+
+  for (const entry of input.enumExempt) {
+    covered.add(entry.schema);
+    if (entry.reason.trim() === '') add(entry.schema, 'enum exemption has no reason');
+    if (!input.openapi.enums.has(entry.schema))
+      add(entry.schema, 'exempt schema has no closed set of strings in docs/api.openapi.yaml');
+  }
+
+  for (const schema of input.openapi.enums.keys()) {
+    if (
+      covered.has(schema) ||
+      CATALOGUE_ENUM_SCHEMAS.has(schema) ||
+      input.openapi.paramEnumSchemas.has(schema)
+    )
+      continue;
+    add(
+      schema,
+      'enum has no labels: list it in "enumLabels" (or "enumExempt" with a reason) in frontend/i18n.check.json',
+    );
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- I18N-10
 
 export function checkMenusAndDialogs(input: CheckInput): Problem[] {
@@ -663,4 +752,5 @@ export const RULES: readonly {
   { id: 'I18N-07', title: 'key use', run: checkKeyUse },
   { id: 'I18N-08', title: 'templates', run: checkTemplates },
   { id: 'I18N-10', title: 'menus and dialogs', run: checkMenusAndDialogs },
+  { id: 'I18N-11', title: 'enum labels', run: checkEnumLabels },
 ];

@@ -115,6 +115,7 @@ export async function generate(openapiPath: string): Promise<GeneratedFile[]> {
     `\nexport const API_CONTRACT_VERSION = ${literal(info['version'])};\n` +
     `\nexport const ERROR_CODES: readonly string[] = ${literal(enumOf(doc, 'ErrorCode'))};\n` +
     `\nexport const VIOLATION_CODES: readonly string[] = ${literal(enumOf(doc, 'ViolationCode'))};\n` +
+    `\nexport const FINDING_CODES: readonly string[] = ${literal(enumOf(doc, 'FindingCode'))};\n` +
     `\n/** Param names with \`format: date-time\`; the i18n layer passes them to messages as a Date. */\n` +
     `export const DATE_TIME_PARAMS: readonly string[] = ${literal(dateTimeParams(doc))};\n`;
 

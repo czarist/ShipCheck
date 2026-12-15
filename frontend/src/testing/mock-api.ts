@@ -1,13 +1,19 @@
-// The mocked backend of the frontend lane (F1): answers the endpoints of docs/api.openapi.yaml with the
-// examples of that file (src/testing/generated/api-examples.ts is generated from it), so tests never
-// depend on a real backend and never invent an answer the contract does not show.
+// The mocked backend of the frontend lane (F1, extended by F2): answers the endpoints of docs/api.openapi.yaml.
+// Error answers are the examples of that file (src/testing/generated/api-examples.ts is generated from it) and
+// the data of a fresh instance is built from its examples, so tests never depend on a real backend and never
+// invent an answer the contract does not show. The behavior follows docs/api.md 0.2.0: ids, paging, sorting,
+// filters, the run lifecycle (a request for an active run moves it one step: queued, ingesting, analyzing, done),
+// project and run deletion with 409, and the settings rules (a new base URL clears the key).
 // Framework free on purpose: unit and component tests use it as a `fetch`, Playwright tests as a route handler.
+import type { Artifact, Finding, Module, Project, Run, Severity } from '../app/api/models';
 import { API_EXAMPLES } from './generated/api-examples';
 
 export interface MockRequest {
   readonly method: string;
   /** Path under the API base, e.g. `/settings`. */
   readonly path: string;
+  /** The query string without the leading `?`. */
+  readonly query?: string;
   readonly headers: Readonly<Record<string, string>>;
   readonly body: string;
 }
@@ -19,6 +25,8 @@ export interface MockResponse {
 }
 
 type Operation = keyof typeof API_EXAMPLES;
+type Answer = { status: number; body: unknown; headers?: Record<string, string> };
+type Violation = { field: string; code: string; params: Record<string, unknown> };
 
 interface Forced {
   readonly operation: Operation;
@@ -29,11 +37,60 @@ interface Forced {
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 const LANGUAGE_TAG = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const MODULE_ID = /^[a-z][a-z0-9_]{0,39}$/;
+const CODE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,2}$/;
+const INTEGER = /^-?\d+$/;
+const SEVERITIES: readonly Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
+const FORBIDDEN_NAME_CHARACTERS =
+  /[\p{Cc}\p{Zl}\p{Zp}\p{Cs}\p{Co}\u{061C}\u{200E}\u{200F}\u{202A}-\u{202E}\u{2066}-\u{2069}]/u;
+
+/** The five severities, most severe first. */
+const severityRank = (severity: string): number => {
+  const index = SEVERITIES.indexOf(severity as Severity);
+  return index < 0 ? SEVERITIES.length : index;
+};
+
+const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+const example = (operation: Operation, status: string, name: string): unknown => {
+  const byStatus = API_EXAMPLES[operation] as Record<string, Record<string, unknown> | undefined>;
+  const body = byStatus[status]?.[name];
+  if (body === undefined)
+    throw new Error(`The contract has no example ${operation} ${status} ${name}`);
+  return clone(body);
+};
+
+/** What the modules find in a run, as the mock will store it when the run reaches its end. */
+export type PlannedFinding = Omit<Finding, 'id' | 'runId'>;
+
+export interface RunPlan {
+  /** Files the ingestion reads. */
+  readonly artifacts: number;
+  readonly findings: readonly PlannedFinding[];
+  readonly outcome: 'completed' | 'failed';
+}
+
+/** What a path is on the machine of the (fake) backend; see `MockApi.fileSystem`. */
+export type FileSystemEntry = 'folder' | 'zip' | 'file' | 'other' | 'unreadable' | 'bad_zip';
+
+const NO_FINDINGS: RunPlan = { artifacts: 12, findings: [], outcome: 'completed' };
+const EMPTY_SEVERITIES = { critical: 0, high: 0, medium: 0, low: 0, info: 0 };
+
+/** The findings of one example of `listFindings` (`page`, `filesLimitExceeded`, ...), for tests that need real data. */
+export function exampleFindings(name: string): Finding[] {
+  return (example('listFindings', '200', name) as { items: Finding[] }).items;
+}
+
+export interface MockApiOptions {
+  /** No projects at all (the default is the data of the contract's examples). */
+  readonly empty?: boolean;
+}
 
 /**
- * A stateful fake of the backend. Settings changes persist between calls; `health` selects the `/health`
- * example; `forceNext` makes the next call of an operation answer with any example of the contract
- * (for instance a 500 `internal` for `updateSettings`).
+ * A stateful fake of the backend. Settings, projects, runs and their findings persist between calls;
+ * `health` selects the `/health` example; `forceNext` makes the next call of an operation answer with any
+ * example of the contract (for instance a 500 `internal` for `updateSettings`).
  */
 export class MockApi {
   health: 'up' | 'databaseDown' = 'up';
@@ -44,12 +101,175 @@ export class MockApi {
   settings: { language: string; ai: Record<string, unknown> } = clone(
     API_EXAMPLES.getSettings['200'].fresh,
   ) as never;
+  /** A request for an active run moves it one step (default). Off: only `advance` does. */
+  autoAdvance = true;
+  /** What a run that starts will find. */
+  runPlan: (run: Run) => RunPlan = () => NO_FINDINGS;
+  /**
+   * The files and folders of the (fake) backend machine, by absolute path. `undefined` (default): every
+   * path that follows the grammar is accepted. Set: a path that is not listed is `input.not_found`.
+   */
+  fileSystem: Record<string, FileSystemEntry> | undefined;
+  modules: Module[] = (example('listModules', '200', 'coreOnly') as { items: Module[] }).items;
 
   private readonly forced: Forced[] = [];
+  private readonly projects = new Map<string, Pick<Project, 'id' | 'name' | 'createdAt'>>();
+  private readonly runs = new Map<string, Run>();
+  private readonly findings = new Map<string, Finding[]>();
+  private readonly artifacts = new Map<string, Artifact[]>();
+  private sequence = 0;
+
+  constructor(options: MockApiOptions = {}) {
+    if (options.empty !== true) this.seed();
+  }
 
   forceNext(operation: Operation, status: string, example: string): void {
     this.forced.push({ operation, status, example });
   }
+
+  // ------------------------------------------------------------------ data
+
+  /** The projects as the API shows them (newest first). */
+  allProjects(): Project[] {
+    return [...this.projects.values()]
+      .map((project) => this.view(project))
+      .sort((a, b) => compare(b.createdAt, a.createdAt) || compare(b.id, a.id));
+  }
+
+  project(id: string): Project | undefined {
+    const stored = this.projects.get(id);
+    return stored && this.view(stored);
+  }
+
+  run(id: string): Run | undefined {
+    const run = this.runs.get(id);
+    return run && clone(run);
+  }
+
+  findingsOf(runId: string): Finding[] {
+    return clone(this.findings.get(runId) ?? []);
+  }
+
+  addProject(name: string, createdAt: string = this.timestamp()): Project {
+    const project = { id: this.nextId(), name, createdAt };
+    this.projects.set(project.id, project);
+    return this.view(project);
+  }
+
+  /** A run in any state, with the counts of its findings and artifacts derived from what is given. */
+  addRun(
+    projectId: string,
+    init: Partial<Omit<Run, 'projectId' | 'summary'>> & {
+      findings?: readonly PlannedFinding[];
+      artifacts?: number | readonly Artifact[];
+    } = {},
+  ): Run {
+    const { findings = [], artifacts, ...fields } = init;
+    const id = fields.id ?? this.nextId();
+    const files =
+      typeof artifacts === 'number' || artifacts === undefined
+        ? this.generatedArtifacts(artifacts ?? 0)
+        : clone([...artifacts]);
+    const stored = findings.map((finding): Finding => ({
+      ...clone(finding),
+      id: this.nextId(),
+      runId: id,
+    }));
+    const run: Run = {
+      projectId,
+      status: 'completed',
+      phase: null,
+      input: { kind: 'folder', path: '/home/dev/builds/starfall-0.3.2' },
+      engine: 'generic',
+      createdAt: this.timestamp(),
+      startedAt: this.timestamp(),
+      finishedAt: this.timestamp(),
+      modules: [
+        { moduleId: 'core', version: '0.1.0', status: 'completed', findings: stored.length },
+      ],
+      ...clone(fields),
+      id,
+      summary: this.summaryOf(files.length, stored),
+    };
+    this.runs.set(id, run);
+    this.findings.set(id, stored);
+    this.artifacts.set(id, files);
+    return clone(run);
+  }
+
+  /** Replaces the findings of a run (their run id and ids are set here) and the counts that follow from them. */
+  setFindings(runId: string, findings: readonly (PlannedFinding | Finding)[]): void {
+    const run = this.runs.get(runId);
+    if (!run) throw new Error(`No run ${runId}`);
+    const stored = findings.map((finding): Finding => ({
+      ...clone(finding),
+      id: 'id' in finding ? finding.id : this.nextId(),
+      runId,
+    }));
+    this.findings.set(runId, stored);
+    run.summary = this.summaryOf(run.summary.artifacts, stored);
+    const core = run.modules.find((module) => module.moduleId === 'core');
+    if (core) core.findings = stored.length;
+  }
+
+  setArtifacts(runId: string, artifacts: readonly Artifact[]): void {
+    const run = this.runs.get(runId);
+    if (!run) throw new Error(`No run ${runId}`);
+    this.artifacts.set(runId, clone([...artifacts]));
+    run.summary = { ...run.summary, artifacts: artifacts.length };
+  }
+
+  /** Moves a `queued` or `running` run one step; a terminal run does not change. */
+  advance(runId: string): void {
+    const run = this.runs.get(runId);
+    if (!run) return;
+    const plan = this.runPlan(clone(run));
+    if (run.status === 'queued') {
+      run.status = 'running';
+      run.phase = 'ingesting';
+      run.startedAt = this.timestamp();
+      run.modules = [{ moduleId: 'core', version: '0.1.0', status: 'running', findings: 0 }];
+      run.summary = { ...run.summary, artifacts: Math.floor(plan.artifacts / 2) };
+    } else if (run.status === 'running' && run.phase === 'ingesting') {
+      run.phase = 'analyzing';
+      run.engine = 'generic';
+      run.summary = { ...run.summary, artifacts: plan.artifacts };
+    } else if (run.status === 'running') {
+      const failed = plan.outcome === 'failed';
+      const planned = [...plan.findings];
+      if (failed && !planned.some((finding) => finding.code === 'core.run_failed')) {
+        planned.push({
+          moduleId: 'core',
+          code: 'core.run_failed',
+          severity: 'critical',
+          params: { cause: 'internal' },
+          location: { path: null, line: null },
+          evidence: { excerpt: null },
+        });
+      }
+      const stored = planned.map((finding): Finding => ({
+        ...clone(finding),
+        id: this.nextId(),
+        runId,
+      }));
+      this.findings.set(runId, stored);
+      this.artifacts.set(runId, this.generatedArtifacts(plan.artifacts));
+      run.status = plan.outcome;
+      run.phase = null;
+      run.finishedAt = this.timestamp();
+      run.summary = this.summaryOf(plan.artifacts, stored);
+      run.modules = [
+        {
+          moduleId: 'core',
+          version: '0.1.0',
+          status: failed ? 'failed' : 'completed',
+          findings: stored.length,
+        },
+      ];
+    }
+  }
+
+  // ------------------------------------------------------------------ requests
 
   handle(request: MockRequest): MockResponse {
     this.requests.push(request);
@@ -57,19 +277,15 @@ export class MockApi {
     return {
       status: answer.status,
       headers: {
-        'Content-Type': 'application/json',
+        ...(answer.status === 204 ? {} : { 'Content-Type': 'application/json' }),
         'Cache-Control': 'no-store',
         ...answer.headers,
       },
-      body: JSON.stringify(answer.body),
+      body: answer.status === 204 ? '' : JSON.stringify(answer.body),
     };
   }
 
-  private route(request: MockRequest): {
-    status: number;
-    body: unknown;
-    headers?: Record<string, string>;
-  } {
+  private route(request: MockRequest): Answer {
     const authorization = request.headers['authorization'];
     if (this.requireToken !== undefined) {
       if (authorization === undefined)
@@ -78,13 +294,16 @@ export class MockApi {
         return this.example('getHealth', '401', 'tokenInvalid', this.challenge());
       }
     }
-    const operation = this.operationOf(request);
-    if (operation === undefined) return this.unroutable(request);
-    const forced = this.forced.findIndex((entry) => entry.operation === operation);
+    const match = this.match(request);
+    if (match.kind === 'none') return this.example('getHealth', '404', 'notFound');
+    if (match.kind === 'method') return this.notAllowed(match.allow);
+    const forced = this.forced.findIndex((entry) => entry.operation === match.operation);
     if (forced >= 0) {
       const [entry] = this.forced.splice(forced, 1);
       return this.example(entry!.operation, entry!.status, entry!.example);
     }
+    const query = new URLSearchParams(request.query ?? '');
+    const { operation, id } = match;
     switch (operation) {
       case 'getHealth':
         return this.health === 'up'
@@ -95,34 +314,94 @@ export class MockApi {
       case 'getSettings':
         return { status: 200, body: clone(this.settings) };
       case 'updateSettings':
-        return this.patch(request);
+        return this.patchSettings(request);
+      case 'listProjects':
+        return this.listProjects(query);
+      case 'createProject':
+        return this.createProject(request);
+      case 'getProject': {
+        const project = this.project(id);
+        return project
+          ? { status: 200, body: project }
+          : this.example('getProject', '404', 'projectNotFound');
+      }
+      case 'deleteProject':
+        return this.deleteProject(id);
+      case 'listRuns':
+        return this.listRuns(id, query);
+      case 'startRun':
+        return this.startRun(id, request);
+      case 'getRun': {
+        if (!this.runs.has(id)) return this.example('getRun', '404', 'runNotFound');
+        if (this.autoAdvance) this.advance(id);
+        return { status: 200, body: this.run(id) };
+      }
+      case 'deleteRun':
+        return this.deleteRun(id);
+      case 'listFindings':
+        return this.listFindings(id, query);
+      case 'listArtifacts':
+        return this.listArtifacts(id, query);
+      case 'listModules':
+        return { status: 200, body: { items: clone(this.modules) } };
+      default:
+        return this.example('getHealth', '404', 'notFound');
     }
   }
 
-  private operationOf(request: MockRequest): Operation | undefined {
-    const table: Record<string, Partial<Record<string, Operation>>> = {
-      '/health': { GET: 'getHealth' },
-      '/version': { GET: 'getVersion' },
-      '/settings': { GET: 'getSettings', PATCH: 'updateSettings' },
-    };
-    return table[request.path]?.[request.method];
-  }
-
-  private unroutable(request: MockRequest): {
-    status: number;
-    body: unknown;
-    headers?: Record<string, string>;
-  } {
-    if (request.path === '/settings')
-      return this.example('getSettings', '405', 'settingsPath', { Allow: 'GET, PATCH' });
-    if (request.path === '/health' || request.path === '/version') {
-      return this.example('getHealth', '405', 'readOnlyPath', { Allow: 'GET' });
+  private match(
+    request: MockRequest,
+  ):
+    | { kind: 'operation'; operation: Operation; id: string }
+    | { kind: 'method'; allow: readonly string[] }
+    | { kind: 'none' } {
+    const table: readonly {
+      pattern: RegExp;
+      methods: Readonly<Record<string, Operation>>;
+    }[] = [
+      { pattern: /^\/health$/, methods: { GET: 'getHealth' } },
+      { pattern: /^\/version$/, methods: { GET: 'getVersion' } },
+      { pattern: /^\/settings$/, methods: { GET: 'getSettings', PATCH: 'updateSettings' } },
+      { pattern: /^\/projects$/, methods: { GET: 'listProjects', POST: 'createProject' } },
+      {
+        pattern: /^\/projects\/([^/]+)$/,
+        methods: { GET: 'getProject', DELETE: 'deleteProject' },
+      },
+      {
+        pattern: /^\/projects\/([^/]+)\/runs$/,
+        methods: { GET: 'listRuns', POST: 'startRun' },
+      },
+      { pattern: /^\/runs\/([^/]+)$/, methods: { GET: 'getRun', DELETE: 'deleteRun' } },
+      { pattern: /^\/runs\/([^/]+)\/findings$/, methods: { GET: 'listFindings' } },
+      { pattern: /^\/runs\/([^/]+)\/artifacts$/, methods: { GET: 'listArtifacts' } },
+      { pattern: /^\/modules$/, methods: { GET: 'listModules' } },
+    ];
+    for (const { pattern, methods } of table) {
+      const found = pattern.exec(request.path);
+      if (!found) continue;
+      const operation = methods[request.method];
+      if (operation === undefined) return { kind: 'method', allow: Object.keys(methods) };
+      return { kind: 'operation', operation, id: decodeURIComponent(found[1] ?? '') };
     }
-    return this.example('getHealth', '404', 'notFound');
+    return { kind: 'none' };
   }
 
-  /** `PATCH /settings`: media type, JSON, the language rule of the contract, then the merge. */
-  private patch(request: MockRequest): { status: number; body: unknown } {
+  private notAllowed(allow: readonly string[]): Answer {
+    const name =
+      allow.length === 1
+        ? 'readOnlyPath'
+        : allow.join() === 'GET,PATCH'
+          ? 'settingsPath'
+          : allow.join() === 'GET,POST'
+            ? 'collectionPath'
+            : 'itemPath';
+    return this.example('getHealth', '405', name, { Allow: allow.join(', ') });
+  }
+
+  // ------------------------------------------------------------------ settings
+
+  /** `PATCH /settings`: media type, JSON, the rules of the contract, then the merge. */
+  private patchSettings(request: MockRequest): Answer {
     if (request.body.trim() === '') return this.example('updateSettings', '400', 'malformed');
     if (!(request.headers['content-type'] ?? '').startsWith('application/merge-patch+json')) {
       return this.example('updateSettings', '415', 'unsupportedMediaType');
@@ -133,24 +412,419 @@ export class MockApi {
     } catch {
       return this.example('updateSettings', '400', 'malformed');
     }
+    const violations: Violation[] = [];
     if (typeof patch.language === 'string' && !LANGUAGE_TAG.test(patch.language)) {
-      return {
-        status: 400,
-        body: {
-          code: 'validation.failed',
-          params: {
-            violations: [{ field: '/language', code: 'validation.invalid_language', params: {} }],
-          },
-        },
-      };
+      violations.push(violation('/language', 'validation.invalid_language'));
     }
-    if (typeof patch.language === 'string') this.settings.language = patch.language;
-    if (patch.ai !== undefined) {
-      const { apiKey, ...rest } = patch.ai;
-      Object.assign(this.settings.ai, rest);
-      if (apiKey !== undefined) this.settings.ai['apiKeyConfigured'] = apiKey !== null; // write-only: never stored here
+    const ai = patch.ai ?? {};
+    for (const field of ['baseUrl', 'model', 'apiKey'] as const) {
+      const value = ai[field];
+      if (value === '') violations.push(violation(`/ai/${field}`, 'validation.empty'));
+      else if (field === 'baseUrl' && typeof value === 'string') {
+        const problem = baseUrlProblem(value);
+        if (problem) violations.push(violation('/ai/baseUrl', problem));
+      }
     }
+    if (violations.length > 0) return failed(violations);
+
+    const next = clone(this.settings);
+    if (typeof patch.language === 'string') next.language = patch.language;
+    const keyWasConfigured = next.ai['apiKeyConfigured'] === true;
+    let keyConfigured = keyWasConfigured;
+    if ('baseUrl' in ai && (ai['baseUrl'] ?? null) !== (next.ai['baseUrl'] ?? null)) {
+      keyConfigured = false; // a new address clears the stored key (docs/api.md, decision 40)
+    }
+    for (const field of ['enabled', 'baseUrl', 'model'] as const)
+      if (field in ai) next.ai[field] = ai[field];
+    if ('apiKey' in ai) keyConfigured = ai['apiKey'] !== null; // write-only: the key itself is never kept
+    next.ai['apiKeyConfigured'] = keyConfigured;
+
+    if (next.ai['enabled'] === true) {
+      const missing = [
+        next.ai['baseUrl'] ? undefined : 'baseUrl',
+        next.ai['model'] ? undefined : 'model',
+        keyConfigured ? undefined : 'apiKey',
+      ].filter((name) => name !== undefined);
+      if (missing.length > 0)
+        return failed([violation('/ai/enabled', 'settings.ai_incomplete', { missing })]);
+    }
+    this.settings = next;
     return { status: 200, body: clone(this.settings) };
+  }
+
+  // ------------------------------------------------------------------ projects
+
+  private listProjects(query: URLSearchParams): Answer {
+    const parsed = this.listQuery(
+      query,
+      ['name', '-name', 'createdAt', '-createdAt'],
+      '-createdAt',
+    );
+    if ('answer' in parsed) return parsed.answer;
+    const sign = parsed.sort.startsWith('-') ? -1 : 1;
+    const key = parsed.sort.replace(/^-/, '') as 'name' | 'createdAt';
+    const items = this.allProjects().sort(
+      (a, b) => sign * compare(a[key], b[key]) || compare(a.id, b.id),
+    );
+    return { status: 200, body: page(items, parsed) };
+  }
+
+  private createProject(request: MockRequest): Answer {
+    const body = this.jsonBody(request, 'createProject', 'unsupportedMediaTypeJson');
+    if ('answer' in body) return body.answer;
+    if (typeof body.value !== 'object' || body.value === null || Array.isArray(body.value)) {
+      return this.example('createProject', '400', 'bodyNotObject');
+    }
+    const fields = body.value as Record<string, unknown>;
+    const violations: Violation[] = Object.keys(fields)
+      .filter((name) => name !== 'name')
+      .map((name) => violation(`/${name}`, 'validation.unknown_field'));
+    const raw = fields['name'];
+    if (raw === undefined) violations.push(violation('/name', 'validation.required'));
+    else if (typeof raw !== 'string')
+      violations.push(violation('/name', 'validation.invalid_type', { expected: 'string' }));
+    else {
+      const name = raw.trim();
+      if (name === '') violations.push(violation('/name', 'validation.empty'));
+      else if ([...name].length > 120)
+        violations.push(violation('/name', 'validation.too_long', { max: 120 }));
+      else if (FORBIDDEN_NAME_CHARACTERS.test(name))
+        violations.push(violation('/name', 'validation.invalid_characters'));
+    }
+    if (violations.length > 0) return failed(violations);
+    return { status: 201, body: this.addProject((raw as string).trim()) };
+  }
+
+  private deleteProject(id: string): Answer {
+    if (!this.projects.has(id)) return this.example('getProject', '404', 'projectNotFound');
+    const owned = [...this.runs.values()].filter((run) => run.projectId === id);
+    if (owned.some((run) => run.status === 'running'))
+      return this.example('deleteProject', '409', 'runInProgress');
+    for (const run of owned) this.removeRun(run.id);
+    this.projects.delete(id);
+    return { status: 204, body: undefined };
+  }
+
+  // ------------------------------------------------------------------ runs
+
+  private listRuns(projectId: string, query: URLSearchParams): Answer {
+    const parsed = this.listQuery(query, [], undefined);
+    if ('answer' in parsed) return parsed.answer;
+    if (!this.projects.has(projectId)) return this.example('listRuns', '404', 'projectNotFound');
+    const items = [...this.runs.values()]
+      .filter((run) => run.projectId === projectId)
+      .sort((a, b) => compare(b.createdAt, a.createdAt) || compare(b.id, a.id));
+    const shown = page(items, parsed);
+    if (this.autoAdvance) for (const run of shown.items) this.advance(run.id);
+    return { status: 200, body: clone(shown) };
+  }
+
+  private startRun(projectId: string, request: MockRequest): Answer {
+    const body = this.jsonBody(request, 'startRun', 'unsupportedMediaTypeJson');
+    if ('answer' in body) return body.answer;
+    if (typeof body.value !== 'object' || body.value === null || Array.isArray(body.value)) {
+      return failed([violation('', 'validation.invalid_type', { expected: 'object' })]);
+    }
+    const fields = body.value as Record<string, unknown>;
+    const violations: Violation[] = Object.keys(fields)
+      .filter((name) => name !== 'input')
+      .map((name) => violation(`/${name}`, 'validation.unknown_field'));
+    const input = fields['input'];
+    let kind: string | undefined;
+    let path: string | undefined;
+    if (input === undefined) violations.push(violation('/input', 'validation.required'));
+    else if (typeof input !== 'object' || input === null || Array.isArray(input))
+      violations.push(violation('/input', 'validation.invalid_type', { expected: 'object' }));
+    else {
+      const members = input as Record<string, unknown>;
+      for (const name of Object.keys(members).filter((n) => n !== 'kind' && n !== 'path'))
+        violations.push(violation(`/input/${name}`, 'validation.unknown_field'));
+      const rawKind = members['kind'];
+      if (rawKind === undefined) violations.push(violation('/input/kind', 'validation.required'));
+      else if (typeof rawKind !== 'string')
+        violations.push(
+          violation('/input/kind', 'validation.invalid_type', { expected: 'string' }),
+        );
+      else if (rawKind !== 'folder' && rawKind !== 'zip')
+        violations.push(violation('/input/kind', 'validation.invalid_value'));
+      else kind = rawKind;
+      const rawPath = members['path'];
+      if (rawPath === undefined) violations.push(violation('/input/path', 'validation.required'));
+      else if (typeof rawPath !== 'string')
+        violations.push(
+          violation('/input/path', 'validation.invalid_type', { expected: 'string' }),
+        );
+      else if (rawPath === '') violations.push(violation('/input/path', 'validation.empty'));
+      else if ([...rawPath].length > 4096)
+        violations.push(violation('/input/path', 'validation.too_long', { max: 4096 }));
+      else if (!isAbsolutePath(rawPath))
+        violations.push(violation('/input/path', 'validation.invalid_path'));
+      else path = rawPath;
+    }
+    if (violations.length > 0) return failed(violations);
+    if (!this.projects.has(projectId)) return this.example('startRun', '404', 'projectNotFound');
+    const refusal = this.checkInput(kind as string, path as string);
+    if (refusal) return refusal;
+    const run = this.addRun(projectId, {
+      status: 'queued',
+      phase: null,
+      input: { kind: kind as 'folder' | 'zip', path: path as string },
+      engine: null,
+      startedAt: null,
+      finishedAt: null,
+      modules: [],
+      createdAt: this.timestamp(),
+    });
+    return { status: 202, body: run };
+  }
+
+  private checkInput(kind: string, path: string): Answer | undefined {
+    if (this.fileSystem === undefined) return undefined;
+    const entry = this.fileSystem[path];
+    if (entry === undefined) return this.example('startRun', '422', 'notFound');
+    if (entry === 'unreadable') return this.example('startRun', '422', 'notReadable');
+    const actual = entry === 'zip' || entry === 'bad_zip' ? 'file' : entry;
+    const wanted = kind === 'folder' ? 'folder' : 'file';
+    if (actual !== wanted) {
+      return { status: 422, body: { code: 'input.kind_mismatch', params: { actualKind: actual } } };
+    }
+    if (kind === 'zip' && entry === 'bad_zip')
+      return this.example('startRun', '422', 'archiveUnreadable');
+    return undefined;
+  }
+
+  private deleteRun(id: string): Answer {
+    const run = this.runs.get(id);
+    if (!run) return this.example('deleteRun', '404', 'runNotFound');
+    if (run.status === 'running') return this.example('deleteRun', '409', 'runInProgress');
+    this.removeRun(id);
+    return { status: 204, body: undefined };
+  }
+
+  private listFindings(runId: string, query: URLSearchParams): Answer {
+    const parsed = this.listQuery(
+      query,
+      ['-severity', 'severity', 'code', '-code', 'path', '-path'],
+      '-severity',
+      { severity: true, moduleId: true, code: true, pathPrefix: true },
+    );
+    if ('answer' in parsed) return parsed.answer;
+    if (!this.runs.has(runId)) return this.example('listFindings', '404', 'runNotFound');
+    const filters = parsed.filters;
+    const sign = parsed.sort.startsWith('-') ? -1 : 1;
+    const byDefault = (a: Finding, b: Finding): number =>
+      compare(a.code, b.code) ||
+      compare(a.location.path ?? '', b.location.path ?? '') ||
+      (a.location.line ?? 0) - (b.location.line ?? 0) ||
+      compare(a.id, b.id);
+    const items = (this.findings.get(runId) ?? [])
+      .filter(
+        (finding) =>
+          (filters['severity']?.length ?? 0) === 0 ||
+          filters['severity']?.includes(finding.severity),
+      )
+      .filter(
+        (finding) =>
+          (filters['moduleId']?.length ?? 0) === 0 ||
+          filters['moduleId']?.includes(finding.moduleId),
+      )
+      .filter(
+        (finding) =>
+          (filters['code']?.length ?? 0) === 0 || filters['code']?.includes(finding.code),
+      )
+      .filter(
+        (finding) =>
+          !filters['pathPrefix']?.[0] ||
+          (finding.location.path ?? '').startsWith(filters['pathPrefix'][0]),
+      )
+      .sort((a, b) => {
+        switch (parsed.sort.replace(/^-/, '')) {
+          case 'severity':
+            return (
+              (parsed.sort === '-severity' ? 1 : -1) *
+                (severityRank(a.severity) - severityRank(b.severity)) || byDefault(a, b)
+            );
+          case 'code':
+            return sign * compare(a.code, b.code) || compare(a.id, b.id);
+          default:
+            return (
+              sign * compare(a.location.path ?? '', b.location.path ?? '') || compare(a.id, b.id)
+            );
+        }
+      });
+    return { status: 200, body: page(clone(items), parsed) };
+  }
+
+  private listArtifacts(runId: string, query: URLSearchParams): Answer {
+    const parsed = this.listQuery(query, ['path', '-path', 'sizeBytes', '-sizeBytes'], 'path', {
+      pathPrefix: true,
+    });
+    if ('answer' in parsed) return parsed.answer;
+    if (!this.runs.has(runId)) return this.example('listArtifacts', '404', 'runNotFound');
+    const sign = parsed.sort.startsWith('-') ? -1 : 1;
+    const key = parsed.sort.replace(/^-/, '');
+    const prefix = parsed.filters['pathPrefix']?.[0];
+    const items = (this.artifacts.get(runId) ?? [])
+      .filter((artifact) => !prefix || artifact.path.startsWith(prefix))
+      .sort(
+        (a, b) =>
+          sign * (key === 'path' ? compare(a.path, b.path) : a.sizeBytes - b.sizeBytes) ||
+          compare(a.id, b.id),
+      );
+    return { status: 200, body: page(clone(items), parsed) };
+  }
+
+  // ------------------------------------------------------------------ helpers
+
+  /** `limit`, `offset`, `sort` and the filters of a list operation; the 400 of the contract when one is invalid. */
+  private listQuery(
+    query: URLSearchParams,
+    sorts: readonly string[],
+    defaultSort: string | undefined,
+    filterNames: Readonly<Record<string, boolean>> = {},
+  ):
+    | {
+        limit: number;
+        offset: number;
+        sort: string;
+        filters: Record<string, string[]>;
+      }
+    | { answer: Answer } {
+    const violations: Violation[] = [];
+    const integer = (name: string, min: number, max: number, fallback: number): number => {
+      const values = query.getAll(name);
+      if (values.length === 0) return fallback;
+      const text = values[0] as string;
+      if (values.length > 1)
+        violations.push(violation(`/query/${name}`, 'validation.invalid_value'));
+      else if (!INTEGER.test(text))
+        violations.push(
+          violation(`/query/${name}`, 'validation.invalid_type', { expected: 'integer' }),
+        );
+      else if (Number(text) < min || Number(text) > max)
+        violations.push(violation(`/query/${name}`, 'validation.out_of_range', { min, max }));
+      else return Number(text);
+      return fallback;
+    };
+    const limit = integer('limit', 1, 200, 50);
+    const offset = integer('offset', 0, 1_000_000, 0);
+    let sort = defaultSort ?? '';
+    if (query.has('sort')) {
+      const values = query.getAll('sort');
+      if (values.length > 1 || !sorts.includes(values[0] as string))
+        violations.push(violation('/query/sort', 'validation.invalid_value'));
+      else sort = values[0] as string;
+    }
+    const filters: Record<string, string[]> = {};
+    for (const name of Object.keys(filterNames)) {
+      const values = query.getAll(name);
+      if (values.length === 0) continue;
+      filters[name] = values;
+      if (name === 'pathPrefix') {
+        if (values.length > 1)
+          violations.push(violation('/query/pathPrefix', 'validation.invalid_value'));
+        else if (values[0] === '')
+          violations.push(violation('/query/pathPrefix', 'validation.empty'));
+      } else {
+        const valid =
+          name === 'severity'
+            ? (value: string) => (SEVERITIES as readonly string[]).includes(value)
+            : name === 'moduleId'
+              ? (value: string) => MODULE_ID.test(value)
+              : (value: string) => CODE.test(value);
+        if (!values.every(valid))
+          violations.push(violation(`/query/${name}`, 'validation.invalid_value'));
+      }
+    }
+    if (violations.length > 0) return { answer: failed(violations) };
+    return { limit, offset, sort, filters };
+  }
+
+  private jsonBody(
+    request: MockRequest,
+    operation: Operation,
+    unsupported: string,
+  ): { value: unknown } | { answer: Answer } {
+    if (request.body.trim() === '') return { answer: this.example(operation, '400', 'malformed') };
+    if (!(request.headers['content-type'] ?? '').startsWith('application/json'))
+      return { answer: this.example(operation, '415', unsupported) };
+    try {
+      return { value: JSON.parse(request.body) as unknown };
+    } catch {
+      return { answer: this.example(operation, '400', 'malformed') };
+    }
+  }
+
+  private view(project: Pick<Project, 'id' | 'name' | 'createdAt'>): Project {
+    const runs = [...this.runs.values()].filter((run) => run.projectId === project.id);
+    const last = runs.sort((a, b) => compare(b.createdAt, a.createdAt) || compare(b.id, a.id))[0];
+    return { ...project, runCount: runs.length, lastRun: last ? clone(last) : null };
+  }
+
+  private removeRun(id: string): void {
+    this.runs.delete(id);
+    this.findings.delete(id);
+    this.artifacts.delete(id);
+  }
+
+  private summaryOf(artifacts: number, findings: readonly Finding[]): Run['summary'] {
+    const bySeverity: Record<string, number> = { ...EMPTY_SEVERITIES };
+    for (const finding of findings)
+      bySeverity[finding.severity] = (bySeverity[finding.severity] ?? 0) + 1;
+    return { artifacts, findings: findings.length, bySeverity: bySeverity as never };
+  }
+
+  /** Deterministic file names and sizes; the three files of the contract's example come first. */
+  private generatedArtifacts(count: number): Artifact[] {
+    const known = (example('listArtifacts', '200', 'page') as { items: Artifact[] }).items;
+    const items: Artifact[] = [];
+    for (let index = 0; index < count; index++) {
+      const base = known[index];
+      items.push(
+        base
+          ? clone(base)
+          : {
+              id: this.nextId(),
+              path: `Assets/pack-${String(index).padStart(4, '0')}.dat`,
+              sizeBytes: 1024 * (index + 1),
+            },
+      );
+    }
+    return items;
+  }
+
+  private nextId(): string {
+    this.sequence += 1;
+    return `0198f400-${this.sequence.toString(16).padStart(4, '0')}-7000-8000-000000000000`;
+  }
+
+  private timestamp(): string {
+    this.sequence += 1;
+    return new Date(Date.UTC(2026, 11, 15, 15, 0, 0, this.sequence * 1000)).toISOString();
+  }
+
+  /** The data of the contract's examples: two projects, three runs of the first one with their findings. */
+  private seed(): void {
+    const listed = (example('listProjects', '200', 'page') as { items: Project[] }).items;
+    for (const project of listed)
+      this.projects.set(project.id, {
+        id: project.id,
+        name: project.name,
+        createdAt: project.createdAt,
+      });
+    const runs = [
+      ...(example('listRuns', '200', 'page') as { items: Run[] }).items,
+      example('getRun', '200', 'failed') as Run,
+    ];
+    const findingsByRun: Record<string, Finding[]> = {
+      '0198f3c9-4d02-7a10-8e55-2c9b7d6a1f30': exampleFindings('page'),
+      '0198f3ee-1c58-7d92-b374-5e8a9f0c6b21': exampleFindings('failedRun'),
+    };
+    for (const run of runs) {
+      this.runs.set(run.id, run);
+      this.findings.set(run.id, findingsByRun[run.id] ?? []);
+      this.artifacts.set(run.id, this.generatedArtifacts(run.summary.artifacts));
+    }
   }
 
   private challenge(): Record<string, string> {
@@ -162,13 +836,69 @@ export class MockApi {
     status: string,
     name: string,
     headers?: Record<string, string>,
-  ): { status: number; body: unknown; headers?: Record<string, string> } {
-    const byStatus = API_EXAMPLES[operation] as Record<string, Record<string, unknown> | undefined>;
-    const body = byStatus[status]?.[name];
-    if (body === undefined)
-      throw new Error(`The contract has no example ${operation} ${status} ${name}`);
-    return { status: Number(status), body: clone(body), ...(headers ? { headers } : {}) };
+  ): Answer {
+    return {
+      status: Number(status),
+      body: example(operation, status, name),
+      ...(headers ? { headers } : {}),
+    };
   }
+}
+
+const violation = (
+  field: string,
+  code: string,
+  params: Record<string, unknown> = {},
+): Violation => ({
+  field,
+  code,
+  params,
+});
+
+const failed = (violations: Violation[]): Answer => ({
+  status: 400,
+  body: { code: 'validation.failed', params: { violations } },
+});
+
+const page = <T>(
+  items: T[],
+  query: { limit: number; offset: number },
+): { items: T[]; total: number; limit: number; offset: number } => ({
+  items: items.slice(query.offset, query.offset + query.limit),
+  total: items.length,
+  limit: query.limit,
+  offset: query.offset,
+});
+
+/** The path grammar of docs/api.md (both platforms accepted: the fake backend does not know its operating system). */
+function isAbsolutePath(path: string): boolean {
+  if (/\p{Cc}/u.test(path)) return false;
+  if (/^[/\\]{2}/.test(path)) return false;
+  if (!path.startsWith('/') && !/^[A-Za-z]:[\\/]/.test(path)) return false;
+  return !path.split(/[\\/]/).includes('..');
+}
+
+/** The violation code of a base URL that is not acceptable, or `undefined`. */
+function baseUrlProblem(value: string): string | undefined {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return 'validation.invalid_url';
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'validation.invalid_url';
+  if (
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    value.includes('?') ||
+    value.includes('#')
+  )
+    return 'validation.invalid_url';
+  if (url.protocol === 'http:' && !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))
+    return 'validation.insecure_url';
+  return undefined;
 }
 
 /** Adapts a `MockApi` to the `fetch` signature. `baseUrl` is the part of the URL before the path. */
@@ -182,10 +912,11 @@ export function createMockFetch(api: MockApi, baseUrl = 'http://localhost/api/v1
     const answer = api.handle({
       method: request.method,
       path: url.pathname.startsWith(prefix) ? url.pathname.slice(prefix.length) : url.pathname,
+      query: url.search.slice(1),
       headers,
       body: request.method === 'GET' || request.method === 'HEAD' ? '' : await request.text(),
     });
-    return new Response(answer.body, {
+    return new Response(answer.status === 204 ? null : answer.body, {
       status: answer.status,
       headers: answer.headers as Record<string, string>,
     });

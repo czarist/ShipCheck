@@ -9,7 +9,24 @@ import {
   parseErrorBody,
 } from './api-result';
 import type { paths } from './generated/schema';
-import type { Health, Settings, SettingsUpdate, VersionInfo } from './models';
+import type {
+  ArtifactList,
+  ArtifactsQuery,
+  FindingList,
+  FindingsQuery,
+  Health,
+  ModuleList,
+  Project,
+  ProjectList,
+  ProjectsQuery,
+  Run,
+  RunList,
+  RunsQuery,
+  Settings,
+  SettingsUpdate,
+  StartRunInput,
+  VersionInfo,
+} from './models';
 
 interface Endpoint {
   readonly baseUrl: string;
@@ -87,6 +104,80 @@ export class ApiClient {
     );
   }
 
+  listProjects(query: ProjectsQuery = {}): Promise<ApiResult<ProjectList>> {
+    return this.exec<ProjectList>((o) => this.client.GET('/projects', { ...o, params: { query } }));
+  }
+
+  createProject(name: string): Promise<ApiResult<Project>> {
+    return this.exec<Project>((o) => this.client.POST('/projects', { ...o, body: { name } }));
+  }
+
+  getProject(projectId: string): Promise<ApiResult<Project>> {
+    return this.exec<Project>((o) =>
+      this.client.GET('/projects/{projectId}', { ...o, params: { path: { projectId } } }),
+    );
+  }
+
+  /** 204: the project and everything it owns are gone. A 404 means it was already gone (callers treat it as done). */
+  deleteProject(projectId: string): Promise<ApiResult<void>> {
+    return this.exec<void>(
+      (o) => this.client.DELETE('/projects/{projectId}', { ...o, params: { path: { projectId } } }),
+      undefined,
+      true,
+    );
+  }
+
+  listRuns(projectId: string, query: RunsQuery = {}): Promise<ApiResult<RunList>> {
+    return this.exec<RunList>((o) =>
+      this.client.GET('/projects/{projectId}/runs', {
+        ...o,
+        params: { path: { projectId }, query },
+      }),
+    );
+  }
+
+  /** 202: the run is `queued`; poll `getRun` until it is terminal. */
+  startRun(projectId: string, input: StartRunInput): Promise<ApiResult<Run>> {
+    return this.exec<Run>((o) =>
+      this.client.POST('/projects/{projectId}/runs', {
+        ...o,
+        params: { path: { projectId } },
+        body: { input },
+      }),
+    );
+  }
+
+  getRun(runId: string): Promise<ApiResult<Run>> {
+    return this.exec<Run>((o) =>
+      this.client.GET('/runs/{runId}', { ...o, params: { path: { runId } } }),
+    );
+  }
+
+  /** 204: a `queued` run is cancelled, a finished run is deleted. 409 `run.in_progress` while it is `running`. */
+  deleteRun(runId: string): Promise<ApiResult<void>> {
+    return this.exec<void>(
+      (o) => this.client.DELETE('/runs/{runId}', { ...o, params: { path: { runId } } }),
+      undefined,
+      true,
+    );
+  }
+
+  listFindings(runId: string, query: FindingsQuery = {}): Promise<ApiResult<FindingList>> {
+    return this.exec<FindingList>((o) =>
+      this.client.GET('/runs/{runId}/findings', { ...o, params: { path: { runId }, query } }),
+    );
+  }
+
+  listArtifacts(runId: string, query: ArtifactsQuery = {}): Promise<ApiResult<ArtifactList>> {
+    return this.exec<ArtifactList>((o) =>
+      this.client.GET('/runs/{runId}/artifacts', { ...o, params: { path: { runId }, query } }),
+    );
+  }
+
+  listModules(): Promise<ApiResult<ModuleList>> {
+    return this.exec<ModuleList>((o) => this.client.GET('/modules', o));
+  }
+
   private async endpoint(): Promise<Endpoint> {
     if (this.desktop.incompatible) throw new Error('unsupported desktop API version');
     if (this.desktop.available) {
@@ -96,9 +187,11 @@ export class ApiClient {
     return { baseUrl: this.devBaseUrl };
   }
 
+  /** `empty`: a success has no body (204), so `data` is `undefined` and that is not an unreadable answer. */
   private async exec<T>(
     send: Send,
     accept?: (status: number, error: unknown) => T | undefined,
+    empty = false,
   ): Promise<ApiResult<T>> {
     let endpoint: Endpoint;
     try {
@@ -118,6 +211,7 @@ export class ApiClient {
         referrerPolicy: 'no-referrer',
       });
       if (response.ok) {
+        if (empty) return { ok: true, status: response.status, data: undefined as T };
         return data === undefined
           ? { ok: false, failure: clientFailure('unreadable_response') }
           : { ok: true, status: response.status, data: data as T };

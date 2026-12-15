@@ -79,7 +79,8 @@ export class CodeMessages {
       return fallback();
     }
     return this.attempt((): FindingText => {
-      const args = this.args(params);
+      // The string params of a finding come from the analyzed input: isolated in the sentence (docs/api.md).
+      const args = this.args(params, true);
       const text: FindingText = {
         title: this.i18n.format(`${base}.title`, args),
         description: this.i18n.format(`${base}.description`, args),
@@ -165,9 +166,10 @@ export class CodeMessages {
     }
   }
 
-  private args(params: Params): MessageArgs {
+  private args(params: Params, isolateStrings = false): MessageArgs {
     return toMessageArgs(params, {
       tag: this.i18n.active(),
+      isolateStrings,
       label: (param, value) => {
         const key = `values.${param}.${value}`;
         return this.i18n.has(key) ? this.i18n.format(key) : undefined;

@@ -126,6 +126,7 @@ describe('generate', () => {
     expect(meta).toContain('export const API_CONTRACT_VERSION = "9.9.9";');
     expect(meta).toContain('"not_found"');
     expect(meta).toContain('"too_long"');
+    expect(meta).toContain('export const FINDING_CODES: readonly string[] = ');
     expect(meta).toContain('"seenAt"');
     expect(examples).toContain('export const API_EXAMPLES');
     expect(examples).toContain('"pt-BR"');

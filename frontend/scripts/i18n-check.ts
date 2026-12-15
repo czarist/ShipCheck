@@ -1,4 +1,4 @@
-// The i18n check of docs/i18n.md (rules I18N-01 to I18N-08 and I18N-10) on the sources: `npm run i18n:check`.
+// The i18n check of docs/i18n.md (rules I18N-01 to I18N-08, I18N-10 and I18N-11) on the sources: `npm run i18n:check`.
 // I18N-09 (the built locales/ equals src/locales) runs after the build, in scripts/check-build.ts.
 import { resolve } from 'node:path';
 import { formatProblems, loadInput, runChecks } from '../tools/i18n-check/check.ts';

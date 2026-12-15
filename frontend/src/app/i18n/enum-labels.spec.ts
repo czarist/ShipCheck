@@ -1,0 +1,46 @@
+import { TestBed } from '@angular/core/testing';
+import { describe, expect, it } from 'vitest';
+import en from '../../locales/en.json';
+import ptBR from '../../locales/pt-BR.json';
+import { startI18n } from '../../testing/harness';
+import { EnumLabels } from './enum-labels';
+
+describe.each([
+  ['en', en],
+  ['pt-BR', ptBR],
+] as const)('EnumLabels in %s', (tag, catalogue) => {
+  const labels = async (): Promise<EnumLabels> => {
+    await startI18n({ hint: tag });
+    return TestBed.inject(EnumLabels);
+  };
+
+  it('labels every value of the enums of the contract from the locale file', async () => {
+    const l = await labels();
+    for (const value of ['critical', 'high', 'medium', 'low', 'info'] as const)
+      expect(l.severity(value)).toBe(catalogue.results.severity[value]);
+    for (const value of ['queued', 'running', 'completed', 'failed'] as const)
+      expect(l.runStatus(value)).toBe(catalogue.runs.status[value]);
+    for (const value of ['ingesting', 'analyzing'] as const)
+      expect(l.runPhase(value)).toBe(catalogue.runs.phase[value]);
+    for (const value of ['running', 'completed', 'skipped', 'failed'] as const)
+      expect(l.moduleStatus(value)).toBe(catalogue.modules.status[value]);
+    for (const value of ['ready', 'unavailable'] as const)
+      expect(l.moduleState(value)).toBe(catalogue.modules.state[value]);
+    for (const value of ['folder', 'zip'] as const)
+      expect(l.inputKind(value)).toBe(catalogue.runs.input_kind[value]);
+    expect(l.engine('generic')).toBe(catalogue.runs.engine.generic);
+    expect(l.moduleName('core')).toBe(catalogue.modules.name.core);
+  });
+
+  it('shows a value this build does not know as it is, never an error (a later minor version may add values)', async () => {
+    const l = await labels();
+    expect(l.severity('catastrophic')).toBe('catastrophic');
+    expect(l.runStatus('paused')).toBe('paused');
+    expect(l.runPhase('verifying')).toBe('verifying');
+    expect(l.moduleStatus('timed_out')).toBe('timed_out');
+    expect(l.moduleState('disabled')).toBe('disabled');
+    expect(l.inputKind('tar')).toBe('tar');
+    expect(l.engine('unity')).toBe('unity');
+    expect(l.moduleName('build_integrity')).toBe('build_integrity');
+  });
+});

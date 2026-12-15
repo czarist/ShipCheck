@@ -78,6 +78,8 @@ export const OPENAPI: OpenApiInfo = {
     ['kind', param('kind', 'string', ['audio'])],
     ['paths', param('paths', 'array', undefined, 'string')],
   ]),
+  enums: new Map(),
+  paramEnumSchemas: new Set(),
 };
 
 export const MANIFEST = {
@@ -144,6 +146,8 @@ export function makeInput(changes: Changes = {}): CheckInput {
       templates: ['src/app/x.html'],
     },
     allowed: [],
+    enumLabels: [],
+    enumExempt: [],
     ...rest,
   };
 }

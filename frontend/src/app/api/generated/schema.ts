@@ -47,7 +47,7 @@ export interface paths {
         };
         /**
          * Read the local settings. The AI key is never returned.
-         * @description A database or keystore failure while reading is `server.internal` (500).
+         * @description A database failure while reading is `server.internal` (500). `apiKeyConfigured` comes from a flag stored with the settings, so this operation never reads the key store; a key store failure shows only when a key is used or written.
          */
         get: operations["getSettings"];
         put?: never;
@@ -69,12 +69,211 @@ export interface paths {
          *     fragment (`validation.invalid_url`). The rule exists so credentials and keys are not accidentally placed in
          *     the URL; it does not make the other free-text settings safe for secrets.
          *     An empty JSON object `{}` or `"ai": {}` is a no-op that returns 200 with the current settings.
-         *     `ai.apiKey` is write-only. All violations are reported together, at most one per field; nothing is
+         *     `ai.apiKey` is write-only. Changing `ai.baseUrl` to a value different from the stored one (compared as
+         *     strings, `null` included) clears the stored key and `apiKeyConfigured` becomes `false`, unless the same request
+         *     sets `ai.apiKey`: a key is never sent to an address its owner did not enter it for. The cleared key counts for
+         *     `settings.ai_incomplete`. All violations are reported together, at most one per field; nothing is
          *     saved when any exists. `settings.ai_incomplete` is a cross-field check evaluated only when the request has
-         *     no other violation; if there are other violations, only those are returned. A database or keystore failure
-         *     is `server.internal` (500).
+         *     no other violation, on the settings as they would be after the merge and after that clearing; if there are
+         *     other violations, only those are returned. A database failure, or a key store failure while a key is written
+         *     or cleared, is `server.internal` (500) and nothing is saved.
          */
         patch: operations["updateSettings"];
+        trace?: never;
+    };
+    "/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the projects.
+         * @description Paged. `sort` is `name`, `-name`, `createdAt` or `-createdAt` (default `-createdAt`). `lastRun` is the run with the latest `createdAt`, or `null` when the project has none.
+         */
+        get: operations["listProjects"];
+        put?: never;
+        /**
+         * Create a project.
+         * @description Media type `application/json` (parameters such as `; charset=utf-8` are accepted); the body is required.
+         *     Surrounding whitespace of `name` is removed before it is checked and stored; the check counts Unicode code
+         *     points, 1 to 120, and rejects a blank name (`validation.empty`) and the characters of the Unicode general categories
+         *     Cc, Zl, Zp, Cs and Co and the bidirectional controls U+061C, U+200E, U+200F, U+202A to U+202E and U+2066 to
+         *     U+2069 (`validation.invalid_characters`); other format characters, such as the zero width joiner and non-joiner
+         *     that some scripts need, and unassigned code points are accepted. Names are not unique. A project has no other
+         *     member and cannot be renamed in 0.2.
+         */
+        post: operations["createProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a project. Only the canonical lowercase hyphenated UUID names a project; any other value, a well-formed UUID in capitals included, is a 404 `project.not_found`. */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /** Read one project. */
+        get: operations["getProject"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a project with its runs, artifacts and findings.
+         * @description The runs of the project that are `queued` are removed with it. Refused with 409 `run.in_progress` while any run of the project is `running`. A second delete is a 404, so a client treats a 404 after a delete as done.
+         */
+        delete: operations["deleteProject"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/{projectId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a project. Only the canonical lowercase hyphenated UUID names a project; any other value, a well-formed UUID in capitals included, is a 404 `project.not_found`. */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the runs of a project, newest first.
+         * @description Paged. The order is fixed, `createdAt` descending, and there is no `sort` parameter.
+         */
+        get: operations["listRuns"];
+        put?: never;
+        /**
+         * Start an analysis run on a folder or a zip given by absolute path.
+         * @description Media type `application/json`; the body is required. The backend reads the input in place and never
+         *     executes, loads or modifies it; a zip is extracted, with the protections of `docs/api.md`, into a temporary
+         *     folder of the run that is deleted when the run ends. The input is never uploaded, because a build is large and
+         *     the backend runs on the same machine. A run is processed asynchronously, one at a time in the order of
+         *     creation: the answer is 202 with the run in status `queued`, and the client polls `GET /runs/{runId}`.
+         *     Checks after the body is valid: the project exists (404), then the path exists (422 `input.not_found`), can be
+         *     read (422 `input.not_readable`), is of the requested kind (422 `input.kind_mismatch`) and, for a zip, has a
+         *     readable central directory (422 `input.archive_unreadable`). These checks only stat the path (following the
+         *     links of the user's own path, a symbolic link at the root or in the middle included) and never open a pipe,
+         *     device or other special file before its kind is known; a zip is opened only once it is a regular file with a
+         *     size above zero. The worker checks kind and readability again when it picks the run up and opens a zip once; a
+         *     failure there is a `failed` run with `core.run_failed` `input_unavailable`, not an error of this request.
+         *     Everything found later, while the run is processed, is a finding, not an error. Nothing is created when a check
+         *     fails. A path in the Docker development environment is a path inside the backend container. The path is not
+         *     written to the log above DEBUG level.
+         */
+        post: operations["startRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`. */
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read one run; poll it while it is `queued` or `running`.
+         * @description The counts of `summary` and the `modules` list grow while the run is processed (the artifacts as they are read, the findings of a module when it ends) and are final once `status` is `completed` or `failed`. A terminal run never changes again.
+         */
+        get: operations["getRun"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a run with its artifacts and findings; a `queued` run is cancelled.
+         * @description A `queued` run is removed before it starts, so the delete cancels it. Refused with 409 `run.in_progress` only while the run is `running`; 0.2 has no way to stop a run that has started. The worker's claim of a `queued` run and this delete are atomic, so whichever commits first wins and a run is never deleted while it is processed. A second delete is a 404.
+         */
+        delete: operations["deleteRun"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{runId}/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`. */
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the findings of a run.
+         * @description Paged. `sort` is `-severity` (default: critical first, then `code`, `path`, `line` and `id` ascending),
+         *     `severity` (info first), `code`, `-code`, `path` or `-path` (findings without a path sort first in `path`).
+         *     The filters `severity`, `moduleId` and `code` repeat their parameter and match any value; `pathPrefix` is a
+         *     case-sensitive string prefix of `location.path`. A well-formed `moduleId` or `code` that no finding has matches
+         *     nothing; it is not an error. The findings of a module are stored when the module ends, so the list of a `queued` or
+         *     `running` run can grow between two requests.
+         */
+        get: operations["listFindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{runId}/artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`. */
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the files of a run's input.
+         * @description Paged. The inventory holds regular files only, the ones that were read; an entry that was skipped has a finding
+         *     instead. `sort` is `path` (default), `-path`, `sizeBytes` or `-sizeBytes`; `pathPrefix` is a case-sensitive string
+         *     prefix of `path`, and an empty value is `validation.empty`. The inventory outlives the temporary folder of a zip.
+         */
+        get: operations["listArtifacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the analyzer modules compiled into the backend.
+         * @description The complete list, ordered by `id`, not paged. The built-in module `core` is always listed; it owns the findings of ingestion and of the run itself. A module that is `unavailable` failed its start-up self check, is skipped by every run and is explained in the local log.
+         */
+        get: operations["listModules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
 }
@@ -103,7 +302,7 @@ export interface components {
             version: string;
             /**
              * @description Equals `info.version` of this document.
-             * @example 0.1.1
+             * @example 0.2.0
              */
             apiVersion: string;
         };
@@ -147,6 +346,7 @@ export interface components {
                 expected?: components["schemas"]["ParamExpectedMediaType"];
                 max?: components["schemas"]["ParamMaxBytes"];
                 allowed?: components["schemas"]["ParamAllowedMethods"];
+                actualKind?: components["schemas"]["ParamActualKind"];
             } & {
                 [key: string]: unknown;
             };
@@ -155,7 +355,7 @@ export interface components {
          * @description Stable error code. Response-only enum. New codes are a minor change, not breaking, so clients treat an unknown code as a generic failure.
          * @enum {string}
          */
-        ErrorCode: "auth.token_missing" | "auth.token_invalid" | "request.host_not_allowed" | "request.malformed" | "request.unsupported_media_type" | "request.too_large" | "validation.failed" | "resource.not_found" | "method.not_allowed" | "server.internal";
+        ErrorCode: "auth.token_missing" | "auth.token_invalid" | "request.host_not_allowed" | "request.malformed" | "request.unsupported_media_type" | "request.too_large" | "validation.failed" | "resource.not_found" | "method.not_allowed" | "server.internal" | "project.not_found" | "run.not_found" | "run.in_progress" | "input.not_found" | "input.not_readable" | "input.kind_mismatch" | "input.archive_unreadable";
         Violation: {
             /** @description JSON Pointer (RFC 6901) into the request body, e.g. `/ai/baseUrl`. An empty string is the whole body. For `validation.unknown_field` the pointer ends with the submitted member name, the only submitted text ever echoed, truncated to 128 characters. */
             field: string;
@@ -164,6 +364,7 @@ export interface components {
             params: {
                 expected?: components["schemas"]["ParamExpectedType"];
                 max?: components["schemas"]["ParamMaxLength"];
+                min?: components["schemas"]["ParamMinValue"];
                 missing?: components["schemas"]["ParamMissing"];
             } & {
                 [key: string]: unknown;
@@ -173,7 +374,7 @@ export interface components {
          * @description Stable violation code. `settings.ai_incomplete` is a cross-field check returned only when the request has no other violation. Response-only enum. New codes are a minor change, not breaking, so clients treat an unknown code as a generic failure.
          * @enum {string}
          */
-        ViolationCode: "validation.required" | "validation.empty" | "validation.too_long" | "validation.invalid_type" | "validation.unknown_field" | "validation.invalid_url" | "validation.insecure_url" | "validation.invalid_language" | "settings.ai_incomplete";
+        ViolationCode: "validation.required" | "validation.empty" | "validation.too_long" | "validation.invalid_type" | "validation.unknown_field" | "validation.invalid_url" | "validation.insecure_url" | "validation.invalid_language" | "settings.ai_incomplete" | "validation.invalid_value" | "validation.out_of_range" | "validation.invalid_path" | "validation.invalid_characters";
         /** @description `params.violations` of `validation.failed`: every problem found. */
         ParamViolations: components["schemas"]["Violation"][];
         /**
@@ -195,15 +396,25 @@ export interface components {
          */
         ParamAllowedMethods: string[];
         /**
-         * @description Violation `params.expected` of `validation.invalid_type`: the JSON type the field must have. Response-only enum; a new value is a minor change and clients tolerate unknown values.
+         * @description Violation `params.expected` of `validation.invalid_type`: the JSON type the field must have, or `integer` for a query parameter that must be a whole number. Response-only enum; a new value is a minor change and clients tolerate unknown values.
          * @enum {string}
          */
-        ParamExpectedType: "string" | "boolean" | "object";
+        ParamExpectedType: "string" | "boolean" | "object" | "integer";
         /**
-         * @description Violation `params.max` of `validation.too_long`: the limit of the field, in characters.
+         * @description Violation `params.max`, the upper limit. For `validation.too_long` it is the limit of the field in characters (code points for the project name); for `validation.out_of_range` it is the largest accepted value, inclusive.
          * @example 200
          */
         ParamMaxLength: number;
+        /**
+         * @description Violation `params.min` of `validation.out_of_range`: the smallest accepted value, inclusive.
+         * @example 1
+         */
+        ParamMinValue: number;
+        /**
+         * @description `params.actualKind` of `input.kind_mismatch`: what the path is. `other` is anything that is neither a directory nor a regular file. Response-only enum; a new value is a minor change and clients tolerate unknown values.
+         * @enum {string}
+         */
+        ParamActualKind: "folder" | "file" | "other";
         /**
          * @description Violation `params.missing` of `settings.ai_incomplete`: the AI settings that are not set. The item enum is response-only; a new value is a minor change and clients tolerate unknown values.
          * @example [
@@ -212,8 +423,362 @@ export interface components {
          *     ]
          */
         ParamMissing: ("baseUrl" | "model" | "apiKey")[];
+        /**
+         * Format: uuid
+         * @description Identifier assigned by the backend, a lowercase hyphenated UUID (RFC 9562, version 7). Never reused, opaque to clients, never a secret. Only this canonical form names a resource: a path id in capitals, with braces, without hyphens or as a URN is a 404 of its resource.
+         * @example 0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11
+         */
+        Id: string;
+        /**
+         * Format: date-time
+         * @description RFC 3339 instant in UTC with milliseconds and a `Z`. The UI shows it in the user's time zone.
+         * @example 2026-12-15T14:03:22.418Z
+         */
+        Timestamp: string;
+        /**
+         * @description A version `MAJOR.MINOR.PATCH`.
+         * @example 0.1.0
+         */
+        SemVer: string;
+        /**
+         * @description Id of an analyzer module, lower snake case. It is also the first part of every finding code of the module.
+         * @example core
+         */
+        ModuleId: string;
+        /**
+         * @description A well-formed code (`group.name`, two or three lower snake case parts). Used by filters, which accept any well-formed value.
+         * @example core.entry_skipped
+         */
+        CodeString: string;
+        /**
+         * @description Deterministic severity of a finding, most severe first. `critical`: the build cannot ship or the result cannot be trusted
+         *     (for example `core.run_failed`). `high`: a serious defect, or the analysis is incomplete. `medium`: should be fixed before
+         *     release. `low`: minor. `info`: informative. Response-only enum; a new value is a minor change and clients tolerate
+         *     unknown values. The labels are fields of the UI, not codes.
+         * @enum {string}
+         */
+        Severity: "critical" | "high" | "medium" | "low" | "info";
+        /**
+         * @description What `input.path` is. `folder` is a directory read in place; `zip` is a zip file extracted into a temporary folder of the run. A new value (a later input format) is an additive minor change.
+         * @enum {string}
+         */
+        InputKind: "folder" | "zip";
+        /**
+         * @description `queued`: accepted, waiting for the single worker. `running`: being processed (see `phase`). `completed`: the
+         *     pipeline reached its end; the findings can include severe ones. `failed`: the pipeline did not reach its end
+         *     (the backend stopped, the input disappeared, the ingestion exceeded its time budget, the disk was full or an
+         *     internal failure), explained by one `core.run_failed` finding. `completed` and `failed` are terminal. Response-only enum; a new value is a minor change and clients
+         *     tolerate unknown values.
+         * @enum {string}
+         */
+        RunStatus: "queued" | "running" | "completed" | "failed";
+        /**
+         * @description Set while `status` is `running`, `null` otherwise. `ingesting`: the input is being inventoried (and extracted). `analyzing`: the engine is detected and the modules run. Response-only enum.
+         * @enum {string}
+         */
+        RunPhase: "ingesting" | "analyzing";
+        /**
+         * @description Outcome of one module in a run. `skipped`: it does not apply to the input, the input is incomplete (an aggregate ingestion limit stopped the ingestion), or the module is `unavailable`. `failed`: it raised an unexpected error or exceeded its time budget (`core.module_failed`); the findings it emitted before stay. Response-only enum.
+         * @enum {string}
+         */
+        ModuleRunStatus: "running" | "completed" | "skipped" | "failed";
+        /**
+         * @description `ready`: the module passed its start-up self check. `unavailable`: it failed the check and every run skips it. Response-only enum.
+         * @enum {string}
+         */
+        ModuleState: "ready" | "unavailable";
+        /**
+         * @description Name of a project, 1 to 120 Unicode code points after surrounding whitespace is removed. Not unique. Free text of the user, shown as plain text.
+         * @example Starfall
+         */
+        ProjectName: string;
+        /** @description Request body of `POST /projects`. Request bodies are strict, so unknown members are `validation.unknown_field`. */
+        ProjectCreate: {
+            name: components["schemas"]["ProjectName"];
+        };
+        Project: {
+            id: components["schemas"]["Id"];
+            name: components["schemas"]["ProjectName"];
+            createdAt: components["schemas"]["Timestamp"];
+            /** @description Number of runs of the project, whatever their status. */
+            runCount: number;
+            /** @description The run with the latest `createdAt`, or `null` when the project has none. */
+            lastRun: components["schemas"]["Run"] | null;
+        };
+        ProjectList: {
+            items: components["schemas"]["Project"][];
+            /** @description Number of items that match, over all pages. */
+            total: number;
+            /** @description The page size that was applied. */
+            limit: number;
+            /** @description The number of items that were skipped. */
+            offset: number;
+        };
+        /**
+         * @description An absolute path on the machine of the backend, checked by text alone (the file system is not touched) and
+         *     rejected with `validation.invalid_path` when any of these holds: it contains NUL or another control character
+         *     (Unicode category Cc); its first two characters are each `/` or `\` (`//server/share`, `\\server\share`,
+         *     `//?/`, `\\.\`), on every platform; on Linux it does not start with `/`; on Windows it does not start with a
+         *     drive letter, a colon and `\` or `/` (`X:\...` or `X:/...`), which also rejects `\foo`, `\??\C:\x` and the
+         *     drive-relative `C:foo`; a segment is `..` (segments are split on `/`, and on Windows on `\` too). The platform
+         *     is a parameter of the check, so both branches run in tests on any host. A valid path is stored with the
+         *     `.` segments and repeated separators removed. Its existence, readability and kind are 422 checks, not part of
+         *     this one.
+         * @example /home/dev/builds/starfall-0.3.2
+         */
+        InputPath: string;
+        /** @description Request body of `POST /projects/{projectId}/runs`. Request bodies are strict, so unknown members are `validation.unknown_field`. */
+        StartRun: {
+            /** @description Not nullable. `null` or a non-object is `validation.invalid_type` at `/input` with `expected` `object`. */
+            input: {
+                kind: components["schemas"]["InputKind"];
+                path: components["schemas"]["InputPath"];
+            };
+        };
+        /** @description The input of a run as it was accepted. `path` is the normalized absolute path. */
+        RunInput: {
+            kind: components["schemas"]["InputKind"];
+            path: string;
+        };
+        /** @description Counts that grow while the run is processed and are final once it is terminal. */
+        RunSummary: {
+            /** @description Number of files in the inventory (`GET /runs/{runId}/artifacts`). */
+            artifacts: number;
+            /** @description Number of findings stored for the run, the `core.findings_truncated` markers included. */
+            findings: number;
+            /** @description Findings per severity; the members add up to `findings`. A later minor version may add a severity; clients ignore members they do not know. */
+            bySeverity: {
+                critical: number;
+                high: number;
+                medium: number;
+                low: number;
+                info: number;
+            } & {
+                [key: string]: number;
+            };
+        };
+        /** @description One module in a run. A module appears when it starts, so the list grows while the run is processed; `core` is the first entry. */
+        RunModule: {
+            moduleId: components["schemas"]["ModuleId"];
+            version: components["schemas"]["SemVer"];
+            status: components["schemas"]["ModuleRunStatus"];
+            /** @description Findings this module has emitted in the run. */
+            findings: number;
+        };
+        Run: {
+            id: components["schemas"]["Id"];
+            projectId: components["schemas"]["Id"];
+            status: components["schemas"]["RunStatus"];
+            /** @description `null` unless `status` is `running`. */
+            phase: components["schemas"]["RunPhase"] | null;
+            input: components["schemas"]["RunInput"];
+            /** @description Id of the engine adapter chosen for the input (`generic` when no engine is recognized), or `null` until it is detected. An open set that grows with the adapters; clients show an unknown id as it is. */
+            engine: string | null;
+            createdAt: components["schemas"]["Timestamp"];
+            /**
+             * Format: date-time
+             * @description When the worker took the run, `null` while it is `queued` (and for a run that was interrupted while queued).
+             */
+            startedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the run became `completed` or `failed`, `null` before.
+             */
+            finishedAt: string | null;
+            summary: components["schemas"]["RunSummary"];
+            modules: components["schemas"]["RunModule"][];
+        };
+        RunList: {
+            items: components["schemas"]["Run"][];
+            /** @description Number of items that match, over all pages. */
+            total: number;
+            /** @description The page size that was applied. */
+            limit: number;
+            /** @description The number of items that were skipped. */
+            offset: number;
+        };
+        /** @description A regular file of the input that was read. Untrusted text, shown as plain text. */
+        Artifact: {
+            id: components["schemas"]["Id"];
+            /** @description Path relative to the input root with `/` separators, no leading `/` or `./`, no `..`. Case as in the input. */
+            path: string;
+            /** @description Bytes of the file (for a zip, the bytes that were extracted). */
+            sizeBytes: number;
+        };
+        ArtifactList: {
+            items: components["schemas"]["Artifact"][];
+            /** @description Number of items that match, over all pages. */
+            total: number;
+            /** @description The page size that was applied. */
+            limit: number;
+            /** @description The number of items that were skipped. */
+            offset: number;
+        };
+        /** @description Where the finding is. Both members are `null` for a finding about the run as a whole. */
+        FindingLocation: {
+            /**
+             * @description Path of the file the finding is about, relative to the input root with `/` separators. Untrusted text, shown
+             *     as plain text and never used to open a file. The core builds the findings of `core.entry_skipped` itself, so
+             *     for them alone the path is the name of the entry as found (control characters replaced, cut at 1024
+             *     characters) even when it is not a valid inventory path (empty segments, a reserved name, a trailing dot).
+             *     The exception stops there: a name that is absolute or contains `..` is never kept, and for the reasons
+             *     `absolute_path` and `path_traversal` this member is `null`, because the reason already says what the entry
+             *     was. A module's findings go through the sink of `docs/module-interface.md`, which accepts only a normalized
+             *     relative path.
+             */
+            path: string | null;
+            /** @description Line number, counted from 1, when the finding is about a line of a text file. */
+            line: number | null;
+        };
+        /** @description What the module saw. Untrusted text from an analyzed file, shown as plain text and the only file content a finding carries. */
+        FindingEvidence: {
+            /** @description A short excerpt of the file, or `null`. It is also the only content the AI report may receive. */
+            excerpt: string | null;
+        };
+        /** @description One result of a module. It has a stable `code` and `params` and no display text; the frontend writes the text (`docs/i18n.md`). */
+        Finding: {
+            id: components["schemas"]["Id"];
+            runId: components["schemas"]["Id"];
+            moduleId: components["schemas"]["ModuleId"];
+            code: components["schemas"]["FindingCode"];
+            severity: components["schemas"]["Severity"];
+            /** @description Open object with the values the frontend interpolates into the translated message. Each param is declared once here, typed by the named schemas below and by the catalogue table of `docs/api.md`. Clients ignore members they do not know. Never display text, never a secret, never file content. */
+            params: {
+                maxFiles?: components["schemas"]["FindingParamMaxFiles"];
+                maxBytes?: components["schemas"]["FindingParamMaxBytes"];
+                keptPerCode?: components["schemas"]["FindingParamKeptPerCode"];
+                skipReason?: components["schemas"]["FindingParamSkipReason"];
+                cause?: components["schemas"]["FindingParamCause"];
+                module?: components["schemas"]["FindingParamModule"];
+                findingCode?: components["schemas"]["FindingParamFindingCode"];
+                dropped?: components["schemas"]["FindingParamDropped"];
+            } & {
+                [key: string]: unknown;
+            };
+            location: components["schemas"]["FindingLocation"];
+            evidence: components["schemas"]["FindingEvidence"];
+        };
+        FindingList: {
+            items: components["schemas"]["Finding"][];
+            /** @description Number of items that match the filters, over all pages. */
+            total: number;
+            /** @description The page size that was applied. */
+            limit: number;
+            /** @description The number of items that were skipped. */
+            offset: number;
+        };
+        /**
+         * @description Stable finding code, `<moduleId>.<name>`. Response-only enum. A module adds its codes here by a minor version
+         *     of this contract, in the same task that adds its frontend texts; a code never changes meaning, and removing or
+         *     renaming one is breaking. Clients treat an unknown code as a generic finding (`fallback.finding` of
+         *     `docs/i18n.md`). The built-in module `core` owns the codes below; its severities and params are in the
+         *     catalogue table of `docs/api.md`. The param naming rules are in the description of this document.
+         * @enum {string}
+         */
+        FindingCode: "core.files_limit_exceeded" | "core.bytes_limit_exceeded" | "core.entry_skipped" | "core.input_empty" | "core.run_failed" | "core.module_failed" | "core.findings_truncated";
+        /**
+         * @description `params.maxFiles` of `core.files_limit_exceeded`: the limit on the number of entries of an input (files and skipped entries; directories are not counted) that stopped the ingestion.
+         * @example 200000
+         */
+        FindingParamMaxFiles: number;
+        /**
+         * @description `params.maxBytes` of `core.bytes_limit_exceeded`: the limit, in bytes, on what the extraction of a zip may write, that stopped the ingestion.
+         * @example 21474836480
+         */
+        FindingParamMaxBytes: number;
+        /**
+         * @description `params.keptPerCode` of `core.findings_truncated`: how many findings of that code were kept (1000).
+         * @example 1000
+         */
+        FindingParamKeptPerCode: number;
+        /**
+         * @description `params.skipReason` of `core.entry_skipped`: why an entry was not read. `path_too_long`, `too_deep`, `too_large` and `ratio_exceeded` are the per-entry limits (path over 1024 characters, more than 64 directory levels, one entry over 8 GiB, one entry that expands more than 200 times). The rules and the severity of each reason are in `docs/api.md`, section Ingestion. Response-only enum.
+         * @enum {string}
+         */
+        FindingParamSkipReason: "path_traversal" | "absolute_path" | "invalid_name" | "duplicate_name" | "symlink" | "special_file" | "encrypted" | "unsupported_compression" | "path_too_long" | "too_deep" | "too_large" | "ratio_exceeded" | "unreadable";
+        /**
+         * @description `params.cause` of `core.run_failed` (`interrupted`, `input_unavailable`, `internal`, `timeout`: the ingestion exceeded its wall-clock budget, `no_space`: the work folder has no room for the extraction) and of `core.module_failed` (`internal`, `timeout`). Response-only enum.
+         * @enum {string}
+         */
+        FindingParamCause: "interrupted" | "input_unavailable" | "internal" | "timeout" | "no_space";
+        /**
+         * @description `params.module` of `core.module_failed`: the id of the module that failed (the finding itself is owned by `core`).
+         * @example build_integrity
+         */
+        FindingParamModule: string;
+        /**
+         * @description `params.findingCode` of `core.findings_truncated`: the code whose findings were cut. A plain string, not an enum, so the label is the code itself.
+         * @example core.entry_skipped
+         */
+        FindingParamFindingCode: string;
+        /**
+         * @description `params.dropped` of `core.findings_truncated`: how many findings of that code were not stored.
+         * @example 4210
+         */
+        FindingParamDropped: number;
+        Module: {
+            id: components["schemas"]["ModuleId"];
+            version: components["schemas"]["SemVer"];
+            state: components["schemas"]["ModuleState"];
+            /** @description The finding codes the module declares, ordered by code. */
+            findingCodes: components["schemas"]["FindingCode"][];
+        };
+        /** @description The complete list, not paged. */
+        ModuleList: {
+            items: components["schemas"]["Module"][];
+        };
     };
     responses: {
+        /** @description An invalid query parameter (`validation.failed`, every violation at once, `field` is `/query/<name>`). */
+        InvalidQuery: {
+            headers: {
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description No such project (`project.not_found`), including an id that is not a UUID. Only after the token check and after the request is valid. */
+        ProjectNotFound: {
+            headers: {
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description No such run (`run.not_found`), including an id that is not a UUID. Only after the token check and after the request is valid. */
+        RunNotFound: {
+            headers: {
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description A run is `running` (`run.in_progress`), so the project or the run cannot be deleted yet. A `queued` run does not cause it. Delete again once the run is `completed` or `failed`. */
+        RunInProgress: {
+            headers: {
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description Content type is not `application/json` (`request.unsupported_media_type`, `params.expected`). */
+        UnsupportedMediaTypeJson: {
+            headers: {
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description Token missing or wrong (`auth.token_missing`, `auth.token_invalid`). Carries `WWW-Authenticate` Bearer. */
         Unauthorized: {
             headers: {
@@ -268,7 +833,7 @@ export interface components {
                 "application/json": components["schemas"]["Error"];
             };
         };
-        /** @description Unexpected failure (`server.internal`), including a database or keystore failure on settings reads and writes. Details only in the local log. */
+        /** @description Unexpected failure (`server.internal`), including a database failure on settings reads and writes and a key store failure while a key is written or cleared. Details only in the local log. */
         InternalError: {
             headers: {
                 "Cache-Control": components["headers"]["CacheControl"];
@@ -279,11 +844,22 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        /** @description Id of a project. Only the canonical lowercase hyphenated UUID names a project; any other value, a well-formed UUID in capitals included, is a 404 `project.not_found`. */
+        ProjectId: components["schemas"]["Id"];
+        /** @description Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`. */
+        RunId: components["schemas"]["Id"];
+        /** @description Page size, 1 to 200. Out of range is `validation.out_of_range`, not an integer is `validation.invalid_type`. */
+        Limit: number;
+        /** @description Number of items to skip, 0 to 1000000. */
+        Offset: number;
+    };
     requestBodies: never;
     headers: {
         /** @description Always `no-store`. Every response, success or error, carries it, because the packaged app keeps a persistent browser partition. */
         CacheControl: "no-store";
+        /** @description URL of the created resource (`/api/v1/projects/{id}` or `/api/v1/runs/{id}`). Informative only, because a browser does not expose it across origins; clients read the `id` of the body. */
+        Location: string;
     };
     pathItems: never;
 }
@@ -428,6 +1004,416 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listProjects: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to 200. Out of range is `validation.out_of_range`, not an integer is `validation.invalid_type`. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Number of items to skip, 0 to 1000000. */
+                offset?: components["parameters"]["Offset"];
+                /** @description Order of the items; a leading `-` means descending. */
+                sort?: "name" | "-name" | "createdAt" | "-createdAt";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of projects. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectList"];
+                };
+            };
+            400: components["responses"]["InvalidQuery"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectCreate"];
+            };
+        };
+        responses: {
+            /** @description The project was created. `Location` is the URL of the new project. */
+            201: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            /** @description Missing, empty or malformed body (`request.malformed`) or validation failure (`validation.failed`, every violation at once, nothing created). */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaTypeJson"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a project. Only the canonical lowercase hyphenated UUID names a project; any other value, a well-formed UUID in capitals included, is a 404 `project.not_found`. */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The project. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProjectNotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a project. Only the canonical lowercase hyphenated UUID names a project; any other value, a well-formed UUID in capitals included, is a 404 `project.not_found`. */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. No body. */
+            204: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProjectNotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["RunInProgress"];
+            413: components["responses"]["PayloadTooLarge"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listRuns: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to 200. Out of range is `validation.out_of_range`, not an integer is `validation.invalid_type`. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Number of items to skip, 0 to 1000000. */
+                offset?: components["parameters"]["Offset"];
+            };
+            header?: never;
+            path: {
+                /** @description Id of a project. Only the canonical lowercase hyphenated UUID names a project; any other value, a well-formed UUID in capitals included, is a 404 `project.not_found`. */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of runs. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunList"];
+                };
+            };
+            400: components["responses"]["InvalidQuery"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProjectNotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    startRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a project. Only the canonical lowercase hyphenated UUID names a project; any other value, a well-formed UUID in capitals included, is a 404 `project.not_found`. */
+                projectId: components["parameters"]["ProjectId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartRun"];
+            };
+        };
+        responses: {
+            /** @description The run was accepted and is `queued`. `Location` is the URL of the new run. */
+            202: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            /** @description Missing, empty or malformed body (`request.malformed`) or validation failure (`validation.failed`, every violation at once, no run created). */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["ProjectNotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            415: components["responses"]["UnsupportedMediaTypeJson"];
+            /** @description The request is valid but the local input it names cannot be used (`input.not_found`, `input.not_readable`, `input.kind_mismatch`, `input.archive_unreadable`). Nothing was created. */
+            422: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`. */
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["RunNotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`. */
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. No body. */
+            204: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["RunNotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["RunInProgress"];
+            413: components["responses"]["PayloadTooLarge"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listFindings: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to 200. Out of range is `validation.out_of_range`, not an integer is `validation.invalid_type`. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Number of items to skip, 0 to 1000000. */
+                offset?: components["parameters"]["Offset"];
+                /** @description Order of the items; a leading `-` means descending. */
+                sort?: "-severity" | "severity" | "code" | "-code" | "path" | "-path";
+                /** @description Keep findings of any of these severities. */
+                severity?: components["schemas"]["Severity"][];
+                /** @description Keep findings of any of these modules. */
+                moduleId?: components["schemas"]["ModuleId"][];
+                /** @description Keep findings with any of these codes. */
+                code?: components["schemas"]["CodeString"][];
+                /** @description Keep findings whose `location.path` starts with this string. An empty value is `validation.empty`. */
+                pathPrefix?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`. */
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of findings. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingList"];
+                };
+            };
+            /** @description An invalid query parameter (`validation.failed`, every violation at once, `field` is `/query/<name>`). */
+            400: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["RunNotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listArtifacts: {
+        parameters: {
+            query?: {
+                /** @description Page size, 1 to 200. Out of range is `validation.out_of_range`, not an integer is `validation.invalid_type`. */
+                limit?: components["parameters"]["Limit"];
+                /** @description Number of items to skip, 0 to 1000000. */
+                offset?: components["parameters"]["Offset"];
+                /** @description Order of the items; a leading `-` means descending. */
+                sort?: "path" | "-path" | "sizeBytes" | "-sizeBytes";
+                /** @description Keep artifacts whose `path` starts with this string. */
+                pathPrefix?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`. */
+                runId: components["parameters"]["RunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of artifacts. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArtifactList"];
+                };
+            };
+            400: components["responses"]["InvalidQuery"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["RunNotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    listModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The modules. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
             500: components["responses"]["InternalError"];
         };
     };

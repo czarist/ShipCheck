@@ -129,7 +129,7 @@ export async function routeBackend(
     const cors = {
       'Access-Control-Allow-Origin': request.headers()['origin'] ?? '*',
       'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-      'Access-Control-Allow-Methods': 'GET, PATCH, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
       Vary: 'Origin',
     };
     if (request.method() === 'OPTIONS') {
@@ -140,6 +140,7 @@ export async function routeBackend(
     const answer = api.handle({
       method: request.method(),
       path: url.pathname.replace(/^\/api\/v1/, ''),
+      query: url.search.slice(1),
       headers: request.headers(),
       body: request.postData() ?? '',
     });

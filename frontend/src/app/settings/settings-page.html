@@ -1,0 +1,250 @@
+<section class="flex flex-col gap-8" data-aos="fade-up">
+  <header class="flex flex-col gap-2">
+    <h1 class="text-3xl font-bold">{{ 'settings.title' | t }}</h1>
+    <p class="max-w-prose text-muted">{{ 'settings.description' | t }}</p>
+  </header>
+
+  <section class="card flex flex-col gap-3" aria-labelledby="settings-language-title">
+    <h2 id="settings-language-title" class="text-xl font-semibold">
+      {{ 'settings.language.heading' | t }}
+    </h2>
+    <p class="max-w-prose text-muted">{{ 'settings.language.description' | t }}</p>
+    <app-language-picker />
+  </section>
+
+  <section class="card flex flex-col gap-4" aria-labelledby="settings-ai-title">
+    <h2 id="settings-ai-title" class="text-xl font-semibold">{{ 'settings.ai.heading' | t }}</h2>
+    <p class="max-w-prose text-muted">{{ 'settings.ai.description' | t }}</p>
+
+    @let state = settings();
+    @switch (state.kind) {
+      @case ('loading') {
+        <p class="flex items-center gap-2 text-muted" role="status">
+          <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+          <span>{{ 'common.loading' | t }}</span>
+        </p>
+      }
+      @case ('failed') {
+        <app-failure-alert
+          [failure]="state.failure"
+          [heading]="'settings.failed' | t"
+          [retryable]="true"
+          (retry)="reloadSettings()"
+        />
+      }
+      @case ('ready') {
+        <form class="flex flex-col gap-5" novalidate (submit)="save($event)">
+          <div class="flex flex-col gap-1">
+            <label class="inline-flex items-center gap-2 font-medium" for="ai-enabled">
+              <input
+                id="ai-enabled"
+                type="checkbox"
+                class="size-4 accent-accent"
+                [checked]="enabled()"
+                [attr.aria-invalid]="problems().has('/ai/enabled') ? 'true' : null"
+                [attr.aria-describedby]="
+                  problems().has('/ai/enabled')
+                    ? 'ai-enabled-hint ai-enabled-error'
+                    : 'ai-enabled-hint'
+                "
+                (change)="onEnabled($event)"
+              />
+              <span>{{ 'settings.ai.enabled' | t }}</span>
+            </label>
+            <p id="ai-enabled-hint" class="text-sm text-muted">
+              {{ 'settings.ai.enabled_hint' | t }}
+            </p>
+            @if (problems().get('/ai/enabled'); as problem) {
+              <p
+                id="ai-enabled-error"
+                class="flex items-start gap-2 text-sm font-semibold text-accent"
+              >
+                <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+                <span>{{ problem }}</span>
+              </p>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="ai-base-url" class="font-medium">{{ 'settings.ai.base_url' | t }}</label>
+            <input
+              id="ai-base-url"
+              type="text"
+              inputmode="url"
+              autocomplete="off"
+              spellcheck="false"
+              class="field font-mono"
+              [value]="baseUrl()"
+              [attr.aria-invalid]="problems().has('/ai/baseUrl') ? 'true' : null"
+              [attr.aria-describedby]="
+                problems().has('/ai/baseUrl')
+                  ? 'ai-base-url-hint ai-base-url-error'
+                  : 'ai-base-url-hint'
+              "
+              (input)="onBaseUrl($event)"
+            />
+            <p id="ai-base-url-hint" class="text-sm text-muted">
+              {{ 'settings.ai.base_url_hint' | t }}
+            </p>
+            @if (problems().get('/ai/baseUrl'); as problem) {
+              <p
+                id="ai-base-url-error"
+                class="flex items-start gap-2 text-sm font-semibold text-accent"
+              >
+                <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+                <span>{{ problem }}</span>
+              </p>
+            }
+            @if (keyWillBeRemoved()) {
+              <p class="flex items-start gap-2 text-sm font-semibold" role="status">
+                <i class="fas fa-triangle-exclamation mt-0.5 text-accent" aria-hidden="true"></i>
+                <span>{{ 'settings.ai.base_url_clears_key' | t }}</span>
+              </p>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="ai-model" class="font-medium">{{ 'settings.ai.model' | t }}</label>
+            <input
+              id="ai-model"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              class="field font-mono"
+              [value]="model()"
+              [attr.aria-invalid]="problems().has('/ai/model') ? 'true' : null"
+              [attr.aria-describedby]="problems().has('/ai/model') ? 'ai-model-error' : null"
+              (input)="onModel($event)"
+            />
+            @if (problems().get('/ai/model'); as problem) {
+              <p
+                id="ai-model-error"
+                class="flex items-start gap-2 text-sm font-semibold text-accent"
+              >
+                <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+                <span>{{ problem }}</span>
+              </p>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <label for="ai-api-key" class="font-medium">{{ 'settings.ai.api_key' | t }}</label>
+            <input
+              id="ai-api-key"
+              type="password"
+              autocomplete="new-password"
+              spellcheck="false"
+              class="field font-mono"
+              [value]="apiKey()"
+              [attr.aria-invalid]="problems().has('/ai/apiKey') ? 'true' : null"
+              [attr.aria-describedby]="
+                problems().has('/ai/apiKey')
+                  ? 'ai-api-key-hint ai-api-key-error'
+                  : 'ai-api-key-hint'
+              "
+              (input)="onApiKey($event)"
+            />
+            <p id="ai-api-key-hint" class="flex items-start gap-2 text-sm text-muted">
+              @if (state.data.ai.apiKeyConfigured) {
+                <i class="fas fa-key text-accent" aria-hidden="true"></i>
+                <span>{{ 'settings.ai.api_key_saved' | t }}</span>
+              } @else {
+                <i class="fas fa-key" aria-hidden="true"></i>
+                <span>{{ 'settings.ai.api_key_missing' | t }}</span>
+              }
+            </p>
+            @if (problems().get('/ai/apiKey'); as problem) {
+              <p
+                id="ai-api-key-error"
+                class="flex items-start gap-2 text-sm font-semibold text-accent"
+              >
+                <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+                <span>{{ problem }}</span>
+              </p>
+            }
+            @if (state.data.ai.apiKeyConfigured && apiKey().trim() === '') {
+              <label class="mt-1 inline-flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  class="size-4 accent-accent"
+                  [checked]="removeKey()"
+                  (change)="onRemoveKey($event)"
+                />
+                <span>{{ 'settings.ai.remove_key' | t }}</span>
+              </label>
+            }
+          </div>
+
+          @if (failure(); as failed) {
+            <app-failure-alert
+              [failure]="failed"
+              [heading]="'settings.save_failed' | t"
+              [placedFields]="placedFields"
+            />
+          }
+
+          <div class="flex flex-wrap items-center gap-4">
+            <button type="submit" class="btn-primary" [disabled]="saving() || !dirty()">
+              <i class="fas fa-floppy-disk" aria-hidden="true"></i>
+              <span>{{ 'settings.save' | t }}</span>
+            </button>
+            @if (saved()) {
+              <p class="flex items-center gap-2 font-semibold">
+                <i class="fas fa-circle-check text-accent" aria-hidden="true"></i>
+                <span>{{ 'settings.saved' | t }}</span>
+              </p>
+            }
+          </div>
+        </form>
+      }
+    }
+  </section>
+
+  <section class="flex flex-col gap-3" aria-labelledby="settings-modules-title">
+    <h2 id="settings-modules-title" class="text-xl font-semibold">
+      {{ 'settings.modules.heading' | t }}
+    </h2>
+    <p class="max-w-prose text-muted">{{ 'settings.modules.description' | t }}</p>
+    @let list = modules();
+    @switch (list.kind) {
+      @case ('loading') {
+        <p class="flex items-center gap-2 text-muted" role="status">
+          <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+          <span>{{ 'common.loading' | t }}</span>
+        </p>
+      }
+      @case ('failed') {
+        <app-failure-alert
+          [failure]="list.failure"
+          [heading]="'settings.modules.failed' | t"
+          [retryable]="true"
+          (retry)="reloadModules()"
+        />
+      }
+      @case ('ready') {
+        <ul class="flex flex-col gap-2">
+          @for (module of list.data; track module.id) {
+            <li class="card flex flex-wrap items-center justify-between gap-3">
+              <span class="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                <span class="font-semibold"
+                  ><bdi>{{ neutral(labels.moduleName(module.id)) }}</bdi></span
+                >
+                <span class="text-sm text-muted"
+                  ><bdi>{{ neutral(module.version) }}</bdi></span
+                >
+              </span>
+              <span class="inline-flex items-center gap-2 text-sm font-semibold">
+                @if (module.state === 'ready') {
+                  <i class="fas fa-circle-check text-accent" aria-hidden="true"></i>
+                } @else {
+                  <i class="fas fa-circle-minus" aria-hidden="true"></i>
+                }
+                <span>{{ labels.moduleState(module.state) }}</span>
+              </span>
+            </li>
+          }
+        </ul>
+      }
+    }
+  </section>
+</section>

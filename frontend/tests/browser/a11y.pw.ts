@@ -15,6 +15,7 @@ import {
   routeBackend,
   test,
 } from './support/shell.ts';
+import { violationsOf } from './support/axe.ts';
 
 interface Manifest {
   locales: { tag: string }[];
@@ -22,18 +23,6 @@ interface Manifest {
 const tags = (
   JSON.parse(readFileSync(join(BUILD_ROOT, 'locales/index.json'), 'utf8')) as Manifest
 ).locales.map((l) => l.tag);
-
-/** Axe on the whole page after the entrance animations have finished (mid-transition colors would be read). */
-async function violationsOf(page: Page): Promise<string[]> {
-  await expect(page.locator('main [data-aos]').first()).toHaveClass(/aos-animate/);
-  await page.waitForTimeout(700);
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  return results.violations.map(
-    (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
-  );
-}
 
 async function emitStatus(page: Page, status: unknown): Promise<void> {
   await page.evaluate(
@@ -152,9 +141,7 @@ test.describe('accessibility of the shell page', () => {
       await routeBackend(page, api);
       await page.goto(`${server.origin}/`);
       await expect(page.locator('html')).toHaveAttribute('lang', tag);
-      await expect(
-        page.locator('section[aria-labelledby="health-title"] i.fa-circle-check'),
-      ).toBeVisible();
+      await expect(page.locator('header p[role="status"] i.fa-circle-check')).toBeVisible();
 
       const other = tags.find((candidate) => candidate !== tag) ?? tag;
       api.forceNext('updateSettings', '500', 'internal');

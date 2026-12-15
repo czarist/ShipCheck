@@ -52,3 +52,9 @@ export const PREFERS_REDUCED_MOTION = new InjectionToken<() => boolean>('PREFERS
     return () => view?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   },
 });
+
+/** Time between two reads of a run that is `queued` or `running` (docs/api.md: about one request per second). */
+export const POLL_INTERVAL_MS = new InjectionToken<number>('POLL_INTERVAL_MS', {
+  providedIn: 'root',
+  factory: () => 1000,
+});

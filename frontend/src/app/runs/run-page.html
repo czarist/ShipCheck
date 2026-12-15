@@ -1,0 +1,433 @@
+<section class="flex flex-col gap-8" data-aos="fade-up">
+  @let current = run();
+  @if (current.kind === 'ready') {
+    <a
+      class="inline-flex w-fit items-center gap-2 text-sm underline underline-offset-4"
+      [routerLink]="['/projects', current.data.projectId]"
+    >
+      <i class="fas fa-arrow-left" aria-hidden="true"></i>
+      <span>{{ 'runs.page.back' | t }}</span>
+    </a>
+  } @else {
+    <a
+      class="inline-flex w-fit items-center gap-2 text-sm underline underline-offset-4"
+      routerLink="/projects"
+    >
+      <i class="fas fa-arrow-left" aria-hidden="true"></i>
+      <span>{{ 'projects.back' | t }}</span>
+    </a>
+  }
+
+  @switch (current.kind) {
+    @case ('loading') {
+      <p class="flex items-center gap-2 text-muted" role="status">
+        <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+        <span>{{ 'common.loading' | t }}</span>
+      </p>
+    }
+    @case ('failed') {
+      <app-failure-alert
+        [failure]="current.failure"
+        [heading]="'runs.page.failed' | t"
+        [retryable]="true"
+        (retry)="reloadRun()"
+      />
+    }
+    @case ('ready') {
+      <header class="flex flex-col gap-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <h1 class="text-3xl font-bold">{{ 'runs.page.title' | t }}</h1>
+          <app-run-status-badge [status]="current.data.status" [phase]="current.data.phase" />
+        </div>
+        <dl class="grid gap-x-6 gap-y-2 sm:grid-cols-[max-content_minmax(0,1fr)]">
+          <dt class="text-muted">{{ 'runs.summary.input' | t }}</dt>
+          <dd class="flex min-w-0 flex-wrap items-baseline gap-x-3">
+            <span>{{ labels.inputKind(current.data.input.kind) }}</span>
+            <bdi class="break-all font-mono text-sm">{{ neutral(current.data.input.path) }}</bdi>
+          </dd>
+          @if (current.data.engine !== null) {
+            <dt class="text-muted">{{ 'runs.summary.engine' | t }}</dt>
+            <dd>{{ labels.engine(current.data.engine) }}</dd>
+          }
+          <dt class="text-muted">{{ 'runs.summary.created' | t }}</dt>
+          <dd>{{ 'runs.when' | t: { when: current.data.createdAt } }}</dd>
+          @if (current.data.startedAt !== null) {
+            <dt class="text-muted">{{ 'runs.summary.started' | t }}</dt>
+            <dd>{{ 'runs.when' | t: { when: current.data.startedAt } }}</dd>
+          }
+          @if (current.data.finishedAt !== null) {
+            <dt class="text-muted">{{ 'runs.summary.finished' | t }}</dt>
+            <dd>{{ 'runs.when' | t: { when: current.data.finishedAt } }}</dd>
+          }
+          <dt class="text-muted">{{ 'runs.summary.counts' | t }}</dt>
+          <dd>
+            {{
+              'runs.summary.counts_value'
+                | t
+                  : {
+                      files: current.data.summary.artifacts,
+                      findings: current.data.summary.findings,
+                    }
+            }}
+          </dd>
+        </dl>
+        <ul class="flex flex-wrap gap-3" [attr.aria-label]="'runs.summary.by_severity' | t">
+          @for (severity of severities; track severity) {
+            <li class="inline-flex items-center gap-2">
+              <app-severity-badge [severity]="severity" />
+              <span class="font-semibold">{{ current.data.summary.bySeverity[severity] }}</span>
+            </li>
+          }
+        </ul>
+      </header>
+
+      @if (current.data.status === 'queued' || current.data.status === 'running') {
+        <p class="card" role="status">
+          <i class="fas fa-hourglass-half text-accent" aria-hidden="true"></i>
+          <span>{{ 'runs.page.in_progress' | t }}</span>
+        </p>
+      }
+
+      @if (incomplete()) {
+        <div class="card flex items-start gap-3 border-l-4 border-l-accent" role="note">
+          <i class="fas fa-triangle-exclamation mt-1 text-accent" aria-hidden="true"></i>
+          <div class="flex flex-col gap-1">
+            <p class="font-semibold">{{ 'runs.incomplete.title' | t }}</p>
+            <p>{{ 'runs.incomplete.description' | t }}</p>
+          </div>
+        </div>
+      }
+
+      <section class="flex flex-col gap-3" aria-labelledby="modules-title">
+        <h2 id="modules-title" class="text-xl font-semibold">{{ 'runs.modules.heading' | t }}</h2>
+        @if (current.data.modules.length === 0) {
+          <p class="text-muted">{{ 'runs.modules.empty' | t }}</p>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="w-full text-left" aria-labelledby="modules-title">
+              <thead>
+                <tr class="border-b border-line text-sm text-muted">
+                  <th scope="col" class="py-2 pr-4 font-medium">{{ 'runs.modules.module' | t }}</th>
+                  <th scope="col" class="py-2 pr-4 font-medium">
+                    {{ 'runs.modules.version' | t }}
+                  </th>
+                  <th scope="col" class="py-2 pr-4 font-medium">{{ 'runs.modules.status' | t }}</th>
+                  <th scope="col" class="py-2 font-medium">{{ 'runs.modules.findings' | t }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (module of current.data.modules; track module.moduleId) {
+                  <tr class="border-b border-line">
+                    <th scope="row" class="py-2 pr-4 font-medium">
+                      <bdi>{{ neutral(labels.moduleName(module.moduleId)) }}</bdi>
+                    </th>
+                    <td class="py-2 pr-4">
+                      <bdi>{{ neutral(module.version) }}</bdi>
+                    </td>
+                    <td class="py-2 pr-4">{{ labels.moduleStatus(module.status) }}</td>
+                    <td class="py-2">{{ module.findings }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <section class="flex flex-col gap-4" aria-labelledby="findings-title">
+        <h2 id="findings-title" class="text-xl font-semibold">
+          {{ 'results.findings.heading' | t }}
+        </h2>
+
+        <div
+          id="findings-filters"
+          tabindex="-1"
+          class="card flex flex-col gap-4"
+          role="group"
+          [attr.aria-label]="'results.filters.heading' | t"
+        >
+          <fieldset class="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <legend class="mb-1 text-sm font-medium">{{ 'results.filters.severity' | t }}</legend>
+            @for (severity of severities; track severity) {
+              <label class="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  class="size-4 accent-accent"
+                  [checked]="severityFilter().includes(severity)"
+                  (change)="toggleSeverity(severity, $event)"
+                />
+                <span>{{ labels.severity(severity) }}</span>
+              </label>
+            }
+          </fieldset>
+          <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="flex flex-col gap-1">
+              <label for="filter-module" class="text-sm font-medium">{{
+                'results.filters.module' | t
+              }}</label>
+              <select id="filter-module" class="field" (change)="onModule($event)">
+                <option value="" [selected]="moduleFilter() === ''">
+                  {{ 'results.filters.all_modules' | t }}
+                </option>
+                @for (id of moduleOptions(); track id) {
+                  <option [value]="id" [selected]="moduleFilter() === id">
+                    {{ labels.moduleName(id) }}
+                  </option>
+                }
+              </select>
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="filter-code" class="text-sm font-medium">{{
+                'results.filters.code' | t
+              }}</label>
+              <select id="filter-code" class="field" (change)="onCode($event)">
+                <option value="" [selected]="codeFilter() === ''">
+                  {{ 'results.filters.all_codes' | t }}
+                </option>
+                @for (code of codeOptions(); track code) {
+                  <option [value]="code" [selected]="codeFilter() === code">{{ code }}</option>
+                }
+              </select>
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="filter-path" class="text-sm font-medium">{{
+                'results.filters.path_prefix' | t
+              }}</label>
+              <input
+                id="filter-path"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                class="field font-mono"
+                [value]="pathPrefix()"
+                (change)="onPathPrefix($event)"
+              />
+            </div>
+            <div class="flex flex-col gap-1">
+              <label for="filter-sort" class="text-sm font-medium">{{
+                'results.sort.label' | t
+              }}</label>
+              <select id="filter-sort" class="field" (change)="onSort($event)">
+                <option value="-severity" [selected]="sort() === '-severity'">
+                  {{ 'results.sort.severity_desc' | t }}
+                </option>
+                <option value="severity" [selected]="sort() === 'severity'">
+                  {{ 'results.sort.severity_asc' | t }}
+                </option>
+                <option value="code" [selected]="sort() === 'code'">
+                  {{ 'results.sort.code_asc' | t }}
+                </option>
+                <option value="-code" [selected]="sort() === '-code'">
+                  {{ 'results.sort.code_desc' | t }}
+                </option>
+                <option value="path" [selected]="sort() === 'path'">
+                  {{ 'results.sort.path_asc' | t }}
+                </option>
+                <option value="-path" [selected]="sort() === '-path'">
+                  {{ 'results.sort.path_desc' | t }}
+                </option>
+              </select>
+            </div>
+          </div>
+          @if (filtered()) {
+            <div>
+              <button type="button" class="btn-secondary" (click)="clearFilters()">
+                <i class="fas fa-filter-circle-xmark" aria-hidden="true"></i>
+                <span>{{ 'results.filters.clear' | t }}</span>
+              </button>
+            </div>
+          }
+        </div>
+
+        @let list = findings();
+        @switch (list.kind) {
+          @case ('loading') {
+            <p class="flex items-center gap-2 text-muted" role="status">
+              <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+              <span>{{ 'common.loading' | t }}</span>
+            </p>
+          }
+          @case ('failed') {
+            <app-failure-alert
+              [failure]="list.failure"
+              [heading]="'results.findings.failed' | t"
+              [retryable]="true"
+              (retry)="reloadFindings()"
+            />
+          }
+          @case ('ready') {
+            @if (list.data.items.length === 0) {
+              <div class="card flex flex-col items-center gap-2 text-center">
+                <i class="fas fa-circle-check text-3xl text-accent" aria-hidden="true"></i>
+                <h3 class="text-lg font-semibold">
+                  @if (filtered()) {
+                    {{ 'results.findings.empty_filtered_title' | t }}
+                  } @else {
+                    {{ 'results.findings.empty_title' | t }}
+                  }
+                </h3>
+                <p class="max-w-prose text-muted">
+                  @if (filtered()) {
+                    {{ 'results.findings.empty_filtered_description' | t }}
+                  } @else {
+                    {{ 'results.findings.empty_description' | t }}
+                  }
+                </p>
+              </div>
+            } @else {
+              <ul class="flex flex-col gap-3" [attr.aria-busy]="findingsBusy()">
+                @for (row of rows(); track row.finding.id) {
+                  <li class="card flex flex-col gap-3">
+                    <div class="flex flex-wrap items-center gap-3">
+                      <app-severity-badge [severity]="row.finding.severity" />
+                      <h3 class="min-w-0 break-words text-lg font-semibold">
+                        {{ row.text.title }}
+                      </h3>
+                    </div>
+                    <p class="break-words">{{ row.text.description }}</p>
+                    @if (row.text.remediation; as remediation) {
+                      <p class="break-words">
+                        <span class="font-semibold">{{ 'results.finding.remediation' | t }}</span>
+                        {{ remediation }}
+                      </p>
+                    }
+                    <dl
+                      class="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]"
+                    >
+                      <dt class="text-muted">{{ 'results.finding.code' | t }}</dt>
+                      <dd>
+                        <bdi class="break-all font-mono">{{ neutral(row.finding.code) }}</bdi>
+                      </dd>
+                      <dt class="text-muted">{{ 'results.finding.module' | t }}</dt>
+                      <dd>
+                        <bdi>{{ neutral(labels.moduleName(row.finding.moduleId)) }}</bdi>
+                      </dd>
+                      <dt class="text-muted">{{ 'results.finding.location' | t }}</dt>
+                      <dd class="flex flex-wrap items-baseline gap-x-3">
+                        @if (row.finding.location.path !== null) {
+                          <bdi class="break-all font-mono">{{
+                            neutral(row.finding.location.path)
+                          }}</bdi>
+                          @if (row.finding.location.line !== null) {
+                            <span>{{
+                              'results.finding.line'
+                                | t: { line: digits(row.finding.location.line) }
+                            }}</span>
+                          }
+                        } @else {
+                          <span>{{ 'results.finding.location_run' | t }}</span>
+                        }
+                      </dd>
+                    </dl>
+                    @if (row.finding.evidence.excerpt; as excerpt) {
+                      <figure class="flex flex-col gap-1">
+                        <figcaption class="text-sm text-muted">
+                          {{ 'results.finding.evidence' | t }}
+                        </figcaption>
+                        <pre
+                          class="whitespace-pre-wrap break-words rounded-md border border-line bg-bg p-3 font-mono text-sm"
+                        ><bdi>{{ neutral(excerpt) }}</bdi></pre>
+                      </figure>
+                    }
+                  </li>
+                }
+              </ul>
+              <app-pager
+                [total]="list.data.total"
+                [limit]="findingsPageSize"
+                [offset]="list.data.offset"
+                (offsetChange)="offset.set($event)"
+              />
+            }
+          }
+        }
+      </section>
+
+      <section class="flex flex-col gap-3" aria-labelledby="artifacts-title">
+        <h2 id="artifacts-title" class="text-xl font-semibold">
+          <button
+            type="button"
+            class="inline-flex items-center gap-2 rounded-md underline-offset-4 hover:underline"
+            aria-controls="artifacts-panel"
+            [attr.aria-expanded]="artifactsOpen()"
+            (click)="toggleArtifacts()"
+          >
+            <i
+              class="fas"
+              [class.fa-chevron-down]="artifactsOpen()"
+              [class.fa-chevron-right]="!artifactsOpen()"
+              aria-hidden="true"
+            ></i>
+            <span>{{
+              'results.artifacts.heading' | t: { count: current.data.summary.artifacts }
+            }}</span>
+          </button>
+        </h2>
+        <div id="artifacts-panel" class="flex flex-col gap-3" [hidden]="!artifactsOpen()">
+          @if (artifactsOpen()) {
+            <div class="flex items-center gap-2">
+              <label for="artifact-sort" class="text-sm text-muted">{{
+                'results.sort.label' | t
+              }}</label>
+              <select id="artifact-sort" class="field" (change)="onArtifactSort($event)">
+                <option value="path" [selected]="artifactSort() === 'path'">
+                  {{ 'results.artifacts.sort.path_asc' | t }}
+                </option>
+                <option value="-path" [selected]="artifactSort() === '-path'">
+                  {{ 'results.artifacts.sort.path_desc' | t }}
+                </option>
+                <option value="-sizeBytes" [selected]="artifactSort() === '-sizeBytes'">
+                  {{ 'results.artifacts.sort.size_desc' | t }}
+                </option>
+                <option value="sizeBytes" [selected]="artifactSort() === 'sizeBytes'">
+                  {{ 'results.artifacts.sort.size_asc' | t }}
+                </option>
+              </select>
+            </div>
+            @let files = artifacts();
+            @switch (files.kind) {
+              @case ('loading') {
+                <p class="flex items-center gap-2 text-muted" role="status">
+                  <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+                  <span>{{ 'common.loading' | t }}</span>
+                </p>
+              }
+              @case ('failed') {
+                <app-failure-alert
+                  [failure]="files.failure"
+                  [heading]="'results.artifacts.failed' | t"
+                  [retryable]="true"
+                  (retry)="reloadArtifacts()"
+                />
+              }
+              @case ('ready') {
+                @if (files.data.items.length === 0) {
+                  <p class="text-muted">{{ 'results.artifacts.empty' | t }}</p>
+                } @else {
+                  <ul class="flex flex-col divide-y divide-line">
+                    @for (file of files.data.items; track file.id) {
+                      <li
+                        class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2"
+                      >
+                        <bdi class="min-w-0 break-all font-mono text-sm">{{
+                          neutral(file.path)
+                        }}</bdi>
+                        <span class="text-sm text-muted">{{ file.sizeBytes | bytes }}</span>
+                      </li>
+                    }
+                  </ul>
+                  <app-pager
+                    [total]="files.data.total"
+                    [limit]="artifactsPageSize"
+                    [offset]="files.data.offset"
+                    (offsetChange)="artifactOffset.set($event)"
+                  />
+                }
+              }
+            }
+          }
+        </div>
+      </section>
+    }
+  }
+</section>

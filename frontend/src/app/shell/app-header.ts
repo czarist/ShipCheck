@@ -1,3 +1,4 @@
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,6 +8,8 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { ApiClient } from '../api/api-client';
 import type { ApiFailure } from '../api/api-result';
 import { DesktopBridge } from '../desktop/desktop-bridge';
@@ -22,18 +25,19 @@ type HealthView =
   | { readonly kind: 'failed'; readonly failure: ApiFailure };
 
 /**
- * The one page of F1: it proves the foundations (theme tokens, an AOS element, an icon, the language
- * picker and one health call). The real screens come with F2.
+ * The top of every page: the brand, the main navigation, the state of the local engine (one health call)
+ * and the language picker. The settings page has its own language control, so the picker is not shown twice.
  */
 @Component({
-  selector: 'app-shell-page',
-  imports: [LanguagePicker, TranslatePipe],
+  selector: 'app-header',
+  imports: [LanguagePicker, RouterLink, RouterLinkActive, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './shell-page.html',
+  templateUrl: './app-header.html',
 })
-export class ShellPage {
+export class AppHeader {
   private readonly api = inject(ApiClient);
   private readonly codes = inject(CodeMessages);
+  private readonly router = inject(Router);
 
   private readonly healthState = signal<HealthView>({ kind: 'checking' });
   protected readonly health = this.healthState.asReadonly();
@@ -42,6 +46,15 @@ export class ShellPage {
     const state = this.healthState();
     return state.kind === 'failed' ? this.codes.failureText(state.failure) : null;
   });
+
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+      map(() => this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+  protected readonly onSettings = computed(() => this.url().split(/[?#]/)[0] === '/settings');
 
   /** Counts the checks; an answer that arrives after a newer check or after the engine left `ready` is dropped. */
   private latestCheck = 0;

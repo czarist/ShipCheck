@@ -9,6 +9,8 @@ import {
   type AllowEntry,
   type CheckInput,
   EN,
+  type EnumExemptEntry,
+  type EnumLabelEntry,
   type LocaleFile,
   type Problem,
   RULES,
@@ -31,15 +33,35 @@ function readLocale(path: string, tag: string): LocaleFile {
   }
 }
 
-function readAllowList(path: string): AllowEntry[] {
-  if (!existsSync(path)) return [];
+interface CheckConfig {
+  readonly allowed: AllowEntry[];
+  readonly enumLabels: EnumLabelEntry[];
+  readonly enumExempt: EnumExemptEntry[];
+}
+
+/** `frontend/i18n.check.json`: the allow-list of unused keys and the enum label configuration of I18N-11. */
+function readConfig(path: string): CheckConfig {
+  if (!existsSync(path)) return { allowed: [], enumLabels: [], enumExempt: [] };
   const parsed = JSON.parse(readFileSync(path, 'utf8')) as {
     unused?: { key?: unknown; reason?: unknown }[];
+    enumLabels?: { schema?: unknown; prefix?: unknown; extra?: unknown }[];
+    enumExempt?: { schema?: unknown; reason?: unknown }[];
   };
-  return (parsed.unused ?? []).map((entry) => ({
-    key: String(entry.key ?? ''),
-    reason: typeof entry.reason === 'string' ? entry.reason : '',
-  }));
+  return {
+    allowed: (parsed.unused ?? []).map((entry) => ({
+      key: String(entry.key ?? ''),
+      reason: typeof entry.reason === 'string' ? entry.reason : '',
+    })),
+    enumLabels: (parsed.enumLabels ?? []).map((entry) => ({
+      schema: String(entry.schema ?? ''),
+      prefix: String(entry.prefix ?? ''),
+      extra: Array.isArray(entry.extra) ? entry.extra.map(String) : [],
+    })),
+    enumExempt: (parsed.enumExempt ?? []).map((entry) => ({
+      schema: String(entry.schema ?? ''),
+      reason: typeof entry.reason === 'string' ? entry.reason : '',
+    })),
+  };
 }
 
 /** Everything the rules need, read from the frontend folder and the OpenAPI document. */
@@ -68,6 +90,7 @@ export function loadInput(frontendRoot: string, openapiPath: string): CheckInput
     if (filesOnDisk.includes(tag))
       locales.set(tag, readLocale(join(localeDir, `${tag}.json`), tag));
   }
+  const config = readConfig(join(frontendRoot, 'i18n.check.json'));
   return {
     manifestText,
     manifest,
@@ -76,7 +99,9 @@ export function loadInput(frontendRoot: string, openapiPath: string): CheckInput
     locales,
     openapi: readOpenApi(readFileSync(openapiPath, 'utf8')),
     scan: scanSources(frontendRoot),
-    allowed: readAllowList(join(frontendRoot, 'i18n.check.json')),
+    allowed: config.allowed,
+    enumLabels: config.enumLabels,
+    enumExempt: config.enumExempt,
   };
 }
 
