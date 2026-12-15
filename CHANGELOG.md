@@ -4,7 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.1.0.0] - 2026-12-15
+
 ### Added
+- Initial planning and specification.
 - Official name: ShipCheck.
 - Gamer/indie visual identity (bold, angular icon).
 - Sample website page in `site/` (out of scope for this project).
@@ -59,8 +62,3 @@ All notable changes to this project are documented here. Format based on [Keep a
 - B2: the backend answers 401 without the session token (compared through SHA-256 digests in constant time), rejects a foreign `Host` and any origin but the configured ones, sets `Cache-Control: no-store` on every response it produces, and logs neither the token nor the database password; in the `desktop` profile it exits 78 on an invalid token, port or origin list before serving, and listens on `127.0.0.1` only.
 - D1: the desktop window runs with `contextIsolation`, `sandbox: true` and `nodeIntegration: false` on its own session, under a CSP with a per-response nonce and no `unsafe-inline` or `unsafe-eval`; the preload API is six frozen members with a sender check on every IPC handler; all permissions are denied; requests are limited to `app://shipcheck` and the backend's `/api/v1`; navigation and `window.open` are blocked, and the developer tools are refused when packaged. The OS-level sandbox is not proved in Docker.
 - F1: the session token is in no file of the production build (the build check fails when the token is set and found) and in no file the dev server serves; the dev proxy replaces any `Authorization` header the browser sends; API calls use `cache: no-store`, `credentials: omit`, `redirect: error` and no referrer; the build has no inline script or style and runs under the CSP without `unsafe-inline` or `unsafe-eval`; templates may not bind `[innerHTML]` or `[outerHTML]`.
-
-## [0.1.0.0] - 2026-12-14
-
-### Added
-- Initial planning and specification.
