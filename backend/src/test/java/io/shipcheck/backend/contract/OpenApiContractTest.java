@@ -55,11 +55,10 @@ class OpenApiContractTest {
     private static final String API_PREFIX = "/api/v1";
     private static final String TEST_ONLY_PREFIX = API_PREFIX + "/_test";
 
-    /** Operations in the contract that a later task implements (B4b: starting a run; B6: settings). */
-    private static final Set<String> NOT_YET_IMPLEMENTED =
-            Set.of("GET /settings", "PATCH /settings", "POST /projects/{projectId}/runs");
+    /** Operations in the contract that a later task implements (B6: settings). */
+    private static final Set<String> NOT_YET_IMPLEMENTED = Set.of("GET /settings", "PATCH /settings");
 
-    /** The operations B3 implements, besides health and version. */
+    /** The operations B3 and B4b implement, besides health and version. */
     private static final Set<String> IMPLEMENTED = Set.of(
             "GET /health",
             "GET /version",
@@ -68,6 +67,7 @@ class OpenApiContractTest {
             "GET /projects/{projectId}",
             "DELETE /projects/{projectId}",
             "GET /projects/{projectId}/runs",
+            "POST /projects/{projectId}/runs",
             "GET /runs/{runId}",
             "DELETE /runs/{runId}",
             "GET /runs/{runId}/findings",

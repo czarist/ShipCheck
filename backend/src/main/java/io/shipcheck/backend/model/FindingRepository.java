@@ -46,29 +46,37 @@ public class FindingRepository {
             return;
         }
         transactions.write(connection -> {
-            try (PreparedStatement insert = connection.prepareStatement(
-                    "INSERT INTO finding (id, run_id, module_id, code, severity, params, path, line, excerpt)"
-                            + " VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)")) {
-                for (NewFinding finding : findings) {
-                    insert.setObject(1, Ids.next());
-                    insert.setObject(2, runId);
-                    insert.setString(3, moduleId);
-                    insert.setString(4, finding.code());
-                    insert.setString(5, finding.severity());
-                    insert.setString(6, finding.paramsJson());
-                    insert.setString(7, finding.path());
-                    if (finding.line() == null) {
-                        insert.setNull(8, Types.INTEGER);
-                    } else {
-                        insert.setInt(8, finding.line());
-                    }
-                    insert.setString(9, finding.excerpt());
-                    insert.addBatch();
-                }
-                insert.executeBatch();
-            }
+            insert(connection, runId, moduleId, findings);
             return null;
         });
+    }
+
+    /** The insert of {@link #insertAll} on the connection of a transaction that the caller owns. */
+    static void insert(Connection connection, UUID runId, String moduleId, List<NewFinding> findings) throws SQLException {
+        if (findings.isEmpty()) {
+            return;
+        }
+        try (PreparedStatement insert = connection.prepareStatement(
+                "INSERT INTO finding (id, run_id, module_id, code, severity, params, path, line, excerpt)"
+                        + " VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)")) {
+            for (NewFinding finding : findings) {
+                insert.setObject(1, Ids.next());
+                insert.setObject(2, runId);
+                insert.setString(3, moduleId);
+                insert.setString(4, finding.code());
+                insert.setString(5, finding.severity());
+                insert.setString(6, finding.paramsJson());
+                insert.setString(7, finding.path());
+                if (finding.line() == null) {
+                    insert.setNull(8, Types.INTEGER);
+                } else {
+                    insert.setInt(8, finding.line());
+                }
+                insert.setString(9, finding.excerpt());
+                insert.addBatch();
+            }
+            insert.executeBatch();
+        }
     }
 
     /** The page and the total of the findings that match, or empty when the run does not exist. */

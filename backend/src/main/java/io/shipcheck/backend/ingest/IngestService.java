@@ -38,7 +38,7 @@ import org.jboss.logging.Logger;
  * <p>The path of the input is never logged: the log has the run id and counts only.
  */
 @ApplicationScoped
-public class IngestService {
+public class IngestService implements Ingestion {
 
     private static final Logger LOG = Logger.getLogger(IngestService.class);
 
@@ -83,6 +83,7 @@ public class IngestService {
      * @return the result; close it when the run ends
      * @throws IngestFailure when the run cannot reach its end, with the cause of {@code core.run_failed}
      */
+    @Override
     public IngestResult ingest(
             UUID runId, InputKind kind, Path input, IngestLimits limits, Cancellation cancellation, Instant deadline) {
         Objects.requireNonNull(runId, "runId");

@@ -40,6 +40,16 @@ public final class IngestResult implements AutoCloseable {
         this.cleanup = cleanup;
     }
 
+    /**
+     * A result that the pipeline can take as it takes the one of {@link IngestService}: for an ingestion that is not
+     * the real one (the tests of the pipeline use it). {@code cleanup} runs once, when the result is closed.
+     */
+    public static IngestResult of(
+            UUID runId, Path root, boolean incomplete, long artifacts, long skippedEntries, Runnable cleanup) {
+        return new IngestResult(
+                runId, root, incomplete, artifacts, skippedEntries, 0, new Footprint(0, 0, 0), cleanup);
+    }
+
     public UUID runId() {
         return runId;
     }

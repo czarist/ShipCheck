@@ -14,7 +14,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 
 ## Phase 1 – Core (1–2 weeks)
 - [x] Base data model and module interface (B3)
-- [ ] Generic ingestion (B4)
+- [x] Generic ingestion (B4)
 - [ ] AiAnalysisService + RestClient (B5)
 - [ ] Local settings (B6)
 - [x] Base Angular UI (F2)

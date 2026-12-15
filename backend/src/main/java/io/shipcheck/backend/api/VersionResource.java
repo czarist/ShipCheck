@@ -14,7 +14,7 @@ public class VersionResource {
      * Version of docs/api.md and docs/api.openapi.yaml implemented here. A contract test compares it
      * with {@code info.version} of the YAML and with the header of the Markdown.
      */
-    public static final String API_VERSION = "0.2.1";
+    public static final String API_VERSION = "0.2.2";
 
     /** The Maven project version, which {@code make version} sets from the root {@code VERSION} file. */
     @ConfigProperty(name = "quarkus.application.version")

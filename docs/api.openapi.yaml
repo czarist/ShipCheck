@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: ShipCheck local API
-  version: 0.2.1
+  version: 0.2.2
   summary: REST contract of the ShipCheck backend, scope 0.2 (health, version, settings, projects, runs, artifacts, findings, modules, errors).
   description: |
     Machine-readable twin of `docs/api.md`; both files carry the same version and must agree.
-    Status: approved 0.2.1 (0.2.0 only added to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules: see the changelog of `docs/api.md`). Owner: backend lane.
+    Status: approved 0.2.2 (0.2.0 only added to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules; 0.2.2 changes no wire shape and states what the first implementation of the `POST` and the worker settled: see the changelog and "Settled by the first implementation" of `docs/api.md`). Owner: backend lane.
     Errors carry a stable `code` and `params`, never display text; the frontend translates them.
     404, 405 and 413 apply to every path. A 405 carries an `Allow` header listing the methods the path supports.
     Check order (first failure wins): Host, CORS preflight, token, routing, body required but empty or absent
@@ -198,10 +198,10 @@ paths:
               schema: { $ref: "#/components/schemas/VersionInfo" }
               examples:
                 versions:
-                  summary: Application 0.1.0.0 serving contract 0.2.1.
+                  summary: Application 0.1.0.0 serving contract 0.2.2.
                   value:
                     version: "0.1.0.0"
-                    apiVersion: "0.2.1"
+                    apiVersion: "0.2.2"
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -807,7 +807,9 @@ paths:
         executes, loads or modifies it; a zip is extracted, with the protections of `docs/api.md`, into a temporary
         folder of the run that is deleted when the run ends. The input is never uploaded, because a build is large and
         the backend runs on the same machine. A run is processed asynchronously, one at a time in the order of
-        creation: the answer is 202 with the run in status `queued`, and the client polls `GET /runs/{runId}`.
+        creation: the answer is 202 with the run in status `queued` and `Location: /api/v1/runs/<id>`, and the client
+        polls `GET /runs/{runId}`. The backend first waits, at most 5 seconds, for the recovery of its start-up, so a run
+        is never taken for one that the last process left (0.2.2, "Settled by the first implementation" of `docs/api.md`).
         Checks after the body is valid: the project exists (404), then the path exists (422 `input.not_found`), can be
         read (422 `input.not_readable`), is of the requested kind (422 `input.kind_mismatch`) and, for a zip, has a
         readable central directory (422 `input.archive_unreadable`). These checks only stat the path (following the
@@ -1747,7 +1749,7 @@ components:
           type: string
           pattern: '^\d+\.\d+\.\d+$'
           description: Equals `info.version` of this document.
-          examples: ["0.2.1"]
+          examples: ["0.2.2"]
     Settings:
       type: object
       required: [language, ai]

@@ -24,4 +24,11 @@ public class IngestProducers {
                 config.listingChunk(),
                 config.batchSize());
     }
+
+    /** The platform whose branch of the path grammar the request check runs (docs/api.md, "Path grammar"). */
+    @Produces
+    @Singleton
+    InputPath.Platform inputPathPlatform() {
+        return InputPath.Platform.current();
+    }
 }

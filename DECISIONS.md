@@ -60,6 +60,8 @@ The owner approved wave 0 and asked the coordinator to choose these points.
 
 - `docs/api.md` + `docs/api.openapi.yaml` 0.2.1 (B4a: clarifications only, additive over 0.2.0: examples, the bare 400 of the HTTP server before the gate, the dot-segment 404, exact ingestion rules and behaviour definitions such as the readable central directory, `too_deep` for a directory, `invalid_name` for a folder name that is not text) and `docs/module-interface.md` 0.1.2 (patch: lone surrogates, the core sink, start-up step 4 as it really behaves), acknowledged on 2026-12-15 by the coordinator under the same standing instruction after one review pass of B4a; no implementation consumes ingestion yet. For the owner to ratify at the end of wave 3.
 
+- `docs/api.md` + `docs/api.openapi.yaml` 0.2.2 (B4b: clarifications settled by the first implementation of runs, no wire shape change), acknowledged on 2026-12-15 by the coordinator under the same standing instruction after one review pass of B4b; for the owner to ratify at the end of wave 3.
+
 ### License approvals
 
 Read by `make license-check` (decision #24): approval is per package (`*` allowed) and per SPDX id. A GPL or AGPL row is an error.

@@ -4,6 +4,7 @@ import io.shipcheck.backend.core.Ids;
 import io.shipcheck.backend.db.Transactions;
 import io.shipcheck.backend.model.Views.ArtifactView;
 import io.shipcheck.backend.model.Views.Page;
+import io.shipcheck.backend.module.FileEntry;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.sql.PreparedStatement;
@@ -50,6 +51,27 @@ public class ArtifactRepository {
                 insert.executeBatch();
             }
             return null;
+        });
+    }
+
+    /**
+     * The whole inventory of a run in the ordinal order of the path (the order of {@code InputFiles.entries()} of
+     * docs/module-interface.md): the first 256 code points, which the index serves, then the whole path. At most the
+     * entry limit of the ingestion (200,000 by default), so a list of them is a bounded amount of memory.
+     */
+    public List<FileEntry> inventory(UUID runId) {
+        return transactions.read(connection -> {
+            List<FileEntry> entries = new ArrayList<>();
+            try (PreparedStatement select = connection.prepareStatement(
+                    "SELECT path, size_bytes FROM artifact WHERE run_id = ? ORDER BY " + Sql.PATH_KEY + ", path")) {
+                select.setObject(1, runId);
+                try (ResultSet rows = select.executeQuery()) {
+                    while (rows.next()) {
+                        entries.add(new FileEntry(rows.getString(1), rows.getLong(2)));
+                    }
+                }
+            }
+            return List.copyOf(entries);
         });
     }
 

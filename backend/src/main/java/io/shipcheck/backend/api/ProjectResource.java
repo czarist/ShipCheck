@@ -1,8 +1,12 @@
 package io.shipcheck.backend.api;
 
+import io.shipcheck.backend.core.RunWorker;
+import io.shipcheck.backend.ingest.InputChecks;
+import io.shipcheck.backend.ingest.InputPath;
 import io.shipcheck.backend.model.DeleteOutcome;
 import io.shipcheck.backend.model.ListQuery;
 import io.shipcheck.backend.model.ProjectRepository;
+import io.shipcheck.backend.model.RunLifecycle;
 import io.shipcheck.backend.model.RunRepository;
 import io.shipcheck.backend.model.Timestamps;
 import io.shipcheck.backend.model.Views.Page;
@@ -40,6 +44,15 @@ public class ProjectResource {
 
     @Inject
     RunRepository runs;
+
+    @Inject
+    RunLifecycle lifecycle;
+
+    @Inject
+    RunWorker worker;
+
+    @Inject
+    InputPath.Platform platform;
 
     @GET
     public Page<ProjectView> list(@Context UriInfo uri) {
@@ -80,6 +93,44 @@ public class ProjectResource {
     public Page<RunView> listRuns(@Context HttpServerRequest request, @Context UriInfo uri) {
         ListQuery query = QueryValidator.validate(uri.getQueryParameters(), QueryValidator.RUNS);
         return runs.listByProject(projectId(request), query).orElseThrow(ProjectResource::notFound);
+    }
+
+    /**
+     * Queues a run: the body is validated (400), then the project must exist (404), then the input is stat-checked
+     * (422), and only then is the run created, {@code queued}, and the worker woken. What happens to the input after
+     * this answer (a path that vanished, an archive that turns out to be bad) is the worker's business and ends in a
+     * finding or a {@code failed} run, not in an error of this request. The path is never logged.
+     */
+    @POST
+    @Path("/{projectId}/runs")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response startRun(@Context HttpServerRequest request, JsonNode body) {
+        StartRun.Input input = StartRun.parse(body, platform);
+        UUID projectId = projectId(request);
+        if (!projects.exists(projectId)) {
+            throw notFound();
+        }
+        InputChecks.check(input.kind(), input.path()).ifPresent(problem -> {
+            throw rejected(problem);
+        });
+        worker.awaitRecovery();
+        RunView run = lifecycle.create(projectId, input.kind(), input.path(), Timestamps.now())
+                .orElseThrow(ProjectResource::notFound);
+        worker.wake();
+        return Response.status(202)
+                .header("Location", "/api/v1/runs/" + run.id())
+                .entity(run)
+                .build();
+    }
+
+    private static ApiException rejected(InputChecks.Rejection problem) {
+        return switch (problem.problem()) {
+            case NOT_FOUND -> new ApiException(ErrorCode.INPUT_NOT_FOUND);
+            case NOT_READABLE -> new ApiException(ErrorCode.INPUT_NOT_READABLE);
+            case KIND_MISMATCH ->
+                new ApiException(ErrorCode.INPUT_KIND_MISMATCH, Map.of("actualKind", problem.actualKind()));
+            case ARCHIVE_UNREADABLE -> new ApiException(ErrorCode.INPUT_ARCHIVE_UNREADABLE);
+        };
     }
 
     /** Only the canonical form, as written in the path, names a project; anything else names none. */

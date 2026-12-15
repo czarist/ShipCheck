@@ -121,8 +121,8 @@ class ReadSideTest {
         assertAllowed("delete", "/api/v1/projects", "GET, POST");
         assertAllowed("post", project, "GET, DELETE");
         assertAllowed("put", project, "GET, DELETE");
-        assertAllowed("post", project + "/runs", "GET");
-        assertAllowed("delete", project + "/runs", "GET");
+        assertAllowed("put", project + "/runs", "GET, POST");
+        assertAllowed("delete", project + "/runs", "GET, POST");
         assertAllowed("post", run, "GET, DELETE");
         assertAllowed("post", run + "/findings", "GET");
         assertAllowed("delete", run + "/findings", "GET");
@@ -378,6 +378,5 @@ class ReadSideTest {
     void givenTheRoutesOfALaterTask_whenCalled_thenTheyAreNotThereYet() {
         Errors.assertError(authed().get("/api/v1/settings"), 404, "resource.not_found", Map.of());
         Errors.assertError(authed().patch("/api/v1/settings"), 404, "resource.not_found", Map.of());
-        Errors.assertError(authed().post("/api/v1/projects/" + P1 + "/runs"), 405, "method.not_allowed");
     }
 }

@@ -43,7 +43,8 @@ RUN --mount=type=cache,target=/home/build/.m2,uid=10001,gid=10001 \
     mvn --batch-mode --no-transfer-progress -Dmaven.test.skip=true -Djacoco.skip=true package
 
 FROM eclipse-temurin:27.0.1.1_4-jre-resolute AS runtime
-RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin shipcheck
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin shipcheck \
+    && mkdir /work && chown 10001:10001 /work
 COPY --from=package --chown=10001:10001 /work/target/quarkus-app /app
 USER 10001
 WORKDIR /app

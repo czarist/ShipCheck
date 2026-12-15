@@ -67,6 +67,91 @@ class RunFindingSinkTest {
         return Map.of("count", 3, "ratio", 0.5, "flag", true, "kind", "red");
     }
 
+    // ---- a module's own code never runs under the lock ---------------------------------------------
+
+    /** A params map whose methods block until released: the module's own code, which the sink must not wait for. */
+    private static final class BlockingMap extends java.util.AbstractMap<String, Object> {
+        final java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+
+        @Override
+        public Set<Map.Entry<String, Object>> entrySet() {
+            entered.countDown();
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return Set.of();
+        }
+    }
+
+    private static final class BlockingList extends java.util.AbstractList<Object> {
+        final java.util.concurrent.CountDownLatch entered = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+
+        @Override
+        public int size() {
+            return 1;
+        }
+
+        @Override
+        public Object get(int index) {
+            entered.countDown();
+            try {
+                release.await();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return "a";
+        }
+    }
+
+    @Test
+    void givenAModuleThatBlocksInsideItsParamsMap_whenThePipelineClosesAndReadsTheSink_thenNeitherWaitsForTheModule() throws Exception {
+        RunFindingSink sink = sink();
+        sink.emit(plain("kept.txt", 1));
+        BlockingMap hostile = new BlockingMap();
+        Thread module = Thread.ofPlatform().daemon().start(() -> sink.emit(new FindingDraft("m.plain", Severity.HIGH, hostile, null, null, null)));
+        try {
+            assertTrue(hostile.entered.await(10, java.util.concurrent.TimeUnit.SECONDS));
+
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(5), () -> {
+                sink.close();
+                assertEquals(1, sink.result().findings().size());
+            });
+        } finally {
+            hostile.release.countDown();
+            module.join(10_000);
+        }
+        assertEquals(1, sink.result().findings().size(), "what the module finished after the close is ignored");
+    }
+
+    @Test
+    void givenAModuleThatBlocksInsideAListParam_whenAnotherThreadEmitsAndTheSinkIsRead_thenNothingWaitsForTheBlockedOne() throws Exception {
+        RunFindingSink sink = sink();
+        BlockingList hostile = new BlockingList();
+        Thread module = Thread.ofPlatform().daemon().start(() -> {
+            try {
+                sink.emit(new FindingDraft("m.typed", Severity.MEDIUM, Map.of("count", 1, "ratio", 1.0, "flag", true, "kind", "red", "tags", hostile), null, null, null));
+            } catch (InvalidFindingException expected) {
+                // the module's list is "a", not one of the declared values: the finding is refused after it was released
+            }
+        });
+        try {
+            assertTrue(hostile.entered.await(10, java.util.concurrent.TimeUnit.SECONDS));
+
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(5), () -> {
+                sink.emit(plain("other.txt", 2));
+                assertEquals(1, sink.result().findings().size());
+                sink.close();
+            });
+        } finally {
+            hostile.release.countDown();
+            module.join(10_000);
+        }
+    }
+
     // ---- validation ----------------------------------------------------------------------------
 
     @Test

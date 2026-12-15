@@ -78,7 +78,7 @@ public final class RunFindingSink implements FindingSink {
     /** Guards the sink: a module may emit from several threads, and the pipeline closes and reads it from another. */
     private final ReentrantLock lock = new ReentrantLock();
     private long sequence;
-    private boolean closed;
+    private volatile boolean closed;
 
     public RunFindingSink(ModuleDescriptor descriptor) {
         this(descriptor, KEPT_PER_CODE, false);
@@ -109,15 +109,21 @@ public final class RunFindingSink implements FindingSink {
 
     @Override
     public void emit(FindingDraft draft) {
+        if (closed) {
+            return;
+        }
+        // Everything that touches what the module supplied (its params map and lists, whose methods are its own code)
+        // runs here, before the lock: a map whose get() never returns blocks this thread of the module and nobody else,
+        // so the pipeline can still close the sink and read its result. Under the lock there are only our own objects.
+        Stored stored = validate(draft);
+        String paramsJson = canonicalJson(stored.params);
+        if (paramsJson.getBytes(StandardCharsets.UTF_8).length > MAX_PARAMS_BYTES) {
+            throw new InvalidFindingException("the params are longer than 8192 bytes (code " + stored.code + ")");
+        }
         lock.lock();
         try {
             if (closed) {
                 return;
-            }
-            Stored stored = validate(draft);
-            String paramsJson = canonicalJson(stored.params);
-            if (paramsJson.getBytes(StandardCharsets.UTF_8).length > MAX_PARAMS_BYTES) {
-                throw new InvalidFindingException("the params are longer than 8192 bytes (code " + stored.code + ")");
             }
             Entry entry = new Entry(stored, paramsJson, sequence++);
             PriorityQueue<Entry> queue =

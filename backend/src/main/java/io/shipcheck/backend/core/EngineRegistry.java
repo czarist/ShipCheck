@@ -82,6 +82,11 @@ public final class EngineRegistry {
         return adapters;
     }
 
+    /** The choice when no adapter was asked or none answered: {@code generic}, with no evidence. */
+    public Choice fallback() {
+        return new Choice(generic, Detection.none());
+    }
+
     /**
      * Asks every adapter, ordered by id. The highest confidence of at least {@link #MIN_CONFIDENCE} wins and a
      * tie goes to the smallest id; none reaching it gives {@code generic}. An adapter that fails counts as 0:

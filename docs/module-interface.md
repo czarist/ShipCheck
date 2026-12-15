@@ -6,7 +6,7 @@
 | Status | **approved** (2026-12-15, `DECISIONS.md` Approvals) |
 | Owner | backend lane (B3) |
 | Consumers | backend modules (B7 Build Integrity, B10 Input Sequence and every later module), engine adapters, the test harness of B3 |
-| Related | `docs/api.md` 0.2.1 ("Findings", `FindingCode`, param naming rules) and `docs/api.openapi.yaml`, `docs/i18n.md` (finding codes become text in the frontend), `SECURITY.md` ("Analyzed inputs", "AI"), `DECISIONS.md` #8 (codes, never text), #9 (AI), #10 (engines and inputs) |
+| Related | `docs/api.md` 0.2.2 ("Findings", `FindingCode`, param naming rules) and `docs/api.openapi.yaml`, `docs/i18n.md` (finding codes become text in the frontend), `SECURITY.md` ("Analyzed inputs", "AI"), `DECISIONS.md` #8 (codes, never text), #9 (AI), #10 (engines and inputs) |
 
 "Must", "never" and "may" are normative. Only the backend lane edits this file. A change after approval bumps the version, and the coordinator opens follow-up tasks for the modules.
 
@@ -64,7 +64,7 @@ The edge adapter to `modules.<id>.spi` is the one deliberate coupling (see "Engi
 ```text
 start-up   discover beans -> validate descriptors -> selfCheck -> record in table `module` -> state ready | unavailable
 a run      core ingests -> engine is detected -> for each ready module, by id: appliesTo -> analyze -> store findings
-shutdown   the worker is interrupted; a run that was active becomes failed (core.run_failed, interrupted) at the next start
+shutdown   the run in progress is asked to stop and becomes failed (core.run_failed, interrupted) within the stop grace; what a crash leaves is failed the same way at the next start
 ```
 
 ### Start-up
@@ -196,7 +196,7 @@ Normative. The tests of "Tests every module brings" check them.
 
 ### Time budget and stopping
 
-Each module has a wall-clock budget per run, 300 seconds by default (a configuration property of the backend, not an environment variable). The module checks `context.cancellation().throwIfCancelled()` at least at each file; at the budget the core interrupts the module's thread and waits 10 more seconds. If the module has not returned it is recorded as `failed` with `core.module_failed` (`timeout`), its sink is closed so late emissions are ignored, and the pipeline goes on; a thread that never returns is a defect of the module and is logged. Shutting the backend down interrupts the worker the same way.
+Each module has a wall-clock budget per run, 300 seconds by default (a configuration property of the backend, not an environment variable). The module checks `context.cancellation().throwIfCancelled()` at least at each file; at the budget the core interrupts the module's thread and waits 10 more seconds. If the module has not returned it is recorded as `failed` with `core.module_failed` (`timeout`), its sink is closed so late emissions are ignored, and the pipeline goes on; a thread that never returns is a defect of the module and is logged. The budget is one for the module and the run: `appliesTo` and `analyze` draw on the same 300 seconds. Shutting the backend down asks the module to stop the same way (its `Cancellation` says so and its thread is interrupted); the run ends `failed` with `core.run_failed` and `interrupted` inside the stop grace of the backend, the module's row is `failed` and no `core.module_failed` is written for it (the run is the failure), and a module that does not return is abandoned after what is left of that stop grace, not after its own 10 seconds.
 
 ## Declaring finding codes
 

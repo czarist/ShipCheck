@@ -49,6 +49,11 @@ public class ProjectRepository {
         });
     }
 
+    /** Whether a project has this id: the check of {@code POST /projects/{projectId}/runs} before the input is looked at. */
+    public boolean exists(UUID id) {
+        return transactions.read(connection -> Sql.exists(connection, "project", id));
+    }
+
     public Optional<ProjectView> find(UUID id) {
         return transactions.read(connection -> {
             try (PreparedStatement select =

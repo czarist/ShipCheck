@@ -54,6 +54,19 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # The files of the backend's own container, which `ComposeFileTest` checks against the configuration.
+      - type: bind
+        source: ./backend/docker-compose.backend.yml
+        target: /contract/backend/docker-compose.backend.yml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./backend/Dockerfile
+        target: /contract/backend/Dockerfile
+        read_only: true
+        bind:
+          create_host_path: false
       - backend-m2:/home/build/.m2
       - backend-work:/work
     restart: "no"
@@ -109,6 +122,11 @@ services:
     read_only: true
     tmpfs:
       - /tmp
+    # The work folder of the runs (`%dev.shipcheck.work-dir=/work`): the extraction of a zip is written here, not to
+    # memory, and not to the read-only root. The volume is the one the build container uses; the image creates
+    # /work owned by 10001:10001, the user of this service, and the backend makes `runs/` below it owner-only.
+    volumes:
+      - backend-work:/work
     cap_drop:
       - ALL
     security_opt:
