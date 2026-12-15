@@ -19,7 +19,7 @@ Installed at project level in `.claude/skills/`, pinned by commit in `skills-loc
 
 | Area | Skill | Source | Lanes |
 | --- | --- | --- | --- |
-| Quarkus (REST, Panache, CDI) | `quarkus-patterns` | affaan-m/ecc | B |
+| Quarkus (REST, CDI; the skill's Panache parts do not apply, `DECISIONS.md` #29) | `quarkus-patterns` | affaan-m/ecc | B |
 | Quarkus testing (JUnit 5, REST Assured, JaCoCo) | `quarkus-tdd` | affaan-m/ecc | B |
 | Quarkus hardening (validation, CORS, headers, CVE scan) | `quarkus-security` | affaan-m/ecc | B |
 | Modern Angular (signals, components, testing) | `angular-developer` | angular/angular (official) | F |
@@ -39,7 +39,7 @@ Skills are guidance, below this file in precedence. ShipCheck is a single-user l
 ## Repository layout (monorepo, one lane per folder)
 
 ```text
-backend/    Quarkus (REST, Panache, RestClient), migrations, analyzer modules     lane B
+backend/    Quarkus (REST, JDBC, RestClient), migrations, analyzer modules        lane B
 frontend/   Angular UI                                                           lane F
 desktop/    Electron shell, backend lifecycle, electron-builder packaging        lane D
 infra/      Docker Compose, root Makefile targets, CI workflows, fixtures env    lane X

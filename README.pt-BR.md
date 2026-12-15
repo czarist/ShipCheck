@@ -78,7 +78,7 @@ As versões são fixadas quando cada parte entra: JDK 27.0.1.1 e a última vers�
 |---|---|
 | Shell desktop | Electron, empacotado com electron-builder (Windows NSIS; Linux AppImage e deb) |
 | Interface | Angular, Tailwind CSS, Font Awesome Free (`fas fa-*`), animações AOS, i18n `en` + `pt-BR` |
-| Backend | Quarkus no JDK 27.0.1.1 (REST, Panache, RestClient), build com Maven |
+| Backend | Quarkus no JDK 27.0.1.1 (REST, JDBC, RestClient), build com Maven |
 | Java no instalador | JRE reduzido com jlink (27) + Quarkus em modo JVM |
 | Banco de dados | PostgreSQL: Docker no desenvolvimento, binários embutidos no app instalado |
 | IA | Qualquer API de chat completions compatível com OpenAI (opcional, chave do próprio usuário) |

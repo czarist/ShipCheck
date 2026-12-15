@@ -78,7 +78,7 @@ Versions are pinned when each part is introduced: JDK 27.0.1.1, and the latest s
 |---|---|
 | Desktop shell | Electron, packaged with electron-builder (Windows NSIS; Linux AppImage and deb) |
 | Interface | Angular, Tailwind CSS, Font Awesome Free (`fas fa-*`), AOS animations, i18n `en` + `pt-BR` |
-| Backend | Quarkus on JDK 27.0.1.1 (REST, Panache, RestClient), built with Maven |
+| Backend | Quarkus on JDK 27.0.1.1 (REST, JDBC, RestClient), built with Maven |
 | Java runtime in the installer | jlink'd JRE 27 + Quarkus JVM mode |
 | Database | PostgreSQL: Docker in development, embedded binaries in the installed app |
 | AI | Any OpenAI-compatible chat completions API (optional, user's own key) |
