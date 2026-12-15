@@ -110,7 +110,8 @@ def fake_backend(faults=frozenset(), origins=(ORIGIN,), methods="GET, PATCH, OPT
             auth = self.headers.get("Authorization")
             if self.path.endswith("no-such-route") and "not_found_before_token" in faults and auth is None:
                 return self.send(404, {"code": "resource.not_found", "params": {}}, cors)
-            if not (self.path.endswith("/health") and "health_open" in faults):
+            open_route = (self.path.endswith("/health") and "health_open" in faults) or (self.path == "/api/v1/settings" and "settings_open" in faults)
+            if not open_route:
                 if auth is None:
                     return self.send(401, {"code": "auth.token_missing", "params": {}}, {"WWW-Authenticate": "Bearer"})
                 if auth != f"Bearer {TOKEN}":
@@ -128,6 +129,21 @@ def fake_backend(faults=frozenset(), origins=(ORIGIN,), methods="GET, PATCH, OPT
                     next((f for f in faults if f.startswith("api_")), ""), api_version)
                 body = {"version": shown} if shown_api is None else {"version": shown, "apiVersion": shown_api}
                 return self.send(200, body, cors)
+            if self.path == "/api/v1/settings" and "settings_404" not in faults:
+                # docs/api.md 0.2.3: a fresh install; the key is never in it.
+                ai = {"enabled": False, "baseUrl": None, "model": None, "apiKeyConfigured": False}
+                body = {"language": "en", "ai": ai}
+                if "settings_key_returned" in faults:
+                    ai["apiKey"] = "sk-stored-key"
+                if "settings_token_in_body" in faults:
+                    body["debug"] = TOKEN
+                if "settings_bad_shape" in faults:
+                    ai["enabled"] = "false"
+                if "settings_no_ai" in faults:
+                    del body["ai"]
+                if "settings_no_cors" in faults:
+                    cors = {}
+                return self.send(200, body, {**cors, "Content-Type": "text/plain" if "settings_text" in faults else "application/json"})
             code = "request.not_found" if "old_not_found_code" in faults else "resource.not_found"
             return self.send(404, {"code": code, "params": {}}, cors)
 
@@ -217,11 +233,11 @@ class BackendChecks(unittest.TestCase):
         code, out, err = self.smoke()
         self.assertEqual((code, err), (0, ""), out)
         self.assertEqual(failed_names(out), [])
-        self.assertIn("smoke: 16 of 16 checks passed", out)
+        self.assertIn("smoke: 19 of 19 checks passed", out)
         for name in ("backend.ready", "token.missing", "token.wrong", "health.up", "version.matches", "host.foreign",
                      "host.allowed", "cors.preflight_allowed", "cors.preflight_refused", "cors.exact_origin",
                      "cors.no_origin_for_others", "cors.exact_not_prefix", "cors.host_first",
-                     "routing.not_found", "routing.unauthenticated_first", "no_store"):
+                     "settings.requires_token", "settings.read", "settings.cors", "routing.not_found", "routing.unauthenticated_first", "no_store"):
             self.assertIn(f"ok   {name}", out)
 
     def test_the_methods_of_contract_0_2_0_and_its_version_pass_too(self):
@@ -235,7 +251,7 @@ class BackendChecks(unittest.TestCase):
         with Server(fake_backend(origins=(ORIGIN, SECOND_ORIGIN))) as backend:
             code, out, err = run_smoke(["checks"], backend_url=backend.url, env_extra=env)
         self.assertEqual((code, err), (0, ""), out)
-        self.assertIn("smoke: 18 of 18 checks passed", out)
+        self.assertIn("smoke: 22 of 22 checks passed", out)
         for origin in (ORIGIN, SECOND_ORIGIN):
             self.assertIn(f"ok   cors.preflight_allowed: {origin} ", out)
             self.assertIn(f"ok   cors.exact_origin: {origin} ", out)
@@ -362,6 +378,37 @@ class BackendChecks(unittest.TestCase):
     def test_a_hostile_origin_that_is_allowed_is_caught(self):
         self.expect_failure("hostile_origin_allowed", "cors.preflight_refused", "cors.no_origin_for_others")
 
+    def test_the_settings_are_read_with_the_token_and_without_a_key(self):
+        code, out, err = self.smoke()
+        self.assertEqual((code, err), (0, ""), out)
+        for name in ("settings.requires_token", "settings.read", "settings.cors"):
+            self.assertIn(f"ok   {name}: ", out)
+
+    def test_each_fault_of_the_settings_read_fails_only_its_check(self):
+        expected = {
+            "settings_404": ["settings.read", "settings.cors"],  # B6 not implemented: the route is not there
+            "settings_key_returned": "settings.read",   # the key is write-only
+            "settings_token_in_body": "settings.read",
+            "settings_bad_shape": "settings.read",
+            "settings_no_ai": "settings.read",
+            "settings_text": "settings.read",
+            "settings_open": "settings.requires_token",
+            "settings_no_cors": "settings.cors",
+        }
+        for fault, names in expected.items():
+            names = [names] if isinstance(names, str) else names
+            with self.subTest(fault=fault):
+                out = self.expect_failure(fault, *names)
+                self.assertEqual(failed_names(out), names, out)
+
+    def test_the_settings_are_read_for_every_configured_origin_and_one_origin_alone_can_fail(self):
+        env = {"SHIPCHECK_ALLOWED_ORIGINS": f"{ORIGIN},{SECOND_ORIGIN}"}
+        with Server(fake_backend(origins=(ORIGIN,))) as backend:  # the second origin is not known to the backend
+            code, out, _ = run_smoke(["checks"], backend_url=backend.url, env_extra=env)
+        self.assertEqual(code, 1)
+        self.assertIn(f"FAIL settings.cors: {SECOND_ORIGIN} ", out)
+        self.assertIn(f"ok   settings.cors: {ORIGIN} ", out)
+
     def test_a_backend_whose_database_is_down_is_never_ready(self):
         out = self.expect_failure("db_down", "backend.ready")
         self.assertNotIn("token.missing", out, "no check runs against a backend that is not ready")
@@ -409,7 +456,7 @@ class FrontendChecks(unittest.TestCase):
         for name in ("frontend.page", "frontend.proxy_adds_token", "frontend.proxy_replaces_authorization",
                      "frontend.proxy_no_store", "frontend.host_foreign", "frontend.token_not_exposed"):
             self.assertIn(f"ok   {name}", out)
-        self.assertIn("smoke: 22 of 22 checks passed", out)
+        self.assertIn("smoke: 25 of 25 checks passed", out)
 
     def test_a_dev_server_that_answers_another_host_is_caught(self):
         self.expect_failure("foreign_host_served", "frontend.host_foreign")
@@ -642,10 +689,10 @@ class ExternalChecks(unittest.TestCase):
         self.assertEqual((code, err), (0, ""), out)
         self.assertIn("ok   external.configured", out)
         for origin in (ORIGIN, SECOND_ORIGIN):
-            for name in ("cors.preflight_allowed", "cors.exact_origin"):
+            for name in ("cors.preflight_allowed", "cors.exact_origin", "settings.cors"):
                 self.assertIn(f"ok   {name}: {origin} ", out)
         self.assertIn("ok   host.allowed", out)  # Host: backend:<port>, what the Electron run sends
-        self.assertIn("smoke: 19 of 19 checks passed", out)
+        self.assertIn("smoke: 23 of 23 checks passed", out)
 
     def test_a_stack_started_without_the_override_is_refused_though_its_one_origin_works(self):
         code, out, _ = self.smoke(env={"SHIPCHECK_ALLOWED_ORIGINS": ORIGIN}, origins=(ORIGIN,))

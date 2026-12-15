@@ -347,6 +347,44 @@ def backend_checks(config, report, client, external=False):
             not wrong, "; ".join(wrong),
         )
 
+    def settings_read():
+        """GET /settings (B6, docs/api.md 0.2.3): readable with the token, never without it, and the key is never in it."""
+        anonymous = client.request("GET", SETTINGS, host=host)
+        report.check(
+            "settings.requires_token: GET /api/v1/settings without a token is 401 auth.token_missing",
+            anonymous.status == 401 and anonymous.code() == "auth.token_missing", f"HTTP {anonymous.status} {anonymous.code()}",
+        )
+        read = client.request("GET", SETTINGS, host=host, headers=bearer)
+        body = read.json() or {}
+        ai = body.get("ai") if isinstance(body.get("ai"), dict) else {}
+        wrong = []
+        if read.status != 200:
+            wrong.append(f"HTTP {read.status} {read.code()}")
+        if not isinstance(body.get("language"), str) or not body.get("language"):
+            wrong.append("language is not a non-empty string")
+        if not isinstance(ai.get("enabled"), bool) or not isinstance(ai.get("apiKeyConfigured"), bool):
+            wrong.append("ai.enabled and ai.apiKeyConfigured are not booleans")
+        for member in ("baseUrl", "model"):
+            if member not in ai or not (ai[member] is None or isinstance(ai[member], str)):
+                wrong.append(f"ai.{member} is not a string or null")
+        # The key is write-only: no member of the body may carry it, and the token is not in the body either.
+        if "apiKey" in ai or "apiKey" in body or (config.token and config.token in read.text()):
+            wrong.append("the answer carries a key member or the session token")
+        if "application/json" not in read.headers.get("content-type", "").lower():
+            wrong.append(f"Content-Type {read.headers.get('content-type')!r}")
+        report.check(
+            "settings.read: GET /api/v1/settings with the token is 200 JSON with language, ai.enabled, ai.baseUrl, ai.model and ai.apiKeyConfigured, and no key",
+            not wrong, "; ".join(wrong),
+        )
+        for origin in config.origins:
+            from_origin = client.request("GET", SETTINGS, host=host, headers={**bearer, "Origin": origin})
+            echoed = from_origin.headers.get("access-control-allow-origin")
+            report.check(
+                f"settings.cors: {origin} gets 200 and its own Access-Control-Allow-Origin (never *) and Vary: Origin on GET /api/v1/settings",
+                from_origin.status == 200 and echoed == origin and "origin" in header_values(from_origin, "vary"),
+                f"HTTP {from_origin.status}, Access-Control-Allow-Origin {echoed!r}, Vary {from_origin.headers.get('vary')!r}",
+            )
+
     def unknown_route():
         missing = client.request("GET", "/api/v1/no-such-route", host=host, headers=bearer)
         report.check(
@@ -365,6 +403,7 @@ def backend_checks(config, report, client, external=False):
     attempt(report, "health", health_and_version)
     attempt(report, "host", hosts)
     attempt(report, "cors", cors)
+    attempt(report, "settings", settings_read)
     attempt(report, "routing", unknown_route)
     # Last, so it covers every response above: success, 401, 403, 404, preflight.
     bad = [f"{what} HTTP {r.status}" for what, r in client.seen if r.headers.get("cache-control", "").lower() != "no-store"]
