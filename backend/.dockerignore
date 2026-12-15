@@ -1,0 +1,5 @@
+# Context of the `package` stage: the pom and the main sources. Tests, scripts and local files stay out.
+**
+!Dockerfile
+!pom.xml
+!src/main/**

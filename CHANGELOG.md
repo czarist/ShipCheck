@@ -22,6 +22,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 - D1 stage 1: `docs/desktop.md` 0.1.0 (approved 2026-12-15): process model, two-phase health polling, `app://shipcheck` origin and CSP, shutdown and crash policy, menus from the locale files, logging, 21 contract points and who asserts them.
 - `docs/api.md` and `docs/api.openapi.yaml` 0.1.1: `Cache-Control: no-store` on every response and `SHIPCHECK_ALLOWED_HOSTS` entries matched by host name only.
 - Decisions #24 (dependency inventory and license approvals) and #25 (F1/D1 reconciliation); task X6 (security scanners) added.
+- B2: Quarkus 4.0.2 backend on JDK 27.0.1.1 and Maven 3.10.3, built and tested in Docker (`make test-backend`, JaCoCo gate of 80% lines, methods and classes): `GET /api/v1/health` and `/api/v1/version`, a request gate (Host, CORS, session token, body limits, fixed check order), the single error format with stable codes, Flyway baseline migration against PostgreSQL, the `desktop` profile rules of `DECISIONS.md` #25 (exit 78 before serving, mandatory `SHIPCHECK_PORT`, SIGTERM within the grace period, JSON-lines UTF-8 log) and the `licenses` target.
+- Decisions #26 (EPL-2.0 approved for seven Jakarta API jars and Parsson), #27 (PostgreSQL 19 accepted for B2) and #28 (MPL-2.0 for dev-only axe and lightningcss).
 
 ### Changed
 - `ROADMAP.md` items mapped to task IDs.
@@ -31,6 +33,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 ### Security
 - `SECURITY.md` rewritten: vulnerability reporting, threat model and per-task security requirements.
 - B1: API requirements recorded in `SECURITY.md` (write-only AI key, `https` base URL except loopback, token and Host checks) with the Docker-development exceptions stated explicitly. They are requirements, not yet proved by code or tests.
+- B2: the backend answers 401 without the session token (compared through SHA-256 digests in constant time), rejects a foreign `Host` and any origin but the configured ones, sets `Cache-Control: no-store` on every response it produces, and logs neither the token nor the database password; in the `desktop` profile it exits 78 on an invalid token, port or origin list before serving, and listens on `127.0.0.1` only.
 
 ## [0.1.0.0] - 2026-12-14
 

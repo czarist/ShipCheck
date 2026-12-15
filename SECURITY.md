@@ -12,7 +12,7 @@ ShipCheck is pre-1.0. Only the latest release receives security fixes.
 
 ## Status
 
-There is no product code yet. Everything below is a **requirement**: each item names the task that must implement it and prove it with tests. When a task proves an item, it moves to "What is proved". Nothing here may be claimed in the README or the website before it is proved.
+Product code arrives task by task (the backend base B2 is the first). Everything under "Requirements" is a **requirement**: each item names the task that must implement it and prove it with tests. Only "What is proved" states what tests prove today, and only where it names them. Nothing here may be claimed in the README or the website before it is proved.
 
 ## Threat model
 
@@ -73,5 +73,13 @@ ShipCheck runs on the developer's machine and reads files the developer points i
 
 - License policy: `make license-check` fails on GPL/AGPL, and on LGPL/MPL/EPL or unknown licenses without an approval in `DECISIONS.md`; tested in `infra/tests/test_licenses.py`. It covers a lane only once that lane publishes its dependency inventory (`DECISIONS.md` #24).
 - Workflows: read-only `GITHUB_TOKEN`, actions pinned by commit SHA, no secrets, `run:` lines that only call `make`; tested by `make test-infra`.
+
+- Backend start (B2, `desktop` profile): an invalid or missing session token, port or origin list ends the process with exit code 78 within 10 s, before any request is served, and no configured value is echoed; the backend never answers on the port while it fails (`it/B2AcceptanceIT` matrix on the real jar, `BootstrapTest`, `EnvironmentValidatorTest`). The four variables are read from the process environment only (`ProcessEnvironment`, `SettingsProducerTest`).
+- Backend bind (B2): on Linux, the `desktop` profile listens on the IPv4 loopback only and no other address of the container answers (`it/B2AcceptanceIT`, listener table). The Docker `dev` profile binds all interfaces by design (see "Local backend"); Windows is not covered by this test.
+- Backend request gate (B2): a missing or wrong token is 401 with `WWW-Authenticate: Bearer`; a foreign `Host` is 403; only the configured exact origins are allowed (`*` and `null` are refused at start); the check order, body limits, 404 for every path outside `/api/v1` (so Quarkus's `/q/*` is unreachable outside the Docker dev profile) and 405 with `Allow` (`RequestGateTest`, `PolicyTest`, `HandlerUnitTest`, `B2AcceptanceTest`). The token comparison is a SHA-256 digest of both sides with `MessageDigest.isEqual`; its timing is by design, not measured by a test.
+- Backend responses (B2): `Cache-Control: no-store` on every response the gate or the application produces, and every error is `{code, params}` with no display text, exception detail or secret (`ErrorFormatTest`, `ErrorCatalogueTest`, `RequestBodyInterceptorTest`, `HealthWithoutDatabaseTest`).
+- Backend logs (B2): neither the session token nor the database password reaches the log or the output of the real process, in the `desktop` (JSON lines, UTF-8, no ANSI), `dev` and `prod` profiles (`LogHygieneTest`, `HealthWithoutDatabaseTest`, `it/B2AcceptanceIT`).
+
+Known limit (B2): failures raised by the HTTP server before the request reaches the gate (a malformed request line or header, an oversized line or header) get the server's plain response, without the JSON error format and without `no-store`. They carry no data of the application.
 
 Everything else in this file is still a requirement, including dependency vulnerability scanning and secret scanning (planned as X6).

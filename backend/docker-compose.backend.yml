@@ -1,0 +1,120 @@
+# Backend lane services (B2). Merged with the root file by backend/Makefile:
+#   docker compose -p shipcheck --env-file <env> -f docker-compose.yml -f backend/docker-compose.backend.yml ...
+# Relative paths are relative to the repository root (the directory of the first -f file).
+# PostgreSQL stays the root `postgres` service: internal to the Compose network, never published.
+
+x-backend-build: &backend-build
+  image: shipcheck-backend-build:jdk27.0.1.1-mvn3.10.3
+  build:
+    context: ./backend
+    dockerfile: Dockerfile
+    target: build-tools
+
+services:
+  # Maven build and tests. The sources are mounted read-only; the container copies them into the
+  # `backend-work` volume, so it never writes to the repository and needs no matching uid.
+  # Network access is needed once, to fill the `backend-m2` volume from Maven Central.
+  backend-test:
+    <<: *backend-build
+    entrypoint: ["/bin/sh", "/opt/shipcheck/run-maven.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # Database of the backend under test (Quarkus-native variable names, B2 owns them).
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:?set in .env}
+      QUARKUS_DATASOURCE_USERNAME: ${POSTGRES_USER:?set in .env}
+      QUARKUS_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      # Where the contract tests find docs/ and VERSION (mounted below, read-only).
+      SHIPCHECK_REPO_ROOT: /contract
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - type: bind
+        source: ./backend
+        target: /src
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./backend/docker
+        target: /opt/shipcheck
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./docs
+        target: /contract/docs
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./VERSION
+        target: /contract/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
+      - backend-m2:/home/build/.m2
+      - backend-work:/work
+    restart: "no"
+
+  # `make version`: the only container that may write into the repository, and only to pom.xml.
+  # No database, no network need.
+  backend-version:
+    <<: *backend-build
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/opt/shipcheck/set-version.sh"]
+    network_mode: none
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - type: bind
+        source: ./backend/docker
+        target: /opt/shipcheck
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./backend/pom.xml
+        target: /pom/pom.xml
+        bind:
+          create_host_path: false
+    restart: "no"
+
+  # The backend of the Docker development environment (dev profile): listens on all interfaces inside
+  # its container and is published on the host only as 127.0.0.1 (docs/api.md, servers). Not started by
+  # `make test-backend`; `make -C backend up` (or X2's `make up`) starts it, `make -C backend stop` stops it.
+  # The session token comes from .env and is never written in a versioned file: without it the backend
+  # exits with 78 and says which variable is wrong (backend/README.md).
+  backend:
+    image: shipcheck-backend:dev
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: runtime
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      QUARKUS_PROFILE: dev
+      SHIPCHECK_PORT: "8080"
+      SHIPCHECK_SESSION_TOKEN: ${SHIPCHECK_SESSION_TOKEN:-}
+      SHIPCHECK_ALLOWED_ORIGINS: ${SHIPCHECK_ALLOWED_ORIGINS:-http://localhost:4200}
+      SHIPCHECK_ALLOWED_HOSTS: ${SHIPCHECK_ALLOWED_HOSTS:-}
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:?set in .env}
+      QUARKUS_DATASOURCE_USERNAME: ${POSTGRES_USER:?set in .env}
+      QUARKUS_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: "no"
+
+volumes:
+  backend-m2:
+  backend-work:

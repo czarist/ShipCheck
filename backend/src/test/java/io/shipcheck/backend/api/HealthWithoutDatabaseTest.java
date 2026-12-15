@@ -1,0 +1,104 @@
+package io.shipcheck.backend.api;
+
+import static io.shipcheck.backend.support.Api.authed;
+import static org.hamcrest.Matchers.equalTo;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import org.eclipse.microprofile.config.ConfigProvider;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The backend with a database that cannot be reached: it still serves, and health says DOWN (503)
+ * without a stack trace, a connection string or a password anywhere (docs/api.md, GET /health).
+ */
+@QuarkusTest
+@TestProfile(HealthWithoutDatabaseTest.NoDatabase.class)
+@Tag("functional")
+class HealthWithoutDatabaseTest {
+
+    /** Nothing listens on port 1 of the loopback interface: the connection is refused at once. */
+    public static class NoDatabase implements QuarkusTestProfile {
+        @Override
+        public Map<String, String> getConfigOverrides() {
+            return Map.of(
+                    "quarkus.datasource.jdbc.url", "jdbc:postgresql://127.0.0.1:1/shipcheck_unreachable",
+                    "quarkus.flyway.migrate-at-start", "false");
+        }
+    }
+
+    private final List<String> lines = new CopyOnWriteArrayList<>();
+
+    private final Handler capture = new Handler() {
+        @Override
+        public void publish(LogRecord record) {
+            StringWriter text = new StringWriter();
+            text.append(record.getMessage() == null ? "" : record.getMessage());
+            if (record.getParameters() != null) {
+                for (Object parameter : record.getParameters()) {
+                    text.append(' ').append(String.valueOf(parameter));
+                }
+            }
+            if (record.getThrown() != null) {
+                record.getThrown().printStackTrace(new PrintWriter(text, true));
+            }
+            lines.add(text.toString());
+        }
+
+        @Override
+        public void flush() {}
+
+        @Override
+        public void close() {}
+    };
+
+    @BeforeEach
+    void attach() {
+        Logger.getLogger("").addHandler(capture);
+    }
+
+    @AfterEach
+    void detach() {
+        Logger.getLogger("").removeHandler(capture);
+    }
+
+    @Test
+    void givenADatabaseThatCannotBeReached_whenHealthIsRequested_thenItIs503DownAndTheLogHoldsNoSecret() {
+        authed().get("/api/v1/health").then()
+                .statusCode(503)
+                .contentType("application/json")
+                .header("Cache-Control", "no-store")
+                .body("status", equalTo("DOWN"))
+                .body("checks.database", equalTo("DOWN"))
+                .body("size()", equalTo(2));
+
+        assertTrue(lines.stream().anyMatch(line -> line.contains("Database check failed")), "the failure is logged");
+        // The scan must not pass vacuously: without a password to look for, the test fails instead of skipping.
+        Optional<String> configured = ConfigProvider.getConfig().getOptionalValue("quarkus.datasource.password", String.class);
+        assertTrue(configured.isPresent(), "the test needs QUARKUS_DATASOURCE_PASSWORD (Compose sets it from POSTGRES_PASSWORD)");
+        String password = configured.get();
+        assertTrue(password.length() > 3, "the password is long enough to be searched for");
+        assertFalse(lines.stream().anyMatch(line -> line.contains(password)), "the password is never logged");
+        assertFalse(lines.stream().anyMatch(line -> line.contains("jdbc:postgresql")), "the connection string is never logged");
+    }
+
+    @Test
+    void givenADatabaseThatCannotBeReached_whenVersionIsRequested_thenTheBackendStillAnswers() {
+        authed().get("/api/v1/version").then().statusCode(200).body("apiVersion", equalTo("0.1.1"));
+    }
+}

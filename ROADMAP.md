@@ -6,7 +6,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] LICENSE, CHANGELOG, README
 - [x] Repository structure, Docker Compose, Makefile (X0)
 - [x] REST contract 0.1 (B1)
-- [ ] Local Quarkus with health checks and database connection (B2)
+- [x] Local Quarkus with health checks and database connection (B2)
 - [ ] Basic Angular setup with i18n (English, Portuguese) (F1)
 - [ ] Basic Electron shell (D1)
 - [x] CI per lane, license check and third-party notices (X1)

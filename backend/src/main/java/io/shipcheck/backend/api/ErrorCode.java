@@ -1,0 +1,35 @@
+package io.shipcheck.backend.api;
+
+/**
+ * The error catalogue of docs/api.md ("Error codes"). The HTTP status is derived from the code. A
+ * test compares this enum with the {@code ErrorCode} enum of docs/api.openapi.yaml.
+ */
+public enum ErrorCode {
+    AUTH_TOKEN_MISSING("auth.token_missing", 401),
+    AUTH_TOKEN_INVALID("auth.token_invalid", 401),
+    REQUEST_HOST_NOT_ALLOWED("request.host_not_allowed", 403),
+    REQUEST_MALFORMED("request.malformed", 400),
+    REQUEST_UNSUPPORTED_MEDIA_TYPE("request.unsupported_media_type", 415),
+    REQUEST_TOO_LARGE("request.too_large", 413),
+    VALIDATION_FAILED("validation.failed", 400),
+    RESOURCE_NOT_FOUND("resource.not_found", 404),
+    METHOD_NOT_ALLOWED("method.not_allowed", 405),
+    SERVER_INTERNAL("server.internal", 500);
+
+    private final String wire;
+    private final int status;
+
+    ErrorCode(String wire, int status) {
+        this.wire = wire;
+        this.status = status;
+    }
+
+    /** The stable code sent to clients, e.g. {@code auth.token_missing}. */
+    public String wire() {
+        return wire;
+    }
+
+    public int status() {
+        return status;
+    }
+}

@@ -51,6 +51,19 @@ Integration tests exercise one piece against a real service and assert what only
 | X0 | Workflows are validated with `actionlint` when any exists | `make lint-workflows` (part of `make test`) |
 | X1 | Workflows validated and follow the lane rules (SHA-pinned actions, read-only token, timeouts, `run:` calls only `make`) | `make lint-workflows`, `make test-infra` |
 | X1 | No GPL/AGPL dependency; notices match the lane inventories | `make license-check`, `make notices-check` (part of `make test-all`) |
+| B2 | `make test-backend` builds and runs every backend layer in Docker (JDK 27.0.1.1, Maven), then the coverage gate: lines, methods and classes each at least 80% | `make test-backend`; the gate itself: `tooling/CoverageGateTest` |
+| B2 | `GET /health` is 200 `UP` with the database and 503 `DOWN` without it (no stack trace, connection string or password in the answer or the log); `GET /version` answers without the database | `B2AcceptanceTest`, `api/HealthAndVersionTest`, `api/HealthWithoutDatabaseTest`, `db/JdbcDatabaseProbeTest` |
+| B2 | Migrations run from an empty database (Flyway baseline) | `db/FlywayMigrationTest` |
+| B2 | An invalid `SHIPCHECK_SESSION_TOKEN`, `SHIPCHECK_PORT` or `SHIPCHECK_ALLOWED_ORIGINS` (a missing `SHIPCHECK_PORT` included) exits with 78 within 10 s, before any request is served, naming the variable and never its value | `startup/EnvironmentValidatorTest`, `startup/BootstrapTest` (the application is never started), `it/B2AcceptanceIT` (`givenAnInvalidConfiguration_whenTheBackendStarts_thenItExits78AndNeverServes`, polling the port from the spawn, `desktop` and `prod`) |
+| B2 | Desktop profile: the exact origin `app://shipcheck` is allowed, any other origin, `null` and `*` are refused; a foreign `Host` is 403 | `B2AcceptanceTest`, `http/RequestGateTest`, `it/B2AcceptanceIT` (`givenAValidDesktopConfiguration_whenRequestsCarryOtherHostsOrOrigins_...`) |
+| B2 | The session token is required on every request except the preflight and compared in constant time; 401 carries `WWW-Authenticate: Bearer`; `Cache-Control: no-store` on every response | `http/RequestGateTest`, `http/PolicyTest`, `B2AcceptanceTest`, `it/B2AcceptanceIT` (`givenAValidDesktopConfiguration_whenTheBackendRuns_thenItServesTheContractWithTheToken`) |
+| B2 | The backend binds 127.0.0.1 only in the desktop profile (Linux listener table, every other address of the container refused) | `it/B2AcceptanceIT` (`givenTheDesktopProfileOnLinux_whenTheBackendRuns_thenOnlyTheIpv4LoopbackSocketListensAndNoOtherAddressAnswers`); the `dev` bind to 0.0.0.0 inside Docker is deliberate and not asserted there |
+| B2 | The first 200 of `/health` arrives within `START_TIMEOUT_MS` (60 s) of the spawn (CP5); SIGTERM stops the process within `STOP_GRACE_MS` (10 s); the `dev` profile ignores end of file on standard input | `it/B2AcceptanceIT` (`@BeforeAll`, `givenARunningDesktopBackend_whenItReceivesSigterm_...`, `givenTheDevProfile_whenStandardInputIsClosed_...`) |
+| B2 | Neither the token nor the database password is logged, in the `desktop` (JSON, UTF-8, no ANSI), `dev` and `prod` (text) profiles | `http/LogHygieneTest`, `api/HealthWithoutDatabaseTest`, `it/B2AcceptanceIT` (`givenARunningDesktopBackend_whenRequestsWithAndWithoutTokensWereMade_...`, `givenARunningTextProfile_...`) |
+| B2 | Every error is `{code, params}` with a stable code and no display text, exception detail or secret | `api/ErrorCatalogueTest`, `api/ErrorFormatTest`, `api/RequestBodyInterceptorTest`, `http/HandlerUnitTest`, `contract/OpenApiContractTest` |
+| B2 | The implementation matches `docs/api.openapi.yaml` 0.1.1 and `pom.xml` matches `VERSION` | `contract/OpenApiContractTest` |
+| B2 | `make licenses` prints the dependency inventory in the format of `infra/README.md`; an unknown license fails closed | `tooling/InventoryTest`, `make license-check` |
+| B2 | `make version` writes four numeric parts into the marked line of `pom.xml` only, rejects anything else, and fails when the marker is missing | `tooling/SetVersionScriptTest` |
 
 ## Regression
 
@@ -82,4 +95,13 @@ Nothing is excluded except tests, generated code (API client generated from `doc
 | CI runner | GitHub-hosted runner label | `ubuntu-24.04` (X1) |
 | CI checkout | `actions/checkout`, pinned by commit SHA | `v7.0.1` = `3d3c42e5aac5ba805825da76410c181273ba90b1` (X1) |
 | OpenAPI lint | `redocly/cli` image | `2.92.0` (B1: `docker run --rm -v <repo>/docs:/spec:ro redocly/cli:2.92.0 lint /spec/api.openapi.yaml`) |
+| Backend JDK (build and test) | `eclipse-temurin` image, Ubuntu 26.04 | `27.0.1.1_4-jdk-resolute`, digest `sha256:3240edc68020ae7017f807988f1cae752b5d083879a351c1f28dc6b270a084a2` (B2) |
+| Backend JRE (dev runtime image) | `eclipse-temurin` image, Ubuntu 26.04 | `27.0.1.1_4-jre-resolute`, digest `sha256:76868e7c0f4a3fe21d1a86c2736fc2d0cf0e486b5164a0ca05e2c7044f9bbcab` (B2) |
+| Backend build tool | Apache Maven, SHA-256 and SHA-512 checked in `backend/Dockerfile` | `3.10.3` (B2) |
+| Backend framework | Quarkus, platform BOM and `quarkus-maven-plugin` | `4.0.2` (B2; its documentation names Java 21 as the minimum and 25 as recommended, JDK 27 builds, augments and runs it: proved by the B2 tests, `DECISIONS.md` #6) |
+| Backend libraries (managed by the Quarkus BOM) | Flyway, PostgreSQL JDBC driver, Jackson 3, Vert.x, Agroal | `13.12.2` (warns that PostgreSQL 19 is newer than the 18 it was verified with; migrations run), `42.7.15`, `3.1.9`, `5.2.3`, `3.2.1` (B2) |
+| Backend test libraries | JUnit, REST Assured, Hamcrest (BOM) and `com.networknt:json-schema-validator` (pinned in the pom) | `6.1.3`, `6.3.0`, `2.2`, `3.0.9` (B2) |
+| Backend Maven plugins | compiler, resources, jar, surefire, failsafe | `3.16.0`, `3.5.0`, `3.5.1`, `3.7.0`, `3.7.0` (B2) |
+| Backend coverage | JaCoCo: `jacoco-maven-plugin` (plain tests) and `quarkus-jacoco` (Quarkus tests), reports merged; gate in `backend/src/test/java/io/shipcheck/backend/tooling/CoverageGate.java` | `0.8.16` (B2) |
+| Backend dependency inventory | `cyclonedx-maven-plugin`, turned into the `make licenses` format by `tooling/Inventory.java` | `2.9.3` (B2) |
 | (further rows added by the task that introduces each tool) | | |
