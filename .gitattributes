@@ -1,0 +1,30 @@
+# Line endings (DECISIONS.md #20): LF in the repository and in the working tree,
+# because CRLF files break inside Linux containers through bind mounts.
+* text=auto eol=lf
+
+# Windows scripts keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binaries: never converted or diffed as text (svg stays text).
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+*.zip binary
+*.gz binary
+*.tgz binary
+*.7z binary
+*.jar binary
+*.pdf binary
+*.exe binary
+*.dll binary
+*.so binary

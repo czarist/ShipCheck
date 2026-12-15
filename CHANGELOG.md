@@ -14,6 +14,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 - `CONTRIBUTING.md` and `.gitignore`.
 - `README.md` rewritten and `README.pt-BR.md` added, with badges, features, stack, AI setup and architecture.
 - X0: folder skeleton (`backend/`, `frontend/`, `desktop/`, `infra/`), root `Makefile` (`test`, `test-all`, `ci-test`, `config`, `lint-workflows`, `version`, `up`, `down`, lane targets that delegate to `<lane>/Makefile`), Compose project `shipcheck` with internal-only PostgreSQL 19.0, `actionlint` through Docker, `.env.example` and `VERSION` (`0.1.0.0`).
+- X5: `.gitattributes` keeps LF in the repository and the working tree (CRLF only for `*.bat`, `*.cmd`, `*.ps1`), binaries marked; tracked files converted to LF in the working tree.
 
 ### Changed
 - `ROADMAP.md` items mapped to task IDs.
