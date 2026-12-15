@@ -42,12 +42,29 @@ export interface HarnessConfig {
 }
 
 export interface RecordedCall {
-  kind: 'messageBox' | 'errorBox' | 'openExternal' | 'openPath';
+  kind: 'messageBox' | 'errorBox' | 'openExternal' | 'openPath' | 'openDialog';
   payload: unknown;
+}
+
+/** What the next `dialog.showOpenDialog` does: answer, never answer yet, or throw. */
+export type OpenDialogScript =
+  | { canceled: boolean; filePaths: unknown }
+  | 'pending'
+  | 'throw';
+
+export interface OpenDialogControl {
+  /** Consumed one per call; an empty queue answers "cancelled". */
+  script: OpenDialogScript[];
+  /** Answers of the calls that are still pending, oldest first. */
+  waiting: Array<(result: { canceled: boolean; filePaths: unknown }) => void>;
 }
 
 export interface HarnessGlobals {
   supervisor: FakeSupervisor | undefined;
+  /** The scripted answers of the recording `dialog.showOpenDialog` (section 8.5 tests). */
+  openDialog: OpenDialogControl;
+  /** Answers the oldest pending open dialog, as the user closing it would. */
+  resolvePendingDialog(result: { canceled: boolean; filePaths: unknown }): void;
   handle: AppHandle | undefined;
   /** A hidden window with the production web preferences and a test preload; returns its id. */
   openWindow(preloadFile: string, url: string): Promise<number>;
@@ -75,6 +92,8 @@ function record(kind: RecordedCall['kind'], payload: unknown): void {
   fs.appendFileSync(config.recordFile, `${JSON.stringify({ kind, payload })}\n`);
 }
 
+const openDialog: OpenDialogControl = { script: [], waiting: [] };
+
 const recording: ElectronLike = {
   app: real.app,
   protocol: real.protocol,
@@ -83,6 +102,17 @@ const recording: ElectronLike = {
   Menu: real.Menu,
   ipcMain: real.ipcMain,
   dialog: {
+    showOpenDialog: async (_window, options) => {
+      record('openDialog', options);
+      const next = openDialog.script.shift() ?? { canceled: true, filePaths: [] };
+      if (next === 'throw') throw new Error('the dialog failed');
+      if (next === 'pending') {
+        return new Promise((resolve) => {
+          openDialog.waiting.push(resolve as (result: { canceled: boolean; filePaths: unknown }) => void);
+        });
+      }
+      return next as { canceled: boolean; filePaths: string[] };
+    },
     showMessageBox: async (_window, options) => {
       record('messageBox', options);
       return { response: 0 };
@@ -109,6 +139,10 @@ const supervisor =
 
 const globals: HarnessGlobals = {
   supervisor,
+  openDialog,
+  resolvePendingDialog(result) {
+    openDialog.waiting.shift()?.(result);
+  },
   handle: undefined,
   async openWindow(preloadFile, url) {
     const window = new electron.BrowserWindow({

@@ -5,6 +5,15 @@
       "detail": "Free and open source software under the MIT license.",
       "message": "ShipCheck {version}",
       "title": "About ShipCheck"
+    },
+    "pick_file": {
+      "filter_zip": "Zip archives",
+      "select": "Select file",
+      "title": "Choose the build zip file"
+    },
+    "pick_folder": {
+      "select": "Select folder",
+      "title": "Choose the build folder"
     }
   },
   "menu": {

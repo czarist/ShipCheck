@@ -28,7 +28,7 @@ function unwrap<T>(result: unknown): T {
 }
 
 /**
- * Builds `window.shipcheckDesktop` (docs/desktop.md section 4.1): exactly six members, frozen.
+ * Builds `window.shipcheckDesktop` (docs/desktop.md section 4.1): exactly eight members, frozen.
  * Each call goes to main on a fixed channel; no generic send or invoke is exposed. The only state
  * kept is the last backend status and the listener registrations.
  */
@@ -88,6 +88,15 @@ export function createApi(ipc: IpcRendererLike): ShipCheckDesktop {
     async setLanguage(locale) {
       if (!isWellFormedTag(locale)) throw invalid();
       unwrap<null>(await ipc.invoke(CHANNELS.setLanguage, locale));
+    },
+
+    // No argument is forwarded: main owns every dialog option (section 8.5).
+    async pickFolder(): Promise<string | null> {
+      return unwrap<string | null>(await ipc.invoke(CHANNELS.pickFolder));
+    },
+
+    async pickFile(): Promise<string | null> {
+      return unwrap<string | null>(await ipc.invoke(CHANNELS.pickFile));
     },
 
     onLanguageRequested(listener) {

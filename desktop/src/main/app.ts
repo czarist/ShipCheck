@@ -13,6 +13,7 @@ import type {
 import type { FatalReason } from './i18n/keys';
 import { Localizer, RendererUnusableError } from './i18n/localizer';
 import { registerIpc, type Ipc } from './ipc';
+import { createPicker } from './picker';
 import { createLogger, describeError, parseLogLevel, stripUrl, type Logger } from './log/logger';
 import { RotatingLogFile } from './log/rotating-file';
 import { buildMenuTemplate } from './menu';
@@ -263,6 +264,15 @@ export async function run(options: RunOptions): Promise<AppHandle | undefined> {
           mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : undefined,
         supervisor,
         setLanguage,
+        picker: createPicker({
+          dialog: electron.dialog,
+          getWindow: () => mainWindow,
+          isQuitting: () => shuttingDown || fatalShown,
+          t: (key) => localizer?.t(key) ?? key,
+          homeDir: () => app.getPath('home'),
+          platform,
+          logger,
+        }),
         logger,
       });
       const win = createMainWindow(electron, {

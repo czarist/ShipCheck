@@ -29,6 +29,14 @@ export interface ShipCheckDesktop {
   setLanguage(locale: string): Promise<void>;
   /** Called when the user clicks a language in the Language menu. */
   onLanguageRequested(listener: (locale: string) => void): () => void;
+  /**
+   * Opens the system folder chooser (docs/desktop.md 8.5). Resolves the chosen path exactly as the
+   * system gave it, or null when cancelled. Rejects Error('desktop.busy') while a chooser is open,
+   * 'desktop.not_applicable' while the app is quitting, 'desktop.dialog_failed' on a bad result.
+   */
+  pickFolder(): Promise<string | null>;
+  /** Same as pickFolder, for one `.zip` file. */
+  pickFile(): Promise<string | null>;
 }
 
 /** Result envelope of the IPC invoke channels; the preload turns a failure into Error(code). */

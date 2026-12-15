@@ -141,7 +141,7 @@ test.describe('the window and the session (section 5.4)', () => {
 });
 
 test.describe('the preload surface (section 4.1)', () => {
-  test('window.shipcheckDesktop has exactly the six members of the contract', async () => {
+  test('window.shipcheckDesktop has exactly the eight members of the contract', async () => {
     const keys = await page.evaluate(() => Object.keys(window.shipcheckDesktop ?? {}).sort());
     expect(keys).toEqual([...API_MEMBERS]);
     expect(await page.evaluate(() => window.shipcheckDesktop?.apiVersion)).toBe(1);

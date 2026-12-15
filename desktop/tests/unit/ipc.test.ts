@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createLogger } from '../../src/main/log/logger';
 import { registerIpc, type Ipc } from '../../src/main/ipc';
+import { PickError, type PickKind } from '../../src/main/picker';
 import type { FrameLike, IpcEventLike } from '../../src/main/electron-like';
 import { CHANNELS, INVOKE_CHANNELS } from '../../src/shared/ipc';
 import { FakeContents, FakeIpcMain, trustedEvent } from '../support/fake-electron';
@@ -16,6 +17,9 @@ interface Rig {
   lines: string[];
   ipc: Ipc;
   getContents: { current: FakeContents | undefined };
+  /** What the fake picker was asked, and what it answers next (a value, or an error to throw). */
+  picks: PickKind[];
+  pickAnswer: { current: string | null | Error };
 }
 
 function rig(): Rig {
@@ -26,14 +30,23 @@ function rig(): Rig {
   const lines: string[] = [];
   const getContents: { current: FakeContents | undefined } = { current: contents };
   const logger = createLogger({ sink: { append: (line) => void lines.push(line) }, level: 'debug' });
+  const picks: PickKind[] = [];
+  const pickAnswer: { current: string | null | Error } = { current: null };
   const ipc = registerIpc({
     ipcMain,
     getContents: () => getContents.current,
     supervisor,
     setLanguage: (tag) => void languages.push(tag),
+    picker: {
+      pick: async (kind) => {
+        picks.push(kind);
+        if (pickAnswer.current instanceof Error) throw pickAnswer.current;
+        return pickAnswer.current;
+      },
+    },
     logger,
   });
-  return { ipcMain, contents, supervisor, languages, lines, ipc, getContents };
+  return { ipcMain, contents, supervisor, languages, lines, ipc, getContents, picks, pickAnswer };
 }
 
 function untrusted(contents: FakeContents, overrides: Partial<FrameLike> & { senderId?: number }): IpcEventLike {
@@ -54,9 +67,15 @@ beforeEach(() => {
 });
 
 describe('registration', () => {
-  it('handles exactly the three invoke channels of the contract', () => {
+  it('CP22: handles exactly the five invoke channels of the contract', () => {
     expect([...t.ipcMain.handlers.keys()].sort()).toEqual(
-      [CHANNELS.getConnection, CHANNELS.restartBackend, CHANNELS.setLanguage].sort(),
+      [
+        'shipcheck:get-connection',
+        'shipcheck:pick-file',
+        'shipcheck:pick-folder',
+        'shipcheck:restart-backend',
+        'shipcheck:set-language',
+      ],
     );
     expect([...INVOKE_CHANNELS].sort()).toEqual([...t.ipcMain.handlers.keys()].sort());
   });
@@ -189,6 +208,65 @@ describe('set-language', () => {
   });
 });
 
+describe('pick-folder and pick-file (section 8.5)', () => {
+  const channels: Array<[string, PickKind]> = [
+    [CHANNELS.pickFolder, 'folder'],
+    [CHANNELS.pickFile, 'file'],
+  ];
+
+  it.each(channels)('%s hands the call to the picker with its kind and returns the path', async (channel, kind) => {
+    t.pickAnswer.current = '/home/me/build';
+    expect(await t.ipcMain.invoke(channel, trustedEvent(t.contents))).toEqual({
+      ok: true,
+      value: '/home/me/build',
+    });
+    expect(t.picks).toEqual([kind]);
+  });
+
+  it.each(channels)('%s resolves null when the picker was cancelled', async (channel) => {
+    t.pickAnswer.current = null;
+    expect(await t.ipcMain.invoke(channel, trustedEvent(t.contents))).toEqual({ ok: true, value: null });
+  });
+
+  it.each(channels)('%s ignores whatever the page sends', async (channel, kind) => {
+    t.pickAnswer.current = null;
+    await t.ipcMain.invoke(channel, trustedEvent(t.contents), { defaultPath: '/etc', properties: ['multiSelections'] }, 'x');
+    expect(t.picks).toEqual([kind]);
+  });
+
+  it.each([
+    ['desktop.busy'],
+    ['desktop.not_applicable'],
+    ['desktop.dialog_failed'],
+  ])('carries the code %s of a refused pick', async (code) => {
+    t.pickAnswer.current = new PickError(code);
+    expect(await t.ipcMain.invoke(CHANNELS.pickFolder, trustedEvent(t.contents))).toEqual({
+      ok: false,
+      code,
+    });
+  });
+
+  it('turns an unexpected error into desktop.dialog_failed and logs only its class, never a path from its message or stack', async () => {
+    class NativeError extends Error {
+      override name = 'NativeError';
+    }
+    t.pickAnswer.current = new NativeError('cannot read /home/dev/secret-folder-4711/game.zip');
+    expect(await t.ipcMain.invoke(CHANNELS.pickFile, trustedEvent(t.contents))).toEqual({
+      ok: false,
+      code: 'desktop.dialog_failed',
+    });
+    const line = t.lines.find((candidate) => candidate.includes('pick failed')) as string;
+    expect(line).toContain('kind=file');
+    expect(line).toContain('reason=dialog_error');
+    expect(line).toContain('error=NativeError');
+    const everything = t.lines.join('\n');
+    expect(everything).not.toContain('secret-folder-4711');
+    expect(everything).not.toContain('game.zip');
+    expect(everything).not.toContain('cannot read');
+    expect(everything).not.toMatch(/\bat .*\(.*:\d+:\d+\)/); // no stack frame
+  });
+});
+
 describe('sender check (section 4.3)', () => {
   const forbidden = { ok: false, code: 'desktop.forbidden_sender' };
 
@@ -218,21 +296,22 @@ describe('sender check (section 4.3)', () => {
 
   it.each(cases)('rejects %s on every channel and does nothing', async (_name, make) => {
     const results = await everyChannel(make(t.contents));
-    expect(results).toEqual([forbidden, forbidden, forbidden]);
+    expect(results).toEqual(Array(5).fill(forbidden));
     expect(t.supervisor.restartCalls).toBe(0);
     expect(t.languages).toEqual([]);
-    expect(t.lines.filter((line) => line.includes('IPC from an untrusted sender'))).toHaveLength(3);
+    expect(t.picks).toEqual([]);
+    expect(t.lines.filter((line) => line.includes('IPC from an untrusted sender'))).toHaveLength(5);
   });
 
   it('rejects everything once the window is destroyed', async () => {
     t.contents.destroyed = true;
-    expect(await everyChannel(trustedEvent(t.contents))).toEqual([forbidden, forbidden, forbidden]);
+    expect(await everyChannel(trustedEvent(t.contents))).toEqual(Array(5).fill(forbidden));
   });
 
   it('rejects everything while there is no window', async () => {
     const event = trustedEvent(t.contents);
     t.getContents.current = undefined;
-    expect(await everyChannel(event)).toEqual([forbidden, forbidden, forbidden]);
+    expect(await everyChannel(event)).toEqual(Array(5).fill(forbidden));
   });
 
   it('logs the URL of the sender without its query string', async () => {

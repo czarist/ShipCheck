@@ -211,8 +211,23 @@ describe('keys: code, contract and fixture agree', () => {
     }
   }
 
-  it('reads 22 menu and dialog keys from "Keys supplied to the desktop"', () => {
-    expect(menuAndAbout.size).toBe(22);
+  it('reads 27 menu and dialog keys from "Keys supplied to the desktop" (22 and the five pickers)', () => {
+    expect(menuAndAbout.size).toBe(27);
+    expect([...menuAndAbout.keys()].filter((key) => key.startsWith('dialog.pick_')).sort()).toEqual([
+      'dialog.pick_file.filter_zip',
+      'dialog.pick_file.select',
+      'dialog.pick_file.title',
+      'dialog.pick_folder.select',
+      'dialog.pick_folder.title',
+    ]);
+  });
+
+  it('keeps the labels of the picker buttons free of "_" and "&" (a GTK mnemonic), in both languages', () => {
+    for (const key of ['dialog.pick_folder.select', 'dialog.pick_file.select']) {
+      const row = menuAndAbout.get(key);
+      expect(row?.en, key).not.toMatch(/[_&]/);
+      expect(row?.ptBR, key).not.toMatch(/[_&]/);
+    }
   });
 
   it('uses exactly the keys of the contract list, with no duplicates', () => {
@@ -233,7 +248,7 @@ describe('keys: code, contract and fixture agree', () => {
   });
 
   it('references every key from code (no unused menu or dialog key)', () => {
-    const sources = ['menu.ts', 'dialogs.ts', 'app.ts']
+    const sources = ['menu.ts', 'dialogs.ts', 'picker.ts', 'app.ts']
       .map((file) => fs.readFileSync(path.join('src', 'main', file), 'utf8'))
       .join('\n');
     for (const name of Object.keys(KEYS)) {

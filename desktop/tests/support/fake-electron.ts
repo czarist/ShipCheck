@@ -8,6 +8,8 @@ import type {
   IpcEventLike,
   IpcMainLike,
   MessageBoxOptionsLike,
+  OpenDialogOptionsLike,
+  OpenDialogResultLike,
   SessionLike,
   WebContentsLike,
   WindowOptions,
@@ -166,6 +168,7 @@ export class FakeApp extends EventEmitter {
     super();
     this.paths['logs'] = logsDir;
     this.paths['userData'] = dirname(logsDir);
+    this.paths['home'] = '/home/fake';
   }
 
   setName(name: string): void {
@@ -224,12 +227,34 @@ export class FakeDialog implements DialogLike {
   messageBoxes: Array<{ window: BrowserWindowLike | undefined; options: MessageBoxOptionsLike }> = [];
   errorBoxes: Array<{ title: string; content: string }> = [];
   failMessageBox = false;
+  openDialogs: Array<{ window: BrowserWindowLike; options: OpenDialogOptionsLike }> = [];
+  /** Consumed one per call; an empty queue answers "cancelled". A function answers later. */
+  openScript: Array<
+    OpenDialogResultLike | Error | ((resolve: (result: OpenDialogResultLike) => void) => void)
+  > = [];
+
+  async showOpenDialog(
+    window: BrowserWindowLike,
+    options: OpenDialogOptionsLike,
+  ): Promise<OpenDialogResultLike> {
+    this.openDialogs.push({ window, options });
+    const next = this.openScript.shift() ?? { canceled: true, filePaths: [] };
+    if (next instanceof Error) throw next;
+    if (typeof next === 'function') {
+      return new Promise<OpenDialogResultLike>((resolve) => next(resolve));
+    }
+    return next;
+  }
+
+  /** When set, a message box stays open until this promise settles (a fatal dialog the user has not closed). */
+  messageBoxHold: Promise<void> | undefined;
 
   async showMessageBox(
     window: BrowserWindowLike | undefined,
     options: MessageBoxOptionsLike,
   ): Promise<unknown> {
     if (this.failMessageBox) throw new Error('dialog failed');
+    await this.messageBoxHold;
     this.messageBoxes.push({ window, options });
     return { response: 0 };
   }

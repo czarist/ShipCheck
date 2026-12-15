@@ -37,8 +37,18 @@ beforeEach(() => {
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 describe('shape (section 4.1)', () => {
-  it('has exactly the six members of the contract', () => {
-    expect(Object.keys(api).sort()).toEqual([...API_MEMBERS]);
+  it('CP16: has exactly the eight members of the contract', () => {
+    expect(Object.keys(api).sort()).toEqual([
+      'apiVersion',
+      'getBackendConnection',
+      'onBackendStatus',
+      'onLanguageRequested',
+      'pickFile',
+      'pickFolder',
+      'restartBackend',
+      'setLanguage',
+    ]);
+    expect([...API_MEMBERS]).toEqual(Object.keys(api).sort());
     expect(api.apiVersion).toBe(API_VERSION);
     expect(api.apiVersion).toBe(1);
   });
@@ -233,6 +243,42 @@ describe('restartBackend', () => {
   it('rejects with desktop.not_applicable', async () => {
     ipc.results.set(CHANNELS.restartBackend, { ok: false, code: 'desktop.not_applicable' });
     await expect(api.restartBackend()).rejects.toThrow('desktop.not_applicable');
+  });
+});
+
+describe('pickFolder and pickFile (section 8.5)', () => {
+  const methods = [
+    ['pickFolder', CHANNELS.pickFolder],
+    ['pickFile', CHANNELS.pickFile],
+  ] as const;
+
+  it.each(methods)('%s resolves the path main answers, on its fixed channel', async (method, channel) => {
+    ipc.results.set(channel, { ok: true, value: 'C:\\Games\\build' });
+    await expect(api[method]()).resolves.toBe('C:\\Games\\build');
+    expect(ipc.invocations).toEqual([{ channel, args: [] }]);
+  });
+
+  it.each(methods)('%s resolves null when the dialog was cancelled', async (method, channel) => {
+    ipc.results.set(channel, { ok: true, value: null });
+    await expect(api[method]()).resolves.toBeNull();
+  });
+
+  it.each(methods)('%s forwards no argument, whatever the page passes', async (method, channel) => {
+    ipc.results.set(channel, { ok: true, value: null });
+    await (api[method] as (...args: unknown[]) => Promise<unknown>)('/etc', { multiSelections: true });
+    expect(ipc.invocations).toEqual([{ channel, args: [] }]);
+  });
+
+  it.each(methods)('%s rejects with the code main answers', async (method, channel) => {
+    for (const code of ['desktop.busy', 'desktop.not_applicable', 'desktop.dialog_failed', 'desktop.forbidden_sender']) {
+      ipc.results.set(channel, { ok: false, code });
+      await expect(api[method]()).rejects.toThrow(code);
+    }
+  });
+
+  it.each(methods)('%s rejects desktop.forbidden_sender when main answers nothing', async (method, channel) => {
+    ipc.results.delete(channel);
+    await expect(api[method]()).rejects.toThrow('desktop.forbidden_sender');
   });
 });
 

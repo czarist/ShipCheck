@@ -3,6 +3,7 @@ import type { BackendStatus, IpcResult } from '../shared/types';
 import type { IpcEventLike, IpcMainLike, WebContentsLike } from './electron-like';
 import { describeError, stripUrl, type Logger } from './log/logger';
 import { isAppUrl } from './navigation';
+import { errorClass, PickError, type PickKind, type Picker } from './picker';
 import type { BackendSupervisor } from './supervisor';
 
 export interface IpcDeps {
@@ -12,6 +13,8 @@ export interface IpcDeps {
   supervisor: BackendSupervisor;
   /** Resolves a well-formed tag, switches menus and dialogs, rebuilds the menu. */
   setLanguage(tag: string): void;
+  /** The folder and file pickers (section 8.5). */
+  picker: Picker;
   logger: Logger;
 }
 
@@ -87,6 +90,27 @@ export function registerIpc(deps: IpcDeps): Ipc {
     if (!isWellFormedTag(locale)) return fail(DESKTOP_ERRORS.invalidArgument);
     deps.setLanguage(locale);
     return ok(null);
+  });
+
+  // The pickers take no argument: whatever the page sends is ignored (section 4.3, 8.5).
+  async function runPick(kind: PickKind): Promise<IpcResult<string | null>> {
+    try {
+      return ok(await deps.picker.pick(kind));
+    } catch (error) {
+      if (error instanceof PickError) return fail(error.code);
+      logger.warn('main', 'pick failed', { kind, reason: 'dialog_error', error: errorClass(error) });
+      return fail(DESKTOP_ERRORS.dialogFailed);
+    }
+  }
+
+  ipcMain.handle(CHANNELS.pickFolder, (event) => {
+    if (!trusted(event, CHANNELS.pickFolder)) return fail(DESKTOP_ERRORS.forbiddenSender);
+    return runPick('folder');
+  });
+
+  ipcMain.handle(CHANNELS.pickFile, (event) => {
+    if (!trusted(event, CHANNELS.pickFile)) return fail(DESKTOP_ERRORS.forbiddenSender);
+    return runPick('file');
   });
 
   return {

@@ -11,7 +11,8 @@ lane. Everything runs in Docker: no Node, npm or Electron on the host.
 | Area | Status |
 | --- | --- |
 | Shell: window, `app://shipcheck` protocol on `persist:shipcheck`, CSP with nonce, navigation, permission and egress allowlists, single instance | done, tested |
-| Preload API `window.shipcheckDesktop` (six members, frozen) and its IPC with sender checks | done, tested |
+| Preload API `window.shipcheckDesktop` (eight members, frozen) and its IPC with sender checks | done, tested |
+| Native folder and zip pickers (`pickFolder`, `pickFile`, [`docs/desktop.md`](../docs/desktop.md) 8.5) | done (D4), tested with a recording `dialog` stub; the real GTK and Windows dialogs are not driven |
 | Menus (File, Edit, View with Language, Help), About and fatal dialogs from the locale files, bootstrap catalogue | done, tested |
 | Logging to `<userData>/logs/desktop.log` with redaction and rotation | done, tested |
 | Backend lifecycle: token, free port, spawn (`packaged`, `spawn-dev`), two-phase health wait, early-exit retry, crash restart, `external` mode, stdin lifeline and stop ladder, `backend.log` | done (D2), tested against a **fake backend**: the embedded PostgreSQL (B12) and the real backend are not started by any test of this lane |

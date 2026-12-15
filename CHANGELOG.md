@@ -4,6 +4,9 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added
+- D4: native folder and zip pickers. `window.shipcheckDesktop` gains `pickFolder()` and `pickFile()` (eight members, `apiVersion` 1); main owns the system dialog (labels from the frontend locale files, one `.zip` filter, no multi-selection), checks the sender, returns only the path or `null`, allows one dialog at a time and never waits for it at shutdown. `docs/desktop.md` 0.2.0 (also states the B12 facts: mandatory `SHIPCHECK_DATA_DIR`, exit codes 69 and 78, data layout). F3a: five `dialog.pick_*` keys and two rejection texts in the frontend locale files (`docs/i18n.md` 0.3.0).
+
 ## [0.1.0.0] - 2026-12-15
 
 ### Added

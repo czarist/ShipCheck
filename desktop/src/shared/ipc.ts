@@ -8,6 +8,8 @@ export const CHANNELS = {
   restartBackend: 'shipcheck:restart-backend',
   setLanguage: 'shipcheck:set-language',
   languageRequested: 'shipcheck:language-requested',
+  pickFolder: 'shipcheck:pick-folder',
+  pickFile: 'shipcheck:pick-file',
 } as const;
 
 /** Channels main handles with ipcMain.handle (invoke). */
@@ -15,6 +17,8 @@ export const INVOKE_CHANNELS = [
   CHANNELS.getConnection,
   CHANNELS.restartBackend,
   CHANNELS.setLanguage,
+  CHANNELS.pickFolder,
+  CHANNELS.pickFile,
 ] as const;
 
 export const API_VERSION = 1 as const;
@@ -25,6 +29,8 @@ export const API_MEMBERS = [
   'getBackendConnection',
   'onBackendStatus',
   'onLanguageRequested',
+  'pickFile',
+  'pickFolder',
   'restartBackend',
   'setLanguage',
 ] as const;
@@ -35,6 +41,8 @@ export const DESKTOP_ERRORS = {
   notApplicable: 'desktop.not_applicable',
   invalidArgument: 'desktop.invalid_argument',
   forbiddenSender: 'desktop.forbidden_sender',
+  busy: 'desktop.busy',
+  dialogFailed: 'desktop.dialog_failed',
 } as const;
 
 /** The `LanguageTag` pattern of docs/api.openapi.yaml and its length limit. */

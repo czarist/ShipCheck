@@ -62,7 +62,7 @@ describe('main entry (src/main/index.ts)', () => {
 });
 
 describe('preload entry (src/preload/index.ts)', () => {
-  it('exposes one object, window.shipcheckDesktop, with the six members of the contract', async () => {
+  it('exposes one object, window.shipcheckDesktop, with the eight members of the contract', async () => {
     await import('../../src/preload/index');
     expect(spies.exposeInMainWorld).toHaveBeenCalledTimes(1);
     const [name, api] = spies.exposeInMainWorld.mock.calls[0] as [string, Record<string, unknown>];

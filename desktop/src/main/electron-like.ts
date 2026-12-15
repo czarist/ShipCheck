@@ -98,7 +98,25 @@ export interface MessageBoxOptionsLike {
   noLink: boolean;
 }
 
+/** The options main passes to the open dialog (docs/desktop.md section 8.5), nothing else. */
+export interface OpenDialogOptionsLike {
+  title: string;
+  buttonLabel: string;
+  defaultPath: string;
+  properties: string[];
+  filters?: Array<{ name: string; extensions: string[] }>;
+}
+
+export interface OpenDialogResultLike {
+  canceled: boolean;
+  filePaths: string[];
+}
+
 export interface DialogLike {
+  showOpenDialog(
+    window: BrowserWindowLike,
+    options: OpenDialogOptionsLike,
+  ): Promise<OpenDialogResultLike>;
   showMessageBox(
     window: BrowserWindowLike | undefined,
     options: MessageBoxOptionsLike,

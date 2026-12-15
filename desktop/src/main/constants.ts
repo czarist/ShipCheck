@@ -33,6 +33,8 @@ export const EXTERNAL_TOKEN_MAX_CHARS = 256;
 export const LOG_MAX_BYTES = 5242880;
 export const LOG_FILES = 3;
 export const LOG_LINE_MAX = 8192;
+/** docs/desktop.md 8.5: the longest path a picker hands to the renderer, in Unicode code points (the unit of the backend's input.path limit). */
+export const PICK_PATH_MAX_CHARS = 4096;
 export const WINDOW_DEFAULT = { width: 1280, height: 800 } as const;
 export const WINDOW_MIN = { width: 960, height: 600 } as const;
 export const EXIT_CONFIG = 78;

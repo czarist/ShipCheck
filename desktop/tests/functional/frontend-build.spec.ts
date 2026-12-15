@@ -55,12 +55,21 @@ test.describe('the real frontend locale files', () => {
 
   const manifest = (): ReturnType<typeof parseManifest> => parseManifest(read('locales', 'index.json'));
 
-  test('the 22 keys main references are the 22 of the contract list', () => {
-    expect(expectedArguments.size).toBe(22);
+  test('the 27 keys main references are the 27 of the contract list', () => {
+    expect(expectedArguments.size).toBe(27);
     expect([...REFERENCED_KEYS].sort()).toEqual([...expectedArguments.keys()].sort());
   });
 
-  test('every locale of the manifest holds the 22 referenced keys with the expected arguments', () => {
+  test('the labels of the picker buttons hold no "_" or "&" in any locale (a GTK mnemonic, section 8.5)', () => {
+    for (const { tag } of manifest().locales) {
+      const catalog = flatten(read('locales', `${tag}.json`));
+      for (const key of ['dialog.pick_folder.select', 'dialog.pick_file.select']) {
+        expect(catalog.get(key) ?? '', `${tag}: ${key}`).not.toMatch(/[_&]/);
+      }
+    }
+  });
+
+  test('every locale of the manifest holds the 27 referenced keys with the expected arguments', () => {
     const locales = manifest().locales.map((entry) => entry.tag);
     expect(locales).toContain('en');
     expect(locales).toContain('pt-BR');
@@ -81,7 +90,7 @@ test.describe('the real frontend locale files', () => {
     }
   });
 
-  test("main's own start-up validation accepts the build (index.json, en.json and the 22 keys)", () => {
+  test("main's own start-up validation accepts the build (index.json, en.json and the 27 keys)", () => {
     const problems: string[] = [];
     const localizer = Localizer.load(FRONTEND_BUILD, createLogger({ sink: { append: (text) => void problems.push(text) } }));
     expect(localizer.locales.map((entry) => entry.tag)).toEqual(manifest().locales.map((entry) => entry.tag));

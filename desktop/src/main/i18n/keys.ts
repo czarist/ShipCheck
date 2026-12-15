@@ -1,4 +1,4 @@
-// The frontend locale keys that main uses: the `menu.*` and `dialog.about.*` keys of
+// The frontend locale keys that main uses: the `menu.*`, `dialog.about.*` and `dialog.pick_*` keys of
 // "Keys supplied to the desktop" in docs/i18n.md (Appendix A.1 of docs/desktop.md), and the
 // five `dialog.fatal.*` keys of the desktop-owned bootstrap catalogue (Appendix A.3).
 // A unit test compares both lists with the contracts and checks that code references every key.
@@ -26,6 +26,11 @@ export const KEYS = {
   aboutMessage: 'dialog.about.message',
   aboutDetail: 'dialog.about.detail',
   aboutClose: 'dialog.about.close',
+  pickFolderTitle: 'dialog.pick_folder.title',
+  pickFolderSelect: 'dialog.pick_folder.select',
+  pickFileTitle: 'dialog.pick_file.title',
+  pickFileSelect: 'dialog.pick_file.select',
+  pickFileFilterZip: 'dialog.pick_file.filter_zip',
 } as const;
 
 export type MessageKey = (typeof KEYS)[keyof typeof KEYS];

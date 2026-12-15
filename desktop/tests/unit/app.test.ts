@@ -247,10 +247,16 @@ describe('start sequence (section 2.2)', () => {
     expect(t.handle.getWindow()).toBeUndefined();
   });
 
-  it('registers the three invoke channels and builds the menu in English', async () => {
+  it('registers the five invoke channels and builds the menu in English', async () => {
     const t = await boot();
     expect([...t.fake.ipcMain.handlers.keys()].sort()).toEqual(
-      [CHANNELS.getConnection, CHANNELS.restartBackend, CHANNELS.setLanguage].sort(),
+      [
+        CHANNELS.getConnection,
+        CHANNELS.pickFile,
+        CHANNELS.pickFolder,
+        CHANNELS.restartBackend,
+        CHANNELS.setLanguage,
+      ].sort(),
     );
     expect(t.fake.menus).toHaveLength(1);
     expect(lastMenu(t)[0]?.label).toBe('&File');
@@ -596,6 +602,81 @@ describe('backend status and origin', () => {
       value: null,
     });
     expect(supervisor.restartCalls).toBe(1);
+  });
+});
+
+describe('the pickers (section 8.5)', () => {
+  it('open the system dialog on the app window, with the home folder and the texts of the current language', async () => {
+    const t = await boot();
+    t.fake.dialog.openScript.push({ canceled: false, filePaths: ['/srv/games/build'] });
+    expect(await t.fake.ipcMain.invoke(CHANNELS.pickFolder, trustedEvent(t.contents))).toEqual({
+      ok: true,
+      value: '/srv/games/build',
+    });
+    await t.fake.ipcMain.invoke(CHANNELS.setLanguage, trustedEvent(t.contents), 'pt-BR');
+    await t.fake.ipcMain.invoke(CHANNELS.pickFile, trustedEvent(t.contents));
+    expect(t.fake.dialog.openDialogs.map((call) => call.window)).toEqual([t.win, t.win]);
+    expect(t.fake.dialog.openDialogs[0]?.options).toMatchObject({
+      title: 'Choose the build folder',
+      defaultPath: '/home/fake',
+    });
+    expect(t.fake.dialog.openDialogs[1]?.options).toMatchObject({
+      title: 'Escolher o arquivo zip do build',
+      defaultPath: '/srv/games',
+    });
+  });
+
+  it('CP25: a call during the shutdown ladder is desktop.not_applicable and opens nothing', async () => {
+    const supervisor = new FakeSupervisor();
+    const t = await boot({ supervisor });
+    const release = supervisor.holdStop();
+    t.fake.app.emit('before-quit', { preventDefault: vi.fn() });
+    await flush();
+    expect(await t.fake.ipcMain.invoke(CHANNELS.pickFolder, trustedEvent(t.contents))).toEqual({
+      ok: false,
+      code: 'desktop.not_applicable',
+    });
+    expect(t.fake.dialog.openDialogs).toEqual([]);
+    release();
+    await flush();
+    expect(t.fake.app.exitCodes).toEqual([0]);
+  });
+
+  it('CP25: a dialog that is still open adds no wait to the ladder: the exit is gated by the stop alone', async () => {
+    const supervisor = new FakeSupervisor();
+    const t = await boot({ supervisor });
+    t.fake.dialog.openScript.push(() => undefined); // never answers
+    void t.fake.ipcMain.invoke(CHANNELS.pickFile, trustedEvent(t.contents));
+    await flush();
+    expect(t.fake.dialog.openDialogs).toHaveLength(1);
+
+    const release = supervisor.holdStop(); // the ladder of 6.1, still running
+    t.fake.app.emit('before-quit', { preventDefault: vi.fn() });
+    await flush();
+    expect(supervisor.stopReasons).toEqual(['quit']);
+    expect(t.fake.app.exitCodes).toEqual([]); // waiting for the stop, not for the dialog
+    release();
+    await flush();
+    expect(t.fake.app.exitCodes).toEqual([0]); // the dialog is still open, and the app has exited
+  });
+
+  it('CP25: once a fatal dialog is shown, a call is desktop.not_applicable and opens nothing', async () => {
+    const t = await boot();
+    let close: () => void = () => undefined;
+    t.fake.dialog.messageBoxHold = new Promise<void>((resolve) => {
+      close = resolve;
+    });
+    t.proc.fire('uncaughtException', new Error('boom'));
+    await flush();
+    expect(t.fake.app.exitCodes).toEqual([]); // the fatal dialog is open
+    expect(await t.fake.ipcMain.invoke(CHANNELS.pickFolder, trustedEvent(t.contents))).toEqual({
+      ok: false,
+      code: 'desktop.not_applicable',
+    });
+    expect(t.fake.dialog.openDialogs).toEqual([]);
+    close();
+    await flush();
+    expect(t.fake.app.exitCodes).toEqual([1]);
   });
 });
 
