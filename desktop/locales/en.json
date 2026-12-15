@@ -1,0 +1,11 @@
+{
+  "dialog": {
+    "fatal": {
+      "close": "Close",
+      "renderer_crashed": "The window keeps crashing. Restart ShipCheck. If this continues, open the logs folder from the Help menu.",
+      "renderer_missing": "The application files are missing or damaged. Reinstall ShipCheck.",
+      "title": "ShipCheck cannot continue",
+      "unexpected": "ShipCheck hit an unexpected error and will close. Details were written to the logs folder."
+    }
+  }
+}

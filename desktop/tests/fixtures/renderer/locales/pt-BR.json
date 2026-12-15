@@ -1,0 +1,38 @@
+{
+  "dialog": {
+    "about": {
+      "close": "Fechar",
+      "detail": "Software livre e de código aberto sob a licença MIT.",
+      "message": "ShipCheck {version}",
+      "title": "Sobre o ShipCheck"
+    }
+  },
+  "menu": {
+    "edit": {
+      "copy": "&Copiar",
+      "cut": "Recor&tar",
+      "paste": "Co&lar",
+      "redo": "&Refazer",
+      "select_all": "Selecionar t&udo",
+      "title": "&Editar",
+      "undo": "&Desfazer"
+    },
+    "file": {
+      "quit": "&Sair",
+      "title": "&Arquivo"
+    },
+    "help": {
+      "about": "&Sobre o ShipCheck",
+      "open_logs": "Abrir pasta de &logs",
+      "title": "A&juda"
+    },
+    "view": {
+      "fullscreen": "Alternar tela &cheia",
+      "language": "&Idioma",
+      "title": "E&xibir",
+      "zoom_in": "&Ampliar",
+      "zoom_out": "Re&duzir",
+      "zoom_reset": "&Tamanho real"
+    }
+  }
+}

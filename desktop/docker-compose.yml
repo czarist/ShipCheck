@@ -1,0 +1,114 @@
+# Compose services of the desktop lane (D1). Run with the project name `shipcheck`:
+#   docker compose -p shipcheck -f docker-compose.yml ...   (see desktop/Makefile)
+# The root docker-compose.yml is not merged: nothing here needs PostgreSQL or the other lanes.
+name: shipcheck
+
+services:
+  # Unit, functional and acceptance tests of the Electron shell, headless under Xvfb.
+  # No network at all (loopback only): nothing the shell does can leave the container, and
+  # the tests start their own fake backend on 127.0.0.1.
+  desktop-test:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: shipcheck-desktop-test
+    command: ["test"]
+    init: true
+    network_mode: none
+    shm_size: "1gb"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      # The lane folder, read-only: the container works on a private copy (container-run.sh).
+      - type: bind
+        source: .
+        target: /src
+        read_only: true
+        bind:
+          create_host_path: false
+      # Contracts and VERSION, read by the tests that keep the code in step with the documents.
+      - type: bind
+        source: ../docs
+        target: /repo/docs
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # The dependency inventory (`make licenses`): stdout only, no network, read-only.
+  desktop-tools:
+    image: node:26.15.0-trixie-slim
+    profiles: ["tools"]
+    entrypoint: ["node"]
+    command: ["/src/scripts/licenses.mjs", "/src"]
+    user: "1000:1000"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - type: bind
+        source: .
+        target: /src
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # `make version`: rewrites package.json and build-info.json in place (single-file mounts).
+  desktop-version:
+    image: node:26.15.0-trixie-slim
+    profiles: ["tools"]
+    entrypoint: ["node", "/scripts/version.mjs"]
+    working_dir: /work
+    network_mode: none
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - type: bind
+        source: ./scripts/version.mjs
+        target: /scripts/version.mjs
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./package.json
+        target: /work/package.json
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./build-info.json
+        target: /work/build-info.json
+        bind:
+          create_host_path: false
+
+  # `make lock`: regenerates package-lock.json from package.json (needs the npm registry).
+  # Runs as the host user (DESKTOP_UID and DESKTOP_GID, set by desktop/Makefile) so the lockfile
+  # is never left owned by root on a Linux host; any uid works because HOME and the npm cache
+  # are in /tmp.
+  desktop-lock:
+    image: node:26.15.0-trixie-slim
+    profiles: ["tools"]
+    user: "${DESKTOP_UID:-1000}:${DESKTOP_GID:-1000}"
+    working_dir: /work
+    network_mode: bridge
+    environment:
+      HOME: /tmp
+      npm_config_cache: /tmp/npm-cache
+      npm_config_update_notifier: "false"
+    command:
+      - npm
+      - install
+      - --package-lock-only
+      - --ignore-scripts
+      - --no-audit
+      - --no-fund
+    volumes:
+      - type: bind
+        source: .
+        target: /work
+        bind:
+          create_host_path: false

@@ -1,0 +1,12 @@
+# Added by desktop/Makefile (`-f docker-compose.renderer.yml`) only when the frontend production
+# build exists: it is mounted read-only and copied into the container's work folder, never into
+# the host's desktop/ folder (docs/desktop.md, "Staging and task scope").
+services:
+  desktop-test:
+    volumes:
+      - type: bind
+        source: ../frontend/dist/shipcheck/browser
+        target: /frontend-build
+        read_only: true
+        bind:
+          create_host_path: false

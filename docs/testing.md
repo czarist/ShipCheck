@@ -95,6 +95,13 @@ Nothing is excluded except tests, generated code (API client generated from `doc
 | CI runner | GitHub-hosted runner label | `ubuntu-24.04` (X1) |
 | CI checkout | `actions/checkout`, pinned by commit SHA | `v7.0.1` = `3d3c42e5aac5ba805825da76410c181273ba90b1` (X1) |
 | OpenAPI lint | `redocly/cli` image | `2.92.0` (B1: `docker run --rm -v <repo>/docs:/spec:ro redocly/cli:2.92.0 lint /spec/api.openapi.yaml`) |
+| Desktop shell runtime | `electron` (MIT), pinned in `desktop/package.json` | `45.7.0` (D1) |
+| Desktop test image | `node` image, Debian 13 (trixie) | `26.15.0-trixie-slim` (D1) |
+| Desktop headless display | Xvfb and `xvfb-run` from the image's Debian 13 apt | `2:21.1.16-1.3+deb13u4` (xauth `1:1.1.2-1.1`), the distro package at the first build of the image (D1) |
+| Desktop unit tests and coverage | `vitest`, `@vitest/coverage-v8`, `vite` (peer of vitest) | `5.1.2`, `5.1.2`, `8.4.3` (D1) |
+| Desktop Electron tests | `@playwright/test` (`_electron`) | `1.66.0` (D1) |
+| Desktop bundler | `esbuild` | `0.28.2` (D1) |
+| Desktop typecheck | `typescript` (native port, `tsc`), `@types/node` | `7.0.2`, `24.19.5` (D1) |
 | Backend JDK (build and test) | `eclipse-temurin` image, Ubuntu 26.04 | `27.0.1.1_4-jdk-resolute`, digest `sha256:3240edc68020ae7017f807988f1cae752b5d083879a351c1f28dc6b270a084a2` (B2) |
 | Backend JRE (dev runtime image) | `eclipse-temurin` image, Ubuntu 26.04 | `27.0.1.1_4-jre-resolute`, digest `sha256:76868e7c0f4a3fe21d1a86c2736fc2d0cf0e486b5164a0ca05e2c7044f9bbcab` (B2) |
 | Backend build tool | Apache Maven, SHA-256 and SHA-512 checked in `backend/Dockerfile` | `3.10.3` (B2) |

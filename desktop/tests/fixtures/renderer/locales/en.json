@@ -1,0 +1,38 @@
+{
+  "dialog": {
+    "about": {
+      "close": "Close",
+      "detail": "Free and open source software under the MIT license.",
+      "message": "ShipCheck {version}",
+      "title": "About ShipCheck"
+    }
+  },
+  "menu": {
+    "edit": {
+      "copy": "&Copy",
+      "cut": "Cu&t",
+      "paste": "&Paste",
+      "redo": "&Redo",
+      "select_all": "Select &All",
+      "title": "&Edit",
+      "undo": "&Undo"
+    },
+    "file": {
+      "quit": "&Quit",
+      "title": "&File"
+    },
+    "help": {
+      "about": "&About ShipCheck",
+      "open_logs": "Open &Logs Folder",
+      "title": "&Help"
+    },
+    "view": {
+      "fullscreen": "Toggle &Full Screen",
+      "language": "&Language",
+      "title": "&View",
+      "zoom_in": "Zoom &In",
+      "zoom_out": "Zoom &Out",
+      "zoom_reset": "&Actual Size"
+    }
+  }
+}

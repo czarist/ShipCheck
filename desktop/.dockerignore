@@ -1,0 +1,5 @@
+# The image build needs only the dependency manifests and the container entry script.
+*
+!package.json
+!package-lock.json
+!scripts/container-run.sh

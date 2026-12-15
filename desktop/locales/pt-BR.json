@@ -1,0 +1,11 @@
+{
+  "dialog": {
+    "fatal": {
+      "close": "Fechar",
+      "renderer_crashed": "A janela continua falhando. Reinicie o ShipCheck. Se persistir, abra a pasta de logs pelo menu Ajuda.",
+      "renderer_missing": "Os arquivos do aplicativo estão ausentes ou danificados. Reinstale o ShipCheck.",
+      "title": "O ShipCheck não pode continuar",
+      "unexpected": "O ShipCheck encontrou um erro inesperado e será fechado. Os detalhes foram gravados na pasta de logs."
+    }
+  }
+}

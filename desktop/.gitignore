@@ -1,0 +1,14 @@
+# Dependencies and build output (the Docker image carries node_modules)
+node_modules/
+dist/
+dist-test/
+out/
+release/
+
+# Copy of the frontend production build (D3 packaging), see README.md. Anchored: tests/fixtures/renderer is versioned.
+/renderer/
+
+# Test and coverage output
+coverage/
+test-results/
+playwright-report/

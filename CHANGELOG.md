@@ -23,6 +23,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 - `docs/api.md` and `docs/api.openapi.yaml` 0.1.1: `Cache-Control: no-store` on every response and `SHIPCHECK_ALLOWED_HOSTS` entries matched by host name only.
 - Decisions #24 (dependency inventory and license approvals) and #25 (F1/D1 reconciliation); task X6 (security scanners) added.
 - B2: Quarkus 4.0.2 backend on JDK 27.0.1.1 and Maven 3.10.3, built and tested in Docker (`make test-backend`, JaCoCo gate of 80% lines, methods and classes): `GET /api/v1/health` and `/api/v1/version`, a request gate (Host, CORS, session token, body limits, fixed check order), the single error format with stable codes, Flyway baseline migration against PostgreSQL, the `desktop` profile rules of `DECISIONS.md` #25 (exit 78 before serving, mandatory `SHIPCHECK_PORT`, SIGTERM within the grace period, JSON-lines UTF-8 log) and the `licenses` target.
+- D1: Electron 45.7.0 shell that loads the Angular production build under `app://shipcheck` with a strict CSP, an allowlisted preload API (`window.shipcheckDesktop`), menus and dialogs from the frontend locale files (`en`, `pt-BR`) plus the bootstrap catalogue `desktop/locales/` for fatal dialogs, a single-instance lock, a log with token redaction, `docs/desktop.md` 0.1.1 (three behavior points ratified, `DECISIONS.md` Approvals) and the `licenses` target. The backend supervisor is a stub until D2. Headless tests (xvfb) in Docker: `make test-desktop` (448 unit and 64 Electron tests, coverage gate lines 99.65%, functions 98.74%).
 - Decisions #26 (EPL-2.0 approved for seven Jakarta API jars and Parsson), #27 (PostgreSQL 19 accepted for B2) and #28 (MPL-2.0 for dev-only axe and lightningcss).
 
 ### Changed
@@ -34,6 +35,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 - `SECURITY.md` rewritten: vulnerability reporting, threat model and per-task security requirements.
 - B1: API requirements recorded in `SECURITY.md` (write-only AI key, `https` base URL except loopback, token and Host checks) with the Docker-development exceptions stated explicitly. They are requirements, not yet proved by code or tests.
 - B2: the backend answers 401 without the session token (compared through SHA-256 digests in constant time), rejects a foreign `Host` and any origin but the configured ones, sets `Cache-Control: no-store` on every response it produces, and logs neither the token nor the database password; in the `desktop` profile it exits 78 on an invalid token, port or origin list before serving, and listens on `127.0.0.1` only.
+- D1: the desktop window runs with `contextIsolation`, `sandbox: true` and `nodeIntegration: false` on its own session, under a CSP with a per-response nonce and no `unsafe-inline` or `unsafe-eval`; the preload API is six frozen members with a sender check on every IPC handler; all permissions are denied; requests are limited to `app://shipcheck` and the backend's `/api/v1`; navigation and `window.open` are blocked, and the developer tools are refused when packaged. The OS-level sandbox is not proved in Docker.
 
 ## [0.1.0.0] - 2026-12-14
 

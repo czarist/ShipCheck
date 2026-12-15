@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Version | **0.1.0** |
+| Version | **0.1.1** |
 | Status | **approved (2026-12-15)** |
 | Owner | desktop lane (D1) |
 | Consumers | backend (B2, B12: environment, exit codes, shutdown), infra (X2: Compose for `external` runs), frontend (F1, F2: preload API, origin, CSP, build artifact), desktop (D2, D3) |
@@ -15,6 +15,7 @@ This is the contract between the Electron shell and everything around it: the ba
 | Version | Date | Change |
 | --- | --- | --- |
 | 0.1.0 | 2026-12-15 | First version, written after the cross review with `docs/i18n.md` (`DECISIONS.md` #25) and approved on 2026-12-15 (open decisions settled by the coordinator, section 13). |
+| 0.1.1 | 2026-12-15 | From the D1 implementation; no name, value or member changes (status stays approved). **Three behavior points are ratified here, they are more than clarifications:** (1) the navigation guard allows any URL under `app://shipcheck`, not only the current document (5.5); (2) `onBackendStatus` does not deliver a status equal to the previous one (4.1); (3) when the bootstrap catalogue itself is damaged, the last-resort fatal box shows the product name and the raw message key (8.1). **Clarifications:** a response that is not HTML carries the same CSP without the nonce (5.2, 5.3); File > Quit and any other `app.quit()` end in `before-quit` (reason `quit`), closing the last window goes through `window-all-closed` (reason `window-all-closed`) and ends in `app.exit()`, and the ladder is idempotent either way (6.1, 6.2); `SIGTERM` and `SIGINT` reach the ladder as a graceful quit on Linux (6.2); the third renderer crash inside the window is the fatal one (6.2 and the constant `RENDERER_CRASH_LIMIT`); the frontend build is mounted read-only into the test container and copied inside it, the host copy into `desktop/renderer` belongs to D3 (Staging and task scope). |
 
 Versioning follows `docs/api.md`: patch for clarifications, minor for additions (a new preload member, a new menu item, a new environment variable); before 1.0.0 a breaking change (a changed variable name, exit code, origin or preload member) raises the minor, after 1.0.0 the major. The contract version is independent of the application version (`VERSION`).
 
@@ -46,7 +47,7 @@ Versioning follows `docs/api.md`: patch for clarifications, minor for additions 
 | `MAX_RESTARTS` | 3 | Automatic restarts allowed inside `RESTART_WINDOW_MS` |
 | `RESTART_WINDOW_MS` | 300000 | Sliding window for counting restarts |
 | `RESTART_BACKOFF_MS` | 1000, 2000, 4000 | Pause before the 1st, 2nd and 3rd restart in the window |
-| `RENDERER_CRASH_LIMIT` | 3 | Renderer crashes (one reload each) tolerated inside `RENDERER_CRASH_WINDOW_MS` before the fatal dialog |
+| `RENDERER_CRASH_LIMIT` | 3 | The renderer crash, counted inside `RENDERER_CRASH_WINDOW_MS`, that is fatal: the crashes before it reload the page once each (so two reloads), this one shows the fatal dialog |
 | `RENDERER_CRASH_WINDOW_MS` | 60000 | Window for counting renderer crashes |
 | `URL_MAX_CHARS` | 2048 | Longest URL accepted for `SHIPCHECK_DESKTOP_BACKEND_URL` and by `openExternalSafely` |
 | `EXTERNAL_TOKEN_MAX_CHARS` | 256 | Longest token accepted from `SHIPCHECK_SESSION_TOKEN` in `external` mode |
@@ -74,7 +75,7 @@ This document is written once, in D1, for the whole lifecycle. The tasks impleme
 
 Other scope the D1 base task carries, because other contracts depend on it:
 
-- **Build artifact:** D1 and D3 call `make -C frontend build` (an optional target of `frontend/Makefile`, `DECISIONS.md` #25 point 4) and copy `frontend/dist/shipcheck/browser/` into `desktop/renderer`. That folder is git-ignored through `desktop/.gitignore`. The desktop code never imports frontend source (`DECISIONS.md` #7). While `frontend/Makefile` has no `build` target (wave 2, before F1 delivers it), D1's tests use a built-in fixture renderer (a minimal `index.html` and `locales/` in the test folder) and the copy step is skipped with a clear message; `make test-desktop` starts using the real build as soon as the target exists (the step checks whether `make -C frontend -n build` is defined), with no change to D1's code.
+- **Build artifact:** D1 and D3 call `make -C frontend build` (an optional target of `frontend/Makefile`, `DECISIONS.md` #25 point 4). D1's test container mounts `frontend/dist/shipcheck/browser/` read-only (`/frontend-build`) and copies it inside the container to its own `renderer` folder, so nothing is written into the host's `desktop/` folder. The host copy into `desktop/renderer` (git-ignored through `desktop/.gitignore`) belongs to D3 packaging. The desktop code never imports frontend source (`DECISIONS.md` #7). While `frontend/Makefile` has no `build` target (wave 2, before F1 delivers it), D1's tests use a built-in fixture renderer (a minimal `index.html` and `locales/` in the test folder) and the copy step is skipped with a clear message; `make test-desktop` starts using the real build as soon as the target exists (the step checks whether `make -C frontend -q build` finds the target), with no change to D1's code. From then on the build is required: the Makefile passes `SHIPCHECK_REQUIRE_FRONTEND_BUILD=1` into the test container and the cross-check fails, instead of being skipped, when the build is not there.
 - **Real backend and Electron together:** the real backend never runs in the desktop container (no JRE). It meets Electron only in `external` mode against the Compose backend (X2's runs and the coordinator's wave-3 check) and, packaged, in D3.
 - **Bootstrap catalogue:** `desktop/locales/en.json` and `desktop/locales/pt-BR.json` (8.1, Appendix A.3), with a parity test.
 - **Dependency inventory:** `desktop/Makefile` provides the optional `licenses` target of `DECISIONS.md` #24 in the base task, next to `test` and `version` (format and CI contract in `infra/README.md`); D3 adds the JRE and the PostgreSQL binaries to the inventory.
@@ -289,7 +290,8 @@ interface ShipCheckDesktop {
   readonly apiVersion: 1;
 
   /** Calls the listener once, asynchronously, with the current status, then on every change.
-   *  Returns the function that unsubscribes. */
+   *  A status equal to the previous one is not delivered again. Returns the function that
+   *  unsubscribes. */
   onBackendStatus(listener: (status: BackendStatus) => void): () => void;
 
   /** Where the backend is and how to authenticate. Resolves only when the state is 'ready';
@@ -359,7 +361,7 @@ Decision: Electron registers a custom, privileged, standard scheme `app` and ser
 - Registered on the session `PARTITION` (5.4), not on the default session. Serves only GET and HEAD (others: 405), only host `shipcheck` (others: 404), only files under the renderer root (`<appPath>/renderer`, or `SHIPCHECK_DESKTOP_RENDERER_DIR` unpackaged). Nothing else: not `<userData>`, not the backend, not the bootstrap catalogue.
 - Path handling: decode once; reject NUL, backslash, an encoded separator, a drive letter and any `..` segment; resolve against the root; the resolved path (symlinks resolved when the file is on disk) must stay inside the root, else 404. No directory listing.
 - A path with no file extension and no matching file falls back to `index.html` (Angular routes). A path with an extension that does not exist is 404.
-- Content types come from a fixed table (html, js, mjs, css, json, svg, png, jpg, ico, woff, woff2, ttf, txt); an unknown extension is `application/octet-stream`. Every response carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and the CSP of 5.3; HTML responses carry `Cache-Control: no-store`.
+- Content types come from a fixed table (html, js, mjs, css, json, svg, png, jpg, ico, woff, woff2, ttf, txt); an unknown extension is `application/octet-stream`. Every response carries `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and the CSP of 5.3 (without a nonce when the response is not HTML, 5.3); HTML responses carry `Cache-Control: no-store`.
 
 ### 5.3 Content Security Policy
 
@@ -379,7 +381,7 @@ object-src 'none'
 ```
 
 - `<backend origin>` is `http://127.0.0.1:<port>` (or the `external` URL). Without a backend (mode none) the directive is `connect-src 'self'`.
-- Nonce mechanism: if `index.html` contains the literal `__CSP_NONCE__`, the handler replaces every occurrence with a fresh random nonce (base64url, `NONCE_BYTES` bytes) per response and adds `'nonce-<nonce>'` to `style-src`; otherwise `style-src` is `'self'` and the build must contain no inline style. Either way there is no `'unsafe-inline'`, no `'unsafe-eval'` and no remote source anywhere.
+- Nonce mechanism: if `index.html` contains the literal `__CSP_NONCE__`, the handler replaces every occurrence with a fresh random nonce (base64url, `NONCE_BYTES` bytes) per response and adds `'nonce-<nonce>'` to `style-src`; otherwise `style-src` is `'self'` and the build must contain no inline style. Either way there is no `'unsafe-inline'`, no `'unsafe-eval'` and no remote source anywhere. Only an HTML response gets a nonce; a response that is not HTML carries the same policy with `style-src 'self'` alone.
 - No `worker-src`, `media-src`, `frame-src` or `manifest-src`: they fall back to `default-src 'none'`. A frontend need (for example a worker for charts) is raised to the desktop lane and added here.
 - If `'self'` is not honoured for the custom scheme, D1 replaces it with the explicit origin `app://shipcheck`; the meaning does not change.
 
@@ -399,8 +401,8 @@ object-src 'none'
 
 Applied to every `webContents` (`app.on('web-contents-created')`) and to the session of 5.4:
 
-- `will-navigate`, `will-redirect`, `will-frame-navigate`: cancelled unless the target is the same document URL under `app://shipcheck`. `will-attach-webview` is cancelled.
-- `setWindowOpenHandler` always returns `{ action: 'deny' }`. A request to open an `https:` URL goes through `openExternalSafely(url)`; everything else is dropped and logged.
+- `will-navigate`, `will-redirect`, `will-frame-navigate`: cancelled unless the target is a URL under `app://shipcheck` (any path: the Angular routes of 5.2, and a change of the hash, are such targets; the protocol handler decides what exists). `will-attach-webview` is cancelled. A cancelled navigation is logged by main; a `file:` or `javascript:` target is refused by Chromium itself before main sees it, with the same result.
+- `setWindowOpenHandler` always returns `{ action: 'deny' }`. A request to open an `https:` URL goes through `openExternalSafely(url)`; everything else is dropped and logged (a `file:` or `javascript:` target is refused by Chromium before the handler runs).
 - `openExternalSafely`: parse with `new URL`; scheme must be `https:`; no user info; at most `URL_MAX_CHARS` characters; then `shell.openExternal`. Other schemes (`http:`, `file:`, `javascript:`, `data:`, custom) are refused. The same function serves the Help menu.
 - Permissions: `setPermissionRequestHandler`, `setPermissionCheckHandler` and `setDevicePermissionHandler` deny everything.
 - Egress allowlist (`webRequest.onBeforeRequest`): requests are allowed only to `app://shipcheck/*`, to the current backend origin (`http://127.0.0.1:<port>/api/v1/*`), to `data:` URLs and to `blob:` URLs of the same origin; unpackaged also to `devtools:`. Everything else is cancelled and logged at warning level (URL without query string). This is what makes "no request leaves the app" testable.
@@ -437,8 +439,9 @@ Total worst case: `STOP_GRACE_MS` + `STOP_KILL_WAIT_MS`, with the window already
 
 | Scenario | What happens |
 | --- | --- |
-| Menu File > Quit, window close, last window closed | The ladder, then process exit code 0 |
-| `SIGTERM` or `SIGINT` to Electron (Linux) | The same ladder |
+| Menu File > Quit, any other `app.quit()` | `before-quit` cancels the default quit and runs the ladder with the reason `quit`, then `app.exit(0)` |
+| Window close, last window closed | `window-all-closed` runs the ladder with the reason `window-all-closed`, then `app.exit(0)`; `app.exit` raises no `before-quit`. The ladder is idempotent: a second trigger while it runs (6.1) does not start it again, so it runs once either way |
+| `SIGTERM` or `SIGINT` to Electron (Linux) | The same ladder, then exit code 0. Chromium turns the signal into a graceful quit, so the log names the reason `quit`; a reason `signal:<name>` is logged only if the signal reaches Node's own handler first |
 | Windows logoff or shutdown (`session-end`) | The same ladder; the OS may end the app sooner, and then the lifeline stops the backend |
 | Quit while `starting` or `restarting` | The ladder; there may be no child yet; the pending spawn or backoff timer is cancelled |
 | Uncaught exception in main | Log (redacted message and stack), show the fatal dialog (`unexpected`) best-effort, run the ladder, exit code 1. An unhandled promise rejection is logged and the app continues |
@@ -446,7 +449,7 @@ Total worst case: `STOP_GRACE_MS` + `STOP_KILL_WAIT_MS`, with the window already
 | Next start after a hard kill | Electron never kills a process it did not spawn in the current run and keeps no PID file. B12 stops a live PostgreSQL still holding the data folder, or exits 69 (`DECISIONS.md` #25 point 7) |
 | Backend dies while the app runs | Section 7. Before any restart, Electron makes a best-effort cleanup of the dead child's process group (Linux, `kill(-pid, 'SIGKILL')`) or tree (Windows, `taskkill /T /F`) so that a leftover PostgreSQL does not keep the data folder (assumptions in 6.3; B12's handling of a live PostgreSQL is the backstop) |
 | Second launch | The second process fails `requestSingleInstanceLock()` in step 1 and exits with code 0 before touching anything; its command line is ignored. The first instance handles `second-instance`: restores the window if minimized, shows and focuses it |
-| Renderer crash (`render-process-gone`) | Log, `webContents.reload()` once per crash. After `RENDERER_CRASH_LIMIT` crashes inside `RENDERER_CRASH_WINDOW_MS`, show the fatal dialog (`renderer_crashed`, 8.4) and quit through the ladder. The backend is not touched |
+| Renderer crash (`render-process-gone`) | Log, `webContents.reload()` once per crash. The crash that makes `RENDERER_CRASH_LIMIT` inside `RENDERER_CRASH_WINDOW_MS` (the third, with 3) is fatal: show the fatal dialog (`renderer_crashed`, 8.4) and quit through the ladder. So two crashes reload and the third does not. The backend is not touched |
 | `index.html` missing or the window cannot load; `locales/index.json` unreadable or its `version` not 1 (8.1) | Fatal dialog (`renderer_missing`), then exit code 1 |
 
 Electron process exit codes: 0 for a normal quit and for a refused second instance; 1 for a fatal error.
@@ -485,6 +488,7 @@ Rules:
 - There is no "show the key path" fallback: the start-up validation above makes the last step of the lookup in `docs/i18n.md` ("then the key path") unreachable in a working build, and tests throw on any referenced key a locale lacks.
 - Every menu item takes its label from a key, built-in roles included (Electron's role labels follow the OS language, not the app's). The development-only items (Reload, Toggle developer tools) are the exception: they use the role defaults, are not translated and never exist in a packaged build (`DECISIONS.md` #25 point 8).
 - The desktop lane does not edit locale files. The keys main uses are the `menu.*` and `dialog.about.*` keys of the list in `docs/i18n.md` (Appendix A.1 names them; none is missing today). A key an item of 8.3 or 8.4 needs that the list lacks goes to the coordinator, who opens a frontend task. The desktop tests fail on a key that main references and a locale lacks, and on a `menu.*` or `dialog.*` key that no code references.
+- **Damaged package (last resort):** if neither the bootstrap file of the tag nor `en` can be read and hold the keys of the dialog (a damaged package), the fatal box is the plain error box with the product name `ShipCheck` as title and the raw message key (`dialog.fatal.<reason>`) as text, and the app still exits with code 1. This is not a frontend-lookup fallback: the frontend locale files and the key-path step of `docs/i18n.md` play no part in it, and no other dialog uses it.
 - **Language of the fatal dialogs:** the tag last passed to `setLanguage` and resolved against the manifest (8.2); before any call, `en`. This is the normal case for `renderer_missing`, which is raised at start-up (2.2 step 2) or when the first load fails, both before the renderer could call `setLanguage`: that dialog is always shown in `en`. The dialog reads the bootstrap file of exactly that tag, else `en` (the lookup of `docs/i18n.md`, "Desktop bootstrap catalogue"). There is no nearest-language search here. A language added to the frontend later needs a desktop task that adds its `desktop/locales/<tag>.json`; until then its fatal dialogs are shown in `en`.
 
 ### 8.2 Choosing and switching the language
@@ -596,7 +600,7 @@ Three kinds of check, kept apart (`DECISIONS.md` #25 point 5):
 - **Docker cannot prove the OS sandbox.** Headless Electron in a container usually needs `--no-sandbox` (no SUID helper, restricted user namespaces); with it the Chromium process sandbox is off even though `webPreferences.sandbox` is `true`. Tests assert the preferences; only a packaged run on a real desktop proves the sandbox. AppImage and recent Linux distributions that restrict unprivileged user namespaces may need an AppArmor profile or the SUID helper (D3 investigates).
 - **Windows behavior:** `taskkill /T /F` (assumptions in 6.3), hidden-console spawn of `java.exe`, the stdin lifeline, `session-end`, SmartScreen on the unsigned installer, antivirus slowing the first start (this is why `START_TIMEOUT_MS` is generous).
 - **Port race and the token** (section 3): a same-user process that wins the port and imitates the 401 receives the token. Accepted by `DECISIONS.md` #25 point 2.
-- **Things to verify in D1 on the pinned Electron, and to report if false:** `'self'` honored for the custom scheme in CSP; a fetch from `app://shipcheck` to `http://127.0.0.1:<port>` is not blocked as mixed content or by Chromium's private-network checks (if a preflight carrying `Access-Control-Request-Private-Network` appears, the backend lane must be told); a sandboxed single-file preload; that `Cache-Control: no-store` really keeps API responses out of the partition cache (CP21).
+- **Things to verify in D1 on the pinned Electron, and to report if false:** `'self'` honored for the custom scheme in CSP; a fetch from `app://shipcheck` to `http://127.0.0.1:<port>` is not blocked as mixed content or by Chromium's private-network checks (if a preflight carrying `Access-Control-Request-Private-Network` appears, the backend lane must be told); a sandboxed single-file preload; that `Cache-Control: no-store` really keeps API responses out of the partition cache (CP21). Result of D1 on Electron 45.7.0 under Linux (Xvfb): the first three held (`'self'` is honoured for the custom scheme, with zero violations also for the frontend's production build; the page's origin is `app://shipcheck` on every request including the preflight, no `Access-Control-Request-Private-Network` header is sent and the fetch is not blocked with every permission handler denying; the sandboxed single-file preload runs with `contextIsolation` on and no `require` of `fs`, `child_process` or `os`); the cache check is left to D2, which owns the backend traffic.
 - **Timing:** the real start time of JVM plus embedded PostgreSQL, and the real stop time, are measured in D3 and may adjust the constants (a minor version).
 - **Same-user processes** can read the child's environment (2.5) and can attach a debugger; ShipCheck does not defend against malware running as the user.
 - The token travels to the renderer, so a script injection in the renderer could use it; the strict CSP and the absence of remote content are the controls, and `SECURITY.md` is updated only with what the tests prove.

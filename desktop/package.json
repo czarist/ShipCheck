@@ -1,0 +1,27 @@
+{
+  "name": "shipcheck-desktop",
+  "productName": "ShipCheck",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ShipCheck desktop shell: Electron main process, preload API and backend lifecycle",
+  "license": "MIT",
+  "author": "ShipCheck contributors",
+  "main": "dist/main.js",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "build": "node scripts/build.mjs",
+    "build:test": "node scripts/build.mjs --test",
+    "test:unit": "vitest run --coverage",
+    "test:functional": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "@vitest/coverage-v8": "5.1.2",
+    "electron": "45.7.0",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2",
+    "vite": "8.4.3",
+    "vitest": "5.1.2"
+  }
+}

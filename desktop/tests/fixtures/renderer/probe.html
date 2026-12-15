@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <script src="early.js"></script>
+    <title>probe</title>
+  </head>
+  <body>
+    <p id="inline-style" style="color: rgb(9, 9, 9)">inline style attribute</p>
+    <button id="handler" onclick="window.__handlerRan = true">inline handler</button>
+    <script>
+      window.__inlineRan = true;
+    </script>
+    <script src="probe.js"></script>
+  </body>
+</html>
