@@ -36,12 +36,13 @@ WORKFLOWS := $(wildcard .github/workflows/*.yml .github/workflows/*.yaml)
         test test-all ci-test $(addprefix test-,$(LANES)) version check-version up down smoke \
         preflight port-check-backend port-check-frontend up-run up-failed \
         smoke-checks smoke-ports smoke-logs env \
-        test-infra-python test-infra-probe test-infra-stack license-check notices notices-check
+        test-infra-python test-infra-probe test-infra-stack test-infra-security license-check notices notices-check
 
 help:
 	@echo Targets: test test-all ci-test check-infra test-infra config lint-workflows version info
 	@echo Integrated environment: env up smoke down - the dev server is included, FRONTEND=0 for the backend only
 	@echo Licenses: license-check notices notices-check inventory
+	@echo Security scanners: security security-selftest - LANES=frontend narrows the run, SECURITY_FAIL_ON=high|medium|low|critical sets the threshold
 	@echo Lane targets: test-backend test-frontend test-desktop delegate to the lane Makefile
 
 # Versions of the host tools; CI prints them first so a runner change is visible in the log.
@@ -89,7 +90,7 @@ endif
 check-infra: check-version check-compose check-stack lint-workflows test-infra
 
 test: check-infra $(addprefix test-,$(LANES))
-test-all: test license-check notices-check
+test-all: test license-check notices-check security
 ci-test:
 	@$(MAKE) -k test-all
 
@@ -106,7 +107,7 @@ NOTICES := THIRD_PARTY_NOTICES.md
 
 # Python tests in the tools container, then the tests of the inventory probe, which drive
 # infra/license.mk against the throwaway layouts in infra/tests/probe/cases with GNU make.
-test-infra: test-infra-python test-infra-probe test-infra-stack
+test-infra: test-infra-python test-infra-probe test-infra-stack test-infra-security
 
 test-infra-python:
 	@$(TOOLS) -m unittest discover -s /repo/infra/tests
@@ -118,6 +119,11 @@ test-infra-probe:
 # cases of the integrated environment, driven through this Makefile (infra/tests/stack/Makefile).
 test-infra-stack:
 	@$(MAKE) -s --no-print-directory -C infra/tests/stack
+
+# The wiring of the security scanners (which lanes are scanned, which are an error, in which order), driven
+# against throwaway layouts through infra/security.mk (infra/tests/security/Makefile).
+test-infra-security:
+	@$(MAKE) -s --no-print-directory -C infra/tests/security
 
 license-check: inventory
 	@$(TOOLS) $(LICENSES_PY) check $(LICENSE_ARGS) --lanes $(LANES)
@@ -156,7 +162,7 @@ version: check-version
 # The stack is the root file, the lane files and docker-compose.integrated.yml; nothing here edits a lane.
 FRONTEND ?= 1
 FRONTEND_ON := $(filter-out 0 no false,$(strip $(FRONTEND)))
-STACK_FILES := -f docker-compose.yml -f backend/docker-compose.backend.yml -f frontend/docker-compose.yml -f docker-compose.integrated.yml
+STACK_FILES := -f docker-compose.yml -f backend/docker-compose.backend.yml -f frontend/docker-compose.yml -f docker-compose.integrated.yml -f docker-compose.security.yml
 # Both profiles, so ps, logs and rm also see the dev server and the tool containers.
 STACK := $(COMPOSE) --profile dev --profile tools $(STACK_FILES)
 UP_SERVICES := postgres backend$(if $(FRONTEND_ON), frontend-dev)
@@ -249,3 +255,6 @@ env:
 # 127.0.0.1, PostgreSQL unpublished, no host networking, pinned images, no wildcard origin.
 check-stack:
 	@$(STACK) config --format json | $(TOOLS) /repo/infra/scripts/check_stack.py
+
+# --- X6: security scanners (make security, make security-selftest) ------------------------------------------
+include infra/security.mk

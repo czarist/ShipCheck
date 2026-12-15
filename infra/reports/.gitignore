@@ -1,0 +1,4 @@
+# Reports of the security scanners (`make security`, infra/security.mk): generated, never committed.
+# This file keeps the folder in the repository so the Makefile can write into it.
+*
+!.gitignore

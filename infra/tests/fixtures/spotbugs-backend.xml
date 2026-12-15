@@ -1,0 +1,229 @@
+<?xml version='1.0' encoding='utf-8'?>
+<BugCollection version="4.10.5" sequence="0" timestamp="1797328596000" analysisTimestamp="1797329484831" release="">
+  <BugInstance type="JAXRS_ENDPOINT" priority="3" rank="15" category="SECURITY">
+    <ShortMessage>Found JAX-RS REST endpoint</ShortMessage>
+    <Class classname="io.shipcheck.backend.api.ProjectResource" primary="true" classAnnotationNames="jakarta.ws.rs.Path,jakarta.ws.rs.Produces">
+      <SourceLine classname="io.shipcheck.backend.api.ProjectResource" start="36" end="119" sourcepath="io/shipcheck/backend/api/ProjectResource.java">
+        <Message>At ProjectResource.java:[lines 36-119]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.api.ProjectResource" start="70" end="71" sourcepath="io/shipcheck/backend/api/ProjectResource.java">
+      <Message>At ProjectResource.java:[lines 70-71]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="JAXRS_ENDPOINT" priority="3" rank="15" category="SECURITY">
+    <ShortMessage>Found JAX-RS REST endpoint</ShortMessage>
+    <Class classname="io.shipcheck.backend.api.ProjectResource" primary="true" classAnnotationNames="jakarta.ws.rs.Path,jakarta.ws.rs.Produces">
+      <SourceLine classname="io.shipcheck.backend.api.ProjectResource" start="36" end="119" sourcepath="io/shipcheck/backend/api/ProjectResource.java">
+        <Message>At ProjectResource.java:[lines 36-119]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.api.ProjectResource" start="64" end="64" sourcepath="io/shipcheck/backend/api/ProjectResource.java">
+      <Message>At ProjectResource.java:[line 64]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="JAXRS_ENDPOINT" priority="3" rank="15" category="SECURITY">
+    <ShortMessage>Found JAX-RS REST endpoint</ShortMessage>
+    <Class classname="io.shipcheck.backend.api.ProjectResource" primary="true" classAnnotationNames="jakarta.ws.rs.Path,jakarta.ws.rs.Produces">
+      <SourceLine classname="io.shipcheck.backend.api.ProjectResource" start="36" end="119" sourcepath="io/shipcheck/backend/api/ProjectResource.java">
+        <Message>At ProjectResource.java:[lines 36-119]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.api.ProjectResource" start="81" end="82" sourcepath="io/shipcheck/backend/api/ProjectResource.java">
+      <Message>At ProjectResource.java:[lines 81-82]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="JAXRS_ENDPOINT" priority="3" rank="15" category="SECURITY">
+    <ShortMessage>Found JAX-RS REST endpoint</ShortMessage>
+    <Class classname="io.shipcheck.backend.api.RunResource" primary="true" classAnnotationNames="jakarta.ws.rs.Path,jakarta.ws.rs.Produces">
+      <SourceLine classname="io.shipcheck.backend.api.RunResource" start="32" end="80" sourcepath="io/shipcheck/backend/api/RunResource.java">
+        <Message>At RunResource.java:[lines 32-80]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.api.RunResource" start="52" end="53" sourcepath="io/shipcheck/backend/api/RunResource.java">
+      <Message>At RunResource.java:[lines 52-53]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="JAXRS_ENDPOINT" priority="3" rank="15" category="SECURITY">
+    <ShortMessage>Found JAX-RS REST endpoint</ShortMessage>
+    <Class classname="io.shipcheck.backend.api.RunResource" primary="true" classAnnotationNames="jakarta.ws.rs.Path,jakarta.ws.rs.Produces">
+      <SourceLine classname="io.shipcheck.backend.api.RunResource" start="32" end="80" sourcepath="io/shipcheck/backend/api/RunResource.java">
+        <Message>At RunResource.java:[lines 32-80]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.api.RunResource" start="46" end="46" sourcepath="io/shipcheck/backend/api/RunResource.java">
+      <Message>At RunResource.java:[line 46]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="JAXRS_ENDPOINT" priority="3" rank="15" category="SECURITY">
+    <ShortMessage>Found JAX-RS REST endpoint</ShortMessage>
+    <Class classname="io.shipcheck.backend.api.RunResource" primary="true" classAnnotationNames="jakarta.ws.rs.Path,jakarta.ws.rs.Produces">
+      <SourceLine classname="io.shipcheck.backend.api.RunResource" start="32" end="80" sourcepath="io/shipcheck/backend/api/RunResource.java">
+        <Message>At RunResource.java:[lines 32-80]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.api.RunResource" start="70" end="71" sourcepath="io/shipcheck/backend/api/RunResource.java">
+      <Message>At RunResource.java:[lines 70-71]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="JAXRS_ENDPOINT" priority="3" rank="15" category="SECURITY">
+    <ShortMessage>Found JAX-RS REST endpoint</ShortMessage>
+    <Class classname="io.shipcheck.backend.api.RunResource" primary="true" classAnnotationNames="jakarta.ws.rs.Path,jakarta.ws.rs.Produces">
+      <SourceLine classname="io.shipcheck.backend.api.RunResource" start="32" end="80" sourcepath="io/shipcheck/backend/api/RunResource.java">
+        <Message>At RunResource.java:[lines 32-80]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.api.RunResource" start="63" end="64" sourcepath="io/shipcheck/backend/api/RunResource.java">
+      <Message>At RunResource.java:[lines 63-64]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="SQL_INJECTION_JDBC" priority="2" rank="12" category="SECURITY">
+    <ShortMessage>Potential JDBC Injection</ShortMessage>
+    <Class classname="io.shipcheck.backend.model.ArtifactRepository" primary="true" classAnnotationNames="jakarta.enterprise.context.ApplicationScoped">
+      <SourceLine classname="io.shipcheck.backend.model.ArtifactRepository" start="23" end="85" sourcepath="io/shipcheck/backend/model/ArtifactRepository.java">
+        <Message>At ArtifactRepository.java:[lines 23-85]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.model.ArtifactRepository" start="40" end="40" sourcepath="io/shipcheck/backend/model/ArtifactRepository.java">
+      <Message>At ArtifactRepository.java:[line 40]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="SQL_INJECTION_JDBC" priority="2" rank="12" category="SECURITY">
+    <ShortMessage>Potential JDBC Injection</ShortMessage>
+    <Class classname="io.shipcheck.backend.model.ArtifactRepository" primary="true" classAnnotationNames="jakarta.enterprise.context.ApplicationScoped">
+      <SourceLine classname="io.shipcheck.backend.model.ArtifactRepository" start="23" end="85" sourcepath="io/shipcheck/backend/model/ArtifactRepository.java">
+        <Message>At ArtifactRepository.java:[lines 23-85]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.model.ArtifactRepository" start="47" end="47" sourcepath="io/shipcheck/backend/model/ArtifactRepository.java">
+      <Message>At ArtifactRepository.java:[line 47]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" priority="3" rank="15" category="SECURITY">
+    <ShortMessage>A prepared statement is generated from a nonconstant String</ShortMessage>
+    <Class classname="io.shipcheck.backend.model.ArtifactRepository" primary="true" classAnnotationNames="jakarta.enterprise.context.ApplicationScoped">
+      <SourceLine classname="io.shipcheck.backend.model.ArtifactRepository" start="23" end="85" sourcepath="io/shipcheck/backend/model/ArtifactRepository.java">
+        <Message>At ArtifactRepository.java:[lines 23-85]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.model.ArtifactRepository" start="40" end="40" sourcepath="io/shipcheck/backend/model/ArtifactRepository.java">
+      <Message>At ArtifactRepository.java:[line 40]</Message>
+    </SourceLine>
+    <SourceLine classname="io.shipcheck.backend.model.ArtifactRepository" start="47" end="47" sourcepath="io/shipcheck/backend/model/ArtifactRepository.java">
+      <Message>Another occurrence at ArtifactRepository.java:[line 47]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="SQL_INJECTION_JDBC" priority="2" rank="12" category="SECURITY">
+    <ShortMessage>Potential JDBC Injection</ShortMessage>
+    <Class classname="io.shipcheck.backend.model.FindingRepository" primary="true" classAnnotationNames="jakarta.enterprise.context.ApplicationScoped">
+      <SourceLine classname="io.shipcheck.backend.model.FindingRepository" start="27" end="92" sourcepath="io/shipcheck/backend/model/FindingRepository.java">
+        <Message>At FindingRepository.java:[lines 27-92]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.model.FindingRepository" start="49" end="49" sourcepath="io/shipcheck/backend/model/FindingRepository.java">
+      <Message>At FindingRepository.java:[line 49]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" priority="3" rank="15" category="SECURITY">
+    <ShortMessage>A prepared statement is generated from a nonconstant String</ShortMessage>
+    <Class classname="io.shipcheck.backend.model.FindingRepository" primary="true" classAnnotationNames="jakarta.enterprise.context.ApplicationScoped">
+      <SourceLine classname="io.shipcheck.backend.model.FindingRepository" start="27" end="92" sourcepath="io/shipcheck/backend/model/FindingRepository.java">
+        <Message>At FindingRepository.java:[lines 27-92]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.model.FindingRepository" start="49" end="49" sourcepath="io/shipcheck/backend/model/FindingRepository.java">
+      <Message>At FindingRepository.java:[line 49]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="SQL_INJECTION_JDBC" priority="2" rank="12" category="SECURITY">
+    <ShortMessage>Potential JDBC Injection</ShortMessage>
+    <Class classname="io.shipcheck.backend.model.FindingRepository$Filter" primary="true">
+      <SourceLine classname="io.shipcheck.backend.model.FindingRepository$Filter" start="99" end="160" sourcepath="io/shipcheck/backend/model/FindingRepository.java">
+        <Message>At FindingRepository.java:[lines 99-160]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.model.FindingRepository$Filter" start="154" end="154" sourcepath="io/shipcheck/backend/model/FindingRepository.java">
+      <Message>At FindingRepository.java:[line 154]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" priority="3" rank="15" category="SECURITY">
+    <ShortMessage>A prepared statement is generated from a nonconstant String</ShortMessage>
+    <Class classname="io.shipcheck.backend.model.FindingRepository$Filter" primary="true">
+      <SourceLine classname="io.shipcheck.backend.model.FindingRepository$Filter" start="99" end="160" sourcepath="io/shipcheck/backend/model/FindingRepository.java">
+        <Message>At FindingRepository.java:[lines 99-160]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.model.FindingRepository$Filter" start="154" end="154" sourcepath="io/shipcheck/backend/model/FindingRepository.java">
+      <Message>At FindingRepository.java:[line 154]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="SQL_INJECTION_JDBC" priority="2" rank="12" category="SECURITY">
+    <ShortMessage>Potential JDBC Injection</ShortMessage>
+    <Class classname="io.shipcheck.backend.model.ProjectRepository" primary="true" classAnnotationNames="jakarta.enterprise.context.ApplicationScoped">
+      <SourceLine classname="io.shipcheck.backend.model.ProjectRepository" start="33" end="175" sourcepath="io/shipcheck/backend/model/ProjectRepository.java">
+        <Message>At ProjectRepository.java:[lines 33-175]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.model.ProjectRepository" start="77" end="77" sourcepath="io/shipcheck/backend/model/ProjectRepository.java">
+      <Message>At ProjectRepository.java:[line 77]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" priority="3" rank="15" category="SECURITY">
+    <ShortMessage>A prepared statement is generated from a nonconstant String</ShortMessage>
+    <Class classname="io.shipcheck.backend.model.ProjectRepository" primary="true" classAnnotationNames="jakarta.enterprise.context.ApplicationScoped">
+      <SourceLine classname="io.shipcheck.backend.model.ProjectRepository" start="33" end="175" sourcepath="io/shipcheck/backend/model/ProjectRepository.java">
+        <Message>At ProjectRepository.java:[lines 33-175]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.model.ProjectRepository" start="77" end="77" sourcepath="io/shipcheck/backend/model/ProjectRepository.java">
+      <Message>At ProjectRepository.java:[line 77]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="SQL_INJECTION_JDBC" priority="3" rank="15" category="SECURITY">
+    <ShortMessage>Potential JDBC Injection</ShortMessage>
+    <Class classname="io.shipcheck.backend.model.RunQueries" primary="true">
+      <SourceLine classname="io.shipcheck.backend.model.RunQueries" start="31" end="126" sourcepath="io/shipcheck/backend/model/RunQueries.java">
+        <Message>At RunQueries.java:[lines 31-126]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.model.RunQueries" start="118" end="118" sourcepath="io/shipcheck/backend/model/RunQueries.java">
+      <Message>At RunQueries.java:[line 118]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="SQL_INJECTION_JDBC" priority="2" rank="12" category="SECURITY">
+    <ShortMessage>Potential JDBC Injection</ShortMessage>
+    <Class classname="io.shipcheck.backend.model.Sql" primary="true">
+      <SourceLine classname="io.shipcheck.backend.model.Sql" start="19" end="45" sourcepath="io/shipcheck/backend/model/Sql.java">
+        <Message>At Sql.java:[lines 19-45]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.model.Sql" start="22" end="22" sourcepath="io/shipcheck/backend/model/Sql.java">
+      <Message>At Sql.java:[line 22]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="SQL_PREPARED_STATEMENT_GENERATED_FROM_NONCONSTANT_STRING" priority="3" rank="15" category="SECURITY">
+    <ShortMessage>A prepared statement is generated from a nonconstant String</ShortMessage>
+    <Class classname="io.shipcheck.backend.model.Sql" primary="true">
+      <SourceLine classname="io.shipcheck.backend.model.Sql" start="19" end="45" sourcepath="io/shipcheck/backend/model/Sql.java">
+        <Message>At Sql.java:[lines 19-45]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.model.Sql" start="22" end="22" sourcepath="io/shipcheck/backend/model/Sql.java">
+      <Message>At Sql.java:[line 22]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="REDOS" priority="2" rank="12" category="SECURITY">
+    <ShortMessage>Regex DOS (ReDOS)</ShortMessage>
+    <Class classname="io.shipcheck.backend.startup.EnvironmentValidator" primary="true">
+      <SourceLine classname="io.shipcheck.backend.startup.EnvironmentValidator" start="36" end="161" sourcepath="io/shipcheck/backend/startup/EnvironmentValidator.java">
+        <Message>At EnvironmentValidator.java:[lines 36-161]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="io.shipcheck.backend.startup.EnvironmentValidator" start="46" end="46" sourcepath="io/shipcheck/backend/startup/EnvironmentValidator.java">
+      <Message>At EnvironmentValidator.java:[line 46]</Message>
+    </SourceLine>
+  </BugInstance>
+  <Errors errors="0" missingClasses="0" />
+  <FindBugsSummary total_classes="116" total_bugs="20" java_version="27.0.1.1" priority_3="13" priority_2="7">
+    </FindBugsSummary>
+</BugCollection>

@@ -1,0 +1,72 @@
+<?xml version='1.0' encoding='utf-8'?>
+<BugCollection version="4.10.5" sequence="0" timestamp="1797329349812" analysisTimestamp="1797329350838" release="">
+  <BugInstance type="COMMAND_INJECTION" priority="2" rank="12" category="SECURITY">
+    <ShortMessage>Potential Command Injection</ShortMessage>
+    <Class classname="selftest.Vulnerable" primary="true">
+      <SourceLine classname="selftest.Vulnerable" start="10" end="28" sourcepath="selftest/Vulnerable.java">
+        <Message>At Vulnerable.java:[lines 10-28]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="selftest.Vulnerable" start="16" end="16" sourcepath="selftest/Vulnerable.java">
+      <Message>At Vulnerable.java:[line 16]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="PATH_TRAVERSAL_IN" priority="2" rank="12" category="SECURITY">
+    <ShortMessage>Potential Path Traversal (file read)</ShortMessage>
+    <Class classname="selftest.Vulnerable" primary="true">
+      <SourceLine classname="selftest.Vulnerable" start="10" end="28" sourcepath="selftest/Vulnerable.java">
+        <Message>At Vulnerable.java:[lines 10-28]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="selftest.Vulnerable" start="28" end="28" sourcepath="selftest/Vulnerable.java">
+      <Message>At Vulnerable.java:[line 28]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="SQL_INJECTION_JDBC" priority="2" rank="12" category="SECURITY">
+    <ShortMessage>Potential JDBC Injection</ShortMessage>
+    <Class classname="selftest.Vulnerable" primary="true">
+      <SourceLine classname="selftest.Vulnerable" start="10" end="28" sourcepath="selftest/Vulnerable.java">
+        <Message>At Vulnerable.java:[lines 10-28]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="selftest.Vulnerable" start="20" end="20" sourcepath="selftest/Vulnerable.java">
+      <Message>At Vulnerable.java:[line 20]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="SQL_NONCONSTANT_STRING_PASSED_TO_EXECUTE" priority="1" rank="10" category="SECURITY">
+    <ShortMessage>Nonconstant string passed to execute or addBatch method on an SQL statement</ShortMessage>
+    <Class classname="selftest.Vulnerable" primary="true">
+      <SourceLine classname="selftest.Vulnerable" start="10" end="28" sourcepath="selftest/Vulnerable.java">
+        <Message>At Vulnerable.java:[lines 10-28]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="selftest.Vulnerable" start="20" end="20" sourcepath="selftest/Vulnerable.java">
+      <Message>At Vulnerable.java:[line 20]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="WEAK_MESSAGE_DIGEST_MD5" priority="1" rank="10" category="SECURITY">
+    <ShortMessage>MD2, MD4 and MD5 are weak hash functions</ShortMessage>
+    <Class classname="selftest.Vulnerable" primary="true">
+      <SourceLine classname="selftest.Vulnerable" start="10" end="28" sourcepath="selftest/Vulnerable.java">
+        <Message>At Vulnerable.java:[lines 10-28]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="selftest.Vulnerable" start="24" end="24" sourcepath="selftest/Vulnerable.java">
+      <Message>At Vulnerable.java:[line 24]</Message>
+    </SourceLine>
+  </BugInstance>
+  <BugInstance type="XXE_DOCUMENT" priority="2" rank="12" category="SECURITY">
+    <ShortMessage>XML parsing vulnerable to XXE (DocumentBuilder)</ShortMessage>
+    <Class classname="selftest.Vulnerable" primary="true">
+      <SourceLine classname="selftest.Vulnerable" start="10" end="28" sourcepath="selftest/Vulnerable.java">
+        <Message>At Vulnerable.java:[lines 10-28]</Message>
+      </SourceLine>
+    </Class>
+    <SourceLine classname="selftest.Vulnerable" start="12" end="12" sourcepath="selftest/Vulnerable.java">
+      <Message>At Vulnerable.java:[line 12]</Message>
+    </SourceLine>
+  </BugInstance>
+  <Errors errors="0" missingClasses="0" />
+  <FindBugsSummary total_classes="1" total_bugs="6" java_version="27.0.1.1" priority_2="4" priority_1="2">
+    </FindBugsSummary>
+</BugCollection>

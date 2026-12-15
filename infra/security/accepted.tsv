@@ -1,0 +1,27 @@
+# Findings of the security scanners that were looked at and accepted (task X6). Read by infra/scripts/security.py.
+#
+# One line per acceptance, five cells separated by TAB:
+#   key       an advisory id or alias (GHSA-..., CVE-...), or `spotbugs:BUG_TYPE:fully.qualified.Class`,
+#             or `eslint:rule-id:path/relative/to/the/repository.ts`
+#   count     how many findings the line covers (1 to 200): the number of sites that were read, so a second
+#             site of the same bug in the same class is a new finding and fails the run; for an advisory id
+#             it is the number of packages that carry it
+#   expires   YYYY-MM-DD, at most 366 days ahead: after that day the finding fails the run again
+#   reference the decision (#12) or the task (X6) that approved it, with the date of the review when it was
+#             a review (`X6 review 2026-12-15`)
+#   reason    a sentence: why this does not matter here, or what will fix it and when
+#
+# Only the coordinator approves a line (a security exception is a decision); the infra lane writes it down.
+# A line that matches no finding, or fewer than its count, is reported by the run, so the file does not
+# collect leftovers.
+# Secrets are not accepted here: a made-up test token is allowlisted in gitleaks.toml, one file and one value.
+#
+# The eight lines below were read against the source and confirmed by the coordinator on 2026-12-15.
+eslint:@microsoft/sdl/no-insecure-url:desktop/src/main/backend/managed.ts	1	2027-12-15	X6 review 2026-12-15	The origin of the local backend is http on 127.0.0.1 by design (docs/desktop.md): the template literal builds http://127.0.0.1:port; the rule cannot see that the host is the loopback constant.
+spotbugs:SQL_INJECTION_JDBC:io.shipcheck.backend.model.Sql	1	2027-12-15	X6 review 2026-12-15	Sql.exists concatenates a table name that every caller passes as a literal; all values are bound with ?. Priority medium.
+spotbugs:SQL_INJECTION_JDBC:io.shipcheck.backend.model.ArtifactRepository	2	2027-12-15	X6 review 2026-12-15	Two sites (the list query and its count): the WHERE and ORDER BY text is built from constant fragments, the ORDER BY picked by a switch over a closed set validated upstream (ListQuery); every value is bound with ?. Priority medium.
+spotbugs:SQL_INJECTION_JDBC:io.shipcheck.backend.model.FindingRepository	1	2027-12-15	X6 review 2026-12-15	The WHERE and ORDER BY text is built from constant fragments, the ORDER BY picked by a switch over a closed set validated upstream (ListQuery); every value is bound with ?. Priority medium.
+spotbugs:SQL_INJECTION_JDBC:io.shipcheck.backend.model.FindingRepository$Filter	1	2027-12-15	X6 review 2026-12-15	The WHERE text is built from constant fragments; every value, arrays included, is bound with ?. Priority medium.
+spotbugs:SQL_INJECTION_JDBC:io.shipcheck.backend.model.ProjectRepository	1	2027-12-15	X6 review 2026-12-15	The ORDER BY text is picked by a switch over a closed set of sort keys validated upstream (ListQuery); LIMIT and OFFSET are bound with ?. Priority medium.
+spotbugs:REDOS:io.shipcheck.backend.startup.EnvironmentValidator	1	2027-12-15	X6 review 2026-12-15	The host name pattern is only applied to SHIPCHECK_ALLOWED_HOSTS, which the operator sets; no request data reaches it. Priority medium.
+spotbugs:USO_UNSAFE_METHOD_SYNCHRONIZATION:io.shipcheck.backend.core.RunFindingSink	3	2027-12-15	X6 review 2026-12-15	The sink locks its own monitor (three synchronized methods: emit, close, result); only the run pipeline and the in-repository modules it is handed to can reach it, and SECURITY.md says the module sandbox is a review aid, not a boundary. The backend lane will replace them with a private lock object, and then this line is dropped.

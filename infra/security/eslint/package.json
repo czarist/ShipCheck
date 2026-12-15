@@ -1,0 +1,16 @@
+{
+  "name": "shipcheck-infra-sast-ts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Static analysis tooling of the infra lane (task X6, `make security-sast-ts`): ESLint with security rule sets over the TypeScript of the frontend and desktop lanes. Never shipped; its lockfile is scanned by `make security` like the lanes' lockfiles.",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@eslint/js": "9.39.5",
+    "@microsoft/eslint-plugin-sdl": "1.1.0",
+    "eslint": "9.39.5",
+    "eslint-plugin-security": "4.2.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0"
+  }
+}

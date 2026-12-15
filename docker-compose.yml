@@ -97,6 +97,20 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # Files of the security scanners (X6) that infra/tests and infra/scripts/security.py read: the scanner
+      # services and the ignore rules of the working tree. Reports and configuration are under ./infra.
+      - type: bind
+        source: ./docker-compose.security.yml
+        target: /repo/docker-compose.security.yml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./.gitignore
+        target: /repo/.gitignore
+        read_only: true
+        bind:
+          create_host_path: false
 
   # --- Integrated environment (X2): `make up`, `make smoke`, `make down` ------------------------
   # Same unprivileged, read-only profile as infra-tools, except where a service must reach the stack.

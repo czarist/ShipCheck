@@ -21,7 +21,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [ ] Embedded PostgreSQL for the packaged app (B12)
 - [x] Electron starts and stops the backend (D2)
 - [ ] Integrated environment and smoke tests (X2)
-- [ ] Security scanners: dependency audit, secret scan, static analysis (X6)
+- [x] Security scanners: dependency audit, secret scan, static analysis (X6)
 
 ## Phase 2 – Build Integrity Module (1–2 weeks)
 - [ ] Manifest format and folder/manifest analysis (B7)

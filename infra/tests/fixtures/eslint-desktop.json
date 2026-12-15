@@ -1,0 +1,118 @@
+[
+ {
+  "filePath": "/scan/desktop/src/main/app.ts",
+  "messages": [
+   {
+    "ruleId": "security/detect-non-literal-fs-filename",
+    "severity": 1,
+    "message": "Found existsSync from package \"node:fs\" with non literal argument at index 0",
+    "line": 229,
+    "column": 14
+   }
+  ],
+  "errorCount": 0,
+  "warningCount": 1
+ },
+ {
+  "filePath": "/scan/desktop/src/main/backend/backend-log.ts",
+  "messages": [
+   {
+    "ruleId": "security/detect-possible-timing-attacks",
+    "severity": 1,
+    "message": "Potential timing attack, left side: true",
+    "line": 50,
+    "column": 5
+   }
+  ],
+  "errorCount": 0,
+  "warningCount": 1
+ },
+ {
+  "filePath": "/scan/desktop/src/main/backend/config.ts",
+  "messages": [
+   {
+    "ruleId": "security/detect-unsafe-regex",
+    "severity": 1,
+    "message": "Unsafe Regular Expression",
+    "line": 37,
+    "column": 3
+   }
+  ],
+  "errorCount": 0,
+  "warningCount": 1
+ },
+ {
+  "filePath": "/scan/desktop/src/main/backend/health.ts",
+  "messages": [
+   {
+    "ruleId": "security/detect-possible-timing-attacks",
+    "severity": 1,
+    "message": "Potential timing attack, left side: true",
+    "line": 49,
+    "column": 5
+   }
+  ],
+  "errorCount": 0,
+  "warningCount": 1
+ },
+ {
+  "filePath": "/scan/desktop/src/main/backend/managed.ts",
+  "messages": [
+   {
+    "ruleId": "security/detect-non-literal-fs-filename",
+    "severity": 1,
+    "message": "Found existsSync from package \"node:fs\" with non literal argument at index 0",
+    "line": 78,
+    "column": 23
+   },
+   {
+    "ruleId": "security/detect-non-literal-fs-filename",
+    "severity": 1,
+    "message": "Found mkdirSync from package \"node:fs\" with non literal argument at index 0",
+    "line": 80,
+    "column": 27
+   },
+   {
+    "ruleId": "@microsoft/sdl/no-insecure-url",
+    "severity": 2,
+    "message": "Do not use insecure URLs",
+    "line": 502,
+    "column": 20
+   }
+  ],
+  "errorCount": 1,
+  "warningCount": 2
+ },
+ {
+  "filePath": "/scan/desktop/src/main/build-info.ts",
+  "messages": [
+   {
+    "ruleId": "security/detect-non-literal-fs-filename",
+    "severity": 1,
+    "message": "Found readFileSync from package \"node:fs\" with non literal argument at index 0",
+    "line": 17,
+    "column": 29
+   }
+  ],
+  "errorCount": 0,
+  "warningCount": 1
+ },
+ {
+  "filePath": "/scan/desktop/src/main/backend/clock.ts",
+  "messages": [],
+  "errorCount": 0,
+  "warningCount": 0
+ },
+ {
+  "filePath": "/scan/desktop/src/main/backend/env.ts",
+  "messages": [],
+  "errorCount": 0,
+  "warningCount": 0
+ },
+ {
+  "filePath": "/scan/desktop/src/main/backend/external.ts",
+  "messages": [],
+  "errorCount": 0,
+  "warningCount": 0
+ }
+]

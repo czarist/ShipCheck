@@ -1,0 +1,3 @@
+# Reports and call logs written by the tests, and the layouts with a .git folder that they make.
+out/
+cases-git/

@@ -1,0 +1,114 @@
+# Security scanners (task X6): `make security`, run by .github/workflows/security.yml. Merged into the
+# stack by the root Makefile (STACK_FILES) so that `make check-stack` checks them like every other service;
+# `docker compose` starts none of them on its own (profile `tools`).
+#
+# Every tool runs unprivileged (user 65534), on a read-only root, without capabilities, and sees the
+# repository read-only. Only osv-scanner has a network, because it asks osv.dev and deps.dev for the advisories
+# of the day (so its result changes over time); the other three have none, and nothing here is published
+# on the host. Images are pinned by tag and digest (docs/testing.md "Tools").
+
+services:
+  # Dependency vulnerabilities (Apache-2.0). The lockfiles and the SBOM of each lane are mounted by
+  # infra/security.mk (`run -v`), only for the lanes that are scanned; nothing else of the repository is visible.
+  infra-osv:
+    image: ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
+    profiles: ["tools"]
+    working_dir: /repo
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    environment:
+      HOME: /tmp
+    # Its own bridge network, not the default one of the stack: the scanner reaches the internet and nothing
+    # else, and no service of the stack (the database included) is reachable from it.
+    networks: [osv]
+    volumes:
+      - type: bind
+        source: ./infra/reports
+        target: /reports
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # Secrets in the working tree and in the git history (MIT). No network. The repository is mounted read-only;
+  # site/ (a throwaway sample outside this project, AGENTS.md) is covered by an empty read-only tmpfs, so
+  # the scanner cannot read it, and gitleaks.toml skips it as well.
+  infra-gitleaks:
+    image: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    profiles: ["tools"]
+    working_dir: /repo
+    user: "65534:65534"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /repo/site:ro,noexec,nosuid,size=4k
+    environment:
+      HOME: /tmp
+      # The bind mount belongs to another user than the container's: tell git it is fine to read.
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: /repo
+    volumes:
+      - type: bind
+        source: .
+        target: /repo
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # Static analysis of the backend (SpotBugs LGPL-2.1+, Find Security Bugs LGPL-3.0; tools, not dependencies):
+  # the image holds the backend's own classes, taken from the image of the `backend` service (the lane's own
+  # Dockerfile): `make security-sast-java` builds that one first, then this one. No network.
+  infra-sast-java:
+    image: shipcheck-sast-java:spotbugs4.10.5-fsb1.14.0
+    build:
+      context: ./infra/security/sast-java
+      dockerfile: Dockerfile
+    profiles: ["tools"]
+    entrypoint: ["/bin/sh", "/opt/shipcheck/run.sh"]
+    working_dir: /scan
+    user: "65534:65534"
+    network_mode: none
+    # log4j (inside SpotBugs) wants to resolve the host name; "localhost" resolves without a network.
+    hostname: localhost
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=256m
+    volumes:
+      - type: bind
+        source: ./infra/security/sast-java
+        target: /opt/shipcheck
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # Static analysis of the TypeScript of the frontend and desktop lanes (ESLint, MIT, with the Microsoft SDL
+  # and eslint-plugin-security rule sets). The sources are mounted by infra/security.mk (`run -v`), read-only,
+  # only for the lanes that are scanned. No network.
+  infra-sast-ts:
+    image: shipcheck-sast-ts:eslint9.39.5
+    build:
+      context: ./infra/security/eslint
+      dockerfile: Dockerfile
+    profiles: ["tools"]
+    working_dir: /scan
+    user: "65534:65534"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+
+networks:
+  # Only osv-scanner joins it (project network `shipcheck_osv`, removed by `make down`).
+  osv:
+    driver: bridge

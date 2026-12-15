@@ -1,0 +1,44 @@
+[
+ {
+  "filePath": "/scan/selftest-src/planted.ts",
+  "messages": [
+   {
+    "ruleId": "security/detect-eval-with-expression",
+    "severity": 2,
+    "message": "eval with argument of type Identifier",
+    "line": 7,
+    "column": 3
+   },
+   {
+    "ruleId": "no-eval",
+    "severity": 2,
+    "message": "eval can be harmful.",
+    "line": 7,
+    "column": 3
+   },
+   {
+    "ruleId": "@microsoft/sdl/no-inner-html",
+    "severity": 2,
+    "message": "Do not write to DOM directly using innerHTML/outerHTML property",
+    "line": 8,
+    "column": 3
+   },
+   {
+    "ruleId": "@microsoft/sdl/no-electron-node-integration",
+    "severity": 2,
+    "message": "Do not enable Node.js Integration for Remote Content",
+    "line": 9,
+    "column": 41
+   },
+   {
+    "ruleId": "@microsoft/sdl/no-insecure-random",
+    "severity": 2,
+    "message": "Do not use pseudo-random number generators for generating secret values such as tokens, passwords or keys.",
+    "line": 10,
+    "column": 10
+   }
+  ],
+  "errorCount": 5,
+  "warningCount": 0
+ }
+]

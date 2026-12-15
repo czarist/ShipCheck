@@ -54,7 +54,7 @@ def jobs(text):
 class WorkflowRules(unittest.TestCase):
     def test_workflows_exist_for_every_lane_and_for_infra(self):
         names = {path.stem for path in WORKFLOWS}
-        self.assertTrue({"backend", "frontend", "desktop", "infra", "licenses"} <= names, names)
+        self.assertTrue({"backend", "frontend", "desktop", "infra", "licenses", "security"} <= names, names)
 
     def test_each_workflow(self):
         for path in WORKFLOWS:
@@ -137,6 +137,20 @@ class WorkflowRules(unittest.TestCase):
         paths = set(trigger_paths(licenses, "push"))
         self.assertTrue({"THIRD_PARTY_NOTICES.md", "DECISIONS.md", "infra/**"} <= paths)
         self.assertTrue({"frontend/package-lock.json", "desktop/package-lock.json", "backend/**/pom.xml"} <= paths)
+
+    def test_security_workflow_runs_the_scanners_on_the_whole_history_and_every_week(self):
+        text = (ROOT / ".github" / "workflows" / "security.yml").read_text(encoding="utf-8")
+        self.assertIn("run: make -k security security-selftest\n", text)
+        # The secret scan of the history needs every commit: a shallow clone would scan the last one only.
+        self.assertRegex(text, r"(?s)uses: actions/checkout@[0-9a-f]{40} # v\S+\n        with:\n(          .*\n)*?          fetch-depth: 0\n")
+        # New advisories appear without a change in the repository, so a schedule runs it anyway.
+        self.assertRegex(text, r"(?m)^  schedule:\n    - cron: '[0-9*/, -]+ [0-9*/, -]+ \* \* [0-6]'\n")
+        for event in ("push", "pull_request"):
+            with self.subTest(event=event):
+                paths = set(trigger_paths(text, event))
+                self.assertTrue({"backend/**", "frontend/**", "desktop/**", "infra/**", ".github/**"} <= paths, paths)
+                self.assertTrue(COMMON_PATHS <= paths, COMMON_PATHS - paths)
+        self.assertIn("timeout-minutes: 60\n", text)  # the cold build of the backend image and of the two tool images
 
 
 if __name__ == "__main__":

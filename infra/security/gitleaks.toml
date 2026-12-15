@@ -1,0 +1,66 @@
+# Secret scan rules (task X6, `make security-secrets`): the default gitleaks rules plus the narrow
+# allowlists below, for the scan of the working tree and of the git history alike. The local, git-ignored
+# files of a developer machine (.env, .idea, ...) are not handled here but by infra/scripts/security.py,
+# and only in the scan of the working tree, so a file that was committed by mistake is still found.
+#
+# Rules for this file (checked by infra/tests/test_security_files.py):
+#   - an allowlist for a rule hides ONE value in ONE file: an exact path (`^...$`) AND the exact text of the
+#     made-up secret (`^...$`, `condition = "AND"`, the default `regexTarget` that is the secret itself), so a
+#     real secret in the same file, of the same kind or another, is still reported;
+#   - the value is a made-up string that looks like a credential (a test constant or a documentation example),
+#     never a working one; add the entry only after looking at it;
+#   - there is no directory, pattern or whole-file allowlist for test files: a new fake token fails the scan
+#     until the infra lane adds its file and value here on purpose.
+# `make security-selftest` reads this file, plants each value of it in its file next to a different secret and
+# proves that the value is hidden and the other secret is found.
+
+title = "ShipCheck secret scan"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "site/ is a throwaway sample outside this project (AGENTS.md); the scanner container masks it as well"
+paths = ['''^site/''']
+
+[[allowlists]]
+description = "Made-up 43-character session token of the logger unit test (desktop lane, D1)"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^desktop/tests/unit/log\.test\.ts$''']
+regexes = ['''^A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0U1v$''']
+
+[[allowlists]]
+description = "Made-up API key shaped like an OpenAI key in the F2 acceptance test (frontend lane): proves the key is never shown"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^frontend/src/app/f2\.acceptance\.spec\.ts$''']
+regexes = ['''^sk-acceptance-0123456789abcdef$''']
+
+[[allowlists]]
+description = "Made-up API key in the settings page unit test (frontend lane, F2): proves the key is write-only"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^frontend/src/app/settings/settings-page\.spec\.ts$''']
+regexes = ['''^sk-test-0123456789abcdef$''']
+
+[[allowlists]]
+description = "Made-up session token of the browser test shell (frontend lane, F1): proves where the token goes and where it never goes"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^frontend/tests/browser/support/shell\.ts$''']
+regexes = ['''^k7Qe3Zp9Xw2LmVt5RbN8cYd1HgJa6UsF0iOoPxCzEvA$''']
+
+[[allowlists]]
+description = "Made-up API key shaped like a live key in a browser test (frontend lane, F2): proves the key is write-only"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^frontend/tests/browser/f2\.acceptance\.pw\.ts$''']
+regexes = ['''^sk-live-9f8e7d6c5b4a39281706f5e4d3c2b1a0$''']
+
+[[allowlists]]
+description = "Example token in a vendored skill document (.claude/skills, pinned by skills-lock.json), not ours"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^\.claude/skills/playwright-best-practices/advanced/authentication-flows\.md$''']
+regexes = ['''^test-verification-abc123$''']

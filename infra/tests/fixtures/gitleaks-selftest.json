@@ -1,0 +1,38 @@
+[
+ {
+  "RuleID": "github-pat",
+  "Description": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.",
+  "StartLine": 3,
+  "EndLine": 3,
+  "Match": "REDACTED",
+  "Secret": "REDACTED",
+  "File": "desktop/tests/unit/log.test.ts",
+  "Commit": "",
+  "Entropy": 5.071928,
+  "Fingerprint": "desktop/tests/unit/log.test.ts:github-pat:3"
+ },
+ {
+  "RuleID": "generic-api-key",
+  "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+  "StartLine": 2,
+  "EndLine": 2,
+  "Match": "TOKEN = 'REDACTED'",
+  "Secret": "REDACTED",
+  "File": "desktop/tests/unit/other.test.ts",
+  "Commit": "",
+  "Entropy": 4.943593,
+  "Fingerprint": "desktop/tests/unit/other.test.ts:generic-api-key:2"
+ },
+ {
+  "RuleID": "github-pat",
+  "Description": "Uncovered a GitHub Personal Access Token, potentially leading to unauthorized repository access and sensitive content exposure.",
+  "StartLine": 2,
+  "EndLine": 2,
+  "Match": "REDACTED",
+  "Secret": "REDACTED",
+  "File": "src/config.txt",
+  "Commit": "",
+  "Entropy": 4.8341837,
+  "Fingerprint": "src/config.txt:github-pat:2"
+ }
+]

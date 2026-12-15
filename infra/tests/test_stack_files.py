@@ -151,11 +151,11 @@ class Makefile(unittest.TestCase):
     def setUpClass(cls):
         cls.text = (ROOT / "Makefile").read_text(encoding="utf-8")
 
-    def test_the_stack_is_the_four_files_in_order(self):
+    def test_the_stack_is_the_five_files_in_order(self):
         files = re.search(r"(?m)^STACK_FILES := (.*)$", self.text).group(1)
         self.assertEqual(
             files,
-            "-f docker-compose.yml -f backend/docker-compose.backend.yml -f frontend/docker-compose.yml -f docker-compose.integrated.yml",
+            "-f docker-compose.yml -f backend/docker-compose.backend.yml -f frontend/docker-compose.yml -f docker-compose.integrated.yml -f docker-compose.security.yml",
         )
 
     def test_the_dev_server_is_on_by_default_and_off_for_0_no_false(self):

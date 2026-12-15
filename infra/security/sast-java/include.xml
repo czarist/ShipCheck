@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Which bug patterns are reported (task X6): the security category, which is where Find Security Bugs puts
+     all of its patterns. The style, performance and correctness patterns of SpotBugs are not a security gate. -->
+<FindBugsFilter>
+  <Match>
+    <Bug category="SECURITY"/>
+  </Match>
+</FindBugsFilter>

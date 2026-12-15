@@ -7,7 +7,7 @@ Docker Compose, the root `Makefile`, CI workflows and the license tooling. Every
 | Target | What it does |
 | --- | --- |
 | `make check-infra` | `check-version`, `check-compose`, `check-stack`, `lint-workflows`, `test-infra`; what `.github/workflows/infra.yml` runs |
-| `make test-infra` | `test-infra-python` (unit tests of the `infra/scripts` tools and the structure rules for the workflows, Compose files and the Makefile, all in Docker), `test-infra-probe` (the inventory probe against throwaway layouts, with GNU make) and `test-infra-stack` (the integrated environment's wiring through the real Makefile, below) |
+| `make test-infra` | `test-infra-python` (unit tests of the `infra/scripts` tools and the structure rules for the workflows, Compose files and the Makefile, all in Docker), `test-infra-probe` (the inventory probe against throwaway layouts, with GNU make) `test-infra-stack` (the integrated environment's wiring through the real Makefile, below) and `test-infra-security` (the wiring of `make security` against throwaway layouts and a fake `docker compose`, below) |
 | `make lint-workflows` | `actionlint` (Docker) on every workflow |
 | `make inventory` | Collects each lane's dependency inventory into `infra/inventory/<lane>.tsv` (ignored by git); defined in `infra/license.mk` |
 | `make license-check` | Fails on GPL/AGPL and on any license that is not permissive or approved (policy below) |
@@ -20,8 +20,10 @@ Docker Compose, the root `Makefile`, CI workflows and the license tooling. Every
 | `make down` | `docker compose rm --stop --force backend frontend-dev postgres`: those containers, stopped first; the network and the volumes stay; never `-v` or `--remove-orphans` |
 | `make preflight` | The environment rules of `make up`, without starting anything |
 | `make check-stack` | Parses the rendered, merged Compose configuration of the stack (part of `check-infra`) |
+| `make security` | Dependency audit, secret scan and static analysis over the lanes that exist (below); every part runs to the end, the status is non-zero when any failed; `LANES=frontend` narrows it to one lane |
+| `make security-selftest` | Plants a vulnerable lockfile, a secret, a vulnerable class and a vulnerable TypeScript file and proves that each scanner refuses them |
 
-`make test` runs `check-infra` and every lane's `test-<lane>`; `make test-all` adds `license-check` and `notices-check`.
+`make test` runs `check-infra` and every lane's `test-<lane>`; `make test-all` adds `license-check`, `notices-check` and `security`.
 
 ## Integrated environment (X2)
 
@@ -127,6 +129,44 @@ Generated, never edited by hand: a header, one section per lane (a table of comp
 
 The file lists names, versions and licenses. Full license and copyright texts that the installers must ship are a task for D3 and X4.
 
+## Security scanners (X6)
+
+```sh
+make security                    # dependencies, secrets, static analysis; needs the network (advisory databases)
+make security LANES=frontend     # one lane; also security-deps, security-secrets, security-sast-java, security-sast-ts
+make security SECURITY_HISTORY=skip  # a source archive without .git: leaves the history scan out (the command line only; without it a missing .git fails)
+make security-selftest           # the negative proof: what is planted must be refused
+```
+
+A lane of this project that lacks what is scanned is a **failure**, not a skip: `backend`, `frontend`, `desktop` and the tooling lockfile of `infra` need a `package-lock.json` or a `pom.xml`, the backend needs its `pom.xml` and `Dockerfile` for the static analysis, `frontend` and `desktop` need their `src` folder; a layout that moved must not turn a scan into a silent pass. A lane that is none of those is skipped with a message. The lane Makefiles are not involved. Every tool runs in a container (profile `tools` of `docker-compose.security.yml`, merged into the stack by the root `Makefile`): user 65534, read-only root, no capabilities, `no-new-privileges`, nothing published, the repository mounted read-only. Only OSV-Scanner has a network, on a bridge network of its own (`shipcheck_osv`: it shares nothing with the database or the backend; the empty network stays after a scan and `docker network rm shipcheck_osv` removes it); the other three have none. The scanners write their report to stdout and `make` redirects it into `infra/reports/` (ignored by git), so no container writes the repository. `site/` is masked in the gitleaks container by an empty tmpfs: nothing reads it (`AGENTS.md`).
+
+| Part | Tool (license) | What it reads | Fails on |
+| --- | --- | --- | --- |
+| `security-deps` | OSV-Scanner 2.7.1 (Apache-2.0) | `frontend/package-lock.json`, `desktop/package-lock.json`, the lockfile of the ESLint tooling below (`infra`, only when `LANES` is not given), and for Maven a CycloneDX SBOM that `infra/scripts/security.py sbom` builds from the `licenses` inventory of the backend (`pom.xml` alone does not resolve the versions the Quarkus BOM manages) | an advisory at or above `SECURITY_FAIL_ON` (default `high`) in a shipped dependency, or `SECURITY_FAIL_ON_DEV` (default `critical`) in a package that only development uses; a missing or unreadable severity counts as `high`, also for a vulnerability that the report lists but names in no group; a lane whose expected input produced no package (the scan did not run) |
+| `security-secrets` | gitleaks 8.30.1 (MIT), default rules plus `infra/security/gitleaks.toml` | the working tree and the whole git history (`--all --full-history`: every branch and every parent of a merge, not a simplified history); the history scan needs the `.git` folder and **fails without it**; a source archive says so on purpose with `make security SECURITY_HISTORY=skip` (the make command line only: the environment is ignored and CI never sets it) | any finding, always; reports are redacted; a `gitleaks:allow` comment is ignored (`--ignore-gitleaks-allow`) and a `.gitleaksignore` in a scanned folder is refused before the scan (gitleaks reads it from the scanned folder whatever `-i` says, which the selftest found); a scan that read no byte, or no commit in the history scan, or that logged an error (gitleaks exits 0 with an empty report when git refuses a repository that another user owns, as on a CI runner: `make` keeps its stderr and `security.py` judges it) |
+| `security-sast-java` | SpotBugs 4.10.5 (LGPL-2.1+) with Find Security Bugs 1.14.0 (LGPL-3.0), category `SECURITY` | the classes and libraries of the backend's own image (`shipcheck-backend:dev`, built first and on its own, then the scanner image on top of it) | priority at or above `SECURITY_FAIL_ON_JAVA` (default `medium`: Find Security Bugs rates XXE, command injection and path traversal `medium`, so a gate at `high` would miss them); an analysis that read no class, that reported errors or that lacked classes it needed (`missingClasses`) |
+| `security-sast-ts` | ESLint 9.39.5 (MIT) with `@microsoft/eslint-plugin-sdl` 1.1.0 and `eslint-plugin-security` 4.2.1 (MIT, Apache-2.0), `infra/security/eslint/eslint.config.mjs` | `frontend/src` and `desktop/src` (`*.spec.ts`, `*.test.ts`, declarations, `frontend/src/testing/` and the generated `frontend/src/app/api/generated/` excluded, named one by one) | an `error` rule (`high`) at or above `SECURITY_FAIL_ON`; a `warn` rule is `medium`; a severity ESLint reports that is neither is `high`; a file that does not parse |
+
+`low | medium | high | critical` are the levels. A CVSS score maps to critical (9.0 and above), high (7.0), medium (4.0), low. `make security SECURITY_FAIL_ON=medium` is how to look at what the default lets through (what is below the threshold is listed as information, the first 40 lines of it).
+
+**Accepted findings.** `infra/security/accepted.tsv` is the only way to let a known finding pass: five tab-separated cells, the key (an advisory id or alias, `spotbugs:<BUG_TYPE>:<class>`, `eslint:<rule>:<path>`), the **count** of findings it covers (1 to 200: the number of sites that were read), the expiry (at most 366 days ahead), a reference (`#<decision>` of `DECISIONS.md` or a task id, with the date of the review when it was one: `X6 review 2026-12-15`) and a reason. An expired line fails again; a line that matched nothing, or fewer findings than its count, is reported. A run that finds **more** findings than the count fails all of them: a second site of the same bug in the same class is a new finding, to be read and counted by whoever approves it. Secrets are never accepted there: a line of `gitleaks.toml` names one file, one exact value of the secret and one rule. The eight lines of the file were read against the source and confirmed by the coordinator on 2026-12-15.
+
+**What these scanners do not cover.**
+- Maven test-scope and build-plugin artifacts: the SBOM is the runtime tree.
+- Transitive npm dependencies are read from the lockfiles as they are; a lane of this project without a lockfile fails the run, and the lockfile of the ESLint tooling is scanned with the lanes (246 package entries, 245 distinct names and versions: OSV-Scanner reports `semver` 6.3.2, which sits at two paths, once).
+- SpotBugs and ESLint are static and heuristic: no data-flow proof, no runtime or DAST, no dependency reachability. `security/detect-unsafe-regex` is a heuristic and only warns.
+- A secret that is in a file the working tree skips by design (local, git-ignored files such as `.env`) is not reported; the history scan has no such exception.
+- A shallow clone has only the commits it fetched (CI uses `fetch-depth: 0`; a local shallow clone prints a warning).
+- The vulnerability databases are fetched when the scan runs: the same commit can turn red later (the workflow also runs every week).
+
+**How it is tested.**
+- `infra/tests/test_security.py`: the decisions made from a report (levels, thresholds, accepted findings and their expiry, the SBOM, every parser, fail-closed on a missing or unreadable input) against recorded scanner output in `infra/tests/fixtures/`. No network.
+- `infra/tests/test_security_files.py`: the structure rules (images pinned by digest, unprivileged, no network where there should be none, `--redact`, `--ignore-gitleaks-allow`, which exit status each scanner may return, no rule switched off in the ESLint configuration, every allowlist of `gitleaks.toml` for one file and one exact value with `condition = "AND"`, the build order, the network of OSV-Scanner, `accepted.tsv` well formed and within 366 days).
+- `infra/tests/security/Makefile` (`make test-infra-security`): `infra/security.mk` against throwaway layouts of a repository (some with a `.git` folder, one with a `.gitleaksignore` at the root and one in a lane), once as a dry run and once for real with `fake-compose.sh` in place of Docker: which lanes are scanned, which are an error and which are skipped, the thresholds and the history scope, a missing `.git` (fails; `SECURITY_HISTORY=skip` on the command line skips, in the environment or with another value it does not), a `.gitleaksignore` (fails before the scan), the backend image built before the scanner image, every part runs to the end, a tool that fails fails the run, only OSV-Scanner and ESLint may exit 1, a report is judged only after its scanner ended well, and a stale report is emptied. When it was written, ten hand-made mutations of `infra/security.mk` (the guards, the build order, `--full-history`, the skip rules) each made it fail.
+- `make security-selftest` (needs the network and Docker): a vulnerable lockfile (lodash 4.17.15 shipped, minimist 1.2.0 development only); one planted tree for gitleaks, made by `security.py plant secrets` from `gitleaks.toml` itself, scanned twice. With the defaults of gitleaks every plant is found and the two silencers (a `gitleaks:allow` comment, a `.gitleaksignore` entry) silence theirs, so they are well formed; with the flags and the configuration of `make security` the comment silences nothing, the `.gitleaksignore` is refused by the guard, each of the six allowlists hides its one value and not the different token on the next line of the same file, a token in a file that no allowlist names is found, and an empty folder that gitleaks scans without error is refused for reading nothing. A vulnerable Java class and a vulnerable TypeScript file complete it. The tokens are computed from a seed, so nothing secret-looking is stored in the repository, and everything is written under `infra/reports/selftest/`. The thresholds there are fixed, so a looser `SECURITY_FAIL_ON` cannot change the proof.
+
+CI: `.github/workflows/security.yml` runs `make -k security security-selftest` on pushes to `main` and `dev`, pull requests and tags (path filters apply to the first two), by hand, and every Monday.
+
 ## Tooling container
 
 `infra-tools` (Compose, profile `tools`) is `python:3.15.3-alpine3.25` running standard-library Python: no network, no capabilities, `no-new-privileges`, read-only root and mounts, a small tmpfs `/tmp`, user 65534 (tested by `infra/tests/test_compose.py`). It never writes to the repository: `make notices` redirects its stdout after a validation pass, so a malformed inventory cannot truncate the committed file. In any other failure git restores `THIRD_PARTY_NOTICES.md`.
@@ -140,6 +180,7 @@ The file lists names, versions and licenses. Full license and copyright texts th
 | `desktop.yml` | `make test-desktop` | `desktop/`, `frontend/` (build and locale files), `logos/`, `docs/desktop.md`, `docs/api.md`, `docs/api.openapi.yaml`, `docs/i18n.md`, the shared files, itself |
 | `infra.yml` | `make -k check-infra` | `.github/`, `infra/`, the shared files, and the two lane Compose files `make check-stack` merges (`backend/docker-compose.backend.yml`, `frontend/docker-compose.yml`) |
 | `licenses.yml` | `make -k license-check notices-check` | lockfiles and lane Makefiles, `THIRD_PARTY_NOTICES.md`, `DECISIONS.md`, `infra/`, the shared files, itself |
+| `security.yml` | `make -k security security-selftest` | `backend/`, `frontend/`, `desktop/`, `docs/`, `infra/`, `.github/`, the shared files; also every Monday and by hand (the advisory databases change without a commit) |
 
 Shared files: `VERSION`, `Makefile`, `docker-compose*.yml`, `.env.example`. `make test-infra` fails if a lane workflow loses one of the paths it needs (`infra/tests/test_workflows.py`), so extend that list together with the workflow.
 

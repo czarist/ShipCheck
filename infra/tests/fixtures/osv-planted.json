@@ -1,0 +1,179 @@
+{
+ "results": [
+  {
+   "packages": [
+    {
+     "groups": [
+      {
+       "aliases": [
+        "CVE-2020-28500",
+        "GHSA-29mw-wpgm-hmr9"
+       ],
+       "ids": [
+        "GHSA-29mw-wpgm-hmr9"
+       ],
+       "max_severity": "5.3"
+      },
+      {
+       "aliases": [
+        "CVE-2021-23337",
+        "GHSA-35jh-r3h4-6jhm"
+       ],
+       "ids": [
+        "GHSA-35jh-r3h4-6jhm"
+       ],
+       "max_severity": "7.2"
+      },
+      {
+       "aliases": [
+        "CVE-2020-8203",
+        "GHSA-p6mc-m468-83gw"
+       ],
+       "ids": [
+        "GHSA-p6mc-m468-83gw"
+       ],
+       "max_severity": "7.4"
+      },
+      {
+       "aliases": [
+        "CVE-2026-4800",
+        "GHSA-r5fr-rjxr-66jc"
+       ],
+       "ids": [
+        "GHSA-r5fr-rjxr-66jc"
+       ],
+       "max_severity": "8.1"
+      },
+      {
+       "aliases": [
+        "CVE-2025-13465",
+        "GHSA-xxjr-mmjv-4gpg"
+       ],
+       "ids": [
+        "GHSA-xxjr-mmjv-4gpg"
+       ],
+       "max_severity": "6.9"
+      }
+     ],
+     "package": {
+      "ecosystem": "npm",
+      "name": "lodash",
+      "purl": "pkg:npm/lodash@4.17.15?source=PUBLIC_REGISTRY",
+      "version": "4.17.15"
+     },
+     "vulnerabilities": [
+      {
+       "aliases": [
+        "CVE-2020-28500"
+       ],
+       "database_specific": {
+        "severity": "MODERATE"
+       },
+       "id": "GHSA-29mw-wpgm-hmr9",
+       "summary": "Regular Expression Denial of Service (ReDoS) in lodash"
+      },
+      {
+       "aliases": [
+        "CVE-2021-23337"
+       ],
+       "database_specific": {
+        "severity": "HIGH"
+       },
+       "id": "GHSA-35jh-r3h4-6jhm",
+       "summary": "Command Injection in lodash"
+      },
+      {
+       "aliases": [
+        "CVE-2020-8203"
+       ],
+       "database_specific": {
+        "severity": "HIGH"
+       },
+       "id": "GHSA-p6mc-m468-83gw",
+       "summary": "Prototype Pollution in lodash"
+      },
+      {
+       "aliases": [
+        "CVE-2026-4800"
+       ],
+       "database_specific": {
+        "severity": "HIGH"
+       },
+       "id": "GHSA-r5fr-rjxr-66jc",
+       "summary": "lodash vulnerable to Code Injection via `_.template` imports key names"
+      },
+      {
+       "aliases": [
+        "CVE-2025-13465"
+       ],
+       "database_specific": {
+        "severity": "MODERATE"
+       },
+       "id": "GHSA-xxjr-mmjv-4gpg",
+       "summary": "Lodash has Prototype Pollution Vulnerability in `_.unset`, `_.omit`, and `_.pullAt` functions"
+      }
+     ]
+    },
+    {
+     "dependency_groups": [
+      "dev"
+     ],
+     "groups": [
+      {
+       "aliases": [
+        "CVE-2020-7598",
+        "GHSA-vh95-rmgr-6w4m"
+       ],
+       "ids": [
+        "GHSA-vh95-rmgr-6w4m"
+       ],
+       "max_severity": "5.6"
+      },
+      {
+       "aliases": [
+        "CVE-2021-44906",
+        "GHSA-xvch-5gv4-984h"
+       ],
+       "ids": [
+        "GHSA-xvch-5gv4-984h"
+       ],
+       "max_severity": "9.8"
+      }
+     ],
+     "package": {
+      "ecosystem": "npm",
+      "name": "minimist",
+      "purl": "pkg:npm/minimist@1.2.0?source=PUBLIC_REGISTRY",
+      "version": "1.2.0"
+     },
+     "vulnerabilities": [
+      {
+       "aliases": [
+        "CVE-2020-7598"
+       ],
+       "database_specific": {
+        "severity": "MODERATE"
+       },
+       "id": "GHSA-vh95-rmgr-6w4m",
+       "summary": "Prototype Pollution in minimist"
+      },
+      {
+       "aliases": [
+        "CVE-2021-44906"
+       ],
+       "database_specific": {
+        "severity": "CRITICAL"
+       },
+       "id": "GHSA-xvch-5gv4-984h",
+       "summary": "Prototype Pollution in minimist"
+      }
+     ]
+    }
+   ],
+   "source": {
+    "path": "/repo/selftest/package-lock.json",
+    "type": "lockfile"
+   }
+  }
+ ]
+}

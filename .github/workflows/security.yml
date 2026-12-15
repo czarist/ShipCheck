@@ -1,0 +1,65 @@
+# Security scanners (task X6): dependency vulnerabilities (OSV-Scanner), secrets (gitleaks, working tree and
+# the whole git history) and static analysis (SpotBugs with Find Security Bugs, ESLint security rules), all
+# through `make security`; then `make security-selftest`, which plants a vulnerable lockfile, secrets (with
+# the two ways of silencing them, which must not work), a vulnerable class and a vulnerable TypeScript file
+# and proves that each scanner refuses them. The history scan needs the .git folder and fails without it, and
+# nothing in this file asks to skip it (checked by `make test-infra`).
+# The advisory databases are fetched when the job runs, so a run that was green can turn red with no change
+# in the repository: the weekly schedule is there for that (path filters do not apply to it).
+# Path filters are not evaluated for tag pushes: a tag runs every workflow (full gate).
+# Keep the push and pull_request path lists identical (checked by `make test-infra`).
+name: Security
+
+on:
+  push:
+    branches: [main, dev]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+.[0-9]+']
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'desktop/**'
+      - 'docs/**'
+      - 'infra/**'
+      - '.github/**'
+      - 'VERSION'
+      - 'Makefile'
+      - 'docker-compose*.yml'
+      - '.env.example'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'desktop/**'
+      - 'docs/**'
+      - 'infra/**'
+      - '.github/**'
+      - 'VERSION'
+      - 'Makefile'
+      - 'docker-compose*.yml'
+      - '.env.example'
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    name: make security
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out (the whole history, for the secret scan)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Tool versions
+        run: make info
+      - name: Dependencies, secrets, static analysis and the proof that they refuse what is planted
+        run: make -k security security-selftest
