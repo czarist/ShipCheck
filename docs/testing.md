@@ -1,6 +1,6 @@
 # Testing programme – ShipCheck
 
-Every layer has a `make` target and runs in Docker. Nothing is installed or run on the host. This is the target programme: each layer is built by the task named in "Who builds what", and the reviewer checks that the task delivered it. Tool versions are pinned by the task that introduces them and recorded in "Tools".
+Every layer has a `make` target and runs in Docker. Nothing is installed or run on the host besides Docker, Docker Compose, git and GNU make. This is the target programme: each layer is built by the task named in "Who builds what", and the reviewer checks that the task delivered it. Tool versions are pinned by the task that introduces them and recorded in "Tools".
 
 `make test` runs the fast layers of every lane. `make test-all` runs every layer except performance and the manual checklist, each suite once. `make ci-test` is what CI runs on a tag, with `make -k` so one failure does not hide the others.
 
@@ -46,7 +46,9 @@ Integration tests exercise one piece against a real service and assert what only
 
 | Task | Criterion | Test |
 | --- | --- | --- |
-| (filled in by each task) | | |
+| X0 | PostgreSQL is internal only: no `ports:` key and no host networking on the `postgres` service | `make check-compose` (part of `make test`) |
+| X0 | `VERSION` has four numeric parts; `make version` propagates it to lanes that have a Makefile | `make check-version` (part of `make test`) |
+| X0 | Workflows are validated with `actionlint` when any exists | `make lint-workflows` (part of `make test`) |
 
 ## Regression
 

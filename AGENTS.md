@@ -160,7 +160,7 @@ A blocked task does not stop the other lanes. The wave closes only with everythi
 
 ## Docker (everything runs in Docker)
 
-- Nothing is installed or run on the host besides Docker, Docker Compose, git and Claude Code: no JDK, Maven, Node, npm or Electron on the machine.
+- Nothing is installed or run on the host besides Docker, Docker Compose, git, GNU make 4.2 or newer (it runs the root `Makefile`) and Claude Code: no JDK, Maven, Node, npm or Electron on the machine.
 - One Compose project, name `shipcheck`; each lane has its own services and Make targets (`make test-backend`, `make test-frontend`, `make test-desktop`). A lane plugs in through its own `<lane>/Makefile` (targets `test` and `version`), never by editing the root `Makefile` (`DECISIONS.md` #21).
 - Electron is tested headless (xvfb) inside a container. Running the real desktop app is done from a packaged build (D3), not from source on the host.
 - Never touch containers, volumes or images of other projects (including QuantoFica). Never use `docker system prune`, `docker volume prune`, or `docker stop` on containers the task did not create.

@@ -93,7 +93,7 @@ Os instaladores para Windows e Linux vão sair na página de releases, com check
 
 ### Rodar pelo código-fonte (planejado)
 
-Requisitos: Docker, Docker Compose e git. Nada mais é instalado na sua máquina.
+Requisitos: Docker, Docker Compose, git e GNU make 4.2 ou superior. Nada mais é instalado na sua máquina.
 
 ```sh
 make up      # backend, banco e frontend no Docker

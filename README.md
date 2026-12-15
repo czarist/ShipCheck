@@ -93,7 +93,7 @@ Installers for Windows and Linux will be published on the releases page with SHA
 
 ### Run from source (planned)
 
-Requirements: Docker, Docker Compose, git. Nothing else is installed on your machine.
+Requirements: Docker, Docker Compose, git and GNU make 4.2 or newer. Nothing else is installed on your machine.
 
 ```sh
 make up      # backend, database and frontend in Docker
