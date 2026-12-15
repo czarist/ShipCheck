@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Version | **0.1.1** |
+| Version | **0.1.2** |
 | Status | **approved (2026-12-15)** |
 | Owner | desktop lane (D1) |
 | Consumers | backend (B2, B12: environment, exit codes, shutdown), infra (X2: Compose for `external` runs), frontend (F1, F2: preload API, origin, CSP, build artifact), desktop (D2, D3) |
@@ -16,6 +16,7 @@ This is the contract between the Electron shell and everything around it: the ba
 | --- | --- | --- |
 | 0.1.0 | 2026-12-15 | First version, written after the cross review with `docs/i18n.md` (`DECISIONS.md` #25) and approved on 2026-12-15 (open decisions settled by the coordinator, section 13). |
 | 0.1.1 | 2026-12-15 | From the D1 implementation; no name, value or member changes (status stays approved). **Three behavior points are ratified here, they are more than clarifications:** (1) the navigation guard allows any URL under `app://shipcheck`, not only the current document (5.5); (2) `onBackendStatus` does not deliver a status equal to the previous one (4.1); (3) when the bootstrap catalogue itself is damaged, the last-resort fatal box shows the product name and the raw message key (8.1). **Clarifications:** a response that is not HTML carries the same CSP without the nonce (5.2, 5.3); File > Quit and any other `app.quit()` end in `before-quit` (reason `quit`), closing the last window goes through `window-all-closed` (reason `window-all-closed`) and ends in `app.exit()`, and the ladder is idempotent either way (6.1, 6.2); `SIGTERM` and `SIGINT` reach the ladder as a graceful quit on Linux (6.2); the third renderer crash inside the window is the fatal one (6.2 and the constant `RENDERER_CRASH_LIMIT`); the frontend build is mounted read-only into the test container and copied inside it, the host copy into `desktop/renderer` belongs to D3 (Staging and task scope). |
+| 0.1.2 | 2026-12-15 | From the D2 implementation and its review; clarifications only, no name, value or member changes (status stays approved). (1) `restartBackend()` emits `starting` first, keeps the backend port when it can still be bound and otherwise takes a new one, after which the window reloads (the rule of section 7 applies to the manual restart too), and always takes a new port after `backend.contract_mismatch`, because a foreign server was just seen on the old one (4.1, 7); (2) `external` mode runs the readiness wait at start and again on every `restartBackend()`, not once (2.1); (3) in phase 2 every status other than 200 with `status: "UP"` and any 5xx is a contract violation, 3xx and the 4xx other than the four listed included (section 3); (4) the token of `external` mode is 1 to `EXTERNAL_TOKEN_MAX_CHARS` printable ASCII characters (2.1) |
 
 Versioning follows `docs/api.md`: patch for clarifications, minor for additions (a new preload member, a new menu item, a new environment variable); before 1.0.0 a breaking change (a changed variable name, exit code, origin or preload member) raises the minor, after 1.0.0 the major. The contract version is independent of the application version (`VERSION`).
 
@@ -119,10 +120,10 @@ Exactly one mode is chosen at start.
 - Both dev variables set is a configuration error: `failed` / `backend.config_invalid`.
 - A packaged app ignores every `SHIPCHECK_DESKTOP_*` variable except `SHIPCHECK_DESKTOP_LOG_LEVEL`, and ignores `SHIPCHECK_SESSION_TOKEN`.
 - `SHIPCHECK_DESKTOP_BACKEND_COMMAND`: a JSON array of strings, executable first, then arguments. No shell, no expansion. Invalid JSON or an empty array is `backend.config_invalid`.
-- `SHIPCHECK_DESKTOP_BACKEND_URL`: `http://<host>:<port>` and nothing else (no path, query, user info or trailing slash), at most `URL_MAX_CHARS` characters. The host is not restricted because this mode exists for Docker networks (`http://backend:8080`). `SHIPCHECK_SESSION_TOKEN` must then be non-empty, without whitespace, at most `EXTERNAL_TOKEN_MAX_CHARS` characters. Anything else is `backend.config_invalid`.
+- `SHIPCHECK_DESKTOP_BACKEND_URL`: `http://<host>:<port>` and nothing else (no path, query, user info or trailing slash), at most `URL_MAX_CHARS` characters. The host is not restricted because this mode exists for Docker networks (`http://backend:8080`). `SHIPCHECK_SESSION_TOKEN` must then be 1 to `EXTERNAL_TOKEN_MAX_CHARS` printable ASCII characters (no whitespace, no control characters: it becomes a header value). Anything else is `backend.config_invalid`.
 - The token of `external` mode is the shared development token from the environment (`.env`). It is the same mechanism the frontend dev server uses: for `ng serve`, the dev-server proxy adds the bearer token from the environment, and the token is never in the bundle (`DECISIONS.md` #25 point 4).
 - For the Compose backend of an `external` run, `SHIPCHECK_ALLOWED_HOSTS` lists the service name as a host name without a port; it matches the host part of `Host` only (`docs/api.md` 0.1.1), so `Host: backend:8080` is accepted by the entry `backend`.
-- In `external` mode Electron does not spawn, restart, supervise or stop anything: it runs the readiness wait once (section 3), then reports `ready`.
+- In `external` mode Electron does not spawn, restart, supervise or stop anything: it runs the readiness wait (section 3) at start and again on every `restartBackend()`, and reports `ready`, or `failed` with the code of the wait.
 - Variables read by Electron (D1 lists them in `.env.example` under the desktop heading and in `desktop/README.md`):
 
 | Variable | Read when | Meaning |
@@ -249,7 +250,7 @@ Electron polls `GET http://127.0.0.1:<port>/api/v1/health` (`Accept: application
 | 200 with body `status: "UP"` | `ready` |
 | 503 (`status: "DOWN"`, for example the database is still starting) | Keep polling |
 | Connection refused, reset, request timeout, or any other 5xx | Keep polling |
-| 401, 403, 404 or 405 | Contract violation: stop the child, `failed` / `backend.contract_mismatch` with `status`. No retry |
+| 401, 403, 404, 405, or any other status that is neither 200 nor 5xx (any 3xx, any other 4xx) | Contract violation: stop the child, `failed` / `backend.contract_mismatch` with `status`. No retry |
 | 200 with a body that is not JSON or has no `status: "UP"` | Same as the line above, with `status: 200` |
 | Child exited | Section 2.8 |
 | `START_TIMEOUT_MS` spent | As in phase 1 |
@@ -299,8 +300,11 @@ interface ShipCheckDesktop {
    *  do not keep the result across 'restarting' or 'failed'. */
   getBackendConnection(): Promise<BackendConnection>;
 
-  /** Starts a new start cycle with fresh counters. Only valid in 'failed'; otherwise rejects
-   *  with Error('desktop.not_applicable'). Resolves when the cycle has started, not when ready. */
+  /** Starts a new start cycle with fresh counters; the status goes through 'starting' first, so a
+   *  failure that repeats still reaches the listener. The backend port is kept when it can still
+   *  be bound, else a new one is taken (the window then reloads, 2.2 step 8); after
+   *  'backend.contract_mismatch' a new port is always taken. Only valid in 'failed'; otherwise
+   *  rejects with Error('desktop.not_applicable'). Resolves when the cycle has started, not when ready. */
   restartBackend(): Promise<void>;
 
   /** The frontend calls this on every change of its active language: first render, a pick,
@@ -470,7 +474,7 @@ Applies to managed modes only, once the backend has been `ready`.
 - Otherwise: do the cleanup of 6.2, count the restarts in the last `RESTART_WINDOW_MS`. If that count is below `MAX_RESTARTS`: status `restarting` with `attempt` (count + 1); wait `RESTART_BACKOFF_MS[count]`; start again. A restart is a start cycle with one spawn: same port if it can still be bound, else a new one (then the window reloads, 2.2 step 8); same token; the readiness wait of section 3 with `START_TIMEOUT_MS`.
 - Any failure of a restart (exit before ready, timeout, spawn error) is another crash and uses up one restart. When the budget is spent: `failed` / `backend.crashed` with `exitCode` and `restarts`. `backend.contract_mismatch` still fails at once.
 - Successful restart: status `ready`. The frontend reads `getBackendConnection()` again and retries what failed; requests in flight during the crash fail with network errors, which the frontend reports as a transient state, not as a data error.
-- `failed` is final until the user triggers `restartBackend()` (the retry button), which resets the counters and begins a new start cycle.
+- `failed` is final until the user triggers `restartBackend()` (the retry button), which resets the counters, emits `starting` and begins a new start cycle. That cycle follows the rule of a restart above: the same port if it can still be bound, else a new one and a window reload. After `backend.contract_mismatch` it takes a new port at once: something that is not the backend answered on the old one, and going back to it would hand the token to that process again.
 - Not in 0.1: a watchdog for a hung backend (a live process that stops answering). The REST errors and the 503 health state are shown by the frontend; no automatic kill.
 
 ## 8. Menus, dialogs and language

@@ -16,16 +16,22 @@ export class FakeSupervisor implements BackendSupervisor {
   status: BackendStatus;
   connection: BackendConnection | undefined;
   origin: string | undefined;
+  prepareCalls = 0;
   startCalls = 0;
   restartCalls = 0;
   stopReasons: StopReason[] = [];
   private readonly statusListeners = new Listeners<BackendStatus>();
   private readonly originListeners = new Listeners<void>();
+  private stopGate: Promise<void> | undefined;
 
   constructor(init: FakeSupervisorInit = {}) {
     this.status = init.status ?? { state: 'starting' };
     this.connection = init.connection;
     this.origin = init.origin;
+  }
+
+  async prepare(): Promise<void> {
+    this.prepareCalls += 1;
   }
 
   async start(): Promise<void> {
@@ -39,6 +45,16 @@ export class FakeSupervisor implements BackendSupervisor {
   async stop(reason: StopReason): Promise<void> {
     this.stopReasons.push(reason);
     this.setStatus({ state: 'stopping' });
+    await this.stopGate;
+  }
+
+  /** Makes `stop()` wait, like a ladder that is still running, until the returned function is called. */
+  holdStop(): () => void {
+    let release: () => void = () => undefined;
+    this.stopGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return release;
   }
 
   getStatus(): BackendStatus {

@@ -1,19 +1,44 @@
 import type { BackendConnection, BackendStatus } from '../shared/types';
+import type { Logger } from './log/logger';
 
 /** Why the app is stopping; the supervisor runs the same stop ladder for every reason (6.1). */
 export type StopReason = string;
 
+/** What `run()` hands to the function that creates the supervisor. */
+export interface SupervisorContext {
+  logger: Logger;
+  /** Electron's own environment (`process.env`); the dev variables are read from it. */
+  env: Readonly<Record<string, string | undefined>>;
+  isPackaged: boolean;
+  platform: NodeJS.Platform;
+  /** `process.resourcesPath`: holds `backend/` in the packaged layout (section 2.6). */
+  resourcesPath: string;
+  /** `app.getPath('userData')`; the backend's data folder is `<userData>/data`. */
+  userDataDir: string;
+  /** `app.getPath('logs')`; `backend.log` sits next to `desktop.log`. */
+  logsDir: string;
+}
+
 /**
  * The seam between the shell and the backend lifecycle (docs/desktop.md sections 2, 3, 6, 7).
- * D1 ships the stub below; D2 builds the real supervisor (token, port, spawn, health wait,
- * restart policy, stop ladder) behind this interface.
+ * The implementations are in `backend/`: managed (`packaged`, `spawn-dev`), `external`, and the
+ * stub below for the failures that start nothing (no mode, an invalid configuration).
  */
 export interface BackendSupervisor {
-  /** `packaged`, `spawn-dev`, `external` or `none` (section 2.1); logged at start. */
+  /** `packaged`, `spawn-dev`, `external`, `none` or `invalid` (section 2.1); logged at start. */
   readonly mode: string;
-  /** Begins the start cycle. The window never waits for it. */
+  /**
+   * Step 3 of section 2.2: generate the token, probe the port, know the backend origin. It runs
+   * before the window is created, so that the CSP of the first document already holds the origin.
+   * An expected failure is reported by the status after `start()`, never thrown.
+   */
+  prepare(): Promise<void>;
+  /** Begins the start cycle and resolves once it has begun; progress is the status. */
   start(): Promise<void>;
-  /** Starts a new cycle with fresh counters; only called in the `failed` state. */
+  /**
+   * Starts a new cycle with fresh counters; only called in the `failed` state. Emits `starting`
+   * first, so that a failure that repeats (`failed(X)`, restart, `failed(X)`) still reaches the page.
+   */
   restart(): Promise<void>;
   /** Runs the stop ladder once; resolves when the backend is gone (or the ladder gave up). */
   stop(reason: StopReason): Promise<void>;
@@ -49,22 +74,38 @@ export const NOT_FOUND_STATUS: BackendStatus = {
   params: {},
 };
 
+export const CONFIG_INVALID_STATUS: BackendStatus = {
+  state: 'failed',
+  code: 'backend.config_invalid',
+  params: {},
+};
+
 /**
- * What D1 ships: no backend mode is configured, so the status is `failed` / `backend.not_found`
- * (section 2.1, mode "none"). Nothing is started, so there is nothing to stop.
+ * A backend that is never started: no mode is configured (`failed` / `backend.not_found`,
+ * section 2.1, mode "none"), or the development variables are invalid (`failed` /
+ * `backend.config_invalid`). Nothing is started, so there is nothing to stop.
  */
 export class NotConfiguredSupervisor implements BackendSupervisor {
-  readonly mode = 'none';
   private status: BackendStatus = { state: 'starting' };
   private readonly statusListeners = new Listeners<BackendStatus>();
   private readonly originListeners = new Listeners<void>();
 
+  constructor(
+    private readonly failure: BackendStatus = NOT_FOUND_STATUS,
+    readonly mode: string = 'none',
+  ) {}
+
+  async prepare(): Promise<void> {
+    // Nothing to resolve: there is no token, port or origin.
+  }
+
   async start(): Promise<void> {
-    this.setStatus(NOT_FOUND_STATUS);
+    this.setStatus(this.failure);
   }
 
   async restart(): Promise<void> {
-    this.setStatus(NOT_FOUND_STATUS);
+    this.setStatus({ state: 'starting' });
+    this.setStatus(this.failure);
   }
 
   async stop(_reason: StopReason): Promise<void> {

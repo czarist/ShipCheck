@@ -64,12 +64,17 @@ Integration tests exercise one piece against a real service and assert what only
 | B2 | The implementation matches `docs/api.openapi.yaml` 0.1.1 and `pom.xml` matches `VERSION` | `contract/OpenApiContractTest` |
 | B2 | `make licenses` prints the dependency inventory in the format of `infra/README.md`; an unknown license fails closed | `tooling/InventoryTest`, `make license-check` |
 | B2 | `make version` writes four numeric parts into the marked line of `pom.xml` only, rejects anything else, and fails when the marker is missing | `tooling/SetVersionScriptTest` |
+| D1 | The shell loads the packaged build under `app://shipcheck` with the strict CSP, hardened window and menus from the locale files, and shuts down cleanly | `tests/acceptance/d1.acceptance.spec.ts` (desktop) |
+| F1 | Strict CSP with zero violations, the i18n contract, runtime language switch, axe in both languages, the typed client against the mocked API | `src/app/f1.acceptance.spec.ts`, `tools/acceptance/f1.acceptance.test.ts`, `tests/browser/f1.acceptance.pw.ts` (frontend) |
+| D2 | Electron starts the backend with a token and a free loopback port, waits for health (401 first, then the token), restarts it after a crash, and stops it with the app leaving no process and no token on disk | `tests/acceptance/d2.acceptance.spec.ts` (desktop) |
+| D2 | CP4, CP5, CP9, CP10, CP13, CP15 (packaged layout) and CP17 on real processes against the fake backend | `tests/functional/backend-lifecycle.spec.ts`, `tests/unit/network-surface.test.ts`, `tests/unit/backend-*.test.ts` (desktop) |
+| D2 | CP15 (packaged environment at process level), CP18 to CP21 on the real Electron: one backend per userData, quit through every route, `backend.log`, no token on disk or in the HTTP cache | `tests/functional/backend-electron.spec.ts` (desktop) |
 
 ## Regression
 
 | Bug | Test |
 | --- | --- |
-| (none yet) | |
+| A failed restart that failed again with the same code never reached the page (the supervisor did not emit `starting` on restart) | `tests/regression/failed-restart-repeats.spec.ts`, `tests/unit/supervisor.test.ts`, `tests/unit/backend-managed.test.ts` (desktop) |
 
 ## Coverage gate
 

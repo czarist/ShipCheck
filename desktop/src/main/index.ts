@@ -7,6 +7,7 @@ import type { ElectronLike } from './electron-like';
 void run({
   electron: electron as unknown as ElectronLike,
   appPath: electron.app.getAppPath(),
+  resourcesPath: process.resourcesPath,
   isPackaged: electron.app.isPackaged,
   env: process.env,
   platform: process.platform,

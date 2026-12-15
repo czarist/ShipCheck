@@ -272,17 +272,76 @@ describe('start sequence (section 2.2)', () => {
     expect(t.fake.windows).toHaveLength(1);
   });
 
-  it('passes the supervisor factory its context and uses the stub when there is none', async () => {
+  it('passes the supervisor factory its context: mode inputs, resources, user data and logs folders', async () => {
     const withFactory = await boot({ platform: 'win32', env: { A: 'b' } });
     expect(withFactory.contexts).toHaveLength(1);
-    expect(withFactory.contexts[0]).toMatchObject({ isPackaged: true, platform: 'win32', env: { A: 'b' } });
+    expect(withFactory.contexts[0]).toMatchObject({
+      isPackaged: true,
+      platform: 'win32',
+      env: { A: 'b' },
+      resourcesPath: path.dirname(withFactory.appPath), // the default when `run` gets none
+      logsDir: withFactory.logsDir,
+      userDataDir: path.dirname(withFactory.logsDir),
+    });
     expect(withFactory.contexts[0]?.logger).toBe(withFactory.handle.logger);
+  });
 
-    const stub = await boot({ supervisor: false });
+  it('uses the stub when no backend mode is configured, and pushes its failure to the page', async () => {
+    const stub = await boot({ supervisor: false, packaged: false, env: { SHIPCHECK_DESKTOP_RENDERER_DIR: FIXTURE_RENDERER } });
     expect(stub.handle.supervisor.mode).toBe('none');
     expect(stub.handle.supervisor.getStatus()).toEqual(NOT_FOUND_STATUS);
     const pushed = stub.contents.mainFrame.sent.filter((entry) => entry.channel === CHANNELS.backendStatus);
     expect(pushed).toEqual([{ channel: CHANNELS.backendStatus, args: [NOT_FOUND_STATUS] }]);
+  });
+
+  it('chooses the real supervisor of the configured mode (docs/desktop.md 2.1)', async () => {
+    const renderer = { SHIPCHECK_DESKTOP_RENDERER_DIR: FIXTURE_RENDERER };
+    const invalid = await boot({
+      supervisor: false,
+      packaged: false,
+      env: { ...renderer, SHIPCHECK_DESKTOP_BACKEND_COMMAND: '["x"]', SHIPCHECK_DESKTOP_BACKEND_URL: 'http://b:1' },
+    });
+    expect(invalid.handle.supervisor.mode).toBe('invalid');
+    expect(invalid.handle.supervisor.getStatus()).toMatchObject({ state: 'failed', code: 'backend.config_invalid' });
+    expect(invalid.log()).toContain('the backend configuration is invalid');
+
+    const spawnDev = await boot({
+      supervisor: false,
+      packaged: false,
+      env: { ...renderer, SHIPCHECK_DESKTOP_BACKEND_COMMAND: '["/definitely/not/a/command"]' },
+    });
+    expect(spawnDev.handle.supervisor.mode).toBe('spawn-dev');
+    await vi.waitFor(() => expect(spawnDev.handle.supervisor.getStatus()).toMatchObject({ code: 'backend.start_failed' }));
+
+    const packaged = await boot({ supervisor: false });
+    expect(packaged.handle.supervisor.mode).toBe('packaged');
+    await vi.waitFor(() => expect(packaged.handle.supervisor.getStatus()).toMatchObject({ code: 'backend.not_found' }));
+  });
+
+  it('prepares the backend (token, port, origin) before the window exists, so the first CSP already names the origin', async () => {
+    const supervisor = new FakeSupervisor();
+    const order: string[] = [];
+    supervisor.prepare = async () => {
+      order.push(`prepare windows=${t.fake.windows.length}`);
+    };
+    const t = await prepare({ supervisor });
+    await t.start();
+    expect(order).toEqual(['prepare windows=0']);
+    expect(t.fake.windows).toHaveLength(1);
+  });
+
+  it('a supervisor that fails to prepare is an unexpected fatal error', async () => {
+    const supervisor = new FakeSupervisor();
+    supervisor.prepare = async () => {
+      throw new Error('no entropy');
+    };
+    const t = await prepare({ supervisor });
+    await t.start();
+    await flush();
+    expect(t.fake.dialog.messageBoxes[0]?.options.message).toBe(bootstrap('en')['unexpected']);
+    expect(t.fake.app.exitCodes).toEqual([1]);
+    expect(t.fake.windows).toHaveLength(0);
+    expect(t.log()).toContain('start-up failed');
   });
 
   it('an unpackaged run mirrors the log to the console and enables Reload and developer tools', async () => {
@@ -629,7 +688,7 @@ describe('lifecycle (section 6)', () => {
     expect(t.win.hiddenCount).toBe(1);
   });
 
-  it('a quit request is held until the supervisor has stopped, then not blocked again', async () => {
+  it('a quit request is held until the supervisor has stopped, then the app exits 0', async () => {
     const t = await boot();
     const first = { preventDefault: vi.fn() };
     t.fake.app.emit('before-quit', first);
@@ -637,9 +696,33 @@ describe('lifecycle (section 6)', () => {
     await flush();
     expect(t.supervisor?.stopReasons).toEqual(['quit']);
     expect(t.fake.app.exitCodes).toEqual([0]);
+  });
+
+  it('a second quit trigger during the ladder is ignored and held, so the kill step is never skipped (section 6.1)', async () => {
+    const t = await boot();
+    const release = t.supervisor?.holdStop() as () => void;
+    const first = { preventDefault: vi.fn() };
+    t.fake.app.emit('before-quit', first);
+    await flush();
+    expect(t.supervisor?.stopReasons).toEqual(['quit']);
+    expect(t.fake.app.exitCodes).toEqual([]); // the ladder is still running
+
     const second = { preventDefault: vi.fn() };
+    const third = { preventDefault: vi.fn() };
     t.fake.app.emit('before-quit', second);
-    expect(second.preventDefault).not.toHaveBeenCalled();
+    t.proc.fire('SIGTERM');
+    t.fake.app.emit('window-all-closed');
+    t.fake.app.emit('before-quit', third);
+    await flush();
+    // Not let through (the app would quit before the kill step), and no second ladder.
+    expect(second.preventDefault).toHaveBeenCalledTimes(1);
+    expect(third.preventDefault).toHaveBeenCalledTimes(1);
+    expect(t.supervisor?.stopReasons).toEqual(['quit']);
+    expect(t.fake.app.exitCodes).toEqual([]);
+
+    release();
+    await flush();
+    expect(t.fake.app.exitCodes).toEqual([0]);
   });
 
   it('shutdown takes an exit code and ignores later calls', async () => {

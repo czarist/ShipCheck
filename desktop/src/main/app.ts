@@ -19,29 +19,27 @@ import { buildMenuTemplate } from './menu';
 import { attachContentsHardening } from './navigation';
 import { createAppHandler } from './protocol';
 import { hardenSession } from './session-hardening';
-import { NotConfiguredSupervisor, type BackendSupervisor } from './supervisor';
+import { createSupervisor as createDefaultSupervisor } from './backend/factory';
+import type { BackendSupervisor, SupervisorContext } from './supervisor';
 import { CrashTracker, createMainWindow } from './window';
+
+export type { SupervisorContext } from './supervisor';
 
 /** Chromium's net error for an aborted load (a superseded navigation); not a missing renderer. */
 const ERR_ABORTED = -3;
-
-export interface SupervisorContext {
-  logger: Logger;
-  env: Readonly<Record<string, string | undefined>>;
-  isPackaged: boolean;
-  platform: NodeJS.Platform;
-}
 
 export interface RunOptions {
   electron: ElectronLike;
   /** `app.getAppPath()`: holds `dist/preload.js`, `locales/`, `build-info.json` and `renderer/`. */
   appPath: string;
+  /** `process.resourcesPath`: holds `backend/` when packaged; default the folder of `appPath`. */
+  resourcesPath?: string;
   /** `app.isPackaged`; a parameter so both branches are testable in the Linux container. */
   isPackaged: boolean;
   env: Readonly<Record<string, string | undefined>>;
   platform: NodeJS.Platform;
   process: ProcessLike;
-  /** D2 passes the real supervisor; the default is the stub that reports `backend.not_found`. */
+  /** Tests pass their own; the default picks the supervisor of the configured mode (section 2.1). */
   createSupervisor?: (context: SupervisorContext) => BackendSupervisor;
   randomBytes?: (size: number) => Uint8Array;
 }
@@ -74,7 +72,8 @@ export function resolveRendererDir(
 
 /**
  * The start sequence of docs/desktop.md section 2.2, steps 1 to 8, with the supervisor behind a
- * seam. Everything the Electron API provides comes in through `options.electron`.
+ * seam (`supervisor.prepare()` is step 3, `supervisor.start()` step 5). Everything the Electron API
+ * provides comes in through `options.electron`.
  */
 export async function run(options: RunOptions): Promise<AppHandle | undefined> {
   const { electron, appPath, isPackaged, env, platform } = options;
@@ -96,9 +95,15 @@ export async function run(options: RunOptions): Promise<AppHandle | undefined> {
     level: parseLogLevel(env.SHIPCHECK_DESKTOP_LOG_LEVEL),
     mirror: isPackaged ? undefined : (line) => console.log(line),
   });
-  const supervisor = (
-    options.createSupervisor ?? (() => new NotConfiguredSupervisor())
-  )({ logger, env, isPackaged, platform });
+  const supervisor = (options.createSupervisor ?? createDefaultSupervisor)({
+    logger,
+    env,
+    isPackaged,
+    platform,
+    resourcesPath: options.resourcesPath ?? path.dirname(appPath),
+    userDataDir: app.getPath('userData'),
+    logsDir: app.getPath('logs'),
+  });
 
   let mainWindow: BrowserWindowLike | undefined;
   let localizer: Localizer | undefined;
@@ -201,9 +206,10 @@ export async function run(options: RunOptions): Promise<AppHandle | undefined> {
     void shutdown('window-all-closed');
   });
   app.on('before-quit', (event: EventLike) => {
-    if (shuttingDown) return;
+    // A second trigger during the ladder is ignored (section 6.1): letting it through would quit
+    // the app before the kill step and could leave the backend behind. `app.exit()` ends the run.
     event.preventDefault();
-    void shutdown('quit');
+    if (!shuttingDown) void shutdown('quit');
   });
   app.on('web-contents-created', (_event: unknown, contents: Parameters<typeof attachContentsHardening>[0]) => {
     attachContentsHardening(contents, { shell: electron.shell, logger });
@@ -246,7 +252,11 @@ export async function run(options: RunOptions): Promise<AppHandle | undefined> {
       await session.clearCache();
       rebuildMenu();
 
-      // Steps 3 and 4: IPC, then the window, created hidden, loading the packaged page.
+      // Step 3: the token, the port and so the backend origin, before the window exists, so the CSP
+      // of the first document already names it (section 5.3).
+      await supervisor.prepare();
+
+      // Step 4: IPC, then the window, created hidden, loading the packaged page.
       ipc = registerIpc({
         ipcMain: electron.ipcMain,
         getContents: () =>

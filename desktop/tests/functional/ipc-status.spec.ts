@@ -161,12 +161,16 @@ test.describe('with the production stub (no backend mode configured)', () => {
     await running?.close();
   });
 
-  test('the status is failed backend.not_found, there is no connection, and restart changes nothing', async () => {
+  test('the status is failed backend.not_found, there is no connection, and a restart fails the same way', async () => {
+    const failed = { state: 'failed', code: 'backend.not_found', params: {} };
     await expect(page.locator('#status')).toHaveAttribute('data-state', 'failed');
     await expect(page.locator('#status')).toHaveText('failed backend.not_found');
-    expect(await statuses(page)).toEqual([{ state: 'failed', code: 'backend.not_found', params: {} }]);
+    expect(await statuses(page)).toEqual([failed]);
     expect(await outcome(page, 'getBackendConnection')).toBe('desktop.not_ready');
     expect(await outcome(page, 'restartBackend')).toBe('resolved');
+    // The restart announces itself (`starting`) before it fails again: the page hears all three,
+    // because the preload drops only a status equal to the previous one.
+    await expect.poll(async () => (await statuses(page)).map((s) => s.state)).toEqual(['failed', 'starting', 'failed']);
     await expect(page.locator('#status')).toHaveText('failed backend.not_found');
   });
 });

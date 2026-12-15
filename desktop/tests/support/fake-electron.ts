@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { dirname } from 'node:path';
 import type {
   BrowserWindowLike,
   DialogLike,
@@ -164,6 +165,7 @@ export class FakeApp extends EventEmitter {
   constructor(logsDir: string) {
     super();
     this.paths['logs'] = logsDir;
+    this.paths['userData'] = dirname(logsDir);
   }
 
   setName(name: string): void {

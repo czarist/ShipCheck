@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Listeners, NOT_FOUND_STATUS, NotConfiguredSupervisor } from '../../src/main/supervisor';
+import {
+  CONFIG_INVALID_STATUS,
+  Listeners,
+  NOT_FOUND_STATUS,
+  NotConfiguredSupervisor,
+} from '../../src/main/supervisor';
 import type { BackendStatus } from '../../src/shared/types';
 
 describe('Listeners', () => {
@@ -54,13 +59,26 @@ describe('NotConfiguredSupervisor (D1 stub, section 2.1 mode none)', () => {
     expect(supervisor.getOrigin()).toBeUndefined();
   });
 
-  it('restart reports the same failure again', async () => {
+  it('restart goes through starting, so the same failure again is still a change (regression: a_failed_restart_that_fails_again_with_the_same_code_never_reached_the_page)', async () => {
     const supervisor = new NotConfiguredSupervisor();
     const seen: BackendStatus[] = [];
     supervisor.onStatus((status) => seen.push(status));
     await supervisor.start();
     await supervisor.restart();
-    expect(seen).toEqual([NOT_FOUND_STATUS, NOT_FOUND_STATUS]);
+    expect(seen).toEqual([NOT_FOUND_STATUS, { state: 'starting' }, NOT_FOUND_STATUS]);
+  });
+
+  it('prepare has nothing to prepare', async () => {
+    const supervisor = new NotConfiguredSupervisor();
+    await expect(supervisor.prepare()).resolves.toBeUndefined();
+    expect(supervisor.getStatus()).toEqual({ state: 'starting' });
+  });
+
+  it('can carry another failure and mode: the invalid configuration of section 2.1', async () => {
+    const supervisor = new NotConfiguredSupervisor(CONFIG_INVALID_STATUS, 'invalid');
+    expect(supervisor.mode).toBe('invalid');
+    await supervisor.start();
+    expect(supervisor.getStatus()).toEqual({ state: 'failed', code: 'backend.config_invalid', params: {} });
   });
 
   it('stop reports stopping and starts nothing', async () => {

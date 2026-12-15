@@ -19,7 +19,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [ ] Local settings (B6)
 - [ ] Base Angular UI (F2)
 - [ ] Embedded PostgreSQL for the packaged app (B12)
-- [ ] Electron starts and stops the backend (D2)
+- [x] Electron starts and stops the backend (D2)
 - [ ] Integrated environment and smoke tests (X2)
 - [ ] Security scanners: dependency audit, secret scan, static analysis (X6)
 

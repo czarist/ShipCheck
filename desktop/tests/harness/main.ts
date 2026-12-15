@@ -10,7 +10,10 @@ import * as electron from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { run, type AppHandle } from '../../src/main/app';
+import { createSupervisor } from '../../src/main/backend/factory';
+import type { Timings } from '../../src/main/backend/managed';
 import { PARTITION } from '../../src/main/constants';
+import { NotConfiguredSupervisor, type SupervisorContext } from '../../src/main/supervisor';
 import type { ElectronLike } from '../../src/main/electron-like';
 import { buildWebPreferences } from '../../src/main/window';
 import type { BackendConnection, BackendStatus } from '../../src/shared/types';
@@ -22,8 +25,15 @@ export interface HarnessConfig {
   isPackaged: boolean;
   platform?: NodeJS.Platform;
   env?: Record<string, string>;
-  /** `fake` is the scriptable supervisor; `stub` is the production stub (backend.not_found). */
-  supervisor: 'fake' | 'stub';
+  /**
+   * `fake` is the scriptable supervisor; `stub` is the supervisor that starts nothing
+   * (`backend.not_found`); `real` is the production factory (docs/desktop.md 2.1), driven by `env`.
+   */
+  supervisor: 'fake' | 'stub' | 'real';
+  /** Only for `real`: the contract numbers a test shortens (never the production entry). */
+  timings?: Partial<Timings>;
+  /** `process.resourcesPath` of the app under test (the packaged layout, section 2.6). */
+  resourcesPath?: string;
   status?: BackendStatus;
   connection?: BackendConnection;
   origin?: string;
@@ -140,14 +150,22 @@ const globals: HarnessGlobals = {
 };
 globalThis.__shipcheck = globals;
 
+const createFor =
+  config.supervisor === 'fake'
+    ? { createSupervisor: () => supervisor as FakeSupervisor }
+    : config.supervisor === 'stub'
+      ? { createSupervisor: () => new NotConfiguredSupervisor() }
+      : { createSupervisor: (context: SupervisorContext) => createSupervisor(context, { timings: config.timings ?? {} }) };
+
 void run({
   electron: recording,
   appPath: config.appPath,
+  ...(config.resourcesPath ? { resourcesPath: config.resourcesPath } : {}),
   isPackaged: config.isPackaged,
   env: config.env ?? {},
   platform: config.platform ?? process.platform,
   process,
-  ...(supervisor ? { createSupervisor: () => supervisor } : {}),
+  ...createFor,
 }).then((handle) => {
   globals.handle = handle;
 });

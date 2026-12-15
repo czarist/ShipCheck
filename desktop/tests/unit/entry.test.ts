@@ -41,10 +41,23 @@ describe('main entry (src/main/index.ts)', () => {
     expect(options.process).toBe(process);
   });
 
-  it('adds nothing else: no supervisor, so the stub applies', async () => {
+  it('hands over the resources folder of the installed app (where backend/ lives)', async () => {
+    Object.defineProperty(process, 'resourcesPath', { value: '/opt/shipcheck/resources', configurable: true });
+    try {
+      await import('../../src/main/index');
+      const options = spies.run.mock.calls[0]?.[0] as { resourcesPath: string };
+      expect(options.resourcesPath).toBe('/opt/shipcheck/resources');
+    } finally {
+      delete (process as unknown as Record<string, unknown>)['resourcesPath'];
+    }
+  });
+
+  it('adds nothing else: no supervisor and no test hooks, so the supervisor of the configured mode applies', async () => {
     await import('../../src/main/index');
     const options = spies.run.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(Object.keys(options).sort()).toEqual(['appPath', 'electron', 'env', 'isPackaged', 'platform', 'process']);
+    expect(Object.keys(options).sort()).toEqual([
+      'appPath', 'electron', 'env', 'isPackaged', 'platform', 'process', 'resourcesPath',
+    ]);
   });
 });
 

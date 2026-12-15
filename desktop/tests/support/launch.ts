@@ -26,8 +26,15 @@ export interface AppOptions {
   env?: Record<string, string>;
   /** Which build goes in `<appPath>/renderer`; default `fixture`. */
   renderer?: 'fixture' | 'frontend' | 'none';
-  /** `fake` is the scriptable supervisor (default); `stub` is the production stub. */
-  supervisor?: 'fake' | 'stub';
+  /**
+   * `fake` is the scriptable supervisor (default); `stub` starts nothing (`backend.not_found`);
+   * `real` is the production factory driven by `env` (docs/desktop.md 2.1).
+   */
+  supervisor?: 'fake' | 'stub' | 'real';
+  /** Only for `real`: shortened contract numbers (the production entry never gets any). */
+  timings?: HarnessConfig['timings'];
+  /** `process.resourcesPath` of the app under test (the packaged layout of section 2.6). */
+  resourcesPath?: string;
   status?: BackendStatus;
   connection?: BackendConnection;
   origin?: string;
@@ -77,6 +84,8 @@ export function createWorkspace(options: AppOptions = {}): Workspace {
     ...(options.platform ? { platform: options.platform } : {}),
     env: options.env ?? {},
     supervisor: options.supervisor ?? 'fake',
+    ...(options.timings ? { timings: options.timings } : {}),
+    ...(options.resourcesPath ? { resourcesPath: options.resourcesPath } : {}),
     ...(options.status ? { status: options.status } : {}),
     ...(options.connection ? { connection: options.connection } : {}),
     ...(options.origin ? { origin: options.origin } : {}),
@@ -136,6 +145,8 @@ export async function waitForLog(ws: Workspace, text: string, timeoutMs = 20_000
 export interface Running {
   ws: Workspace;
   app: ElectronApplication;
+  /** The pid of the Electron main process. */
+  pid: number;
   /** Resolves with the exit code of the Electron process. */
   exited: Promise<number | null>;
   /** The app window, once its document has been parsed. */
@@ -162,6 +173,7 @@ async function connect(
   return {
     ws,
     app,
+    pid: child.pid ?? -1,
     exited,
     async window() {
       const page = await app.firstWindow();
@@ -216,8 +228,19 @@ export async function launch(options: AppOptions = {}): Promise<Running> {
  * Starts the production entry (`dist/main.js`, no harness): the folder is shaped like the
  * installed app, with a package.json whose `main` is the bundle. The real stub supervisor runs.
  */
-export async function launchProduction(options: { env?: Record<string, string> } = {}): Promise<Running> {
-  const ws = createWorkspace({ renderer: 'fixture' });
+export async function launchProduction(
+  options: {
+    env?: Record<string, string>;
+    /** `frontend` loads the real Angular build instead of the fixture page. */
+    renderer?: 'fixture' | 'frontend';
+    /** Reuse the user-data folder of a running instance (single-instance tests). */
+    shareWith?: Workspace;
+  } = {},
+): Promise<Running> {
+  const ws = createWorkspace({
+    renderer: options.renderer ?? 'fixture',
+    ...(options.shareWith ? { shareWith: options.shareWith } : {}),
+  });
   copy(path.join(LANE, 'package.json'), path.join(ws.appPath, 'package.json'));
   copy(path.join(LANE, 'dist', 'main.js'), path.join(ws.appPath, 'dist', 'main.js'));
   const app = await electron.launch({
