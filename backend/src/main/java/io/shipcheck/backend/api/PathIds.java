@@ -1,6 +1,7 @@
 package io.shipcheck.backend.api;
 
 import io.shipcheck.backend.core.Ids;
+import io.shipcheck.backend.core.ModuleRegistry;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -35,6 +36,21 @@ final class PathIds {
             }
         }
         return segments.length > ID_SEGMENT ? Ids.parse(segments[ID_SEGMENT]) : Optional.empty();
+    }
+
+    /** Segments of {@code api/v1/runs/<id>/modules/<moduleId>}: api, v1, runs, id, modules, moduleId. */
+    private static final int MODULE_SEGMENT = 5;
+
+    /**
+     * The module id of {@code /api/v1/runs/<id>/modules/<moduleId>/...}, as the client wrote it. A segment that is not a
+     * module id ({@code ^[a-z][a-z0-9_]{0,39}$}, so any percent-encoded spelling too) names no module.
+     */
+    static Optional<String> moduleId(String rawPath) {
+        String[] segments = (rawPath.startsWith("/") ? rawPath.substring(1) : rawPath).split("/", -1);
+        if (segments.length <= MODULE_SEGMENT || !ModuleRegistry.MODULE_ID.matcher(segments[MODULE_SEGMENT]).matches()) {
+            return Optional.empty();
+        }
+        return Optional.of(segments[MODULE_SEGMENT]);
     }
 
     /** {@code .} or {@code ..}, with any of its dots written as {@code %2e} or {@code %2E}. */

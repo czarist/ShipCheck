@@ -7,6 +7,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.shipcheck.backend.core.ModuleRegistry;
 import io.shipcheck.backend.core.RegisteredModule;
 import io.shipcheck.backend.module.ModuleDescriptor;
+import io.shipcheck.backend.support.PendingContract;
 import jakarta.inject.Inject;
 import java.util.List;
 import org.junit.jupiter.api.Tag;
@@ -35,6 +36,6 @@ class RegisteredModulesContractTest {
         assertFalse(descriptors().isEmpty());
         assertTrue(registry.find("core").isPresent(), "core is registered like any module");
 
-        CatalogueChecks.ofTheContract().all(descriptors());
+        CatalogueChecks.ofTheContract(new CatalogueChecks.Pending(PendingContract.CODES)).all(descriptors());
     }
 }

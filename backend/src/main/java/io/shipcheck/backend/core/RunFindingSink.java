@@ -319,53 +319,6 @@ public final class RunFindingSink implements FindingSink {
 
     /** The params as JSON with the member names sorted: the form that is compared and the form that is stored. */
     public static String canonicalJson(Map<String, Object> params) {
-        StringBuilder out = new StringBuilder("{");
-        boolean first = true;
-        for (Map.Entry<String, Object> param : new TreeMap<>(params).entrySet()) {
-            if (!first) {
-                out.append(',');
-            }
-            first = false;
-            quote(out, param.getKey());
-            out.append(':');
-            write(out, param.getValue());
-        }
-        return out.append('}').toString();
-    }
-
-    private static void write(StringBuilder out, Object value) {
-        if (value instanceof String string) {
-            quote(out, string);
-        } else if (value instanceof List<?> items) {
-            out.append('[');
-            for (int i = 0; i < items.size(); i++) {
-                if (i > 0) {
-                    out.append(',');
-                }
-                write(out, items.get(i));
-            }
-            out.append(']');
-        } else {
-            out.append(value);
-        }
-    }
-
-    private static void quote(StringBuilder out, String text) {
-        out.append('"');
-        for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            switch (c) {
-                case '"' -> out.append("\\\"");
-                case '\\' -> out.append("\\\\");
-                default -> {
-                    if (c < 0x20) {
-                        out.append(String.format("\\u%04x", (int) c));
-                    } else {
-                        out.append(c);
-                    }
-                }
-            }
-        }
-        out.append('"');
+        return CanonicalJson.of(params);
     }
 }

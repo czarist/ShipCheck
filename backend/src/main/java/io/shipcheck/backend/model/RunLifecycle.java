@@ -2,6 +2,7 @@ package io.shipcheck.backend.model;
 
 import io.shipcheck.backend.core.Ids;
 import io.shipcheck.backend.core.RunFindingSink;
+import io.shipcheck.backend.core.RunResultSink;
 import io.shipcheck.backend.db.DatabaseException;
 import io.shipcheck.backend.db.Transactions;
 import io.shipcheck.backend.model.FindingRepository.NewFinding;
@@ -167,6 +168,21 @@ public class RunLifecycle {
      */
     public void finishModule(
             UUID runId, String moduleId, String status, List<NewFinding> ownFindings, List<NewFinding> coreFindings) {
+        finishModule(runId, moduleId, status, ownFindings, coreFindings, Optional.empty());
+    }
+
+    /**
+     * Same, and the result document of the module (docs/module-interface.md, "Output channels") in the same
+     * transaction, so a client never sees a module {@code completed} whose document is missing. The caller gives one
+     * only for a module that ended {@code completed}.
+     */
+    public void finishModule(
+            UUID runId,
+            String moduleId,
+            String status,
+            List<NewFinding> ownFindings,
+            List<NewFinding> coreFindings,
+            Optional<RunResultSink.Stored> document) {
         transactions.write(connection -> {
             try (PreparedStatement update = connection.prepareStatement(
                     "UPDATE run_module SET status = ? WHERE run_id = ? AND module_id = ?")) {
@@ -177,6 +193,16 @@ public class RunLifecycle {
             }
             FindingRepository.insert(connection, runId, moduleId, ownFindings);
             FindingRepository.insert(connection, runId, "core", coreFindings);
+            if (document.isPresent()) {
+                try (PreparedStatement insert = connection.prepareStatement(
+                        "INSERT INTO module_result (run_id, module_id, schema, document) VALUES (?, ?, ?, ?::jsonb)")) {
+                    insert.setObject(1, runId);
+                    insert.setString(2, moduleId);
+                    insert.setString(3, document.get().schema());
+                    insert.setString(4, document.get().json());
+                    insert.executeUpdate();
+                }
+            }
             return null;
         });
     }

@@ -21,7 +21,7 @@ class ErrorCatalogueTest {
         List<String> wire = Arrays.stream(ErrorCode.values()).map(ErrorCode::wire).toList();
 
         assertEquals(wire.size(), Set.copyOf(wire).size());
-        assertTrue(wire.stream().allMatch(code -> code.matches("[a-z]+\\.[a-z_]+")));
+        assertTrue(wire.stream().allMatch(code -> code.matches("[a-z]+(_[a-z]+)?\\.[a-z_]+")));
     }
 
     @Test
@@ -47,7 +47,12 @@ class ErrorCatalogueTest {
                         Map.entry("input.not_found", 422),
                         Map.entry("input.not_readable", 422),
                         Map.entry("input.kind_mismatch", 422),
-                        Map.entry("input.archive_unreadable", 422)),
+                        Map.entry("input.archive_unreadable", 422),
+                        Map.entry("module_run.not_found", 404),
+                        Map.entry("module_run.in_progress", 409),
+                        Map.entry("ai_report.not_found", 404),
+                        Map.entry("ai_report.in_progress", 409),
+                        Map.entry("ai.not_available", 409)),
                 statuses);
     }
 

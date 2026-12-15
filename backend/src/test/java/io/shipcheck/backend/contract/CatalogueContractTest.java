@@ -202,6 +202,80 @@ class CatalogueContractTest {
         assertThrows(AssertionError.class, () -> checks(YAML, MARKDOWN).catalogueIsTheOneOfTheModules(List.of(PROBE, stranger)));
     }
 
+    // ---- codes that the contract publishes before a module declares them ----------------------------------------
+
+    private static final FindingCodeSpec LATER =
+            new FindingCodeSpec("probe.later", Set.of(Severity.HIGH), List.of(ParamSpec.required("later", ParamType.INTEGER)));
+    private static final FindingCodeSpec OTHER = new FindingCodeSpec("second.other", Set.of(Severity.LOW), List.of());
+
+    /** The documents of the made-up contract with a pending code of a registered module and one of a module that is not. */
+    private static final String PENDING_YAML = YAML
+            .replace("enum: [probe.everything, probe.nothing]", "enum: [probe.everything, probe.nothing, probe.later, second.other]")
+            .replace(
+                    "weights: {$ref: '#/components/schemas/FindingParamWeights'}",
+                    "weights: {$ref: '#/components/schemas/FindingParamWeights'}\n" + " ".repeat(12)
+                            + "later: {$ref: '#/components/schemas/FindingParamLater'}")
+            .replace("FindingParamText: {type: string}", "FindingParamText: {type: string}\n" + " ".repeat(4) + "FindingParamLater: {type: integer}");
+
+    private static final String PENDING_MARKDOWN = MARKDOWN.replace(
+            "| `probe.nothing` | `info` | none | `null` | Never. |",
+            "| `probe.nothing` | `info` | none | `null` | Never. |\n| `probe.later` | `high` | `later` (integer) | `null` | Later. |");
+
+    private static void checkPending(String yaml, String markdown, List<FindingCodeSpec> pending) {
+        new CatalogueChecks(Contract.YAML.readTree(yaml), markdown, new CatalogueChecks.Pending(pending)).all(List.of(PROBE));
+    }
+
+    @Test
+    void givenPendingCodesThatTheDocumentsDescribe_whenChecked_thenEveryCheckPasses() {
+        assertTrue(PENDING_YAML.contains("later:") && PENDING_YAML.contains("FindingParamLater"));
+
+        assertDoesNotThrow(() -> checkPending(PENDING_YAML, PENDING_MARKDOWN, List.of(LATER, OTHER)));
+    }
+
+    static Stream<Arguments> deviationsOfAPendingCode() {
+        FindingCodeSpec otherSeverity = new FindingCodeSpec("probe.later", Set.of(Severity.LOW), LATER.params());
+        FindingCodeSpec otherParam = new FindingCodeSpec("probe.later", Set.of(Severity.HIGH), List.of(ParamSpec.required("size", ParamType.INTEGER)));
+        FindingCodeSpec noParams = new FindingCodeSpec("probe.later", Set.of(Severity.HIGH), List.of());
+        FindingCodeSpec otherType = new FindingCodeSpec("probe.later", Set.of(Severity.HIGH), List.of(ParamSpec.required("later", ParamType.STRING)));
+        FindingCodeSpec closed = new FindingCodeSpec("probe.later", Set.of(Severity.HIGH), List.of(ParamSpec.requiredEnum("later", "x")));
+        FindingCodeSpec ghostParam = new FindingCodeSpec(
+                "probe.later", Set.of(Severity.HIGH), List.of(ParamSpec.required("later", ParamType.INTEGER), ParamSpec.required("ghost", ParamType.STRING)));
+        FindingCodeSpec otherOwnerSeverity = new FindingCodeSpec("second.other", Set.of(Severity.HIGH), List.of());
+        FindingCodeSpec otherOwnerParam = new FindingCodeSpec("second.other", Set.of(Severity.LOW), List.of(ParamSpec.required("size", ParamType.INTEGER)));
+        FindingCodeSpec declaredToo = new FindingCodeSpec("probe.nothing", Set.of(Severity.INFO), List.of());
+        return Stream.of(
+                Arguments.of(List.of(otherSeverity, OTHER), "a pending severity that the row does not have"),
+                Arguments.of(List.of(otherParam, OTHER), "a pending param that the row does not list"),
+                Arguments.of(List.of(noParams, OTHER), "a pending code without the params of its row"),
+                Arguments.of(List.of(otherType, OTHER), "a pending param of another type than its schema"),
+                Arguments.of(List.of(closed, OTHER), "a pending enum param where the schema is an integer"),
+                Arguments.of(List.of(ghostParam, OTHER), "a pending param that Finding.params does not describe"),
+                Arguments.of(List.of(LATER, otherOwnerSeverity), "a severity of a module that is not registered, that the row does not have"),
+                Arguments.of(List.of(LATER, otherOwnerParam), "a param of a module that is not registered, that the row does not list"),
+                Arguments.of(List.of(LATER, OTHER, declaredToo), "a code that is declared and pending"),
+                Arguments.of(List.of(LATER), "a code of the contract that nothing declares or lists as pending"),
+                Arguments.of(List.of(LATER, OTHER, LATER), "a pending code listed twice"));
+    }
+
+    @ParameterizedTest(name = "{1}")
+    @MethodSource("deviationsOfAPendingCode")
+    void givenAPendingCodeThatDeviatesFromTheDocuments_whenChecked_thenTheChecksFail(List<FindingCodeSpec> pending, String what) {
+        assertThrows(AssertionError.class, () -> checkPending(PENDING_YAML, PENDING_MARKDOWN, pending), what);
+    }
+
+    @Test
+    void givenThePendingCodesOfTheApplication_whenTheirParamsAreListed_thenTheyAreOnlyTheParamsOfPendingCodes() {
+        Set<String> carried = new TreeSet<>();
+        io.shipcheck.backend.support.PendingContract.CODES.forEach(code -> code.params().forEach(param -> carried.add(param.name())));
+
+        assertEquals(
+                new TreeSet<>(Set.of("fileGroup", "expectedSha256", "actualSha256", "referenceTarget", "limitedBy", "maxHashedBytes", "notChecked")),
+                carried);
+        assertEquals(
+                io.shipcheck.backend.support.PendingContract.FINDING_CODES,
+                io.shipcheck.backend.support.PendingContract.CODES.stream().map(FindingCodeSpec::code).collect(java.util.stream.Collectors.toSet()));
+    }
+
     // ---- what is specific to core ---------------------------------------------------------------
 
     private static final Pattern TICKED = Pattern.compile("`([a-z_]+)`");

@@ -21,4 +21,16 @@ public interface InputFiles {
 
     /** The first {@code maxBytes} bytes of the file (fewer when it is shorter). */
     byte[] readUpTo(FileEntry entry, int maxBytes) throws IOException;
+
+    /**
+     * What the ingestion did not read, from what {@code core.entry_skipped} recorded: sorted by path and then reason
+     * (ordinal order of code points), at most 1000. Does not change during a run.
+     */
+    List<SkippedEntry> skippedEntries();
+
+    /**
+     * False when the core had to drop some {@code core.entry_skipped} findings ({@code core.findings_truncated}), so a
+     * file that a module cannot find may be one of the entries that are not listed.
+     */
+    boolean skippedEntriesComplete();
 }

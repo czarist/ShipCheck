@@ -155,7 +155,7 @@ class CoreModelMigrationTest {
     void givenAnEmptyDatabase_whenMigrated_thenTheBaselineAndTheCoreModelAreAppliedAndValid() {
         MigrationInfo[] applied = db.flyway().info().applied();
 
-        assertEquals(List.of("1", "2", "3"), Arrays.stream(applied).map(info -> info.getVersion().getVersion()).toList());
+        assertEquals(List.of("1", "2", "3", "4"), Arrays.stream(applied).map(info -> info.getVersion().getVersion()).toList());
         assertEquals(0, db.flyway().migrate().migrationsExecuted, "a second run applies nothing");
         db.flyway().validate();
     }

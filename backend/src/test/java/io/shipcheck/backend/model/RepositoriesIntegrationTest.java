@@ -206,7 +206,8 @@ class RepositoriesIntegrationTest {
                 view.summary());
         assertEquals(List.of("critical", "high", "medium", "low", "info"), List.copyOf(view.summary().bySeverity().keySet()));
         assertEquals(
-                List.of(new Views.ModuleRunView("core", "0.1.0", "completed", 2), new Views.ModuleRunView("other", "0.1.0", "running", 1)),
+                List.of(new Views.ModuleRunView("core", "0.1.0", "completed", 2, false),
+                        new Views.ModuleRunView("other", "0.1.0", "running", 1, false)),
                 view.modules());
     }
 

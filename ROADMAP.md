@@ -24,10 +24,10 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] Security scanners: dependency audit, secret scan, static analysis (X6)
 
 ## Phase 2 – Build Integrity Module (1–2 weeks)
-- [ ] Manifest format and folder/manifest analysis (B7)
+- [x] Manifest format and folder/manifest analysis (B7)
 - [ ] Deterministic rules (B8)
 - [ ] Findings + AI report (B9)
-- [ ] Module UI (F3)
+- [x] Module UI (F3)
 - [ ] Sample builds and end-to-end smoke (X3)
 
 ## Phase 3 – Sequence / Input Module (1–2 weeks)

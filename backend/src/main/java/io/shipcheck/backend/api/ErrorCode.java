@@ -21,7 +21,12 @@ public enum ErrorCode {
     INPUT_NOT_FOUND("input.not_found", 422),
     INPUT_NOT_READABLE("input.not_readable", 422),
     INPUT_KIND_MISMATCH("input.kind_mismatch", 422),
-    INPUT_ARCHIVE_UNREADABLE("input.archive_unreadable", 422);
+    INPUT_ARCHIVE_UNREADABLE("input.archive_unreadable", 422),
+    MODULE_RUN_NOT_FOUND("module_run.not_found", 404),
+    MODULE_RUN_IN_PROGRESS("module_run.in_progress", 409),
+    AI_REPORT_NOT_FOUND("ai_report.not_found", 404),
+    AI_REPORT_IN_PROGRESS("ai_report.in_progress", 409),
+    AI_NOT_AVAILABLE("ai.not_available", 409);
 
     private final String wire;
     private final int status;

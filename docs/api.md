@@ -2,13 +2,13 @@
 
 | | |
 | --- | --- |
-| Version | **0.2.3** |
-| Status | **approved** (2026-12-15, `DECISIONS.md` Approvals). 0.2.0 only adds to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules; 0.2.2 (B4b, the first implementation of the `POST` and the worker) changes no wire shape and states, as clarifications, what that implementation settled (see the changelog and "Settled by the first implementation"); 0.2.3 (B6, the first implementation of the settings) changes no response shape and no endpoint, member, code or status, but it tightens what `PATCH /settings` accepts (which base URLs and which keys are `validation.invalid_url` and `validation.invalid_characters`) and caps the `validation.unknown_field` violations at 20; see the changelog |
-| Owner | backend lane (B1; B3 stage 1 for 0.2.0; B4a for 0.2.1; B4b for 0.2.2; B6 for 0.2.3) |
+| Version | **0.3.0** |
+| Status | **approved** (2026-12-15, `DECISIONS.md` Approvals). 0.2.0 only adds to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules; 0.2.2 (B4b, the first implementation of the `POST` and the worker) changes no wire shape and states, as clarifications, what that implementation settled (see the changelog and "Settled by the first implementation"); 0.2.3 (B6, the first implementation of the settings) changes no response shape and no endpoint, member, code or status, but it tightens what `PATCH /settings` accepts (which base URLs and which keys are `validation.invalid_url` and `validation.invalid_characters`) and caps the `validation.unknown_field` violations at 20; see the changelog; **0.3.0 (B7 stage 2, approved with the stage 1 contracts, `DECISIONS.md` #34 to #40) is a minor, additive release:** the result document of a module, the AI report operations (implemented by B9), five error codes, `RunModule.hasResult`, `Module.aiReport` and the finding codes of the module `build_integrity` (`docs/manifest.md`); nothing that exists changes |
+| Owner | backend lane (B1; B3 stage 1 for 0.2.0; B4a for 0.2.1; B4b for 0.2.2; B6 for 0.2.3; B7 for 0.3.0) |
 | Consumers | frontend (typed client, F2), desktop (health wait), backend modules (`docs/module-interface.md`) |
-| Machine-readable twin | [`api.openapi.yaml`](api.openapi.yaml) (OpenAPI 3.1, `info.version: 0.2.3`) |
+| Machine-readable twin | [`api.openapi.yaml`](api.openapi.yaml) (OpenAPI 3.1, `info.version: 0.3.0`) |
 
-Both files are one contract with one version and must agree: every endpoint, field, code and example in one is in the other. The frontend generates its client from the YAML. Scope of 0.2: health, version, settings, projects, analysis runs with their ingestion, artifacts, findings, modules, and the error format. The settings operations were published in 0.1 and are implemented by B6; 0.2.0 does not change their shapes.
+Both files are one contract with one version and must agree: every endpoint, field, code and example in one is in the other. The frontend generates its client from the YAML. Scope of 0.3: health, version, settings, projects, analysis runs with their ingestion, artifacts, findings, modules, the result document of a module, the AI report of a module, and the error format. The settings operations were published in 0.1 and are implemented by B6; 0.2.0 does not change their shapes.
 
 The YAML holds the complete set of examples: one or more for every response of every operation, and for every request body. The snippets in this file are a subset and never differ from it. No example contains a real key; `<api-key>` is a placeholder.
 
@@ -22,6 +22,7 @@ The YAML holds the complete set of examples: one or more for every response of e
 | 0.2.1 | 2026-12-15 | Patch (B4a): no endpoint, member, code, status or limit changes, and no implementation consumes the ingestion yet (as for 0.1.1 and 0.2.0, which is why behavior decisions can be settled in a patch). It corrects wording and examples, and it settles the cases the ingestion text left open; **three of those are rules, not wording:** a folder entry whose name is not text (a U+FFFD, or a lone surrogate, in the name the file system gave) is skipped as `invalid_name`, the one exception to "rules 1 to 4 do not apply to a folder"; the reserved device names of rule 3 are `COM0` to `COM9` and `LPT0` to `LPT9` (with the superscript digits), and the stem is read without the spaces before its dot; and the markers `0xFFFF` and `0xFFFFFFFF` of the end record are plain values unless a zip64 locator is there. **Examples:** the `listProjects` `page` example describes the same project as the `getProject` `withRuns` example (three runs, the last one failed); `getRun` and `listRuns` gain a `queued` example (a queued run has `phase`, `startedAt`, `finishedAt` and `engine` `null`, an empty `modules` list and a `summary` of zeros, as the schema says). **Wording:** a request that the HTTP server rejects before the application sees it gets the server's own bare 400, outside the error format; the server resolves dot segments of the path before routing, and a path that names a resource by its id and has a dot segment is 404 `resource.not_found`; the names of the `shipcheck.ingest.*` configuration properties are settled; the ingestion text says how the cases it did not name are decided (what a readable central directory is, the zip name decoding, the meaning of rule 13 and of the depth and path length, a folder name that is not text, the cap on the findings of `core`, and the worker-time `input_unavailable` of an unreadable archive); the text says that the core's findings are truncated to their limits while a module's are rejected; and a finding without a line sorts first. `GET /version` answers `apiVersion` `0.2.1`. |
 | 0.2.2 | 2026-12-15 | Patch (B4b): no endpoint, member, code, status, limit or schema changes (the generated client is the same except for the version). The contract is unpublished and B4b is the first implementation of the `POST` and of the worker, so this patch states as clarifications of 0.2.1 the cases that it settled; they are collected in "Settled by the first implementation" below and are labelled so. `GET /version` answers `apiVersion` `0.2.2`. |
 | 0.2.3 | 2026-12-15 | Patch (B6, the first implementation of the settings): no endpoint, member, code or status is added or removed and no response shape changes, **but it tightens the input that `PATCH /settings` accepts**: the `ai.apiKey` pattern (printable ASCII), the stricter URL parse, `validation.invalid_url` for link-local, unspecified, multicast and metadata hosts, and a cap of 20 `validation.unknown_field` violations per request. By the evolution rules below, tightening an accepted input is a breaking change; it is made in a patch on purpose, because the settings operations were not implemented before B6 (the 404 of an unimplemented route was all a client ever got), so no client has sent such a value, and the contract is unpublished, as for 0.2.1 and 0.2.2. The generated client changes in the `apiKey` pattern and in descriptions, not in any type. **The rules that the settings text left open:** (1) `validation.invalid_url` also covers a host that is never a valid place for the key to go, whatever the scheme: a link-local address (`169.254.0.0/16`, `fe80::/10`), the unspecified address (`0.0.0.0` and the whole of `0.0.0.0/8`, `::`), a multicast address, the cloud metadata addresses (`169.254.169.254` is link-local; also `100.100.100.200`, `168.63.129.16` and `fd00:ec2::254`) and the metadata names `metadata` and `metadata.google.internal`, together with an IPv6 address that carries an IPv4 one in its last four bytes (IPv4-compatible and NAT64 forms); and the URL is parsed more strictly than the 0.2.2 text said: ASCII only, no backslash, no `@`, `?` or `#` anywhere, a host without an underscore, a port from 1 to 65535, and a numeric host only as a plain dotted quad (`2130706433` and `0x7f.1` are not hosts). (2) A key that has a character outside printable ASCII (`0x21` to `0x7E`: no space, no control character, no non-ASCII) is `validation.invalid_characters` at `/ai/apiKey`, because the key goes into an `Authorization` header and one that cannot is no key. (3) At most 20 `validation.unknown_field` violations are returned for one body (the members of the body and of `ai` together, in body order); the other violations are returned as before. **Clarifications:** the stored `ai.baseUrl` is the string as the user sent it (no normalisation), so "sending the stored value again" compares the same strings. `GET /version` answers `apiVersion` `0.2.3`. |
+| 0.3.0 | 2026-12-15 | Minor, additive only (B7, with the contracts of B7 stage 1: `docs/manifest.md`, `docs/module-interface.md` 0.1.4). **New operations:** `GET /runs/{runId}/modules/{moduleId}/result` (`getModuleResult`), `GET /runs/{runId}/modules/{moduleId}/ai-report/preview` (`getAiReportPreview`), `POST` and `GET /runs/{runId}/modules/{moduleId}/ai-report` (`requestAiReport`, `getAiReport`). **New error codes:** `module_run.not_found`, `module_run.in_progress`, `ai_report.not_found`, `ai_report.in_progress`, `ai.not_available` (param `reason`). **New members:** `RunModule.hasResult`, `Module.aiReport` (both required members of responses). **New finding codes** (module `build_integrity`, thirteen) and the `Finding.params` they use. **Convention:** "No display text" names its exceptions (`AiReportPreview.instruction`, `AiReportPreview.systemMessage`, `AiReport.text`). No existing operation, member, code, status or limit changes. The contract is published whole; B7 implements the result operation and nine of the thirteen codes, B8 the other four, B9 the three AI operations (until then `Module.aiReport` is `false` and those operations answer as an unknown path, `resource.not_found`). `GET /version` answers `apiVersion` `0.3.0`. |
 
 ## Evolution rules
 
@@ -53,7 +54,7 @@ The contract version is independent of the application version (`VERSION`). `api
 - **Ids and timestamps:** every resource id is a lowercase hyphenated UUID (RFC 9562, version 7), assigned by the backend, never reused, opaque to clients. Only the canonical form, lowercase and hyphenated (`0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11`), names a resource; a path id in capitals, with braces, without hyphens, as a URN or anything else names nothing: 404 of its resource, not 400. A timestamp is an RFC 3339 instant in UTC with milliseconds and a `Z` (`2026-12-15T14:03:22.418Z`); the UI shows it in the user's time zone.
 - **Idempotency:** `GET`, `PATCH` and the effect of `DELETE` are idempotent (a second `DELETE` is a 404, which a client treats as done). `POST` creates a new resource on every call and there is no idempotency key; the UI prevents a double submit.
 - **Create answers:** `POST /projects` answers 201 and `POST /projects/{projectId}/runs` answers 202, both with the new resource in the body and its URL in `Location`.
-- **No display text:** responses carry codes and parameters only. The frontend maps codes to text through `docs/i18n.md`. Codes are lowercase dot-separated (`group.name`) and never change meaning once released. Free text that appears in a response is data of the user or of an analyzed file (project names, paths, excerpts), shown as plain text.
+- **No display text:** responses carry codes and parameters only. The frontend maps codes to text through `docs/i18n.md`. Codes are lowercase dot-separated (`group.name`) and never change meaning once released. Free text that appears in a response is data of the user or of an analyzed file (project names, paths, excerpts), shown as plain text. **The exceptions are three members, all data and none a message of ShipCheck's own interface:** `AiReportPreview.instruction` (the English instruction constant of the module, shown as it is because it is the exact text that would be sent to the user's AI server), `AiReportPreview.systemMessage` (the fixed English system message of the AI service, for the same reason) and `AiReport.text` (the plain-text answer of the user's AI server, data of a remote like a path is data of a file). A test asserts that `instruction` equals the string given to the `AiPrompt` that the request builds. Nothing else in the API is a sentence.
 - **Untrusted text:** project names, `input.path`, artifact and finding paths, `evidence.excerpt` and the string params of findings are shown as plain text, never as HTML, and a path is never used to open a file. Each one is rendered in its own bidirectional isolate (for example a `<bdi>` element), so that a bidi control such as U+202E inside it cannot reorder the text around it; the frontend must do so and F2's tests cover it. The backend replaces control characters (Unicode category Cc) and lone surrogates in text taken from analyzed files (paths, excerpts and string params alike, in the sink of `docs/module-interface.md`) by U+FFFD, and keeps the text to its limit (path 1024 characters, excerpt 500, string param 1024) in one of two ways. The findings that the core builds itself (the `core` codes, whose path or params come from an entry name that a hostile input chose) are truncated to the limit, because the core must record that it skipped an entry whatever its name. The findings of a module are never truncated: the sink rejects a value over its limit and the module fails (`InvalidFindingException`), because a module that emits a path or an excerpt that long has a defect. It does not remove bidi controls from file-derived text, because they can be legitimate in a name or a file; a project name, which the user types, is the one text that is rejected when it contains one (`validation.invalid_characters`). The path of an input is not written to the log above DEBUG level.
 - **Secrets:** the AI key is write-only. The session token and the `Authorization` header are treated the same way. None of them appears in a response, error body, log line or export, and error parameters never echo submitted values. The one exception is the member name in a violation `field` pointer (`validation.unknown_field`, e.g. `/ai/extra`), truncated to 128 characters.
 - No endpoint redirects.
@@ -108,6 +109,11 @@ Every non-2xx response (except the 503 body of `/health` and the empty 403 of a 
 | `input.not_readable` | 422 | none | The path exists but the backend may not read it (permissions). |
 | `input.kind_mismatch` | 422 | `actualKind` (string: `folder`, `file`, `other`) | `kind` is `folder` but the path is not a directory, or `kind` is `zip` but the path is not a regular file. `actualKind` says what the path is; a pipe, device or socket is `other`. |
 | `input.archive_unreadable` | 422 | none | `kind` is `zip` and the file is empty, is not a zip, or its end-of-central-directory record or central directory cannot be read. A damaged entry later, or an entry name that cannot be decoded, is a finding, not this error. |
+| `module_run.not_found` | 404 | none | `GET` of the result or the AI report of a module: the run has no usable row for the module (the module did not take part, or its row is `skipped` or `failed`, or the module has no result or AI report), or `{moduleId}` is not a module id. Never a 400. After `run.not_found` in the check order. |
+| `module_run.in_progress` | 409 | none | The module's row is `running`, or the run is still `queued` or `running` and the row does not exist yet. Ask again once the run has progressed. |
+| `ai_report.not_found` | 404 | none | `GET` of the AI report of a run and module for which no report was requested. |
+| `ai_report.in_progress` | 409 | none | `POST` of an AI report while a report of the same run and module is `pending`. |
+| `ai.not_available` | 409 | `reason` (`disabled`, `not_configured`) | `POST` of an AI report while AI is off in the settings (`disabled`) or on without a base URL, model or key (`not_configured`). Nothing is sent and nothing is stored. |
 
 422 is used only for a request that is well formed and valid but names local input the backend cannot use; the four `input.*` checks run in the order above and the first failure wins. They only stat the path (see Ingestion). Nothing is created when one fails. The four codes are an existence and kind oracle for a caller with the session token; that is accepted and listed in the residual risks of decision 23.
 
@@ -142,6 +148,7 @@ Params are typed by this table, by the named schemas in the YAML and by its exam
 | `ParamMaxBytes` | integer (65536) | `params.max` of `request.too_large` |
 | `ParamAllowedMethods` | array of strings (same methods as the 405 `Allow` header) | `params.allowed` of `method.not_allowed` |
 | `ParamActualKind` | string: `folder`, `file` or `other` | `params.actualKind` of `input.kind_mismatch` |
+| `ParamReason` | string: `disabled` or `not_configured` | `params.reason` of `ai.not_available` |
 | `ParamExpectedType` | string: `string`, `boolean`, `object` or `integer` | violation `params.expected` of `validation.invalid_type` |
 | `ParamMaxLength` | integer | violation `params.max` of `validation.too_long` (the limit) and of `validation.out_of_range` (the largest value) |
 | `ParamMinValue` | integer | violation `params.min` of `validation.out_of_range` |
@@ -313,6 +320,46 @@ The same rules are in the YAML, in the description of the document. They bind ev
 
 `core.files_limit_exceeded` and `core.bytes_limit_exceeded` are two codes, not one `core.limit_exceeded` with optional params, so that each message is renderable from the params it always has (rule 3 above, decision 36).
 
+### `FindingCode` catalogue (module `build_integrity`)
+
+`build_integrity` compares the input with the build manifest that it carries (`docs/manifest.md`, which owns the rules, the limits and the examples). Its thirteen codes join the `FindingCode` enum in 0.3.0; B7 implements nine of them and B8 the other four (`file_hash_mismatch`, `broken_reference`, `hash_not_checked`, `hashing_limited`). Every param listed is always present for its code. `location.path` is an inventory path, with the wrapper folder of a zip if it has one. "By the entry's flags" means: `critical` when the manifest entry says `critical: true`, otherwise `high` when the entry is required and `medium` when it is optional.
+
+| Code | Severity | Params | `location.path` | Emitted when |
+| --- | --- | --- | --- | --- |
+| `build_integrity.manifest_missing` | `high` | none | `null` | The input has no `shipcheck.manifest.json` at its root or one folder down, so nothing is checked. |
+| `build_integrity.manifest_ambiguous` | `high` | `candidates` (array of strings), `candidatesTotal` (integer) | `null` | Two or more candidate manifests; `candidates` holds as many as fit in 100 items and 6000 bytes, `candidatesTotal` all of them. |
+| `build_integrity.manifest_invalid` | `high` | `manifestProblem` (`syntax`, `encoding`, `too_large`, `too_deep`, `too_many_items`, `too_long`, `duplicate_key`, `unknown_member`, `missing_member`, `wrong_type`, `invalid_value`, `invalid_path`, `duplicate_path`, `unsupported_version`, `unreadable`, `more_problems`), `manifestPointer` (string) | the manifest (`location.line` for `syntax`) | The manifest was found and is not valid, or could not be read; none of it is used. |
+| `build_integrity.file_missing` | `critical`, `high` | `fileGroup` (string) | the expected file | A required file of the manifest is not in the input. `critical` when the entry says `critical: true`. |
+| `build_integrity.file_size_mismatch` | `critical`, `high`, `medium` | `fileGroup` (string), `expectedBytes` (integer), `actualBytes` (integer) | the file | The file is present with another size than the manifest declares. Severity by the entry's flags. |
+| `build_integrity.file_hash_mismatch` | `critical`, `high`, `medium` | `fileGroup` (string), `expectedSha256` (string), `actualSha256` (string) | the file | The file has the declared size and another SHA-256. Severity by the entry's flags. |
+| `build_integrity.file_case_mismatch` | `critical`, `high`, `medium` | `fileGroup` (string), `foundPath` (string) | the expected file | The expected path is absent and exactly one file matches it when letter case and Unicode normalisation form are ignored. Severity by the entry's flags. |
+| `build_integrity.file_skipped` | `critical`, `high`, `medium` | `fileGroup` (string), `skipReason` (enum) | the expected file | The ingestion did not read the file, or a folder above it, and said why in `core.entry_skipped`. Severity by the entry's flags. |
+| `build_integrity.unexpected_file` | `low` | none | the file | The manifest asks for unlisted files to be reported (`unexpected.report`) and the input has one that nothing explains. |
+| `build_integrity.broken_reference` | `critical`, `high`, `medium` | `referenceTarget` (string) | the referring file | A file refers to a path that the input does not have. `high` when the target is required or not listed, `medium` when it is optional, raised from `high` to `critical` when the referring entry says `critical: true`. |
+| `build_integrity.hash_not_checked` | `medium` | `fileGroup` (string) | the file | A file that declares a hash could not be read to be hashed. |
+| `build_integrity.hashing_limited` | `medium` | `limitedBy` (`bytes`, `time`), `maxHashedBytes` (integer), `notChecked` (integer) | `null` | Hashing stopped at its byte budget or its time bound, and `notChecked` files were not hashed. |
+| `build_integrity.skip_list_truncated` | `medium` | none | `null` | The list of entries that the ingestion skipped is itself incomplete and a "not found" of this module could be one of them. |
+
+| Param | YAML schema | Type | Meaning |
+| --- | --- | --- | --- |
+| `fileGroup` | `FindingParamFileGroup` | string, `^[a-z][a-z0-9_]{0,39}$` | The group of the manifest entry (`default` when it has none). |
+| `expectedBytes` | `FindingParamExpectedBytes` | integer, bytes | The size the manifest declares. |
+| `actualBytes` | `FindingParamActualBytes` | integer, bytes | The size the input has. |
+| `expectedSha256` | `FindingParamExpectedSha256` | string, 64 lowercase hexadecimal characters | The hash the manifest declares. |
+| `actualSha256` | `FindingParamActualSha256` | string, 64 lowercase hexadecimal characters | The hash of the file. |
+| `foundPath` | `FindingParamFoundPath` | string, an inventory path | The only file that matches the expected path apart from case and normalisation form. A second path, so a param (rule 7); `location.path` is the expected one. |
+| `referenceTarget` | `FindingParamReferenceTarget` | string, an inventory path | The path that a reference points to, with the wrapper folder of a zip. A second path (rule 7). |
+| `manifestProblem` | `FindingParamManifestProblem` | enum of 16 values (above) | Why the manifest is not valid; `more_problems` says that there were more than the 20 reported. |
+| `manifestPointer` | `FindingParamManifestPointer` | string, at most 128 characters | RFC 6901 pointer to the wrong member of the manifest, or to the member that should exist; `""` for the whole document. |
+| `candidates` | `FindingParamCandidates` | array of strings, at most 100 items and 6000 UTF-8 bytes | The paths of the manifests found, in ordinal order. |
+| `candidatesTotal` | `FindingParamCandidatesTotal` | integer, at least 2 | How many manifests were found. Not named `...Count` (reserved for derived values). |
+| `maxHashedBytes` | `FindingParamMaxHashedBytes` | integer, bytes | The hashing budget in force (8 GiB by default). |
+| `notChecked` | `FindingParamNotChecked` | integer | How many files were not hashed because a limit was reached. |
+| `limitedBy` | `FindingParamLimitedBy` | enum `bytes`, `time` | Which limit stopped the hashing. |
+| `skipReason` | `FindingParamSkipReason` | the existing enum | Reused for `build_integrity.file_skipped`: one meaning and one value set in the whole catalogue (rule 2). |
+
+Names say what they are about (`fileGroup`, `referenceTarget`, `manifestProblem`, `manifestPointer`) because a param name has one type and one meaning in the whole catalogue (rule 2): a generic `group` or `target` would be claimed by the next module. `candidates` and its two bounds exist because the sink accepts at most 8192 bytes of params.
+
 ## Endpoints
 
 Examples below are a subset; the YAML has every response example (for instance `databaseDown`, `tokenMissing`, `tokenInvalid`, `hostNotAllowed`, `notFound`, `tooLarge`, `unsupportedMediaType`, `internal`, and the `validation.failed` variants).
@@ -334,8 +381,12 @@ Examples below are a subset; the YAML has every response example (for instance `
 | `GET /runs/{runId}/findings` | `listFindings` | 200 | 400, 404 `run.not_found` |
 | `GET /runs/{runId}/artifacts` | `listArtifacts` | 200 | 400, 404 `run.not_found` |
 | `GET /modules` | `listModules` | 200 | 404 |
+| `GET /runs/{runId}/modules/{moduleId}/result` | `getModuleResult` | 200 | 404 `run.not_found`, 404 `module_run.not_found`, 409 `module_run.in_progress` |
+| `GET /runs/{runId}/modules/{moduleId}/ai-report/preview` | `getAiReportPreview` | 200 | 404, 409 `module_run.in_progress` |
+| `POST /runs/{runId}/modules/{moduleId}/ai-report` | `requestAiReport` | 202 | 400 `request.malformed`, 404, 409 |
+| `GET /runs/{runId}/modules/{moduleId}/ai-report` | `getAiReport` | 200 | 404 |
 
-The path parameter names `projectId` and `runId` are part of the contract: the route templates of the backend must use exactly these names, because the contract test compares them with the YAML. A 405 on `/projects` and `/projects/{projectId}/runs` carries `Allow: GET, POST`; on `/projects/{projectId}` and `/runs/{runId}` it carries `Allow: GET, DELETE`; on the other new paths `Allow: GET`.
+The path parameter names `projectId`, `runId` and `moduleId` are part of the contract: the route templates of the backend must use exactly these names, because the contract test compares them with the YAML. A 405 on `/projects`, `/projects/{projectId}/runs` and `/runs/{runId}/modules/{moduleId}/ai-report` carries `Allow: GET, POST`; on `/projects/{projectId}` and `/runs/{runId}` it carries `Allow: GET, DELETE`; on the other paths `Allow: GET`.
 
 ### `GET /health`
 
@@ -348,7 +399,7 @@ Readiness check used by Electron to wait for the backend. Needs the token like e
 
 ### `GET /version`
 
-- 200: `{ "version": "0.1.0.0", "apiVersion": "0.2.3" }`. `version` is `MAJOR.MINOR.PATCH.BUILD` from the root `VERSION` file.
+- 200: `{ "version": "0.1.0.0", "apiVersion": "0.3.0" }`. `version` is `MAJOR.MINOR.PATCH.BUILD` from the root `VERSION` file.
 - Errors: 401, 403, 404, 405, 413, 500.
 
 ### `GET /settings`
@@ -462,7 +513,7 @@ Body `application/json`, required:
   "startedAt": "2026-12-15T14:05:41.301Z",
   "finishedAt": "2026-12-15T14:05:58.907Z",
   "summary": { "artifacts": 1280, "findings": 3, "bySeverity": { "critical": 0, "high": 1, "medium": 2, "low": 0, "info": 0 } },
-  "modules": [ { "moduleId": "core", "version": "0.1.0", "status": "completed", "findings": 3 } ]
+  "modules": [ { "moduleId": "core", "version": "0.1.0", "status": "completed", "findings": 3, "hasResult": false } ]
 }
 ```
 
@@ -472,7 +523,7 @@ Body `application/json`, required:
 | `input` | `kind` and the normalized absolute `path`, as accepted. |
 | `engine` | Id of the engine adapter chosen (`generic` when none is recognized), `null` until detection ends. An open set; clients show an unknown id as it is. |
 | `summary` | `artifacts` (files in the inventory), `findings` (stored, markers included) and `bySeverity` (adds up to `findings`). Final once the run is terminal. |
-| `modules` | One entry per module that took part, in the order they started, `core` first: `moduleId`, `version` (the version that ran, so an old run stays interpretable), `status` (`running`, `completed`, `skipped`, `failed`) and `findings`. |
+| `modules` | One entry per module that took part, in the order they started, `core` first: `moduleId`, `version` (the version that ran, so an old run stays interpretable), `status` (`running`, `completed`, `skipped`, `failed`), `findings` and `hasResult` (0.3.0: the module's row has a stored result document, `GET /runs/{runId}/modules/{moduleId}/result`; always false for `core` and for a `skipped` or `failed` row). |
 
 `DELETE`: 204 with no body, deleting the run with its artifacts and findings; a `queued` run is cancelled this way and never starts; 404 `run.not_found`; 409 `run.in_progress` only while it is `running`. Errors: 401, 403, 404, 405, 409 (`DELETE`), 413, 500.
 
@@ -495,13 +546,54 @@ The inventory holds the regular files that were read: `path` relative to the inp
 
 ### `GET /modules`
 
-200 with `{ "items": [...] }`, the complete list ordered by `id`, each `{ id, version, state, findingCodes }`. `state` is `ready` or `unavailable` (the module failed its start-up self check, every run skips it and the local log says why). `findingCodes` are the codes the module declares. `core` is always present.
+200 with `{ "items": [...] }`, the complete list ordered by `id`, each `{ id, version, state, findingCodes, aiReport }`. `state` is `ready` or `unavailable` (the module failed its start-up self check, every run skips it and the local log says why). `findingCodes` are the codes the module declares. `aiReport` (0.3.0) says that the module can produce an AI report; it is `false` for `core` and, until B9 lands, for every module. `core` is always present.
 
 ```json
-{ "items": [ { "id": "core", "version": "0.1.0", "state": "ready", "findingCodes": ["core.bytes_limit_exceeded", "core.entry_skipped", "core.files_limit_exceeded", "core.findings_truncated", "core.input_empty", "core.module_failed", "core.run_failed"] } ] }
+{ "items": [ { "id": "build_integrity", "version": "0.1.0", "state": "ready", "aiReport": false, "findingCodes": ["build_integrity.file_case_mismatch", "build_integrity.file_missing", "build_integrity.file_size_mismatch", "build_integrity.file_skipped", "build_integrity.manifest_ambiguous", "build_integrity.manifest_invalid", "build_integrity.manifest_missing", "build_integrity.skip_list_truncated", "build_integrity.unexpected_file"] },
+            { "id": "core", "version": "0.1.0", "state": "ready", "aiReport": false, "findingCodes": ["core.bytes_limit_exceeded", "core.entry_skipped", "core.files_limit_exceeded", "core.findings_truncated", "core.input_empty", "core.module_failed", "core.run_failed"] } ] }
 ```
 
-There is no way to enable, disable or choose modules in 0.2: a run uses every module that is `ready`. Errors: 401, 403, 404, 405, 413, 500.
+The example above is the list of the running backend at the end of B7: `build_integrity` declares the nine codes that B7 implements and `aiReport` is `false`. `docs/api.openapi.yaml` shows the contract whole instead (the thirteen codes and `aiReport` `true` for `build_integrity`), which is the list once B8 and B9 have landed; the contract tests hold the two apart by exactly the pending codes and the AI report operations. There is no way to enable, disable or choose modules in 0.3: a run uses every module that is `ready`. Errors: 401, 403, 404, 405, 413, 500.
+
+### The paths of a module in a run: `/runs/{runId}/modules/{moduleId}/...`
+
+The four operations below share these rules. The check order is: the run (404 `run.not_found`, including an id that is not the canonical UUID), then the module's row in the run, then the operation's own checks.
+
+- A `moduleId` that is not `^[a-z][a-z0-9_]{0,39}$`, or that the run has no row for once it has finished, is **404 `module_run.not_found`**, never a 400 (as a malformed run id is a 404).
+- A run that is `queued` or `running` whose row for the module does not exist yet or is `running` answers **409 `module_run.in_progress`**; the client polls the run and asks again.
+- A row that is `skipped` or `failed`, a module that has no result channel and a module that has no AI report are 404 `module_run.not_found`: a client reads `RunModule.hasResult` and `Module.aiReport` first.
+- A 405 carries `Allow: GET` on `.../result` and `.../ai-report/preview`, and `Allow: GET, POST` on `.../ai-report`.
+
+### `GET /runs/{runId}/modules/{moduleId}/result`
+
+`getModuleResult`: 200 with the document that the module put for the run (`docs/module-interface.md`, "Output channels"), `{ runId, moduleId, moduleVersion, schema, document }`. `schema` names the document (`build_integrity.summary/1`); it is **not** a member of `document`. `ModuleResult` is a `oneOf` discriminated by `schema`, one named schema per known document (today `BuildIntegrityResult`, whose `document` is `BuildIntegritySummary`; its members are those of `docs/manifest.md`, 5.2). A client that does not know a `schema` shows nothing for the result and keeps the findings. The order of the members of `document` is not defined: the backend stores the document in a `jsonb` column, which does not keep the order of the members (the module's sink sorts them by name when it measures the document, the database does not keep that order), and a JSON object has no order that a client may rely on; the examples show the members in the order of the manifest document for reading only. The document exists when the module's row is `completed` and the module put one (`RunModule.hasResult`). Errors: 401, 403, 404 `run.not_found` or `module_run.not_found`, 405, 409 `module_run.in_progress`, 413, 500.
+
+```json
+{
+  "runId": "019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f",
+  "moduleId": "build_integrity",
+  "moduleVersion": "0.1.0",
+  "schema": "build_integrity.summary/1",
+  "document": {
+    "manifestState": "ok",
+    "manifest": { "path": "shipcheck.manifest.json", "formatVersion": 1, "build": { "name": "Starfall", "version": "0.3.1", "platform": "windows-x64" } },
+    "expected": 7,
+    "statuses": { "ok": 2, "missing": 1, "optional_missing": 1, "size_mismatch": 1, "hash_mismatch": 1, "case_mismatch": 1, "skipped": 0, "unverified": 0 },
+    "unexpectedChecked": true, "unexpected": 1, "brokenReferences": 2, "hashedBytes": 119,
+    "groups": [ { "id": "audio", "expected": 2, "statuses": { "ok": 0, "missing": 1, "optional_missing": 0, "size_mismatch": 0, "hash_mismatch": 0, "case_mismatch": 1, "skipped": 0, "unverified": 0 } } ]
+  }
+}
+```
+
+### `GET /runs/{runId}/modules/{moduleId}/ai-report/preview`
+
+`getAiReportPreview` (B9): 200 with what the next `POST` would send, as it would be sent, whatever the AI settings are and without contacting any server: `{ runId, moduleId, instructionId, instruction, systemMessage, language, facts, truncated }`. `instruction` and `systemMessage` are the two English constants that the "No display text" convention names as exceptions; `facts` are the facts that were kept after the caps of the AI service and `truncated` says that some were cut; `language` is `en` or `pt-BR` (`en` for any other tag in the settings). The system message shows the random marker of the data block as `<nonce>`. Errors: 401, 403, 404, 405, 409 `module_run.in_progress`, 413, 500.
+
+### `POST /runs/{runId}/modules/{moduleId}/ai-report` and `GET` of the same path
+
+`requestAiReport` (B9): no request body (a body that is present and not empty is 400 `request.malformed`). Answers 202 with the report `pending`; the client polls `getAiReport`. The reports are generated one at a time, in the order requested. The check order is token, body, run, module row (404 `module_run.not_found`, 409 `module_run.in_progress`), AI available (409 `ai.not_available` with `reason`), no report pending (409 `ai_report.in_progress`), then 202; a `ready` or `failed` report is replaced by the new `pending` one. A failing call is not an HTTP error: it ends the report `failed`.
+
+`getAiReport` (B9): 200 with `{ runId, moduleId, instructionId, status, language, createdAt, finishedAt, text, failure, facts }`. `status` is `pending`, `ready` or `failed`; `text` is plain text of at most 4000 characters, `null` unless `ready`, never HTML and never followed or run; `failure` is `null` unless `failed`, else `{ status, cause }` with the lower-case `AiResult` status (`disabled`, `not_configured`, `unavailable`, `refused`, `timeout`) or `interrupted` (the report was `pending` when the backend stopped), and the lower snake case `AiResult` cause (`null` for `interrupted`); `facts` is `{ sent, truncated }`. 404 `ai_report.not_found` when none was requested. The severity of a finding is never changed by a report. Deleting a run or a project that has a `pending` report is allowed (it is not `run.in_progress`): the delete removes the reports and stops the pending call. Errors of `POST`: 400, 401, 403, 404, 405, 409, 413, 500; of `GET`: 401, 403, 404, 405, 413, 500.
 
 ## Texts the frontend must provide
 
@@ -524,6 +616,21 @@ The frontend lane owns the locale files (`docs/i18n.md`); this lists what the ne
 | `values` | `values.cause.interrupted`, `.input_unavailable`, `.internal`, `.timeout`, `.no_space` | |
 | `values` | `values.actual_kind.folder`, `.file`, `.other` | |
 | `values` | `values.expected.integer` (a new value of the existing `values.expected.*`) | |
+| `errors` | `errors.module_run.not_found`, `errors.module_run.in_progress`, `errors.ai_report.not_found`, `errors.ai_report.in_progress` (0.3.0) | none |
+| `errors` | `errors.ai.not_available` (0.3.0) | `reason` (label through `values.reason.*`, written as `{reason}`) |
+| `values` | `values.reason.disabled`, `.not_configured` (0.3.0) | |
+| `values` | `values.manifest_problem.syntax`, `.encoding`, `.too_large`, `.too_deep`, `.too_many_items`, `.too_long`, `.duplicate_key`, `.unknown_member`, `.missing_member`, `.wrong_type`, `.invalid_value`, `.invalid_path`, `.duplicate_path`, `.unsupported_version`, `.unreadable`, `.more_problems` (0.3.0) | |
+| `values` | `values.limited_by.bytes`, `.time` (0.3.0) | |
+| `findings` | `findings.build_integrity.manifest_missing.*`, `.unexpected_file.*`, `.skip_list_truncated.*` (0.3.0) | none |
+| `findings` | `findings.build_integrity.manifest_ambiguous.*` | `candidates` (shown as paths), `candidatesTotal` (`number` or `plural`) |
+| `findings` | `findings.build_integrity.manifest_invalid.*` | `manifestProblem` (the label), `manifestPointer` (as it is) |
+| `findings` | `findings.build_integrity.file_missing.*`, `.hash_not_checked.*` | `fileGroup` |
+| `findings` | `findings.build_integrity.file_size_mismatch.*` | `fileGroup`, `expectedBytes`, `actualBytes` (`number`; the message says the unit) |
+| `findings` | `findings.build_integrity.file_hash_mismatch.*` | `fileGroup`, `expectedSha256`, `actualSha256` (as they are) |
+| `findings` | `findings.build_integrity.file_case_mismatch.*` | `fileGroup`, `foundPath` |
+| `findings` | `findings.build_integrity.file_skipped.*` | `fileGroup`, `skipReason` (label through the existing `values.skip_reason.*`) |
+| `findings` | `findings.build_integrity.broken_reference.*` | `referenceTarget` |
+| `findings` | `findings.build_integrity.hashing_limited.*` | `limitedBy` (label), `maxHashedBytes`, `notChecked` |
 
 Labels of enums that are fields of a resource are ordinary keys of the feature namespace F2 chooses (`docs/i18n.md`, decision 12), with these value sets: finding `severity` (`critical`, `high`, `medium`, `low`, `info`), run `status` (`queued`, `running`, `completed`, `failed`), run `phase` (`ingesting`, `analyzing`), run module `status` (`running`, `completed`, `skipped`, `failed`), module `state` (`ready`, `unavailable`), input `kind` (`folder`, `zip`), `engine` (`generic` in 0.2; other ids are shown as they are) and the name of a module by id (`core`; an unknown id is shown as it is). `core.findings_truncated` has no `remediation`. Every message must be renderable from the params its code always has (Param naming rules, 3): a message never uses a param of another code, and the labels of `values.skip_reason.*` and `values.cause.*` are phrases that fit a sentence (for example "it is a symbolic link"), because `docs/i18n.md` hands a message the label, not the raw value, so a `select` on `skipReason` cannot work. Text that came from a file (a path, a module id, a finding code) is shown in a bidi isolate (Conventions, Untrusted text).
 
@@ -536,6 +643,12 @@ Informative; the tasks decide the details. The per-task file lists and test plan
 - **The commit that publishes this contract is red on purpose** for two checks, and the coordinator should expect it: the backend `OpenApiContractTest` (and the version, error-code and CORS tests that name 0.1.1 or the old method list) fails until B3 lands, and the frontend generated-files check (`api-generate --check`, `API_CONTRACT_VERSION`) and the i18n check I18N-06 fail until F2 regenerates the client and adds the texts of the previous section. Nothing else is affected.
 - F2 regenerates the typed client from the YAML and adds the texts of the previous section.
 - B12 changes nothing in this contract: the embedded database, the stdin lifeline and the exit code 69 belong to `docs/desktop.md`.
+
+**0.3.0 (B7, B8, B9).** The `.*` of the 0.3.0 finding keys is `.title`, `.description` and an optional `.remediation`. The new top-level enum schemas (`BuildIntegrityManifestState`, `AiReportStatus`, `AiReportFailureStatus`, `AiReportFailureCause`) need an `enumLabels` entry each in the i18n check configuration (I18N-11); the file statuses are property names of `BuildIntegrityStatuses`, so F3 labels them as ordinary keys; `ParamReason`, `FindingParamManifestProblem` and `FindingParamLimitedBy` are labelled through `values.<param>.<value>`. Text from a file (a path, a group, a build name, a pointer) is shown in a bidi isolate; the AI report `text`, the preview `instruction` and `systemMessage` and the fact values are data, not messages.
+
+- B7 implements `GET /runs/{runId}/modules/{moduleId}/result`, `RunModule.hasResult`, the module `build_integrity` and its nine codes; B8 implements the four codes marked pending in the registry test; B9 implements the three AI operations (until then `OpenApiContractTest` lists them in `NOT_YET_IMPLEMENTED` and `Module.aiReport` is `false` in the running backend).
+- **The commit that publishes the merged contract is red on purpose** for the frontend checks: the generated client check (`api-generate --check`, `API_CONTRACT_VERSION`) and the i18n check I18N-06 stay red until F3 regenerates the client and adds the texts above.
+- F3 shows totals, per-group counts and the findings list; it does not show a table of every expected file (`docs/manifest.md`, BI-9).
 
 ## Decisions for the owner
 
@@ -590,3 +703,11 @@ Choices the documents did not fix. Each is easy to change before approval. Rows 
 | 45 | **`core.entry_skipped` path:** the entry name as found (sanitized, cut at 1024), the one finding path that need not be a valid inventory path because the entry is not in the inventory and the core, not a module sink, builds it; `null` for `absolute_path` and `path_traversal`, so an absolute or `..` form is never stored. | Always the name as found, `..` included (the first draft); always `null` (loses which entry). |
 | 46 | **Untrusted text is rendered in a bidi isolate.** The backend replaces Cc controls in every file-derived string (path, excerpt, string params) and leaves bidi controls alone, because they can be legitimate; the UI isolates each such text. | The backend strips or rejects bidi controls in file-derived text (alters names and excerpts, which are evidence). |
 | 47 | **B5 and B6 order:** B5 defines an `AiConfigProvider` port with a fake implementation for its tests; B6 binds the real one (settings and key store). The two tasks need no common time. | Run B6 first; let B5 read the settings tables directly. |
+| 48 | **Version 0.3.0 (minor), published whole**, implemented in B7 (result channel, `build_integrity`, nine codes), B8 (four codes) and B9 (three AI operations) behind pending sets in the contract tests. | 0.2.4 per task; three small minors. |
+| 49 | **The module result is a generic endpoint** with a `schema`-discriminated document; B10 reuses it. | A Build Integrity specific endpoint; the diff as findings only. |
+| 50 | **The AI report is on demand, asynchronous** (202 and polling), queued and previewable; the F3 view shows totals, per-group counts and findings, not a table of every file (`docs/manifest.md`, BI-9). | Synchronous `POST`; an automatic report at the end of every run; a per-file status table now. |
+| 51 | **The preview returns the English `instruction` and `systemMessage` as data**; the convention "no display text" names the three exceptions, with a test that the preview equals what is sent. | Return only `instructionId` and facts. |
+| 52 | **AI unavailable at `POST` is a 409** (`ai.not_available`, `reason`); a failing call is a `failed` report. | Always 202 and a `failed` report. |
+| 53 | **No `input.*` or `validation.*` code is added**; a bad manifest is a finding. | `input.manifestPath` (additive later). |
+| 54 | **No endpoint to delete a report**; a delete of the run cancels a pending one. | `DELETE .../ai-report`; `run.in_progress` while a report is pending. |
+| 55 | **A running module is `409 module_run.in_progress`**; a malformed or unknown `moduleId` is `404 module_run.not_found`. | A running module is a 404. |

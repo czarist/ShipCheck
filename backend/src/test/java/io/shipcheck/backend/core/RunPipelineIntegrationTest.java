@@ -32,11 +32,13 @@ import io.shipcheck.backend.module.FindingDraft;
 import io.shipcheck.backend.module.InputFiles;
 import io.shipcheck.backend.module.InputKind;
 import io.shipcheck.backend.module.InvalidFindingException;
+import io.shipcheck.backend.module.InvalidResultException;
 import io.shipcheck.backend.module.ModuleDescriptor;
 import io.shipcheck.backend.module.ModuleHealth;
 import io.shipcheck.backend.module.ParamSpec;
 import io.shipcheck.backend.module.ParamType;
 import io.shipcheck.backend.module.Severity;
+import io.shipcheck.backend.module.SkippedEntry;
 import io.shipcheck.backend.support.Fixtures;
 import io.shipcheck.backend.support.LogCapture;
 import io.shipcheck.backend.support.ThrowawayDatabase;
@@ -51,6 +53,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -425,6 +428,122 @@ class RunPipelineIntegrationTest {
 
         assertEquals("completed", view(id).status());
         assertEquals(List.of("core|core.entry_skipped|low|{\"skipReason\": \"symlink\"}"), findings(id));
+    }
+
+    // ---- the result document of a module ------------------------------------------------------------
+
+    private List<String> results(UUID id) throws SQLException {
+        return db.column("SELECT module_id || '|' || schema || '|' || document::text FROM module_result WHERE run_id = ? ORDER BY module_id", id);
+    }
+
+    private Map<String, Boolean> hasResult(UUID id) {
+        Map<String, Boolean> flags = new java.util.TreeMap<>();
+        view(id).modules().forEach(module -> flags.put(module.moduleId(), module.hasResult()));
+        return flags;
+    }
+
+    @Test
+    void givenAModuleThatPutsADocument_whenTheRunIsProcessed_thenItIsStoredWithTheModuleAndHasResultIsTrueOnlyForIt() throws Exception {
+        Probe alpha = new Probe("alpha");
+        Probe beta = new Probe("beta");
+        alpha.body = context -> {
+            context.results().put("alpha.summary/1", Map.of("n", 3L, "list", List.of("b", "a"), "nothing", Collections.singletonMap("k", null)));
+            context.results().put("alpha.summary/1", Map.of("z", 1, "a", "last put wins"));
+        };
+
+        UUID id = runFolder(pipeline(realIngestion(), alpha, beta));
+
+        assertEquals(List.of("0|core|completed", "1|alpha|completed", "2|beta|completed"), modules(id));
+        assertEquals(List.of("alpha|alpha.summary/1|{\"a\": \"last put wins\", \"z\": 1}"), results(id));
+        assertEquals(Map.of("alpha", true, "beta", false, "core", false), hasResult(id));
+    }
+
+    @Test
+    void givenAModuleThatPutsADocumentAndThenThrows_whenTheRunIsProcessed_thenTheModuleFailsAndNoDocumentIsStored() throws Exception {
+        Probe alpha = new Probe("alpha");
+        alpha.body = context -> {
+            context.results().put("alpha.summary/1", Map.of("n", 1L));
+            throw new IllegalStateException("broken after the document");
+        };
+
+        UUID id = runFolder(pipeline(realIngestion(), alpha));
+
+        assertEquals(List.of("0|core|completed", "1|alpha|failed"), modules(id));
+        assertEquals(List.of(), results(id));
+        assertEquals(Map.of("alpha", false, "core", false), hasResult(id));
+    }
+
+    @Test
+    void givenAModuleThatPutsAnInvalidDocument_whenTheRunIsProcessed_thenItFailsAsInternalWhetherOrNotItCaughtTheException() throws Exception {
+        Probe alpha = new Probe("alpha");
+        Probe beta = new Probe("beta");
+        AtomicBoolean swallowed = new AtomicBoolean();
+        alpha.body = context -> context.results().put("beta.summary/1", Map.of("n", 1L));
+        beta.body = context -> {
+            context.results().put("beta.summary/1", Map.of("n", 1L));
+            try {
+                context.results().put("beta.summary/1", Map.of("n", 1.5));
+            } catch (InvalidResultException e) {
+                swallowed.set(true);
+            }
+        };
+
+        UUID id = runFolder(pipeline(realIngestion(), alpha, beta));
+
+        assertTrue(swallowed.get());
+        assertEquals("completed", view(id).status());
+        assertEquals(List.of("0|core|completed", "1|alpha|failed", "2|beta|failed"), modules(id));
+        assertEquals(List.of(), results(id));
+        assertEquals(
+                List.of(
+                        "core|core.module_failed|high|{\"cause\": \"internal\", \"module\": \"alpha\"}",
+                        "core|core.module_failed|high|{\"cause\": \"internal\", \"module\": \"beta\"}"),
+                findings(id));
+    }
+
+    @Test
+    void givenAModuleThatDoesNotApplyOrPutsNothing_whenTheRunIsProcessed_thenNoDocumentIsStored() throws Exception {
+        Probe alpha = new Probe("alpha");
+        Probe beta = new Probe("beta");
+        alpha.applies = context -> false;
+
+        UUID id = runFolder(pipeline(realIngestion(), alpha, beta));
+
+        assertEquals(List.of("0|core|completed", "1|alpha|skipped", "2|beta|completed"), modules(id));
+        assertEquals(List.of(), results(id));
+    }
+
+    @Test
+    void givenALinkInTheInput_whenAModuleAsksForTheSkippedEntries_thenItGetsTheNamesTheIngestionStoredAndTheListIsComplete() throws Exception {
+        Files.createSymbolicLink(input.resolve("link"), Path.of("a.txt"));
+        Probe alpha = new Probe("alpha");
+        AtomicReference<List<SkippedEntry>> skipped = new AtomicReference<>();
+        AtomicBoolean complete = new AtomicBoolean();
+        alpha.body = context -> {
+            skipped.set(context.files().skippedEntries());
+            complete.set(context.files().skippedEntriesComplete());
+        };
+
+        runFolder(pipeline(realIngestion(), alpha));
+
+        assertEquals(List.of(new SkippedEntry("link", "symlink")), skipped.get());
+        assertTrue(complete.get());
+    }
+
+    @Test
+    void givenAnInputWithoutLinks_whenAModuleAsksForTheSkippedEntries_thenTheListIsEmptyAndComplete() throws Exception {
+        Probe alpha = new Probe("alpha");
+        AtomicReference<List<SkippedEntry>> skipped = new AtomicReference<>();
+        AtomicBoolean complete = new AtomicBoolean();
+        alpha.body = context -> {
+            skipped.set(context.files().skippedEntries());
+            complete.set(context.files().skippedEntriesComplete());
+        };
+
+        runFolder(pipeline(realIngestion(), alpha));
+
+        assertEquals(List.of(), skipped.get());
+        assertTrue(complete.get());
     }
 
     // ---- the isolation of a module -----------------------------------------------------------------

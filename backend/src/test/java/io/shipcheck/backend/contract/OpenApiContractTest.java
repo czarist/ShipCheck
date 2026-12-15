@@ -20,6 +20,7 @@ import io.shipcheck.backend.api.VersionResource;
 import io.shipcheck.backend.api.ViolationCode;
 import io.shipcheck.backend.db.JdbcDatabaseProbe;
 import io.shipcheck.backend.http.RouteTable;
+import io.shipcheck.backend.support.PendingContract;
 import io.shipcheck.backend.support.RawHttp;
 import jakarta.inject.Inject;
 import java.io.IOException;
@@ -71,7 +72,8 @@ class OpenApiContractTest {
             "DELETE /runs/{runId}",
             "GET /runs/{runId}/findings",
             "GET /runs/{runId}/artifacts",
-            "GET /modules");
+            "GET /modules",
+            "GET /runs/{runId}/modules/{moduleId}/result");
 
     private static Path root;
     private static JsonNode openapi;
@@ -114,6 +116,33 @@ class OpenApiContractTest {
     }
 
     @Test
+    void givenTheVersionOfTheContract_whenTheExamplesAndTheStatusAreRead_thenEveryMentionOfTheServedVersionIsThatVersion() throws IOException {
+        String version = openapi.get("info").get("version").asString();
+        String markdown = Files.readString(root.resolve("docs/api.md"), StandardCharsets.UTF_8);
+
+        // the YAML: its status line, the schema's example, the example of GET /version and the words that name the version in it
+        assertTrue(openapi.get("info").get("description").asString().contains("Status: approved " + version + " ("), "info.description Status");
+        assertEquals(version, openapi.at("/components/schemas/VersionInfo/properties/apiVersion/examples/0").asString());
+        JsonNode example = openapi.at("/paths/~1version/get/responses/200/content/application~1json/examples/versions");
+        assertEquals(version, example.at("/value/apiVersion").asString());
+        assertTrue(example.get("summary").asString().endsWith("serving contract " + version + "."), example.get("summary").asString());
+
+        // every "apiVersion" that either file spells out is the served one
+        Pattern spelled = Pattern.compile("\"apiVersion\"\\s*:\\s*\"([^\"]*)\"|apiVersion:\\s*\"([^\"]*)\"");
+        String yaml = Files.readString(root.resolve("docs/api.openapi.yaml"), StandardCharsets.UTF_8);
+        for (String file : new String[] {markdown, yaml}) {
+            Matcher found = spelled.matcher(file);
+            int count = 0;
+            while (found.find()) {
+                count++;
+                assertEquals(version, found.group(1) != null ? found.group(1) : found.group(2));
+            }
+            assertTrue(count >= 1, "each file shows the served apiVersion at least once");
+        }
+        assertTrue(markdown.contains("\"apiVersion\": \"" + version + "\""), "GET /version of docs/api.md");
+    }
+
+    @Test
     void givenTheErrorCatalogue_whenComparedWithTheContract_thenTheCodesAreTheSameSet() throws IOException {
         Set<String> inYaml = new TreeSet<>();
         openapi.get("components").get("schemas").get("ErrorCode").get("enum").forEach(code -> inYaml.add(code.asString()));
@@ -138,8 +167,19 @@ class OpenApiContractTest {
                 .forEach(route -> implemented.add(route.method() + " " + route.template().substring(API_PREFIX.length())));
 
         assertTrue(documented.containsAll(implemented), "undocumented operations: " + difference(implemented, documented));
-        assertEquals(Set.of(), difference(documented, implemented), "documented operations that nothing implements");
+        assertEquals(
+                PendingContract.OPERATIONS,
+                difference(documented, implemented),
+                "documented operations that nothing implements are exactly the pending ones");
+        assertEquals(Set.of(), difference(implemented, documented));
+        assertEquals(
+                Set.of(),
+                difference(IMPLEMENTED, difference(IMPLEMENTED, PendingContract.OPERATIONS)),
+                "an operation is implemented or pending, never both");
         assertEquals(IMPLEMENTED, implemented);
+        Set<String> everything = new TreeSet<>(IMPLEMENTED);
+        everything.addAll(PendingContract.OPERATIONS);
+        assertEquals(documented, everything, "implemented and pending operations are the contract");
     }
 
     @Test
@@ -155,14 +195,14 @@ class OpenApiContractTest {
     }
 
     @Test
-    void givenTheOperationIdsOfTheYaml_whenComparedWithTheEndpointTable_thenThereAreFifteenAndEachIsNamedInDocsApiMd() throws IOException {
+    void givenTheOperationIdsOfTheYaml_whenComparedWithTheEndpointTable_thenThereAreNineteenAndEachIsNamedInDocsApiMd() throws IOException {
         String markdown = Files.readString(root.resolve("docs/api.md"), StandardCharsets.UTF_8);
         Set<String> ids = new TreeSet<>();
         openapi.get("paths").properties().forEach(path -> path.getValue().properties().stream()
                 .filter(entry -> entry.getValue().isObject() && entry.getValue().has("operationId"))
                 .forEach(entry -> ids.add(entry.getValue().get("operationId").asString())));
 
-        assertEquals(15, ids.size());
+        assertEquals(19, ids.size());
         ids.forEach(id -> assertTrue(markdown.contains("`" + id + "`"), id + " is in the endpoint table of docs/api.md"));
     }
 

@@ -65,7 +65,10 @@ final class RunQueries {
         }
         Map<UUID, List<ModuleRunView>> modules = new HashMap<>();
         try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT run_id, module_id, version, status FROM run_module WHERE run_id = ANY(?) ORDER BY run_id, ordinal")) {
+                """
+                SELECT m.run_id, m.module_id, m.version, m.status,
+                       EXISTS (SELECT 1 FROM module_result r WHERE r.run_id = m.run_id AND r.module_id = m.module_id)
+                FROM run_module m WHERE m.run_id = ANY(?) ORDER BY m.run_id, m.ordinal""")) {
             statement.setArray(1, idArray);
             try (ResultSet rows = statement.executeQuery()) {
                 while (rows.next()) {
@@ -73,7 +76,7 @@ final class RunQueries {
                     String moduleId = rows.getString(2);
                     long findings = byModule.getOrDefault(runId, Map.of()).getOrDefault(moduleId, 0L);
                     modules.computeIfAbsent(runId, id -> new ArrayList<>())
-                            .add(new ModuleRunView(moduleId, rows.getString(3), rows.getString(4), findings));
+                            .add(new ModuleRunView(moduleId, rows.getString(3), rows.getString(4), findings, rows.getBoolean(5)));
                 }
             }
         }

@@ -5,6 +5,7 @@ import io.shipcheck.backend.db.Transactions;
 import io.shipcheck.backend.model.Views.ArtifactView;
 import io.shipcheck.backend.model.Views.Page;
 import io.shipcheck.backend.module.FileEntry;
+import io.shipcheck.backend.module.SkippedEntry;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.sql.PreparedStatement;
@@ -72,6 +73,44 @@ public class ArtifactRepository {
                 }
             }
             return List.copyOf(entries);
+        });
+    }
+
+    /** What {@code InputFiles.skippedEntries()} and {@code skippedEntriesComplete()} give a module. */
+    public record Skipped(List<SkippedEntry> entries, boolean complete) {}
+
+    /**
+     * The entries that the ingestion did not read, from the {@code core.entry_skipped} findings it stored (docs/
+     * module-interface.md, "What a module receives"): the ones that have a name, sorted by path and then reason in
+     * code point order, at most 1000 (the cap of one code). The list is complete unless the core stored a
+     * {@code core.findings_truncated} for {@code core.entry_skipped}.
+     */
+    public Skipped skipped(UUID runId) {
+        return transactions.read(connection -> {
+            List<SkippedEntry> entries = new ArrayList<>();
+            try (PreparedStatement select = connection.prepareStatement("""
+                    SELECT path, params->>'skipReason' AS reason FROM finding
+                    WHERE run_id = ? AND module_id = 'core' AND code = 'core.entry_skipped' AND path IS NOT NULL
+                    ORDER BY path COLLATE "C", (params->>'skipReason') COLLATE "C" LIMIT 1000""")) {
+                select.setObject(1, runId);
+                try (ResultSet rows = select.executeQuery()) {
+                    while (rows.next()) {
+                        entries.add(new SkippedEntry(rows.getString(1), rows.getString(2)));
+                    }
+                }
+            }
+            boolean complete;
+            try (PreparedStatement select = connection.prepareStatement("""
+                    SELECT NOT EXISTS (SELECT 1 FROM finding WHERE run_id = ? AND module_id = 'core'
+                                       AND code = 'core.findings_truncated'
+                                       AND params->>'findingCode' = 'core.entry_skipped')""")) {
+                select.setObject(1, runId);
+                try (ResultSet rows = select.executeQuery()) {
+                    rows.next();
+                    complete = rows.getBoolean(1);
+                }
+            }
+            return new Skipped(List.copyOf(entries), complete);
         });
     }
 

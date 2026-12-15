@@ -60,6 +60,23 @@ class ModuleSandboxTest {
         assertTrue(visited.contains("io/shipcheck/backend/engine/generic/GenericEngineAdapter.class"), visited.toString());
     }
 
+    @Test
+    void givenTheScanOfTheModulesPackage_whenItsClassesAreListed_thenItVisitsTheBuildIntegrityModuleAndItsHelpers() throws Exception {
+        Path classes = root(GenericEngineAdapter.class);
+
+        List<String> visited = SandboxScanner.classFiles(classes.resolve("io/shipcheck/backend/modules")).stream()
+                .map(file -> classes.relativize(file).toString().replace('\\', '/'))
+                .toList();
+
+        for (String name : List.of("BuildIntegrityModule", "ManifestReader", "BuildCheck", "Discovery", "Summary", "Manifest", "ManifestProblem")) {
+            assertTrue(
+                    visited.contains("io/shipcheck/backend/modules/build_integrity/" + name + ".class"), name + " in " + visited);
+        }
+        List<Violation> found = SandboxScanner.scanTree(
+                classes, classes.resolve("io/shipcheck/backend/modules/build_integrity"), n -> Layer.module(segment(n, "modules/")));
+        assertEquals(List.of(), found);
+    }
+
     // ---- the scanner tests itself --------------------------------------------------------------
 
     @Test

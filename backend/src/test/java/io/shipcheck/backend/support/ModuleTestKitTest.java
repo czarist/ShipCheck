@@ -229,6 +229,82 @@ class ModuleTestKitTest {
         assertEquals(List.of("core", "sample"), registry.modules().stream().map(module -> module.id()).toList());
     }
 
+    // ---- the result channel, the skipped entries and the kind of the input -----------------------
+
+    @Test
+    void givenAModuleThatPutsADocument_whenRun_thenTheOutcomeHasItAsCanonicalJsonAndInTheSignature() throws Exception {
+        AnalyzerModule module = Modules.analyzing(
+                SAMPLE, context -> context.results().put("sample.summary/1", Map.of("b", 2L, "a", List.of("x"))));
+
+        Outcome outcome = ModuleTestKit.run(module, input());
+
+        assertEquals("sample.summary/1", outcome.document().orElseThrow().schema());
+        assertEquals("{\"a\":[\"x\"],\"b\":2}", outcome.documentJson());
+        assertTrue(outcome.signature().endsWith("{\"a\":[\"x\"],\"b\":2}"));
+    }
+
+    @Test
+    void givenAModuleThatPutsNoDocument_whenRun_thenAskingForTheDocumentFails() throws Exception {
+        Outcome outcome = ModuleTestKit.run(sample(), input());
+
+        assertTrue(outcome.document().isEmpty());
+        assertThrows(AssertionError.class, outcome::documentJson);
+    }
+
+    @Test
+    void givenAnInvalidDocument_whenTheModuleWrites_thenTheSinkRefusesItLikeTheCoreDoes() {
+        AnalyzerModule bad = Modules.analyzing(SAMPLE, context -> context.results().put("other.summary/1", Map.of()));
+
+        assertThrows(io.shipcheck.backend.module.InvalidResultException.class, () -> ModuleTestKit.run(bad, input()));
+    }
+
+    @Test
+    void givenSkippedEntries_whenTheModuleAsksForThem_thenTheyAreSortedByPathAndReasonAndTheCompletenessIsTheCallers() throws Exception {
+        List<io.shipcheck.backend.module.SkippedEntry> given = List.of(
+                new io.shipcheck.backend.module.SkippedEntry("b", "symlink"),
+                new io.shipcheck.backend.module.SkippedEntry("a", "unreadable"),
+                new io.shipcheck.backend.module.SkippedEntry("a", "encrypted"),
+                new io.shipcheck.backend.module.SkippedEntry("Z", "too_large"));
+        InputFiles files = ModuleTestKit.files(input(), given, false);
+
+        assertEquals(
+                List.of(
+                        new io.shipcheck.backend.module.SkippedEntry("Z", "too_large"),
+                        new io.shipcheck.backend.module.SkippedEntry("a", "encrypted"),
+                        new io.shipcheck.backend.module.SkippedEntry("a", "unreadable"),
+                        new io.shipcheck.backend.module.SkippedEntry("b", "symlink")),
+                files.skippedEntries());
+        assertFalse(files.skippedEntriesComplete());
+        assertThrows(UnsupportedOperationException.class, () -> files.skippedEntries().clear());
+        assertEquals(List.of(), ModuleTestKit.files(input()).skippedEntries());
+        assertTrue(ModuleTestKit.files(input()).skippedEntriesComplete());
+    }
+
+    @Test
+    void givenAZipKind_whenTheModuleRuns_thenTheRunInfoSaysZip() throws Exception {
+        List<io.shipcheck.backend.module.InputKind> kinds = new ArrayList<>();
+        AnalyzerModule module = Modules.analyzing(SAMPLE, context -> kinds.add(context.run().inputKind()));
+
+        ModuleTestKit.run(
+                module,
+                ModuleTestKit.files(input()),
+                ModuleTestKit.genericEngine(),
+                ModuleTestKit.neverCancelled(),
+                ModuleTestKit.CLOCK,
+                io.shipcheck.backend.module.InputKind.ZIP);
+
+        assertEquals(List.of(io.shipcheck.backend.module.InputKind.ZIP), kinds);
+    }
+
+    @Test
+    void givenAModuleWhoseDocumentChangesBetweenRuns_whenCheckedForDeterminism_thenItFailsEvenWithEqualFindings() {
+        int[] calls = {0};
+        AnalyzerModule unstable = Modules.analyzing(
+                SAMPLE, context -> context.results().put("sample.summary/1", Map.of("n", (long) ++calls[0])));
+
+        assertThrows(AssertionError.class, () -> ModuleTestKit.assertDeterministic(unstable, input()));
+    }
+
     // ---- determinism ---------------------------------------------------------------------------
 
     @Test

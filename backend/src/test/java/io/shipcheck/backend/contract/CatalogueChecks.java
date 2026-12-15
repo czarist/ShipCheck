@@ -41,12 +41,51 @@ final class CatalogueChecks {
     private static final Pattern TICKED = Pattern.compile("`([a-z_]+)`");
     private static final String SCHEMAS = "#/components/schemas/";
 
+    /**
+     * What the contract publishes before a task implements it (a wave publishes a contract whole and its tasks land
+     * one by one): the finding codes that no registered module declares yet, with the severities and params that the
+     * contract gives them. The checks hold them apart from what is declared (declared and pending codes are disjoint
+     * and together they are the contract) and hold each pending code to its row of the catalogue and to the schemas
+     * of its params exactly as a declared code is held; the pending params are those of the pending codes, so none
+     * can be pending without a code.
+     */
+    record Pending(List<FindingCodeSpec> specs) {
+
+        static final Pending NONE = new Pending(List.of());
+
+        Pending {
+            specs = List.copyOf(specs);
+        }
+
+        Set<String> codes() {
+            Set<String> codes = new TreeSet<>();
+            specs.forEach(spec -> codes.add(spec.code()));
+            assertEquals(specs.size(), codes.size(), "a pending code is listed once");
+            return codes;
+        }
+
+        List<FindingCodeSpec> of(String moduleId) {
+            return specs.stream().filter(spec -> spec.code().startsWith(moduleId + ".")).toList();
+        }
+    }
+
     private final JsonNode openapi;
     private final String markdown;
+    private final Pending pending;
 
     CatalogueChecks(JsonNode openapi, String markdown) {
+        this(openapi, markdown, Pending.NONE);
+    }
+
+    CatalogueChecks(JsonNode openapi, String markdown, Pending pending) {
         this.openapi = openapi;
         this.markdown = markdown;
+        this.pending = pending;
+    }
+
+    /** The contract, with the codes and params that no module implements yet. */
+    static CatalogueChecks ofTheContract(Pending pending) {
+        return new CatalogueChecks(Contract.openapi(), Contract.text("docs/api.md"), pending);
     }
 
     static CatalogueChecks ofTheContract() {
@@ -84,31 +123,38 @@ final class CatalogueChecks {
         Set<String> declared = new TreeSet<>();
         modules.forEach(module -> declared.addAll(ModuleRegistry.codesOf(module)));
 
-        assertEquals(new TreeSet<>(enumValues(schema("FindingCode").get("enum"))), declared);
+        Set<String> both = new TreeSet<>(declared);
+        both.retainAll(pending.codes());
+        assertTrue(both.isEmpty(), "a code that is declared is not pending any more, remove it from PendingContract.CODES: " + both);
+        Set<String> all = new TreeSet<>(declared);
+        all.addAll(pending.codes());
+        assertEquals(new TreeSet<>(enumValues(schema("FindingCode").get("enum"))), all);
     }
 
     /** Every declared param is a property of {@code Finding.params} of its type, and no other property exists. */
     void paramsAreThoseOfTheSchema(Collection<ModuleDescriptor> modules) {
         JsonNode properties = schema("Finding").at("/properties/params/properties");
         Set<String> declared = new TreeSet<>();
-        for (ModuleDescriptor module : modules) {
-            for (FindingCodeSpec code : module.findingCodes()) {
-                for (ParamSpec param : code.params()) {
-                    String where = code.code() + " " + param.name();
-                    JsonNode property = properties.get(param.name());
-                    assertNotNull(property, where + ": Finding.params does not describe it");
-                    assertEquals(
-                            SCHEMAS + "FindingParam" + Character.toUpperCase(param.name().charAt(0)) + param.name().substring(1),
-                            property.get("$ref") == null ? null : property.get("$ref").asString(),
-                            where);
-                    assertTypeAndValues(where, param, resolve(property));
-                    declared.add(param.name());
-                }
+        List<FindingCodeSpec> specs = new ArrayList<>();
+        modules.forEach(module -> specs.addAll(module.findingCodes()));
+        specs.addAll(pending.specs());
+        for (FindingCodeSpec code : specs) {
+            for (ParamSpec param : code.params()) {
+                String where = code.code() + " " + param.name();
+                JsonNode property = properties.get(param.name());
+                assertNotNull(property, where + ": Finding.params does not describe it");
+                assertEquals(
+                        SCHEMAS + "FindingParam" + Character.toUpperCase(param.name().charAt(0)) + param.name().substring(1),
+                        property.get("$ref") == null ? null : property.get("$ref").asString(),
+                        where);
+                assertTypeAndValues(where, param, resolve(property));
+                declared.add(param.name());
             }
         }
+        Set<String> all = new TreeSet<>(declared);
         Set<String> described = new TreeSet<>();
         properties.propertyNames().forEach(described::add);
-        assertEquals(declared, described, "Finding.params describes exactly the params the modules declare");
+        assertEquals(all, described, "Finding.params describes exactly the params the modules declare, and the pending ones");
     }
 
     private void assertTypeAndValues(String where, ParamSpec param, JsonNode schema) {
@@ -168,11 +214,33 @@ final class CatalogueChecks {
         for (ModuleDescriptor module : modules) {
             Map<String, List<String>> rows = sections.get(module.id());
             assertNotNull(rows, "docs/api.md has no \"FindingCode catalogue (module `" + module.id() + "`)\" section");
-            assertEquals(new TreeSet<>(ModuleRegistry.codesOf(module)), new TreeSet<>(rows.keySet()), module.id() + " rows");
+            Set<String> expected = new TreeSet<>(ModuleRegistry.codesOf(module));
+            pending.codes().stream().filter(code -> code.startsWith(module.id() + ".")).forEach(expected::add);
+            assertEquals(expected, new TreeSet<>(rows.keySet()), module.id() + " rows");
             for (FindingCodeSpec code : module.findingCodes()) {
                 assertRow(code, rows.get(code.code()));
             }
+            for (FindingCodeSpec code : pending.of(module.id())) {
+                assertRow(code, rows.get(code.code()));
+            }
         }
+        // a module that is not registered yet still has its section, with the rows of its pending codes
+        Set<String> registered = new TreeSet<>();
+        modules.forEach(module -> registered.add(module.id()));
+        Map<String, List<FindingCodeSpec>> unregistered = new HashMap<>();
+        for (FindingCodeSpec code : pending.specs()) {
+            String owner = code.code().substring(0, code.code().indexOf('.'));
+            if (!registered.contains(owner)) {
+                unregistered.computeIfAbsent(owner, id -> new ArrayList<>()).add(code);
+            }
+        }
+        unregistered.forEach((owner, codes) -> {
+            Map<String, List<String>> rows = sections.get(owner);
+            assertNotNull(rows, "docs/api.md has no \"FindingCode catalogue (module `" + owner + "`)\" section");
+            assertEquals(
+                    new TreeSet<>(codes.stream().map(FindingCodeSpec::code).toList()), new TreeSet<>(rows.keySet()), owner + " rows");
+            codes.forEach(code -> assertRow(code, rows.get(code.code())));
+        });
     }
 
     private static void assertRow(FindingCodeSpec code, List<String> row) {

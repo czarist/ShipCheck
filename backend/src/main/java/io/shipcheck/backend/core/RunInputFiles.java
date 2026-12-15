@@ -2,6 +2,7 @@ package io.shipcheck.backend.core;
 
 import io.shipcheck.backend.module.FileEntry;
 import io.shipcheck.backend.module.InputFiles;
+import io.shipcheck.backend.module.SkippedEntry;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -31,21 +32,47 @@ public final class RunInputFiles implements InputFiles {
     private final Path root;
     private final Path realRoot;
     private final List<FileEntry> entries;
+    private final List<SkippedEntry> skipped;
+    private final boolean skippedComplete;
 
     /**
+     * An input whose ingestion skipped nothing that it could name.
+     *
      * @param root the input folder, or the folder a zip was extracted into
      * @param entries the inventory in the ordinal order of the path ({@code ArtifactRepository.inventory})
      * @throws IOException when the root cannot be resolved (it vanished)
      */
     public RunInputFiles(Path root, List<FileEntry> entries) throws IOException {
+        this(root, entries, List.of(), true);
+    }
+
+    /**
+     * @param skipped what {@code core.entry_skipped} recorded, sorted by path and then reason ({@code
+     *     ArtifactRepository.skipped})
+     * @param skippedComplete false when the core had to drop some of those findings
+     */
+    public RunInputFiles(Path root, List<FileEntry> entries, List<SkippedEntry> skipped, boolean skippedComplete)
+            throws IOException {
         this.root = root;
         this.realRoot = root.toRealPath();
         this.entries = Collections.unmodifiableList(entries);
+        this.skipped = List.copyOf(skipped);
+        this.skippedComplete = skippedComplete;
     }
 
     @Override
     public List<FileEntry> entries() {
         return entries;
+    }
+
+    @Override
+    public List<SkippedEntry> skippedEntries() {
+        return skipped;
+    }
+
+    @Override
+    public boolean skippedEntriesComplete() {
+        return skippedComplete;
     }
 
     @Override

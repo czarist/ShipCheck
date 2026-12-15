@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import io.shipcheck.backend.module.FileEntry;
+import io.shipcheck.backend.module.SkippedEntry;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -222,6 +224,25 @@ class RunInputFilesTest {
     @Test
     void givenARootThatIsGone_whenTheFilesAreBuilt_thenItIsAnIoFailureForThePipelineToReport() {
         assertThrows(IOException.class, () -> new RunInputFiles(tmp.resolve("vanished"), List.of()));
+    }
+
+    // ---- the skipped entries -----------------------------------------------------------------------
+
+    @Test
+    void givenNoSkippedEntriesGiven_whenAsked_thenTheListIsEmptyAndComplete() {
+        assertEquals(List.of(), files.skippedEntries());
+        assertTrue(files.skippedEntriesComplete());
+    }
+
+    @Test
+    void givenSkippedEntries_whenAsked_thenTheyAreGivenInOrderAndAreACopyThatCannotBeChanged() throws IOException {
+        List<SkippedEntry> given = new java.util.ArrayList<>(List.of(new SkippedEntry("a", "symlink"), new SkippedEntry("b", "encrypted")));
+        RunInputFiles withSkipped = new RunInputFiles(root, List.of(a), given, false);
+        given.clear();
+
+        assertEquals(List.of(new SkippedEntry("a", "symlink"), new SkippedEntry("b", "encrypted")), withSkipped.skippedEntries());
+        assertFalse(withSkipped.skippedEntriesComplete());
+        assertThrows(UnsupportedOperationException.class, () -> withSkipped.skippedEntries().clear());
     }
 
     @Test

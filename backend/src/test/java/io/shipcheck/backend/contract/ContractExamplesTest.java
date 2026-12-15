@@ -3,11 +3,13 @@ package io.shipcheck.backend.contract;
 import static io.shipcheck.backend.support.Api.authed;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.response.Response;
 import io.shipcheck.backend.support.Contract;
 import io.shipcheck.backend.support.Fixtures;
+import io.shipcheck.backend.support.PendingContract;
 import jakarta.inject.Inject;
 import java.util.UUID;
 import javax.sql.DataSource;
@@ -17,6 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The implementation answers exactly as the examples of docs/api.openapi.yaml say. Each test seeds the rows
@@ -392,11 +396,46 @@ class ContractExamplesTest {
     }
 
     @Test
-    void givenABackendWithOnlyTheBuiltInModule_whenModulesAreListed_thenTheBodyIsTheCoreOnlyExample() {
+    void givenTheModulesOfTheApplication_whenModulesAreListed_thenTheBodyIsTheBuiltInExampleWithoutWhatIsPending() {
         Response response = authed().get("/api/v1/modules");
 
         assertEquals(200, response.statusCode());
-        Contract.assertIsExample(response, Contract.operationExample("/modules", "get", "200", "coreOnly"), "ModuleList");
+        // the example shows the contract whole: the codes that no module declares yet are not in the running list,
+        // and no module has an AI report while the AI report operations are pending (`aiReport` is false)
+        JsonNode example = Contract.operationExample("/modules", "get", "200", "builtIn");
+        boolean aiReportPending = PendingContract.aiReportPending();
+        for (JsonNode item : Contract.json(response.asString()).get("items")) {
+            if (aiReportPending && item.get("aiReport").asBoolean()) {
+                fail("module " + item.get("id").asString() + " reports aiReport=true while PendingContract.OPERATIONS still lists the"
+                        + " AI report operations: B9 removes them from there, and then this test compares the example as it is");
+            }
+        }
+        ArrayNode items = Contract.YAML.createArrayNode();
+        for (JsonNode item : example.get("items")) {
+            if (PendingContract.MODULES.contains(item.get("id").asString())) {
+                continue;
+            }
+            ObjectNode copy = (ObjectNode) item.deepCopy();
+            if (aiReportPending) {
+                copy.put("aiReport", false);
+            }
+            ArrayNode kept = Contract.YAML.createArrayNode();
+            for (JsonNode code : item.get("findingCodes")) {
+                if (!PendingContract.FINDING_CODES.contains(code.asString())) {
+                    kept.add(code);
+                }
+            }
+            copy.set("findingCodes", kept);
+            items.add(copy);
+        }
+        ObjectNode expected = Contract.YAML.createObjectNode();
+        expected.set("items", items);
+        Contract.assertConforms(response, "ModuleList");
+        assertEquals(
+                expected,
+                Contract.json(response.asString()),
+                "aiReportPending=" + aiReportPending + " (PendingContract.OPERATIONS), pending codes " + PendingContract.FINDING_CODES
+                        + "; running list: " + response.asString());
     }
 
     // ---- helpers -------------------------------------------------------------------------------

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.shipcheck.backend.core.RunFindingSink;
+import io.shipcheck.backend.core.RunResultSink;
 import io.shipcheck.backend.core.Text;
 import io.shipcheck.backend.module.AnalysisContext;
 import io.shipcheck.backend.module.AnalyzerModule;
@@ -15,7 +16,9 @@ import io.shipcheck.backend.module.FindingSink;
 import io.shipcheck.backend.module.InputFiles;
 import io.shipcheck.backend.module.InputKind;
 import io.shipcheck.backend.module.ModuleDescriptor;
+import io.shipcheck.backend.module.ResultSink;
 import io.shipcheck.backend.module.RunInfo;
+import io.shipcheck.backend.module.SkippedEntry;
 import java.io.ByteArrayInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -57,11 +60,28 @@ public final class ModuleTestKit {
 
     private ModuleTestKit() {}
 
-    /** What a run of a module produced: whether it applied, and what the sink kept. */
-    public record Outcome(boolean applied, RunFindingSink.Result result) {
+    /**
+     * What a run of a module produced: whether it applied, what the finding sink kept and the result document it put,
+     * if any.
+     */
+    public record Outcome(boolean applied, RunFindingSink.Result result, Optional<RunResultSink.Stored> document) {
+
+        public Outcome(boolean applied, RunFindingSink.Result result) {
+            this(applied, result, Optional.empty());
+        }
+
+        /** The document the module put, as the canonical JSON the core would store (member names sorted). */
+        public String documentJson() {
+            return document.orElseThrow(() -> new AssertionError("the module put no result document")).json();
+        }
 
         public List<RunFindingSink.Stored> findings() {
             return result.findings();
+        }
+
+        /** Findings and document together: what determinism compares. */
+        public String signature() {
+            return json() + document.map(RunResultSink.Stored::json).orElse("");
         }
 
         /** The codes produced, once each, in canonical order. */
@@ -92,7 +112,15 @@ public final class ModuleTestKit {
 
     /** An input of in-memory files; the inventory is in the ordinal order of the path. */
     public static InputFiles files(Map<String, byte[]> contents) {
-        return new MemoryFiles(contents);
+        return new MemoryFiles(contents, List.of(), true);
+    }
+
+    /**
+     * Same, with the entries that the ingestion skipped ({@code InputFiles.skippedEntries()}, which the caller gives in
+     * any order: they are sorted by path and then reason like the core's) and whether that list is complete.
+     */
+    public static InputFiles files(Map<String, byte[]> contents, List<SkippedEntry> skipped, boolean skippedComplete) {
+        return new MemoryFiles(contents, skipped, skippedComplete);
     }
 
     /** Pairs of path and UTF-8 text, in the order given. */
@@ -135,16 +163,30 @@ public final class ModuleTestKit {
     public static Outcome run(
             AnalyzerModule module, InputFiles files, EngineProfile engine, Cancellation cancellation, Clock clock)
             throws InterruptedException {
+        return run(module, files, engine, cancellation, clock, InputKind.FOLDER);
+    }
+
+    /** Same, for an input of the given kind (a zip is the same inventory; the kind only reaches {@code run().inputKind()}). */
+    public static Outcome run(
+            AnalyzerModule module,
+            InputFiles files,
+            EngineProfile engine,
+            Cancellation cancellation,
+            Clock clock,
+            InputKind kind)
+            throws InterruptedException {
         ModuleDescriptor descriptor = module.descriptor();
         RunFindingSink sink = new RunFindingSink(descriptor);
-        Context context = new Context(
-                new RunInfo(RUN_ID, PROJECT_ID, InputKind.FOLDER), files, engine, sink, clock, cancellation);
+        RunResultSink results = new RunResultSink(descriptor.id());
+        Context context =
+                new Context(new RunInfo(RUN_ID, PROJECT_ID, kind), files, engine, sink, results, clock, cancellation);
         if (!module.appliesTo(context)) {
             return new Outcome(false, sink.result());
         }
         module.analyze(context);
         sink.close();
-        return new Outcome(true, sink.result());
+        results.close();
+        return new Outcome(true, sink.result(), results.result());
     }
 
     // ---- the tests every module brings ---------------------------------------------------------
@@ -168,8 +210,8 @@ public final class ModuleTestKit {
      * time zone, with another clock and from several threads at once. The defaults are restored.
      */
     public static void assertDeterministic(AnalyzerModule module, Map<String, byte[]> contents) throws Exception {
-        String baseline = run(module, contents).json();
-        assertEquals(baseline, run(module, contents).json(), "the second run");
+        String baseline = run(module, contents).signature();
+        assertEquals(baseline, run(module, contents).signature(), "the second run");
 
         Locale locale = Locale.getDefault();
         TimeZone zone = TimeZone.getDefault();
@@ -177,7 +219,7 @@ public final class ModuleTestKit {
             for (String tag : List.of("tr-TR", "ar-EG", "de-DE")) {
                 Locale.setDefault(Locale.forLanguageTag(tag));
                 TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Kiritimati"));
-                assertEquals(baseline, run(module, contents).json(), "under " + tag);
+                assertEquals(baseline, run(module, contents).signature(), "under " + tag);
             }
         } finally {
             Locale.setDefault(locale);
@@ -187,14 +229,14 @@ public final class ModuleTestKit {
         Clock later = Clock.fixed(Instant.parse("2031-07-04T23:59:59Z"), ZoneOffset.ofHours(14));
         assertEquals(
                 baseline,
-                run(module, files(contents), genericEngine(), neverCancelled(), later).json(),
+                run(module, files(contents), genericEngine(), neverCancelled(), later).signature(),
                 "with another clock");
 
         ExecutorService pool = Executors.newFixedThreadPool(4);
         try {
             List<Future<String>> futures = new ArrayList<>();
             for (int i = 0; i < 8; i++) {
-                futures.add(pool.submit(() -> run(module, contents).json()));
+                futures.add(pool.submit(() -> run(module, contents).signature()));
             }
             for (Future<String> future : futures) {
                 assertEquals(baseline, future.get(), "from several threads");
@@ -222,6 +264,7 @@ public final class ModuleTestKit {
             InputFiles files,
             EngineProfile engine,
             FindingSink findings,
+            ResultSink results,
             Clock clock,
             Cancellation cancellation)
             implements AnalysisContext {}
@@ -230,8 +273,15 @@ public final class ModuleTestKit {
 
         private final Map<String, byte[]> contents = new LinkedHashMap<>();
         private final List<FileEntry> entries;
+        private final List<SkippedEntry> skipped;
+        private final boolean skippedComplete;
 
-        MemoryFiles(Map<String, byte[]> given) {
+        MemoryFiles(Map<String, byte[]> given, List<SkippedEntry> skipped, boolean skippedComplete) {
+            List<SkippedEntry> ordered = new ArrayList<>(skipped);
+            ordered.sort(Comparator.comparing(SkippedEntry::path, Text::compareCodePoints)
+                    .thenComparing(SkippedEntry::reason, Text::compareCodePoints));
+            this.skipped = List.copyOf(ordered);
+            this.skippedComplete = skippedComplete;
             List<String> paths = new ArrayList<>(given.keySet());
             paths.sort(Comparator.comparing(path -> path, Text::compareCodePoints));
             List<FileEntry> inventory = new ArrayList<>();
@@ -246,6 +296,16 @@ public final class ModuleTestKit {
         @Override
         public List<FileEntry> entries() {
             return entries;
+        }
+
+        @Override
+        public List<SkippedEntry> skippedEntries() {
+            return skipped;
+        }
+
+        @Override
+        public boolean skippedEntriesComplete() {
+            return skippedComplete;
         }
 
         @Override

@@ -3,6 +3,7 @@ package io.shipcheck.backend;
 import static io.shipcheck.backend.support.Api.authed;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -68,13 +69,22 @@ class B3AcceptanceTest {
         Response response = authed().get("/api/v1/modules");
 
         Contract.assertConforms(response, "ModuleList");
-        JsonNode core = json(response).get("items").get(0);
-        assertEquals("core", core.get("id").asString());
+        JsonNode core = null;
+        for (JsonNode item : json(response).get("items")) {
+            if ("core".equals(item.get("id").asString())) {
+                core = item;
+            }
+        }
+        assertNotNull(core, "core is listed (the list is ordered by id, so it is not always the first)");
         assertEquals("ready", core.get("state").asString());
         Set<String> listed = new TreeSet<>();
         core.get("findingCodes").forEach(code -> listed.add(code.asString()));
         Set<String> contract = new TreeSet<>();
-        Contract.openapi().at("/components/schemas/FindingCode/enum").forEach(code -> contract.add(code.asString()));
+        Contract.openapi().at("/components/schemas/FindingCode/enum").forEach(code -> {
+            if (code.asString().startsWith("core.")) {
+                contract.add(code.asString());
+            }
+        });
         assertEquals(contract, listed, "the codes the module declares are the codes the contract publishes");
         assertEquals(7, listed.size());
     }

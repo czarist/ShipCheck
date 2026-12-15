@@ -17,7 +17,9 @@ import io.shipcheck.backend.module.FindingDraft;
 import io.shipcheck.backend.module.FindingSink;
 import io.shipcheck.backend.module.InputFiles;
 import io.shipcheck.backend.module.InvalidFindingException;
+import io.shipcheck.backend.module.InvalidResultException;
 import io.shipcheck.backend.module.ModuleDescriptor;
+import io.shipcheck.backend.module.ResultSink;
 import io.shipcheck.backend.module.RunInfo;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -29,6 +31,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
@@ -220,7 +224,8 @@ public class RunPipeline {
         UUID id = run.id();
         RunInputFiles files;
         try {
-            files = new RunInputFiles(ingested.root(), artifacts.inventory(id));
+            ArtifactRepository.Skipped skipped = artifacts.skipped(id);
+            files = new RunInputFiles(ingested.root(), artifacts.inventory(id), skipped.entries(), skipped.complete());
         } catch (IOException e) {
             // the folder that was read a moment ago cannot be resolved: it vanished
             throw new IngestFailure(IngestFailure.Cause.INPUT_UNAVAILABLE);
@@ -268,8 +273,9 @@ public class RunPipeline {
         AtomicBoolean timedOut = new AtomicBoolean();
         Cancellation cancellation = () -> stopping.getAsBoolean() || timedOut.get();
         GuardedSink sink = new GuardedSink(new RunFindingSink(descriptor));
-        AnalysisContext context =
-                new ModuleContext(new RunInfo(id, run.projectId(), run.kind()), files, engine, sink, clock, cancellation);
+        GuardedResults results = new GuardedResults(new RunResultSink(descriptor.id()));
+        AnalysisContext context = new ModuleContext(
+                new RunInfo(id, run.projectId(), run.kind()), files, engine, sink, results, clock, cancellation);
         String thread = "shipcheck-module-" + descriptor.id();
 
         // the budget is the module's for the run, appliesTo and analyze together (docs/module-interface.md)
@@ -305,15 +311,17 @@ public class RunPipeline {
                         return null;
                     });
         }
-        finishModule(id, descriptor, sink, outcome);
+        finishModule(id, descriptor, sink, results, outcome);
     }
 
     /** Stores what the module left and its final status; a stop of the backend ends the run after that. */
-    private void finishModule(UUID runId, ModuleDescriptor descriptor, GuardedSink sink, Bounded.Result<?> outcome) {
+    private void finishModule(
+            UUID runId, ModuleDescriptor descriptor, GuardedSink sink, GuardedResults results, Bounded.Result<?> outcome) {
         String moduleId = descriptor.id();
         // the last-resort interrupt of a worker that was not given the time leaves the flag set, and a write refuses it
         Thread.interrupted();
         sink.close();
+        results.close();
         RunFindingSink.Result kept = sink.result();
         List<NewFinding> coreRows = new ArrayList<>(FindingRows.truncations(kept));
         String status = "completed";
@@ -322,6 +330,9 @@ public class RunPipeline {
             case DONE -> {
                 if (sink.violated()) {
                     LOG.errorf("Module %s of run %s emitted a finding that its descriptor does not allow", moduleId, runId);
+                    cause = IngestFailure.Cause.INTERNAL.wire();
+                } else if (results.violated()) {
+                    LOG.errorf("Module %s of run %s put a result document that breaks the rules", moduleId, runId);
                     cause = IngestFailure.Cause.INTERNAL.wire();
                 }
             }
@@ -339,7 +350,9 @@ public class RunPipeline {
             status = "failed";
             coreRows.add(FindingRows.moduleFailed(moduleId, cause));
         }
-        lifecycle.finishModule(runId, moduleId, status, FindingRows.of(kept), coreRows);
+        // a document that a module put before it failed describes a part of the work as if it were all of it
+        Optional<RunResultSink.Stored> document = "completed".equals(status) ? results.result() : Optional.empty();
+        lifecycle.finishModule(runId, moduleId, status, FindingRows.of(kept), coreRows, document);
         if (outcome.status() == Bounded.Status.STOPPED) {
             throw new Stopped();
         }
@@ -372,9 +385,43 @@ public class RunPipeline {
             InputFiles files,
             EngineProfile engine,
             FindingSink findings,
+            ResultSink results,
             Clock clock,
             Cancellation cancellation)
             implements AnalysisContext {}
+
+    /** The result sink of a module, remembering that it was refused a document: the module fails even if it caught that. */
+    private static final class GuardedResults implements ResultSink {
+
+        private final RunResultSink delegate;
+        private volatile boolean violated;
+
+        GuardedResults(RunResultSink delegate) {
+            this.delegate = delegate;
+        }
+
+        @Override
+        public void put(String schema, Map<String, Object> document) {
+            try {
+                delegate.put(schema, document);
+            } catch (InvalidResultException e) {
+                violated = true;
+                throw e;
+            }
+        }
+
+        boolean violated() {
+            return violated;
+        }
+
+        void close() {
+            delegate.close();
+        }
+
+        Optional<RunResultSink.Stored> result() {
+            return delegate.result();
+        }
+    }
 
     /**
      * The sink of a module, remembering that it was refused a finding: the module fails with an invalid finding even

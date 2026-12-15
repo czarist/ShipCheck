@@ -1,0 +1,34 @@
+[
+  {
+    "code": "build_integrity.file_case_mismatch",
+    "severity": "high",
+    "params": { "fileGroup": "audio", "foundPath": "Starfall_Data/audio/Sfx_Jump.ogg" },
+    "path": "Starfall_Data/audio/sfx_jump.ogg",
+    "line": null,
+    "excerpt": null
+  },
+  {
+    "code": "build_integrity.file_missing",
+    "severity": "high",
+    "params": { "fileGroup": "audio" },
+    "path": "Starfall_Data/audio/theme.ogg",
+    "line": null,
+    "excerpt": null
+  },
+  {
+    "code": "build_integrity.file_size_mismatch",
+    "severity": "high",
+    "params": { "actualBytes": 9, "expectedBytes": 19, "fileGroup": "graphics" },
+    "path": "Starfall_Data/textures/hero.png",
+    "line": null,
+    "excerpt": null
+  },
+  {
+    "code": "build_integrity.unexpected_file",
+    "severity": "low",
+    "params": {},
+    "path": "Thumbs.db",
+    "line": null,
+    "excerpt": null
+  }
+]

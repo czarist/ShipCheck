@@ -13,6 +13,9 @@ public interface AnalysisContext {
 
     FindingSink findings();
 
+    /** The optional second output: one result document per module and run. */
+    ResultSink results();
+
     /** For metadata only, never for a result (D2). */
     Clock clock();
 

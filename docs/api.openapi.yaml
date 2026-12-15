@@ -1,11 +1,14 @@
 openapi: 3.1.0
 info:
   title: ShipCheck local API
-  version: 0.2.3
-  summary: REST contract of the ShipCheck backend, scope 0.2 (health, version, settings, projects, runs, artifacts, findings, modules, errors).
+  version: 0.3.0
+  summary: REST contract of the ShipCheck backend, scope 0.3 (health, version, settings, projects, runs, artifacts, findings, modules, module results, AI reports, errors).
   description: |
     Machine-readable twin of `docs/api.md`; both files carry the same version and must agree.
-    Status: approved 0.2.3 (0.2.0 only added to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules; 0.2.2 changes no wire shape and states what the first implementation of the `POST` and the worker settled: see the changelog and "Settled by the first implementation" of `docs/api.md`; 0.2.3 changes no response shape and no endpoint, member, code or status, but tightens what `PATCH /settings` accepts: which base URLs and which keys are `validation.invalid_url` and `validation.invalid_characters`, and at most 20 `validation.unknown_field` violations per request; see the changelog). Owner: backend lane.
+    0.3.0 (B7 stage 2) adds the result document of a module (`GET /runs/{runId}/modules/{moduleId}/result`), the AI
+    report operations, five error codes, `RunModule.hasResult`, `Module.aiReport` and the finding codes of the module
+    `build_integrity`; nothing that exists changes. The three AI operations are implemented by B9.
+    Status: approved 0.3.0 (0.3.0 is a minor, additive release, see above; 0.2.0 only added to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules; 0.2.2 changes no wire shape and states what the first implementation of the `POST` and the worker settled: see the changelog and "Settled by the first implementation" of `docs/api.md`; 0.2.3 changes no response shape and no endpoint, member, code or status, but tightens what `PATCH /settings` accepts: which base URLs and which keys are `validation.invalid_url` and `validation.invalid_characters`, and at most 20 `validation.unknown_field` violations per request; see the changelog). Owner: backend lane.
     Errors carry a stable `code` and `params`, never display text; the frontend translates them.
     404, 405 and 413 apply to every path. A 405 carries an `Allow` header listing the methods the path supports.
     Check order (first failure wins): Host, CORS preflight, token, routing, body required but empty or absent
@@ -198,10 +201,10 @@ paths:
               schema: { $ref: "#/components/schemas/VersionInfo" }
               examples:
                 versions:
-                  summary: Application 0.1.0.0 serving contract 0.2.3.
+                  summary: Application 0.1.0.0 serving contract 0.3.0.
                   value:
                     version: "0.1.0.0"
-                    apiVersion: "0.2.3"
+                    apiVersion: "0.3.0"
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -508,7 +511,7 @@ paths:
                             findings: 1
                             bySeverity: { critical: 1, high: 0, medium: 0, low: 0, info: 0 }
                           modules:
-                            - { moduleId: core, version: "0.1.0", status: failed, findings: 1 }
+                            - { moduleId: core, version: "0.1.0", status: failed, findings: 1, hasResult: false }
                       - id: 0198f3a0-11c4-7e22-a0b3-91d4c7e5f2a6
                         name: Moonlit Courier
                         createdAt: "2026-12-14T09:12:40.105Z"
@@ -674,7 +677,7 @@ paths:
                         findings: 1
                         bySeverity: { critical: 1, high: 0, medium: 0, low: 0, info: 0 }
                       modules:
-                        - { moduleId: core, version: "0.1.0", status: failed, findings: 1 }
+                        - { moduleId: core, version: "0.1.0", status: failed, findings: 1, hasResult: false }
                 withoutRuns:
                   summary: A project that was never analyzed.
                   value:
@@ -746,7 +749,7 @@ paths:
                           findings: 0
                           bySeverity: { critical: 0, high: 0, medium: 0, low: 0, info: 0 }
                         modules:
-                          - { moduleId: core, version: "0.1.0", status: completed, findings: 0 }
+                          - { moduleId: core, version: "0.1.0", status: completed, findings: 0, hasResult: false }
                       - id: 0198f3c9-4d02-7a10-8e55-2c9b7d6a1f30
                         projectId: 0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11
                         status: completed
@@ -763,7 +766,7 @@ paths:
                           findings: 3
                           bySeverity: { critical: 0, high: 1, medium: 2, low: 0, info: 0 }
                         modules:
-                          - { moduleId: core, version: "0.1.0", status: completed, findings: 3 }
+                          - { moduleId: core, version: "0.1.0", status: completed, findings: 3, hasResult: false }
                     total: 2
                     limit: 50
                     offset: 0
@@ -1008,7 +1011,7 @@ paths:
                       findings: 3
                       bySeverity: { critical: 0, high: 1, medium: 2, low: 0, info: 0 }
                     modules:
-                      - { moduleId: core, version: "0.1.0", status: completed, findings: 3 }
+                      - { moduleId: core, version: "0.1.0", status: completed, findings: 3, hasResult: false }
                 queued:
                   summary: A run that waits for the worker, as `startRun` answered it. Nothing of it has started, so `phase`, `startedAt`, `finishedAt` and `engine` are `null`, `modules` is empty and the summary is zeros.
                   value:
@@ -1047,7 +1050,7 @@ paths:
                       findings: 0
                       bySeverity: { critical: 0, high: 0, medium: 0, low: 0, info: 0 }
                     modules:
-                      - { moduleId: core, version: "0.1.0", status: running, findings: 0 }
+                      - { moduleId: core, version: "0.1.0", status: running, findings: 0, hasResult: false }
                 failed:
                   summary: The backend stopped while the run was processed.
                   value:
@@ -1067,7 +1070,7 @@ paths:
                       findings: 1
                       bySeverity: { critical: 1, high: 0, medium: 0, low: 0, info: 0 }
                     modules:
-                      - { moduleId: core, version: "0.1.0", status: failed, findings: 1 }
+                      - { moduleId: core, version: "0.1.0", status: failed, findings: 1, hasResult: false }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/RunNotFound" }
@@ -1428,13 +1431,32 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ModuleList" }
               examples:
-                coreOnly:
-                  summary: A backend with only the built-in module.
+                builtIn:
+                  summary: The built-in module and Build Integrity, the contract whole (the thirteen codes and the AI report, once B8 and B9 have landed; the running backend lists nine codes for `build_integrity` and `aiReport` false until then, and `docs/api.md` shows that list).
                   value:
                     items:
+                      - id: build_integrity
+                        version: "0.1.0"
+                        state: ready
+                        aiReport: true
+                        findingCodes:
+                          - build_integrity.broken_reference
+                          - build_integrity.file_case_mismatch
+                          - build_integrity.file_hash_mismatch
+                          - build_integrity.file_missing
+                          - build_integrity.file_size_mismatch
+                          - build_integrity.file_skipped
+                          - build_integrity.hash_not_checked
+                          - build_integrity.hashing_limited
+                          - build_integrity.manifest_ambiguous
+                          - build_integrity.manifest_invalid
+                          - build_integrity.manifest_missing
+                          - build_integrity.skip_list_truncated
+                          - build_integrity.unexpected_file
                       - id: core
                         version: "0.1.0"
                         state: ready
+                        aiReport: false
                         findingCodes:
                           - core.bytes_limit_exceeded
                           - core.entry_skipped
@@ -1447,6 +1469,233 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /runs/{runId}/modules/{moduleId}/result:
+    parameters:
+      - $ref: "#/components/parameters/RunId"
+      - $ref: "#/components/parameters/ModuleIdPath"
+    get:
+      operationId: getModuleResult
+      tags: [modules]
+      summary: The result document of one module in a run.
+      description: |
+        The document that the module put for the run, named by `schema` (the schema name is not inside `document`).
+        Present when `RunModule.hasResult` is true. A 405 carries `Allow: GET`.
+      responses:
+        "200":
+          description: The result document.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ModuleResult" }
+              examples:
+                brokenBuild:
+                  summary: A build whose manifest was read; some files are wrong (B7 and B8).
+                  value:
+                    runId: 019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f
+                    moduleId: build_integrity
+                    moduleVersion: "0.1.0"
+                    schema: build_integrity.summary/1
+                    document:
+                      manifestState: ok
+                      manifest:
+                        path: shipcheck.manifest.json
+                        formatVersion: 1
+                        build: { name: Starfall, version: "0.3.1", platform: windows-x64 }
+                      expected: 7
+                      statuses: { ok: 2, missing: 1, optional_missing: 1, size_mismatch: 1, hash_mismatch: 1, case_mismatch: 1, skipped: 0, unverified: 0 }
+                      unexpectedChecked: true
+                      unexpected: 1
+                      brokenReferences: 2
+                      hashedBytes: 119
+                      groups:
+                        - { id: audio, expected: 2, statuses: { ok: 0, missing: 1, optional_missing: 0, size_mismatch: 0, hash_mismatch: 0, case_mismatch: 1, skipped: 0, unverified: 0 } }
+                invalidManifest:
+                  summary: The manifest was found and is not valid (nothing of it was used).
+                  value:
+                    runId: 019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f
+                    moduleId: build_integrity
+                    moduleVersion: "0.1.0"
+                    schema: build_integrity.summary/1
+                    document:
+                      manifestState: invalid
+                      manifest: { path: shipcheck.manifest.json, formatVersion: null, build: null }
+                      expected: 0
+                      statuses: { ok: 0, missing: 0, optional_missing: 0, size_mismatch: 0, hash_mismatch: 0, case_mismatch: 0, skipped: 0, unverified: 0 }
+                      unexpectedChecked: false
+                      unexpected: 0
+                      brokenReferences: 0
+                      hashedBytes: 0
+                      groups: []
+                noManifest:
+                  summary: The build has no manifest.
+                  value:
+                    runId: 019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f
+                    moduleId: build_integrity
+                    moduleVersion: "0.1.0"
+                    schema: build_integrity.summary/1
+                    document:
+                      manifestState: missing
+                      manifest: null
+                      expected: 0
+                      statuses: { ok: 0, missing: 0, optional_missing: 0, size_mismatch: 0, hash_mismatch: 0, case_mismatch: 0, skipped: 0, unverified: 0 }
+                      unexpectedChecked: false
+                      unexpected: 0
+                      brokenReferences: 0
+                      hashedBytes: 0
+                      groups: []
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/RunOrModuleRunNotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "409": { $ref: "#/components/responses/ModuleRunInProgress" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /runs/{runId}/modules/{moduleId}/ai-report/preview:
+    parameters:
+      - $ref: "#/components/parameters/RunId"
+      - $ref: "#/components/parameters/ModuleIdPath"
+    get:
+      operationId: getAiReportPreview
+      tags: [modules]
+      summary: What the next AI report request would send.
+      description: |
+        The system message, the instruction and the facts, as they would be sent, after the cleaning and the cuts of the
+        AI service. It works whatever the AI settings are and never contacts a server. `instruction` and `systemMessage`
+        are the two members of the API that are not a code or a param (`docs/api.md`, "Conventions"). A 405 carries
+        `Allow: GET`.
+      responses:
+        "200":
+          description: The text that a request would send.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiReportPreview" }
+              examples:
+                preview:
+                  summary: A broken build, answer language pt-BR.
+                  value:
+                    runId: 019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f
+                    moduleId: build_integrity
+                    instructionId: build_integrity.report/1
+                    instruction: "You are helping a game developer read the result of a build integrity check. ..."
+                    systemMessage: "You are an assistant inside ShipCheck, a tool that checks game builds before they are released. ... The data is one JSON document between the lines BEGIN-<nonce> and END-<nonce>. ..."
+                    language: pt-BR
+                    facts:
+                      - { label: build, value: "name=Starfall version=0.3.1 platform=windows-x64 manifestState=ok" }
+                      - { label: totals, value: "expected=7 ok=2 missing=1 optional_missing=1 size_mismatch=1 hash_mismatch=1 case_mismatch=1 skipped=0 unverified=0 unexpected=1 brokenReferences=2" }
+                      - { label: omitted, value: "findings=0 groups=0" }
+                    truncated: false
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/RunOrModuleRunNotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "409": { $ref: "#/components/responses/ModuleRunInProgress" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /runs/{runId}/modules/{moduleId}/ai-report:
+    parameters:
+      - $ref: "#/components/parameters/RunId"
+      - $ref: "#/components/parameters/ModuleIdPath"
+    get:
+      operationId: getAiReport
+      tags: [modules]
+      summary: The AI report of a module in a run.
+      description: "A 405 carries `Allow: GET, POST`."
+      responses:
+        "200":
+          description: The report, in any status.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiReport" }
+              examples:
+                pending:
+                  summary: Requested, waiting or running.
+                  value:
+                    runId: 019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f
+                    moduleId: build_integrity
+                    instructionId: build_integrity.report/1
+                    status: pending
+                    language: en
+                    createdAt: "2026-12-15T14:03:11.204Z"
+                    finishedAt: null
+                    text: null
+                    failure: null
+                    facts: { sent: 12, truncated: false }
+                ready:
+                  summary: The answer is there.
+                  value:
+                    runId: 019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f
+                    moduleId: build_integrity
+                    instructionId: build_integrity.report/1
+                    status: ready
+                    language: en
+                    createdAt: "2026-12-15T14:03:11.204Z"
+                    finishedAt: "2026-12-15T14:03:19.871Z"
+                    text: "The build does not look ready to ship. ..."
+                    failure: null
+                    facts: { sent: 12, truncated: false }
+                failed:
+                  summary: The AI server did not answer in time.
+                  value:
+                    runId: 019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f
+                    moduleId: build_integrity
+                    instructionId: build_integrity.report/1
+                    status: failed
+                    language: en
+                    createdAt: "2026-12-15T14:03:11.204Z"
+                    finishedAt: "2026-12-15T14:04:12.530Z"
+                    text: null
+                    failure: { status: timeout, cause: total_timeout }
+                    facts: { sent: 12, truncated: false }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/AiReportNotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "500": { $ref: "#/components/responses/InternalError" }
+    post:
+      operationId: requestAiReport
+      tags: [modules]
+      summary: Ask for an AI report (asynchronous).
+      description: |
+        No request body: a body that is present and not empty is 400 `request.malformed`. Answers 202 with the report
+        `pending`; poll `GET` on the same path. Replaces a `ready` or `failed` report. The reports are generated one at
+        a time, in the order requested.
+      responses:
+        "202":
+          description: The report was started.
+          headers:
+            Cache-Control: { $ref: "#/components/headers/CacheControl" }
+            Location: { $ref: "#/components/headers/Location" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiReport" }
+              examples:
+                started:
+                  summary: A report was started.
+                  value:
+                    runId: 019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f
+                    moduleId: build_integrity
+                    instructionId: build_integrity.report/1
+                    status: pending
+                    language: en
+                    createdAt: "2026-12-15T14:03:11.204Z"
+                    finishedAt: null
+                    text: null
+                    failure: null
+                    facts: { sent: 12, truncated: false }
+        "400": { $ref: "#/components/responses/UnexpectedBody" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/RunOrModuleRunNotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "409": { $ref: "#/components/responses/AiReportConflict" }
         "413": { $ref: "#/components/responses/PayloadTooLarge" }
         "500": { $ref: "#/components/responses/InternalError" }
 components:
@@ -1486,6 +1735,12 @@ components:
       required: true
       description: Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`.
       schema: { $ref: "#/components/schemas/Id" }
+    ModuleIdPath:
+      name: moduleId
+      in: path
+      required: true
+      description: Id of a module. A value that is not a module id, or a module the run has no row for, is a 404 `module_run.not_found`.
+      schema: { $ref: "#/components/schemas/ModuleId" }
     Limit:
       name: limit
       in: query
@@ -1569,6 +1824,79 @@ components:
               value:
                 code: run.not_found
                 params: {}
+    RunOrModuleRunNotFound:
+      description: No such run (`run.not_found`, including an id that is not a UUID), or the run has no usable row for the module (`module_run.not_found`, including a `moduleId` that is not a module id).
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          examples:
+            runNotFound:
+              summary: The run does not exist or was deleted.
+              value: { code: run.not_found, params: {} }
+            moduleRunNotFound:
+              summary: The run has no row for the module, or the row has nothing to show.
+              value: { code: module_run.not_found, params: {} }
+    ModuleRunInProgress:
+      description: The module is still running in this run (`module_run.in_progress`). Ask again when the run has progressed.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          examples:
+            moduleRunInProgress:
+              summary: The run is being processed.
+              value: { code: module_run.in_progress, params: {} }
+    AiReportNotFound:
+      description: No such run (`run.not_found`), no row for the module (`module_run.not_found`), or no report was requested (`ai_report.not_found`).
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          examples:
+            runNotFound:
+              summary: The run does not exist or was deleted.
+              value: { code: run.not_found, params: {} }
+            moduleRunNotFound:
+              summary: The run has no row for the module.
+              value: { code: module_run.not_found, params: {} }
+            reportNotFound:
+              summary: Nobody asked for a report of this run and module.
+              value: { code: ai_report.not_found, params: {} }
+    AiReportConflict:
+      description: The report cannot be started now. `module_run.in_progress`, `ai.not_available` (with `reason`) or `ai_report.in_progress`.
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          examples:
+            moduleRunInProgress:
+              summary: The module is still running.
+              value: { code: module_run.in_progress, params: {} }
+            aiOff:
+              summary: AI is off in the settings.
+              value: { code: ai.not_available, params: { reason: disabled } }
+            aiNotConfigured:
+              summary: AI is on but the base URL, model or key is missing.
+              value: { code: ai.not_available, params: { reason: not_configured } }
+            reportInProgress:
+              summary: A report of this run and module is pending.
+              value: { code: ai_report.in_progress, params: {} }
+    UnexpectedBody:
+      description: The request has a body and the operation takes none (`request.malformed`).
+      headers:
+        Cache-Control: { $ref: "#/components/headers/CacheControl" }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          examples:
+            body:
+              summary: A non-empty body was sent.
+              value: { code: request.malformed, params: {} }
     RunInProgress:
       description: A run is `running` (`run.in_progress`), so the project or the run cannot be deleted yet. A `queued` run does not cause it. Delete again once the run is `completed` or `failed`.
       headers:
@@ -1755,7 +2083,7 @@ components:
           type: string
           pattern: '^\d+\.\d+\.\d+$'
           description: Equals `info.version` of this document.
-          examples: ["0.2.3"]
+          examples: ["0.3.0"]
     Settings:
       type: object
       required: [language, ai]
@@ -1835,6 +2163,8 @@ components:
               $ref: "#/components/schemas/ParamAllowedMethods"
             actualKind:
               $ref: "#/components/schemas/ParamActualKind"
+            reason:
+              $ref: "#/components/schemas/ParamReason"
       if:
         properties:
           code: { const: validation.failed }
@@ -1868,6 +2198,11 @@ components:
         - input.not_readable
         - input.kind_mismatch
         - input.archive_unreadable
+        - module_run.not_found
+        - module_run.in_progress
+        - ai_report.not_found
+        - ai_report.in_progress
+        - ai.not_available
     Violation:
       type: object
       required: [field, code, params]
@@ -2137,7 +2472,7 @@ components:
             info: { type: integer, minimum: 0 }
     RunModule:
       type: object
-      required: [moduleId, version, status, findings]
+      required: [moduleId, version, status, findings, hasResult]
       description: One module in a run. A module appears when it starts, so the list grows while the run is processed; `core` is the first entry.
       properties:
         moduleId:
@@ -2150,6 +2485,9 @@ components:
           type: integer
           minimum: 0
           description: Findings this module has emitted in the run.
+        hasResult:
+          type: boolean
+          description: The module's row has a stored result document (`GET /runs/{runId}/modules/{moduleId}/result`). Always false for `core` and for `skipped` and `failed` rows.
     Run:
       type: object
       required: [id, projectId, status, phase, input, engine, createdAt, startedAt, finishedAt, summary, modules]
@@ -2306,6 +2644,34 @@ components:
               $ref: "#/components/schemas/FindingParamFindingCode"
             dropped:
               $ref: "#/components/schemas/FindingParamDropped"
+            fileGroup:
+              $ref: "#/components/schemas/FindingParamFileGroup"
+            expectedBytes:
+              $ref: "#/components/schemas/FindingParamExpectedBytes"
+            actualBytes:
+              $ref: "#/components/schemas/FindingParamActualBytes"
+            expectedSha256:
+              $ref: "#/components/schemas/FindingParamExpectedSha256"
+            actualSha256:
+              $ref: "#/components/schemas/FindingParamActualSha256"
+            foundPath:
+              $ref: "#/components/schemas/FindingParamFoundPath"
+            referenceTarget:
+              $ref: "#/components/schemas/FindingParamReferenceTarget"
+            manifestProblem:
+              $ref: "#/components/schemas/FindingParamManifestProblem"
+            manifestPointer:
+              $ref: "#/components/schemas/FindingParamManifestPointer"
+            candidates:
+              $ref: "#/components/schemas/FindingParamCandidates"
+            candidatesTotal:
+              $ref: "#/components/schemas/FindingParamCandidatesTotal"
+            maxHashedBytes:
+              $ref: "#/components/schemas/FindingParamMaxHashedBytes"
+            notChecked:
+              $ref: "#/components/schemas/FindingParamNotChecked"
+            limitedBy:
+              $ref: "#/components/schemas/FindingParamLimitedBy"
         location:
           $ref: "#/components/schemas/FindingLocation"
         evidence:
@@ -2345,6 +2711,19 @@ components:
         - core.run_failed
         - core.module_failed
         - core.findings_truncated
+        - build_integrity.manifest_missing
+        - build_integrity.manifest_ambiguous
+        - build_integrity.manifest_invalid
+        - build_integrity.file_missing
+        - build_integrity.file_size_mismatch
+        - build_integrity.file_hash_mismatch
+        - build_integrity.file_case_mismatch
+        - build_integrity.file_skipped
+        - build_integrity.unexpected_file
+        - build_integrity.broken_reference
+        - build_integrity.hash_not_checked
+        - build_integrity.hashing_limited
+        - build_integrity.skip_list_truncated
     FindingParamMaxFiles:
       type: integer
       minimum: 1
@@ -2363,7 +2742,7 @@ components:
     FindingParamSkipReason:
       type: string
       enum: [path_traversal, absolute_path, invalid_name, duplicate_name, symlink, special_file, encrypted, unsupported_compression, path_too_long, too_deep, too_large, ratio_exceeded, unreadable]
-      description: "`params.skipReason` of `core.entry_skipped`: why an entry was not read. `path_too_long`, `too_deep`, `too_large` and `ratio_exceeded` are the per-entry limits (path over 1024 characters, more than 64 directory levels, one entry over 8 GiB, one entry that expands more than 200 times). The rules and the severity of each reason are in `docs/api.md`, section Ingestion. Response-only enum."
+      description: "`params.skipReason` of `core.entry_skipped`: why an entry was not read. `path_too_long`, `too_deep`, `too_large` and `ratio_exceeded` are the per-entry limits (path over 1024 characters, more than 64 directory levels, one entry over 8 GiB, one entry that expands more than 200 times). The rules and the severity of each reason are in `docs/api.md`, section Ingestion. It is also the `skipReason` of `build_integrity.file_skipped`, the reason that the ingestion gave for the entry (or the folder above it) that the expected file was in. Response-only enum."
     FindingParamCause:
       type: string
       enum: [interrupted, input_unavailable, internal, timeout, no_space]
@@ -2386,7 +2765,7 @@ components:
       examples: [4210]
     Module:
       type: object
-      required: [id, version, state, findingCodes]
+      required: [id, version, state, findingCodes, aiReport]
       properties:
         id:
           $ref: "#/components/schemas/ModuleId"
@@ -2399,6 +2778,9 @@ components:
           uniqueItems: true
           description: The finding codes the module declares, ordered by code.
           items: { $ref: "#/components/schemas/FindingCode" }
+        aiReport:
+          type: boolean
+          description: The module can produce an AI report (`POST .../ai-report`). False for `core` and, until B9, for every module.
     ModuleList:
       type: object
       required: [items]
@@ -2407,3 +2789,209 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/Module" }
+    BuildIntegrityManifestState:
+      type: string
+      enum: [ok, missing, ambiguous, invalid]
+      description: "`manifestState` of `BuildIntegritySummary`. Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11)."
+    BuildIntegrityStatuses:
+      type: object
+      required: [ok, missing, optional_missing, size_mismatch, hash_mismatch, case_mismatch, skipped, unverified]
+      description: The eight statuses of an expected file (`docs/manifest.md`, 4.2). They add up to the number of expected files of the set they describe.
+      properties:
+        ok: { type: integer, minimum: 0 }
+        missing: { type: integer, minimum: 0 }
+        optional_missing: { type: integer, minimum: 0 }
+        size_mismatch: { type: integer, minimum: 0 }
+        hash_mismatch: { type: integer, minimum: 0 }
+        case_mismatch: { type: integer, minimum: 0 }
+        skipped: { type: integer, minimum: 0 }
+        unverified: { type: integer, minimum: 0 }
+    BuildIntegritySummary:
+      type: object
+      required: [manifestState, manifest, expected, statuses, unexpectedChecked, unexpected, brokenReferences, hashedBytes, groups]
+      description: "The document `build_integrity.summary/1` (the schema name is not a member). Untrusted text (names, paths) is shown as plain text in a bidi isolate. Semantics: `docs/manifest.md`, 5.2."
+      properties:
+        manifestState: { $ref: "#/components/schemas/BuildIntegrityManifestState" }
+        manifest:
+          type: [object, "null"]
+          description: "`null` for `missing` and `ambiguous`. For `invalid`, `formatVersion` and `build` are `null`."
+          required: [path, formatVersion, build]
+          properties:
+            path: { type: string, maxLength: 1024 }
+            formatVersion: { type: [integer, "null"], minimum: 1 }
+            build:
+              type: [object, "null"]
+              required: [name, version, platform]
+              properties:
+                name: { type: [string, "null"], maxLength: 120 }
+                version: { type: [string, "null"], maxLength: 64 }
+                platform: { type: [string, "null"], maxLength: 40 }
+        expected: { type: integer, minimum: 0 }
+        statuses: { $ref: "#/components/schemas/BuildIntegrityStatuses" }
+        unexpectedChecked:
+          type: boolean
+          description: "`unexpected.report` of the manifest: false means the unlisted files were not looked at, so `unexpected` is not a zero to show."
+        unexpected: { type: integer, minimum: 0 }
+        brokenReferences: { type: integer, minimum: 0 }
+        hashedBytes: { type: integer, minimum: 0 }
+        groups:
+          type: array
+          maxItems: 64
+          items:
+            type: object
+            required: [id, expected, statuses]
+            properties:
+              id: { type: string, pattern: '^[a-z][a-z0-9_]{0,39}$' }
+              expected: { type: integer, minimum: 0 }
+              statuses: { $ref: "#/components/schemas/BuildIntegrityStatuses" }
+    BuildIntegrityResult:
+      type: object
+      required: [runId, moduleId, moduleVersion, schema, document]
+      properties:
+        runId: { $ref: "#/components/schemas/Id" }
+        moduleId: { $ref: "#/components/schemas/ModuleId" }
+        moduleVersion: { $ref: "#/components/schemas/SemVer" }
+        schema: { type: string, const: "build_integrity.summary/1" }
+        document: { $ref: "#/components/schemas/BuildIntegritySummary" }
+    ModuleResult:
+      description: The result document of a module, with the schema that names it. One named schema per known document; a client that does not know a `schema` shows nothing for the result.
+      oneOf:
+        - $ref: "#/components/schemas/BuildIntegrityResult"
+      discriminator:
+        propertyName: schema
+        mapping:
+          "build_integrity.summary/1": "#/components/schemas/BuildIntegrityResult"
+    AiReportFact:
+      type: object
+      required: [label, value]
+      properties:
+        label: { type: string, pattern: '^[a-z][A-Za-z0-9_.]{0,39}$' }
+        value: { type: string, maxLength: 500 }
+    AiReportPreview:
+      type: object
+      required: [runId, moduleId, instructionId, instruction, systemMessage, language, facts, truncated]
+      description: "`instruction` and `systemMessage` are English constants of the program, shown to the user as they are (the exceptions to \"no display text\" named in `docs/api.md`)."
+      properties:
+        runId: { $ref: "#/components/schemas/Id" }
+        moduleId: { $ref: "#/components/schemas/ModuleId" }
+        instructionId: { type: string, maxLength: 100, examples: ["build_integrity.report/1"] }
+        instruction: { type: string, maxLength: 2000 }
+        systemMessage: { type: string, maxLength: 4000, description: "The fixed system message, with the random data marker shown as `<nonce>`." }
+        language: { $ref: "#/components/schemas/LanguageTag" }
+        facts:
+          type: array
+          maxItems: 50
+          description: The facts that were kept.
+          items: { $ref: "#/components/schemas/AiReportFact" }
+        truncated: { type: boolean, description: True when the caps of the AI service removed some facts. }
+    AiReportStatus:
+      type: string
+      enum: [pending, ready, failed]
+      description: Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11).
+    AiReportFailureStatus:
+      type: string
+      enum: [disabled, not_configured, unavailable, refused, timeout, interrupted]
+      description: "The lower-case `AiResult.Status` of a failed call, or `interrupted` (the backend stopped while the report was pending). Response-only enum, labelled by the frontend."
+    AiReportFailureCause:
+      type: string
+      enum: [disabled, missing_setting, url_invalid, url_insecure, url_unsafe, request_too_large, redirect, http_client_error, http_server_error, rate_limited, network, dns, bad_content_type, bad_encoding, response_too_large, bad_json, empty_answer, cancelled, busy, connect_timeout, read_timeout, total_timeout, internal]
+      description: "The lower snake case `AiResult.Cause` (without `NONE`). Response-only enum, labelled by the frontend; a cause this client does not know is shown as a generic failure."
+    AiReport:
+      type: object
+      required: [runId, moduleId, instructionId, status, language, createdAt, finishedAt, text, failure, facts]
+      description: "`text` is the plain-text answer of the user's AI server, data and not a message (the exception named in `docs/api.md`, \"Conventions\")."
+      properties:
+        runId: { $ref: "#/components/schemas/Id" }
+        moduleId: { $ref: "#/components/schemas/ModuleId" }
+        instructionId: { type: string, maxLength: 100 }
+        status: { $ref: "#/components/schemas/AiReportStatus" }
+        language: { $ref: "#/components/schemas/LanguageTag" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        finishedAt:
+          oneOf: [{ $ref: "#/components/schemas/Timestamp" }, { type: "null" }]
+        text: { type: [string, "null"], maxLength: 4000 }
+        failure:
+          type: [object, "null"]
+          required: [status, cause]
+          properties:
+            status: { $ref: "#/components/schemas/AiReportFailureStatus" }
+            cause:
+              oneOf: [{ $ref: "#/components/schemas/AiReportFailureCause" }, { type: "null" }]
+        facts:
+          type: object
+          required: [sent, truncated]
+          properties:
+            sent: { type: integer, minimum: 0 }
+            truncated: { type: boolean }
+    ParamReason:
+      type: string
+      enum: [disabled, not_configured]
+      description: "`params.reason` of `ai.not_available`. Response-only enum."
+    FindingParamFileGroup:
+      type: string
+      pattern: '^[a-z][a-z0-9_]{0,39}$'
+      description: "`params.fileGroup` of the `build_integrity` file codes: the group of the manifest entry (`default` when it has none)."
+      examples: ["audio"]
+    FindingParamExpectedBytes:
+      type: integer
+      minimum: 0
+      description: "`params.expectedBytes` of `build_integrity.file_size_mismatch`: the size the manifest declares."
+      examples: [19]
+    FindingParamActualBytes:
+      type: integer
+      minimum: 0
+      description: "`params.actualBytes` of `build_integrity.file_size_mismatch`: the size the inventory has."
+      examples: [9]
+    FindingParamExpectedSha256:
+      type: string
+      pattern: '^[0-9a-f]{64}$'
+      description: "`params.expectedSha256` of `build_integrity.file_hash_mismatch`: the hash the manifest declares."
+      examples: ["67d572fff8688ccf444dcbd8fc94a657265cbcab7b2c35bf892a424783013822"]
+    FindingParamActualSha256:
+      type: string
+      pattern: '^[0-9a-f]{64}$'
+      description: "`params.actualSha256` of `build_integrity.file_hash_mismatch`: the SHA-256 of the file."
+      examples: ["2459ed657d35665a521b7ef924704a3fa03c46fb6b960f33a804a382f511ac09"]
+    FindingParamFoundPath:
+      type: string
+      maxLength: 1024
+      description: "`params.foundPath` of `build_integrity.file_case_mismatch`: the only inventory path that matches the expected path when letter case and Unicode normalisation form are ignored."
+      examples: ["Starfall_Data/audio/Sfx_Jump.ogg"]
+    FindingParamReferenceTarget:
+      type: string
+      maxLength: 1024
+      description: "`params.referenceTarget` of `build_integrity.broken_reference`: the path that the referring file declares and the build does not have, with the wrapper prefix of a zip."
+      examples: ["Starfall_Data/audio/theme.ogg"]
+    FindingParamManifestProblem:
+      type: string
+      enum: [syntax, encoding, too_large, too_deep, too_many_items, too_long, duplicate_key, unknown_member, missing_member, wrong_type, invalid_value, invalid_path, duplicate_path, unsupported_version, unreadable, more_problems]
+      description: "`params.manifestProblem` of `build_integrity.manifest_invalid`: why the manifest is not valid (`docs/manifest.md`, 3). `more_problems` says that the manifest has more problems than the 20 reported. Response-only enum."
+    FindingParamManifestPointer:
+      type: string
+      maxLength: 128
+      description: "`params.manifestPointer` of `build_integrity.manifest_invalid`: an RFC 6901 pointer to the wrong member of the manifest, or to the member that should exist; `\"\"` for the whole document. An invented member name is cut."
+      examples: ["/files/0/size"]
+    FindingParamCandidates:
+      type: array
+      maxItems: 100
+      description: "`params.candidates` of `build_integrity.manifest_ambiguous`: the paths of the manifests found, in ordinal order, as many as fit in 100 items and 6000 UTF-8 bytes."
+      items: { type: string, maxLength: 1024 }
+    FindingParamCandidatesTotal:
+      type: integer
+      minimum: 2
+      description: "`params.candidatesTotal` of `build_integrity.manifest_ambiguous`: how many manifests were found, which is at least the length of `candidates`."
+      examples: [200]
+    FindingParamMaxHashedBytes:
+      type: integer
+      minimum: 1
+      description: "`params.maxHashedBytes` of `build_integrity.hashing_limited`: the hashing budget in force, in bytes (8 GiB by default)."
+      examples: [8589934592]
+    FindingParamNotChecked:
+      type: integer
+      minimum: 1
+      description: "`params.notChecked` of `build_integrity.hashing_limited`: how many files were not hashed because a limit was reached."
+      examples: [3]
+    FindingParamLimitedBy:
+      type: string
+      enum: [bytes, time]
+      description: "`params.limitedBy` of `build_integrity.hashing_limited`: the byte budget or the time bound stopped the hashing. Response-only enum."

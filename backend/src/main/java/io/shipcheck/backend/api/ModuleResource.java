@@ -33,7 +33,8 @@ public class ModuleResource {
                 module.id(),
                 module.descriptor().version(),
                 module.state().wire(),
-                ModuleRegistry.codesOf(module.descriptor()));
+                ModuleRegistry.codesOf(module.descriptor()),
+                false);
     }
 
     /** The body of docs/api.md "GET /modules". */

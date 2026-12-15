@@ -107,16 +107,18 @@ class HealthWithoutDatabaseTest {
 
     @Test
     void givenADatabaseThatCannotBeReached_whenVersionIsRequested_thenTheBackendStillAnswers() {
-        authed().get("/api/v1/version").then().statusCode(200).body("apiVersion", equalTo("0.2.3"));
+        authed().get("/api/v1/version").then().statusCode(200).body("apiVersion", equalTo("0.3.0"));
     }
 
     @Test
     void givenADatabaseThatCannotBeReached_whenModulesAreListed_thenTheyAreAnsweredFromTheRegistryAndStartupWasNotStopped() {
         authed().get("/api/v1/modules").then()
                 .statusCode(200)
-                .body("items[0].id", equalTo("core"))
-                .body("items[0].state", equalTo("ready"))
-                .body("items[0].findingCodes.size()", equalTo(7));
+                .body("items.id", org.hamcrest.Matchers.hasItems("core", "build_integrity"))
+                .body("items.find { it.id == 'core' }.state", equalTo("ready"))
+                .body("items.find { it.id == 'core' }.findingCodes.size()", equalTo(7))
+                .body("items.find { it.id == 'build_integrity' }.state", equalTo("ready"))
+                .body("items.find { it.id == 'build_integrity' }.findingCodes.size()", equalTo(9));
     }
 
     @Test

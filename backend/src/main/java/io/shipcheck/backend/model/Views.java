@@ -20,7 +20,8 @@ public final class Views {
     /** {@code bySeverity} always has the five severities, most severe first. */
     public record SummaryView(long artifacts, long findings, Map<String, Long> bySeverity) {}
 
-    public record ModuleRunView(String moduleId, String version, String status, long findings) {}
+    /** {@code hasResult} is true when the module's result document is stored (it ended {@code completed} and put one). */
+    public record ModuleRunView(String moduleId, String version, String status, long findings, boolean hasResult) {}
 
     public record RunView(
             String id,
@@ -53,5 +54,10 @@ public final class Views {
             LocationView location,
             EvidenceView evidence) {}
 
-    public record ModuleView(String id, String version, String state, List<String> findingCodes) {}
+    /** {@code GET /runs/{runId}/modules/{moduleId}/result}: the document is the module's own, as it stored it. */
+    public record ModuleResultView(
+            String runId, String moduleId, String moduleVersion, String schema, Map<String, Object> document) {}
+
+    /** {@code aiReport} is whether the module can write an AI report (false until B9). */
+    public record ModuleView(String id, String version, String state, List<String> findingCodes, boolean aiReport) {}
 }
