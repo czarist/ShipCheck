@@ -28,3 +28,14 @@
 *.exe binary
 *.dll binary
 *.so binary
+
+# GitHub language statistics (linguist): count the product code only. The sample page in site/ is
+# out of scope, Makefiles are build glue, and generated files are not authored code.
+site/** linguist-vendored
+Makefile linguist-vendored
+**/Makefile linguist-vendored
+*.mk linguist-vendored
+frontend/src/app/api/generated/** linguist-generated
+frontend/src/testing/generated/** linguist-generated
+package-lock.json linguist-generated
+**/package-lock.json linguist-generated
