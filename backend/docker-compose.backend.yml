@@ -16,7 +16,21 @@ services:
   # Network access is needed once, to fill the `backend-m2` volume from Maven Central.
   backend-test:
     <<: *backend-build
+    # build-tools plus the PostgreSQL 19 binaries of the embedded-database tests (B12, backend/Dockerfile).
+    image: shipcheck-backend-test:jdk27.0.1.1-mvn3.10.3-pg19.0-2
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: test-tools
     entrypoint: ["/bin/sh", "/opt/shipcheck/run-maven.sh"]
+    # An init process (PID 1) collects the PostgreSQL servers that the embedded-database tests kill on purpose, so
+    # they do not stay behind as zombies for the rest of the run (B12).
+    init: true
+    # The temporary files of the tests, among them the data folders of the embedded PostgreSQL (B12), are in memory:
+    # `initdb` and every checkpoint wait for the disk to flush a journal, which under Docker Desktop took minutes
+    # for a few tests. Nothing here needs to survive the run.
+    tmpfs:
+      - /tmp:exec,mode=1777
     depends_on:
       postgres:
         condition: service_healthy

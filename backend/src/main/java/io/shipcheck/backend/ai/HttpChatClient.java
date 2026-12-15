@@ -28,7 +28,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Flow;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
@@ -70,6 +69,9 @@ import tools.jackson.databind.json.JsonMapper;
 @ApplicationScoped
 public class HttpChatClient implements ChatClient, AutoCloseable {
 
+    /** The retry jitter: not a secret, but a strong generator costs nothing here and keeps the retries of two runs apart. */
+    private static final java.security.SecureRandom JITTER = new java.security.SecureRandom();
+
     /** Resolution of a host name, as a seam for the tests. */
     @FunctionalInterface
     interface Resolver {
@@ -110,7 +112,7 @@ public class HttpChatClient implements ChatClient, AutoCloseable {
 
     @Inject
     public HttpChatClient(AiSettings settings) {
-        this(settings, InetAddress::getAllByName, HttpChatClient::sleep, () -> ThreadLocalRandom.current().nextDouble());
+        this(settings, InetAddress::getAllByName, HttpChatClient::sleep, JITTER::nextDouble);
     }
 
     HttpChatClient(AiSettings settings, Resolver resolver, Pause pause, DoubleSupplier jitter) {

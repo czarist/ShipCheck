@@ -184,7 +184,7 @@ class GitleaksConfig(unittest.TestCase):
 
     def test_an_allowlist_names_one_file_one_value_and_one_rule_and_says_why(self):
         entries = self.config["allowlists"]
-        self.assertEqual(len(entries), 7)  # site/ and the six made-up values
+        self.assertEqual(len(entries), 15)  # site/, the six made-up values of D1 and the frontend, the seven of the backend tests and the pinned checksum of its Dockerfile
         for entry in entries:
             with self.subTest(description=entry["description"][:50]):
                 self.assertGreater(len(entry["description"]), 30)
@@ -208,15 +208,16 @@ class GitleaksConfig(unittest.TestCase):
         paths = [entry["paths"][0] for entry in self.config["allowlists"] if "targetRules" in entry]
         self.assertEqual(len(paths), len(set(paths)))
         for path in paths:
-            self.assertRegex(path, r"\\\.[a-z]+\$$", "an allowlist ends in a file name with its extension")
-        values = [entry["regexes"][0] for entry in self.config["allowlists"] if "targetRules" in entry]
-        self.assertEqual(len(values), len(set(values)))
+            self.assertRegex(path, r"(\\\.[a-z]+|/Dockerfile)\$$", "an allowlist ends in a file name with its extension (or is the Dockerfile)")
+        # The same made-up value may sit in several test files, but each (file, value) pair is one entry.
+        pairs = [(entry["paths"][0], entry["regexes"][0]) for entry in self.config["allowlists"] if "targetRules" in entry]
+        self.assertEqual(len(pairs), len(set(pairs)))
 
     def test_the_selftest_plants_every_value_of_the_configuration_and_a_file_it_does_not_name(self):
         text = read(SECURITY / "gitleaks.toml")
         planted = security.secret_plant(text)
         allowlisted = security.allowlisted_values(text)
-        self.assertEqual(len(allowlisted), 6)
+        self.assertEqual(len(allowlisted), 14)
         for path, value in allowlisted:
             self.assertIn(f"'{value}'", planted[path])
         self.assertIn(security.SELFTEST_UNLISTED, planted)

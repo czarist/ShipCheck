@@ -36,6 +36,42 @@ ENV MAVEN_OPTS="-Dmaven.repo.local=/home/build/.m2/repository"
 # No entrypoint: backend/docker-compose.backend.yml mounts backend/docker/ and runs its scripts, so
 # changing a script never rebuilds the image.
 
+#   test-tools   build-tools plus PostgreSQL 19 binaries (initdb, pg_ctl, postgres) for the tests of the embedded
+#                database of the desktop profile (B12). The packaged app does not use this image: it bundles
+#                its own binaries (D3). The server is installed from the PostgreSQL project's apt repository
+#                (PGDG, signed; the key is pinned by SHA-256), no cluster is created and nothing is started.
+#                The binaries are in /usr/lib/postgresql/19/bin (PostgreSQL License).
+FROM build-tools AS test-tools
+
+ARG PGDG_KEY_SHA256=0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76
+ARG PG_PACKAGE_VERSION=19.0-2.pgdg26.04+1
+
+ADD --checksum=sha256:${PGDG_KEY_SHA256} --chmod=0644 \
+    https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    /usr/share/keyrings/pgdg.asc
+
+USER root
+RUN set -eux; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ca-certificates; \
+    mkdir -p /etc/postgresql-common; \
+    echo 'create_main_cluster = false' > /etc/postgresql-common/createcluster.conf; \
+    echo 'deb [signed-by=/usr/share/keyrings/pgdg.asc] https://apt.postgresql.org/pub/repos/apt resolute-pgdg main' \
+        > /etc/apt/sources.list.d/pgdg.list; \
+    apt-get update; \
+    if ! apt-cache madison postgresql-19 | grep -F " | ${PG_PACKAGE_VERSION} | " > /dev/null; then \
+        echo "ERROR: postgresql-19 ${PG_PACKAGE_VERSION} is not in the PostgreSQL apt repository any more (it keeps the current build only)." >&2; \
+        echo "Bump PG_PACKAGE_VERSION here, the image tag in backend/docker-compose.backend.yml and the row of docs/testing.md" >&2; \
+        echo "(backend/README.md, 'Updating the PostgreSQL of the tests'). The repository offers:" >&2; \
+        apt-cache madison postgresql-19 >&2; \
+        exit 1; \
+    fi; \
+    apt-get install -y --no-install-recommends \
+        "postgresql-19=${PG_PACKAGE_VERSION}" "postgresql-client-19=${PG_PACKAGE_VERSION}"; \
+    rm -rf /var/lib/apt/lists/*; \
+    /usr/lib/postgresql/19/bin/postgres --version
+USER build
+
 FROM build-tools AS package
 COPY --chown=build:build pom.xml /work/pom.xml
 COPY --chown=build:build src /work/src

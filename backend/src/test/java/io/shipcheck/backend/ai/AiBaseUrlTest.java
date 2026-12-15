@@ -235,4 +235,22 @@ class AiBaseUrlTest {
             throw new IllegalStateException(e);
         }
     }
+
+    /** The scan that replaced a backtracking pattern says what that pattern said (the regression test of the ReDoS finding). */
+    @Test
+    void givenAnySpelling_whenTheNumericHostIsScanned_thenItAgreesWithTheOldPatternAndNeverBacktracks() {
+        java.util.regex.Pattern old = java.util.regex.Pattern.compile("(?:0[xX][0-9a-fA-F]*|[0-9]+)(?:\\.(?:0[xX][0-9a-fA-F]*|[0-9]+))*");
+        String[] samples = {"", ".", "0", "0x", "0X", "0xg", "0x1F", "1.2.3.4", "1..2", ".1", "1.", "1.0x", "0x.1", "00x1", "0x1.0X2", "1a",
+            "a1", "127.0.0.1", "0xa9fea9fe", "1.2.3.4.5.6", "x", "0xx", "9.9.9.9a", "٣.1"};
+        for (String sample : samples) {
+            assertEquals(old.matcher(sample).matches(), AiBaseUrl.isNumericHost(sample), "[" + sample + "]");
+        }
+        String long1 = "0".repeat(100_000) + "x";
+        String long2 = "1.".repeat(50_000) + "!";
+        long begun = System.nanoTime();
+        assertEquals(false, AiBaseUrl.isNumericHost(long1));
+        assertEquals(false, AiBaseUrl.isNumericHost(long2));
+        assertEquals(true, AiBaseUrl.isNumericHost("1.".repeat(50_000) + "1"));
+        assertEquals(true, (System.nanoTime() - begun) < 2_000_000_000L, "linear time");
+    }
 }

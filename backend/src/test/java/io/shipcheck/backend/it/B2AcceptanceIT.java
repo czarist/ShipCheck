@@ -86,9 +86,6 @@ class B2AcceptanceIT {
         desktopEnv = BackendProcess.validEnvironment("desktop");
         port = Integer.parseInt(desktopEnv.get(BackendProcess.PORT));
         token = desktopEnv.get(BackendProcess.TOKEN);
-        password = desktopEnv.get(BackendProcess.PASSWORD);
-        assertNotNull(password, "the test needs QUARKUS_DATASOURCE_PASSWORD (Compose sets it from POSTGRES_PASSWORD)");
-        assertTrue(password.length() > 3, "the password is long enough to be searched for");
 
         // An additional field on every JSON event of the real log handler, written with \\u escapes so
         // the file is plain ASCII: the bytes on stdout then show which charset the handler writes.
@@ -104,6 +101,9 @@ class B2AcceptanceIT {
         assertTrue(
                 elapsed.compareTo(START_TIMEOUT) <= 0,
                 "CP5: the first 200 must arrive within START_TIMEOUT_MS (" + START_TIMEOUT + ") of the spawn, it took " + elapsed);
+        // the desktop profile's database is the embedded one (B12): its password is generated, here is where it is kept
+        password = desktop.databasePassword();
+        assertTrue(password.length() > 3, "the password is long enough to be searched for");
     }
 
     @AfterAll

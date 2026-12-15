@@ -56,12 +56,45 @@ public final class AiBaseUrl {
 
     private static final Set<String> LOOPBACK = Set.of("127.0.0.1", "localhost", "[::1]");
     private static final Set<String> METADATA_NAMES = Set.of("metadata.google.internal", "metadata");
-    private static final Pattern NUMERIC_HOST = Pattern.compile("(?:0[xX][0-9a-fA-F]*|[0-9]+)(?:\\.(?:0[xX][0-9a-fA-F]*|[0-9]+))*");
     private static final Pattern DOTTED_QUAD = Pattern.compile("(0|[1-9][0-9]{0,2})(\\.(0|[1-9][0-9]{0,2})){3}");
     /** The answer for a spelling that is not accepted: 0.0.0.0, which {@link #isUnsafe} refuses. */
     private static final InetAddress UNSPECIFIED = unspecified();
 
     private AiBaseUrl() {}
+
+    /**
+     * Dot-separated parts that are each decimal digits or {@code 0x} and hex digits (a spelling that the system's
+     * resolver may read as a number): a linear scan, no backtracking, whatever the length.
+     */
+    static boolean isNumericHost(String host) {
+        int start = 0;
+        while (true) {
+            int dot = host.indexOf('.', start);
+            int end = dot < 0 ? host.length() : dot;
+            if (!isNumericPart(host, start, end)) {
+                return false;
+            }
+            if (dot < 0) {
+                return true;
+            }
+            start = dot + 1;
+        }
+    }
+
+    private static boolean isNumericPart(String host, int start, int end) {
+        if (start >= end) {
+            return false;
+        }
+        boolean hex = end - start >= 2 && host.charAt(start) == '0' && (host.charAt(start + 1) == 'x' || host.charAt(start + 1) == 'X');
+        for (int i = hex ? start + 2 : start; i < end; i++) {
+            char c = host.charAt(i);
+            boolean digit = c >= '0' && c <= '9';
+            if (!(digit || (hex && ((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))))) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     public static Check check(String raw) {
         if (raw == null || raw.isEmpty() || raw.length() > MAX_LENGTH) {
@@ -142,7 +175,7 @@ public final class AiBaseUrl {
                 return true;
             }
         }
-        if (NUMERIC_HOST.matcher(bare).matches()) {
+        if (isNumericHost(bare)) {
             return isUnsafe(numeric(bare));
         }
         return false;

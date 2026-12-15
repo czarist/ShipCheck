@@ -64,3 +64,59 @@ condition = "AND"
 targetRules = ["generic-api-key"]
 paths = ['''^\.claude/skills/playwright-best-practices/advanced/authentication-flows\.md$''']
 regexes = ['''^test-verification-abc123$''']
+
+[[allowlists]]
+description = "Made-up API key shaped like an OpenAI key in the B6 acceptance test (backend lane): proves the key is write-only"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^backend/src/test/java/io/shipcheck/backend/B6AcceptanceTest\.java$''']
+regexes = ['''^sk-acceptance-0123456789$''']
+
+[[allowlists]]
+description = "Made-up API key in the chat client integration test (backend lane, B5): proves the key goes only in the Authorization header"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^backend/src/test/java/io/shipcheck/backend/ai/HttpChatClientIntegrationTest\.java$''']
+regexes = ['''^sk-test-secret-0123456789$''']
+
+[[allowlists]]
+description = "Made-up API key shaped like a live key in the settings API test (backend lane, B6): proves the key is never returned"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^backend/src/test/java/io/shipcheck/backend/api/SettingsApiTest\.java$''']
+regexes = ['''^sk-live-0123456789abcdef$''']
+
+[[allowlists]]
+description = "Made-up API key shaped like a live key in the settings PATCH test (backend lane, B6): proves the key is write-only"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^backend/src/test/java/io/shipcheck/backend/api/SettingsPatchTest\.java$''']
+regexes = ['''^sk-live-0123456789abcdef$''']
+
+[[allowlists]]
+description = "Made-up API key shaped like a live key in the key store test (backend lane, B6): proves how the key is stored"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^backend/src/test/java/io/shipcheck/backend/settings/ProtectedFileSecretStoreTest\.java$''']
+regexes = ['''^sk-live-0123456789abcdef$''']
+
+[[allowlists]]
+description = "Made-up API key shaped like a live key in the settings service test (backend lane, B6): proves the key is never logged"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^backend/src/test/java/io/shipcheck/backend/settings/SettingsServiceTest\.java$''']
+regexes = ['''^sk-live-0123456789abcdef$''']
+
+[[allowlists]]
+description = "Made-up API key shaped like a live key in the stored AI config provider test (backend lane, B6): proves when the key is read"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^backend/src/test/java/io/shipcheck/backend/settings/StoredAiConfigProviderTest\.java$''']
+regexes = ['''^sk-live-0123456789abcdef$''']
+
+[[allowlists]]
+description = "Published SHA-256 of the PGDG repository signing key that the backend image pins (backend lane, B12): a checksum of a public file, not a credential"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^backend/Dockerfile$''']
+regexes = ['''^0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76$''']

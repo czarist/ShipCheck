@@ -1,6 +1,7 @@
 # Backend lane Makefile (B2). The root Makefile calls `test`, `version` and `licenses` (DECISIONS.md #21,
 # infra/README.md); the other targets are the layers of docs/testing.md for this lane. Everything runs
-# in Docker: JDK 27.0.1.1 and Maven live in the image `shipcheck-backend-build`, the dependency cache
+# in Docker: JDK 27.0.1.1, Maven and the PostgreSQL 19 binaries of the tests live in the image
+# `shipcheck-backend-test` (stage `test-tools` of the Dockerfile), the dependency cache
 # in the volume `shipcheck_backend-m2`, the build in `shipcheck_backend-work`. The repository is
 # mounted read-only, except pom.xml for `version`.
 #
@@ -24,7 +25,7 @@ help:
 	@echo   coverage     the Quarkus test layers, then the 80 percent gate on lines, methods and classes
 	@echo   licenses     dependency inventory on stdout - called by make inventory
 	@echo   version      writes SHIPCHECK_VERSION into pom.xml - called by make version
-	@echo   build        builds the build image once
+	@echo   build        builds the test image once: JDK 27.0.1.1, Maven and the PostgreSQL 19 binaries of the tests
 	@echo   up stop      the dev backend in Docker, published on 127.0.0.1 only
 
 # Built once; later runs reuse the image and the Maven cache volume.
