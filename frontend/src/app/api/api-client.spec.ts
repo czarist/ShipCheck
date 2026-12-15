@@ -241,7 +241,7 @@ describe('api-result helpers', () => {
   });
 });
 
-describe('ApiClient projects, runs, findings, artifacts and modules (API 0.2.2)', () => {
+describe('ApiClient projects, runs, findings, artifacts and modules (API 0.2.3)', () => {
   const sent = (h: ReturnType<typeof configureHarness>, index = 0): URL =>
     new URL(h.seen[index]?.url ?? '');
 

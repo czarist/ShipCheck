@@ -495,11 +495,11 @@
     "validation": {
       "empty": "This value cannot be empty.",
       "insecure_url": "Use https, or http only for this computer (localhost).",
-      "invalid_characters": "The name has a character that is not allowed (a control character or one that changes the text direction).",
+      "invalid_characters": "This value has a character that is not allowed. A name cannot have control characters or characters that change the text direction; a key accepts only printable ASCII characters, with no spaces.",
       "invalid_language": "This language is not supported.",
       "invalid_path": "Enter the full path on this computer, starting at the root (for example /home/you/build or C:\\builds\\game). Paths with .. parts are not accepted.",
       "invalid_type": "This value must be {expected}.",
-      "invalid_url": "Enter a valid web address without credentials, query string or fragment.",
+      "invalid_url": "Enter a valid web address: ASCII characters only, no credentials, query string or fragment, and not a link-local, unspecified, multicast or metadata host.",
       "invalid_value": "This value is not one of the allowed values.",
       "out_of_range": "Use a number from {min, number} to {max, number}.",
       "required": "This value is required.",

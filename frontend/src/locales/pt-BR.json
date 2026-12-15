@@ -495,11 +495,11 @@
     "validation": {
       "empty": "Este valor não pode ficar vazio.",
       "insecure_url": "Use HTTPS, ou HTTP somente para este computador (localhost).",
-      "invalid_characters": "O nome tem um caractere não permitido (um caractere de controle ou que muda a direção do texto).",
+      "invalid_characters": "Este valor tem um caractere não permitido. Um nome não pode ter caracteres de controle nem caracteres que mudam a direção do texto; uma chave aceita apenas caracteres ASCII imprimíveis, sem espaços.",
       "invalid_language": "Este idioma não é compatível.",
       "invalid_path": "Informe o caminho completo neste computador, a partir da raiz (por exemplo /home/voce/build ou C:\\builds\\jogo). Caminhos com partes .. não são aceitos.",
       "invalid_type": "Este valor deve ser {expected}.",
-      "invalid_url": "Informe um endereço web válido, sem credenciais, parâmetros de consulta ou fragmento.",
+      "invalid_url": "Informe um endereço web válido: somente caracteres ASCII, sem credenciais, parâmetros de consulta ou fragmento, e que não seja um endereço de link local, não especificado, multicast ou de metadados.",
       "invalid_value": "Este valor não é um dos valores permitidos.",
       "out_of_range": "Use um número de {min, number} a {max, number}.",
       "required": "Este valor é obrigatório.",

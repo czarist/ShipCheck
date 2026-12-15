@@ -558,7 +558,7 @@ describe('MockApi findings, artifacts and modules', () => {
   });
 });
 
-describe('MockApi and the examples of API 0.2.2', () => {
+describe('MockApi and the examples of API 0.2.3', () => {
   it('lists the projects exactly as the listProjects example does (three runs, the latest one failed)', () => {
     const example = API_EXAMPLES.listProjects['200'].page;
     const listed = get(new MockApi(), '/projects');
@@ -599,7 +599,7 @@ describe('MockApi and the examples of API 0.2.2', () => {
   it('serves the version example with the contract version of the generated client', () => {
     const version = get(new MockApi(), '/version').data;
     expect(version.apiVersion).toBe(API_CONTRACT_VERSION);
-    expect(API_CONTRACT_VERSION).toBe('0.2.2');
+    expect(API_CONTRACT_VERSION).toBe('0.2.3');
   });
 });
 
@@ -651,6 +651,146 @@ describe('MockApi settings rules of 0.2.0', () => {
   it('accepts plain http for this computer', () => {
     const answer = new MockApi().handle(patch({ ai: { baseUrl: 'http://localhost:11434/v1' } }));
     expect(answer.status).toBe(200);
+  });
+});
+
+describe('MockApi settings rules of 0.2.3', () => {
+  const baseUrlCode = (baseUrl: string): string | undefined => {
+    const answer = new MockApi().handle(patch({ ai: { baseUrl } }));
+    return answer.status === 200 ? undefined : violationsOf({ data: body(answer) })[0]?.code;
+  };
+
+  it.each([
+    'https://169.254.169.254/v1',
+    'https://169.254.0.1',
+    'https://0.0.0.0',
+    'https://0.1.2.3',
+    'https://224.0.0.1',
+    'https://100.100.100.200',
+    'https://168.63.129.16',
+    'https://metadata',
+    'https://Metadata.Google.Internal/computeMetadata',
+    'https://[fe80::1]/v1',
+    'https://[::]/v1',
+    'https://[ff02::1]/v1',
+    'https://[fd00:ec2::254]/v1',
+    'https://[::169.254.169.254]/v1',
+    'https://[64:ff9b::a9fe:a9fe]/v1',
+    'https://2130706433',
+    'https://0x7f.1',
+    'https://1.2.3.256',
+    'https://my_host.example',
+    'https://one.example:0',
+    'https://one.example:65536',
+    'https://one.example:',
+    'https://one\\.example',
+    'https://\u{00E9}.example',
+    'https://one.example/a b',
+    ' https://one.example',
+  ])('rejects the base URL %j as validation.invalid_url', (baseUrl) => {
+    expect(baseUrlCode(baseUrl)).toBe('validation.invalid_url');
+  });
+
+  it.each([
+    'https://10.0.0.5:8443/v1',
+    'https://172.16.0.9',
+    'https://192.168.1.20/v1',
+    'https://[fd12:3456::1]/v1',
+    'https://api.openai.example:443/v1',
+    'https://models.internal.example./v1',
+    'http://127.0.0.1:1234/v1',
+    'http://[::1]:8080/v1',
+    'HTTP://LOCALHOST:11434',
+  ])('accepts the base URL %j (private networks and this computer are allowed)', (baseUrl) => {
+    expect(baseUrlCode(baseUrl)).toBeUndefined();
+  });
+
+  it('keeps the base URL exactly as sent', () => {
+    const api = new MockApi();
+    api.handle(patch({ ai: { baseUrl: 'HTTPS://One.Example:443/V1/' } }));
+    expect(get(api, '/settings').data.ai.baseUrl).toBe('HTTPS://One.Example:443/V1/');
+  });
+
+  it.each(['has space', 'tab\there', 'caf\u{00E9}', 'k\u{0000}', 'k\u{202E}x', 'sk-\u{1F511}'])(
+    'rejects the key %j as validation.invalid_characters at /ai/apiKey, and stores nothing',
+    (apiKey) => {
+      const api = new MockApi();
+      const answer = api.handle(patch({ ai: { apiKey } }));
+      expect(answer.status).toBe(400);
+      expect(violationsOf({ data: body(answer) })).toEqual([
+        { field: '/ai/apiKey', code: 'validation.invalid_characters' },
+      ]);
+      expect(get(api, '/settings').data.ai.apiKeyConfigured).toBe(false);
+    },
+  );
+
+  it('accepts a key of printable ASCII, never returns it, and rejects an empty one', () => {
+    const api = new MockApi();
+    const key = 'sk-proj_AbC123!"#$%&\'()*+,-./:;<=>?@[\\]^`{|}~';
+    const answer = api.handle(patch({ ai: { apiKey: key } }));
+    expect(answer.status).toBe(200);
+    expect(answer.body).not.toContain('sk-proj');
+    expect(get(api, '/settings').data.ai).toEqual({
+      enabled: false,
+      baseUrl: null,
+      model: null,
+      apiKeyConfigured: true,
+    });
+    expect(violationsOf({ data: body(api.handle(patch({ ai: { apiKey: '' } }))) })).toEqual([
+      { field: '/ai/apiKey', code: 'validation.empty' },
+    ]);
+  });
+
+  it('reports at most 20 unknown members, the body ones before those of ai, in body order', () => {
+    const extra = Object.fromEntries(Array.from({ length: 25 }, (_, n) => [`x${n}`, 1]));
+    const answer = new MockApi().handle(patch({ first: 1, ai: { ...extra, enabled: false } }));
+    const reported = violationsOf({ data: body(answer) });
+    expect(answer.status).toBe(400);
+    expect(reported).toHaveLength(20);
+    expect(reported.every((entry) => entry.code === 'validation.unknown_field')).toBe(true);
+    expect(reported[0]).toEqual({ field: '/first', code: 'validation.unknown_field' });
+    expect(reported[1]?.field).toBe('/ai/x0');
+    expect(reported[19]?.field).toBe('/ai/x18');
+  });
+
+  it('echoes at most 128 characters of an unknown member name, and refuses apiKeyConfigured', () => {
+    const api = new MockApi();
+    const long = api.handle(patch({ ['m'.repeat(200)]: 1 }));
+    expect(violationsOf({ data: body(long) })[0]?.field).toBe(`/${'m'.repeat(128)}`);
+    const readOnly = api.handle(patch({ ai: { apiKeyConfigured: true } }));
+    expect(violationsOf({ data: body(readOnly) })).toEqual([
+      { field: '/ai/apiKeyConfigured', code: 'validation.unknown_field' },
+    ]);
+  });
+
+  it('answers ai_incomplete for an enabled AI whose address changed without a key, and lets it be turned off', () => {
+    const api = new MockApi();
+    api.handle(
+      patch({
+        ai: { enabled: true, baseUrl: 'https://one.example/v1', model: 'm', apiKey: 'k' },
+      }),
+    );
+    const moved = api.handle(patch({ ai: { baseUrl: 'https://two.example/v1' } }));
+    expect(moved.status).toBe(400);
+    expect(body(moved)).toMatchObject({
+      params: {
+        violations: [
+          { field: '/ai/enabled', code: 'settings.ai_incomplete', params: { missing: ['apiKey'] } },
+        ],
+      },
+    });
+    expect(get(api, '/settings').data.ai).toMatchObject({
+      enabled: true,
+      baseUrl: 'https://one.example/v1',
+      apiKeyConfigured: true,
+    });
+    const off = api.handle(patch({ ai: { enabled: false, baseUrl: 'https://two.example/v1' } }));
+    expect(off.status).toBe(200);
+    expect(get(api, '/settings').data.ai).toMatchObject({
+      enabled: false,
+      baseUrl: 'https://two.example/v1',
+      apiKeyConfigured: false,
+    });
   });
 });
 

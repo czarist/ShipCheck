@@ -66,8 +66,14 @@ export interface paths {
          *     `ai.enabled` or `ai` (and any non-object `ai`) is `validation.invalid_type`, for `ai` with `field` `/ai`
          *     and `expected` `object`. An empty string for `ai.baseUrl`, `ai.model` or `ai.apiKey` is `validation.empty`
          *     (use `null` to clear). `ai.baseUrl` must not contain userinfo (`user:pass@`), a query string or a
-         *     fragment (`validation.invalid_url`). The rule exists so credentials and keys are not accidentally placed in
+         *     fragment (`validation.invalid_url`); the same code covers (0.2.3) a link-local, unspecified, multicast or
+         *     metadata host (`docs/api.md`, changelog 0.2.3, has the exact list) and the stricter parse: ASCII only, no
+         *     backslash, `@`, `?` or `#`, no underscore in the host, a port from 1 to 65535, a numeric host only as a
+         *     plain dotted quad. Private-network addresses are accepted on purpose. The stored value is the string as
+         *     sent. The rule exists so credentials and keys are not accidentally placed in
          *     the URL; it does not make the other free-text settings safe for secrets.
+         *     An `ai.apiKey` with a character outside printable ASCII (`0x21` to `0x7E`) is `validation.invalid_characters`
+         *     (0.2.3). At most 20 `validation.unknown_field` violations are reported for one body (0.2.3).
          *     An empty JSON object `{}` or `"ai": {}` is a no-op that returns 200 with the current settings.
          *     `ai.apiKey` is write-only. Changing `ai.baseUrl` to a value different from the stored one (compared as
          *     strings, `null` included) clears the stored key and `apiKeyConfigured` becomes `false`, unless the same request
@@ -306,7 +312,7 @@ export interface components {
             version: string;
             /**
              * @description Equals `info.version` of this document.
-             * @example 0.2.2
+             * @example 0.2.3
              */
             apiVersion: string;
         };
@@ -328,11 +334,11 @@ export interface components {
             /** @description Not nullable. `null` or a non-object is `validation.invalid_type` at `/ai`. */
             ai?: {
                 enabled?: boolean;
-                /** @description Absolute URL; `https`, or `http` only for loopback hosts (`127.0.0.1`, `localhost`, `[::1]`). No userinfo, query string or fragment. An empty string is `validation.empty`; use `null` to clear. */
+                /** @description Absolute URL; `https`, or `http` only for loopback hosts (`127.0.0.1`, `localhost`, `[::1]`). No userinfo, query string or fragment; not a link-local, unspecified, multicast or metadata host; ASCII only (0.2.3, `validation.invalid_url`). An empty string is `validation.empty`; use `null` to clear. */
                 baseUrl?: string | null;
                 /** @description An empty string is `validation.empty`; use `null` to clear. */
                 model?: string | null;
-                /** @description Write-only. Never returned, never logged, never echoed in an error. An empty string is `validation.empty`; use `null` to clear. */
+                /** @description Write-only. Never returned, never logged, never echoed in an error. Printable ASCII only (`0x21` to `0x7E`), else `validation.invalid_characters` (0.2.3). An empty string is `validation.empty`; use `null` to clear. */
                 apiKey?: string | null;
             };
         };

@@ -1,7 +1,7 @@
 // The mocked backend of the frontend lane (F1, extended by F2): answers the endpoints of docs/api.openapi.yaml.
 // Error answers are the examples of that file (src/testing/generated/api-examples.ts is generated from it) and
 // the data of a fresh instance is built from its examples, so tests never depend on a real backend and never
-// invent an answer the contract does not show. The behavior follows docs/api.md 0.2.2: ids, paging, sorting,
+// invent an answer the contract does not show. The behavior follows docs/api.md 0.2.3: ids, paging, sorting,
 // filters, the run lifecycle (a request for an active run moves it one step: queued, ingesting, analyzing, done),
 // project and run deletion with 409, and the settings rules (a new base URL clears the key).
 // Framework free on purpose: unit and component tests use it as a `fetch`, Playwright tests as a route handler.
@@ -37,6 +37,11 @@ interface Forced {
 const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
 const LANGUAGE_TAG = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+/** The members `PATCH /settings` defines (docs/api.md): any other is `validation.unknown_field`, at most 20 (0.2.3). */
+const SETTINGS_MEMBERS = ['language', 'ai'];
+const AI_MEMBERS = ['enabled', 'baseUrl', 'model', 'apiKey'];
+const MAX_UNKNOWN_FIELD_VIOLATIONS = 20;
+const MAX_FIELD_ECHO = 128;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MODULE_ID = /^[a-z][a-z0-9_]{0,39}$/;
 const CODE = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,2}$/;
@@ -412,17 +417,30 @@ export class MockApi {
     } catch {
       return this.example('updateSettings', '400', 'malformed');
     }
-    const violations: Violation[] = [];
+    const ai = typeof patch.ai === 'object' && patch.ai !== null ? patch.ai : {};
+    // Members the contract does not define, body members first and then those of `ai`, at most 20 (0.2.3).
+    const echo = (name: string): string => [...name].slice(0, MAX_FIELD_ECHO).join('');
+    const violations: Violation[] = [
+      ...Object.keys(patch)
+        .filter((name) => !SETTINGS_MEMBERS.includes(name))
+        .map((name) => `/${echo(name)}`),
+      ...Object.keys(ai)
+        .filter((name) => !AI_MEMBERS.includes(name))
+        .map((name) => `/ai/${echo(name)}`),
+    ]
+      .slice(0, MAX_UNKNOWN_FIELD_VIOLATIONS)
+      .map((field) => violation(field, 'validation.unknown_field'));
     if (typeof patch.language === 'string' && !LANGUAGE_TAG.test(patch.language)) {
       violations.push(violation('/language', 'validation.invalid_language'));
     }
-    const ai = patch.ai ?? {};
     for (const field of ['baseUrl', 'model', 'apiKey'] as const) {
       const value = ai[field];
       if (value === '') violations.push(violation(`/ai/${field}`, 'validation.empty'));
       else if (field === 'baseUrl' && typeof value === 'string') {
         const problem = baseUrlProblem(value);
         if (problem) violations.push(violation('/ai/baseUrl', problem));
+      } else if (field === 'apiKey' && typeof value === 'string' && /[^!-~]/.test(value)) {
+        violations.push(violation('/ai/apiKey', 'validation.invalid_characters'));
       }
     }
     if (violations.length > 0) return failed(violations);
@@ -880,25 +898,74 @@ function isAbsolutePath(path: string): boolean {
 
 /** The violation code of a base URL that is not acceptable, or `undefined`. */
 function baseUrlProblem(value: string): string | undefined {
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
+  // The strict parse of 0.2.3: ASCII only, no backslash, `@`, `?` or `#`, a port from 1 to 65535.
+  if (/[^!-~]|[\\@?#]/.test(value)) return 'validation.invalid_url';
+  const parts = /^(https?):\/\/(\[[0-9A-Fa-f:.]+\]|[^/:]*)(?::(\d{1,5}))?(\/.*)?$/i.exec(value);
+  if (!parts) return 'validation.invalid_url';
+  const scheme = parts[1]!.toLowerCase();
+  const host = parts[2]!.toLowerCase();
+  const port = parts[3];
+  if (port !== undefined && (Number(port) < 1 || Number(port) > 65535))
     return 'validation.invalid_url';
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') return 'validation.invalid_url';
-  if (
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash ||
-    value.includes('?') ||
-    value.includes('#')
-  )
-    return 'validation.invalid_url';
-  if (url.protocol === 'http:' && !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))
+  if (!hostIsAcceptable(host)) return 'validation.invalid_url';
+  if (scheme === 'http' && !['127.0.0.1', 'localhost', '[::1]'].includes(host))
     return 'validation.insecure_url';
   return undefined;
+}
+
+const METADATA_NAMES = ['metadata', 'metadata.google.internal'];
+const METADATA_ADDRESSES = ['100.100.100.200', '168.63.129.16'];
+
+/** `false` for a host that is malformed or never a valid place for the key (docs/api.md, 0.2.3). */
+function hostIsAcceptable(host: string): boolean {
+  if (host.startsWith('[')) return ipv6IsAcceptable(host.slice(1, -1));
+  if (!/^[a-z0-9.-]+$/.test(host) || /^\.|\.\.|^-/.test(host)) return false; // no underscore, no empty label
+  const name = host.replace(/\.$/, '');
+  if (name === '' || METADATA_NAMES.includes(name)) return false;
+  if (/^(0x[0-9a-f]*|\d+)(\.(0x[0-9a-f]*|\d+))*$/.test(name)) {
+    // A numeric host is only a plain dotted quad (`2130706433` and `0x7f.1` are not hosts).
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(name)) return false;
+    const octets = name.split('.').map(Number) as [number, number, number, number];
+    return octets.every((octet) => octet <= 255) && ipv4IsAcceptable(octets);
+  }
+  return true;
+}
+
+function ipv4IsAcceptable([a, b, c, d]: [number, number, number, number]): boolean {
+  if (a === 0 || a >= 224) return false; // unspecified (0.0.0.0/8) and multicast, which also takes the reserved range
+  if (a === 169 && b === 254) return false; // link-local, the metadata address 169.254.169.254 included
+  return !METADATA_ADDRESSES.includes(`${a}.${b}.${c}.${d}`);
+}
+
+function ipv6IsAcceptable(text: string): boolean {
+  let groups: number[];
+  try {
+    // The URL parser compresses and lower-cases the address and turns a dotted tail into two groups.
+    const hostname = new URL(`http://[${text}]/`).hostname.slice(1, -1);
+    const [head = '', tail] = hostname.split('::');
+    const left = head === '' ? [] : head.split(':');
+    const right = tail === undefined || tail === '' ? [] : tail.split(':');
+    const zeros = tail === undefined ? 0 : 8 - left.length - right.length;
+    groups = [...left, ...Array<string>(zeros).fill('0'), ...right].map((g) => parseInt(g, 16));
+  } catch {
+    return false;
+  }
+  if (groups.length !== 8 || groups.some(Number.isNaN)) return false;
+  const [first = 0] = groups;
+  if (groups.every((group) => group === 0)) return false; // ::
+  if ((first & 0xffc0) === 0xfe80) return false; // fe80::/10
+  if (first >> 8 === 0xff) return false; // multicast
+  if (groups[0] === 0xfd00 && groups[1] === 0x0ec2 && groups[7] === 0x254) return false;
+  const tail = groups.slice(6);
+  const embedded =
+    groups.slice(0, 6).every((group) => group === 0) || // IPv4-compatible
+    (groups[0] === 0x64 && groups[1] === 0xff9b && groups.slice(2, 6).every((g) => g === 0)); // NAT64
+  const loopback = groups.slice(0, 7).every((group) => group === 0) && groups[7] === 1;
+  if (embedded && !loopback) {
+    const [x = 0, y = 0] = tail;
+    return ipv4IsAcceptable([x >> 8, x & 0xff, y >> 8, y & 0xff]);
+  }
+  return true;
 }
 
 /** Adapts a `MockApi` to the `fetch` signature. `baseUrl` is the part of the URL before the path. */

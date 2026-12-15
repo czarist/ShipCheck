@@ -370,6 +370,52 @@ describe('SettingsPage violations', () => {
     expect(el.querySelector('#ai-base-url-error')).toBeNull();
   });
 
+  it('shows validation.invalid_characters next to the key (API 0.2.3), in a text that fits a key, and sends no key again', async () => {
+    const api = configured(false);
+    const { el, fixture } = await open({ api });
+    await edit(fixture, input(el, 'ai-api-key'), 'has a space');
+    submit(form(el));
+    await idle(fixture);
+    expect(text(el.querySelector('#ai-api-key-error'))).toBe(
+      en.violations.validation.invalid_characters,
+    );
+    expect(en.violations.validation.invalid_characters).toContain('key');
+    expect(ptBR.violations.validation.invalid_characters).toContain('chave');
+    expect(input(el, 'ai-api-key').getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(input(el, 'ai-api-key'));
+    await edit(fixture, input(el, 'ai-api-key'), SECRET);
+    submit(form(el));
+    await idle(fixture);
+    expect(el.querySelector('#ai-api-key-error')).toBeNull();
+    expect(api.settings.ai['apiKeyConfigured']).toBe(true);
+  });
+
+  it('answers a new address of an enabled AI without a key with ai_incomplete for the key only, and saves it once AI is turned off with it', async () => {
+    const api = configured(true);
+    const { el, fixture } = await open({ api });
+    await edit(fixture, input(el, 'ai-base-url'), 'https://other.example.com/v1');
+    expect(withText(el, 'span', en.settings.ai.base_url_clears_key)).toBeDefined();
+    submit(form(el));
+    await idle(fixture);
+    const error = text(el.querySelector('#ai-enabled-error'));
+    expect(error).toContain(en.values.missing.api_key);
+    expect(error).not.toContain(en.values.missing.base_url);
+    expect(document.activeElement).toBe(input(el, 'ai-enabled'));
+    expect(api.settings.ai['baseUrl']).toBe('https://api.example.com/v1');
+
+    check(input(el, 'ai-enabled'), false);
+    await settle(fixture);
+    submit(form(el));
+    await idle(fixture);
+    expect(lastPatch(api)).toEqual({
+      ai: { enabled: false, baseUrl: 'https://other.example.com/v1' },
+    });
+    expect(el.querySelector('#ai-enabled-error')).toBeNull();
+    expect(api.settings.ai).toMatchObject({ enabled: false, apiKeyConfigured: false });
+    expect(input(el, 'ai-base-url').value).toBe('https://other.example.com/v1');
+    expect(text(el.querySelector('#ai-api-key-hint'))).toBe(en.settings.ai.api_key_missing);
+  });
+
   it('shows each violation next to its field, and lists the ones the form has no place for in the alert', async () => {
     const api = configured(false);
     api.forceNext('updateSettings', '400', 'validationSeveralViolations');
