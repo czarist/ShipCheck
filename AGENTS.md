@@ -105,6 +105,7 @@ Change to an approved contract: the implementer **stops** and tells the coordina
 | B9 | backend | Build Integrity: findings + AI severity report | Phase 2 |
 | F3 | frontend | Build Integrity UI: expected vs actual diff, findings | Phase 2 |
 | X3 | infra | Sample builds (complete and broken) + smoke of the full Build Integrity flow | Phase 2 |
+| D4 | desktop | Native folder and zip picker: `pickFolder` and `pickFile` added to the preload allowlist (amends `docs/desktop.md`, which the owner approves: the frozen API grows from six to eight members), IPC handlers with the sender check, system dialog with labels from the locale files, only the chosen path returned to the renderer; tests in the desktop container | Phase 2 |
 | B10 | backend | Input Sequence: `docs/input-sequence.md` + ingestion | Phase 3 |
 | B11 | backend | Input Sequence: rules (dead zone, axis consistency, response) + AI summary | Phase 3 |
 | F4 | frontend | Input Sequence: timeline and curve charts | Phase 3 |
@@ -124,7 +125,7 @@ Within a cell, tasks run sequentially in the order written. Cells in the same wa
 | 1 | B1 | — | — | X5 |
 | 2 | B2 | F1 | D1 | X1 |
 | 3 | B3, B4, B5, B6, B12 | F2 | D2 | X2, X6 |
-| 4 | B7, B8, B9 | F3 | — | X3 |
+| 4 | B7, B8, B9 | F3 | D4 | X3 |
 | 5 | B10, B11 | F4 | — | — |
 | 6 | — | F5 | D3 | X4 |
 
@@ -136,6 +137,7 @@ Dependencies not visible in the table:
 - **F2** needs the `docs/api.md` version published in the B3/B4 plan, approved before implementing.
 - **X2** needs B2, F1 and D1 committed.
 - **B7 and B10**: the format document is shown to the owner before any code.
+- **D4 and F3**: D4 first shows the amended `docs/desktop.md` (preload API) to the owner; F3 wires the picker into the new-run form only after D4 is committed. Until then F2's text field (surrounding quotes stripped) is the only way to give a path.
 - **B2, B12, D2, D3** follow `DECISIONS.md` #15–#17 (embedded PostgreSQL, jlink'd JRE, free port chosen by Electron). D2 runs with the dev profile until B12 is committed; the coordinator checks D2 + B12 together at the end of wave 3.
 
 ## Task cycle

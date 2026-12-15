@@ -2,15 +2,15 @@
 
 | | |
 | --- | --- |
-| Version | **0.1.1** |
-| Status | **approved** (2026-12-15) |
-| Owner | backend lane (B1) |
-| Consumers | frontend (typed client), desktop (health wait) |
-| Machine-readable twin | [`api.openapi.yaml`](api.openapi.yaml) (OpenAPI 3.1, `info.version: 0.1.1`) |
+| Version | **0.2.0** |
+| Status | **approved** (2026-12-15, `DECISIONS.md` Approvals). 0.2.0 only adds to 0.1.1, see the changelog |
+| Owner | backend lane (B1; B3 stage 1 for 0.2.0) |
+| Consumers | frontend (typed client, F2), desktop (health wait), backend modules (`docs/module-interface.md`) |
+| Machine-readable twin | [`api.openapi.yaml`](api.openapi.yaml) (OpenAPI 3.1, `info.version: 0.2.0`) |
 
-Both files are one contract with one version and must agree: every endpoint, field, code and example in one is in the other. The frontend generates its client from the YAML. Scope of 0.1: health, version, settings and the error format. Projects, runs, findings and modules arrive with B3/B4.
+Both files are one contract with one version and must agree: every endpoint, field, code and example in one is in the other. The frontend generates its client from the YAML. Scope of 0.2: health, version, settings, projects, analysis runs with their ingestion, artifacts, findings, modules, and the error format. The settings operations were published in 0.1 and are implemented by B6; 0.2.0 does not change their shapes.
 
-The YAML holds the complete set of examples: one or more for every response of every operation, and for the PATCH request. The snippets in this file are a subset and never differ from it. No example contains a real key; `<api-key>` is a placeholder.
+The YAML holds the complete set of examples: one or more for every response of every operation, and for every request body. The snippets in this file are a subset and never differ from it. No example contains a real key; `<api-key>` is a placeholder.
 
 ## Changelog
 
@@ -18,6 +18,7 @@ The YAML holds the complete set of examples: one or more for every response of e
 | --- | --- | --- |
 | 0.1.0 | 2026-12-15 | First approved version: `GET /health`, `GET /version`, `GET`/`PATCH /settings`, error format and catalogue, evolution and client rules, complete examples in the YAML. |
 | 0.1.1 | 2026-12-15 | Patch by exception: adds the response header `Cache-Control: no-store` to every response, a behavior change released as a patch only because no implementation consumes the contract yet (later header additions are minor); clarifies that a request without the token gets 401 `auth.token_missing`, which clients may use to probe whether a backend is listening; and that `SHIPCHECK_ALLOWED_HOSTS` entries are host names without a port and match the host part of `Host` only. No new endpoint, field or code. |
+| 0.2.0 | 2026-12-15 | Minor, additive only (draft). **New operations:** projects (`GET`/`POST /projects`, `GET`/`DELETE /projects/{projectId}`), runs (`GET`/`POST /projects/{projectId}/runs`, `GET`/`DELETE /runs/{runId}`), `GET /runs/{runId}/findings`, `GET /runs/{runId}/artifacts`, `GET /modules`. **New error codes:** `project.not_found`, `run.not_found`, `run.in_progress`, `input.not_found`, `input.not_readable`, `input.kind_mismatch`, `input.archive_unreadable`; **new violation codes:** `validation.invalid_value`, `validation.out_of_range`, `validation.invalid_path`, `validation.invalid_characters`; `validation.required` is now used (it was reserved). **New catalogue:** `FindingCode` with the seven codes of the built-in module `core`, the param naming rules, the severity scale. **New evolution rules (table below):** loosening an ingestion limit is minor and tightening one is breaking; removing, renaming or retyping a finding param is breaking; a new value of the response-only enums `Severity`, `RunStatus`, `RunPhase`, `ModuleRunStatus`, `ModuleState` and of the param enums is minor. **Additive changes to existing members:** `ParamExpectedType` gains `integer`; `Error.params` gains `actualKind`; violation `params` gains `min`; the CORS preflight answers `Access-Control-Allow-Methods: GET, POST, PATCH, DELETE, OPTIONS`; the check order gains the steps after validation (404, 422, 409); `SHIPCHECK_DATA_DIR` is mentioned as a desktop-profile variable that is not part of the API. **Behavior of the settings written in 0.1 that 0.2.0 fixes before B6 implements it** (no implementation consumes it yet, as for 0.1.1): changing `ai.baseUrl` clears the stored key unless the same request sets one, and `GET /settings` never reads the key store. Nothing is removed or retyped, so the number is a minor, as the evolution rules say for new endpoints. `GET /version` answers `apiVersion` `0.2.0` once B3 implements it. |
 
 ## Evolution rules
 
@@ -26,28 +27,40 @@ The contract version is independent of the application version (`VERSION`). `api
 | Kind | Changes | Version |
 | --- | --- | --- |
 | Clarification | Wording or examples only, no behavior change. | patch |
-| **Not breaking** | New endpoints; new optional request members; new response members; new values of a response-only enum (for example `HealthStatus`); new error or violation codes; new health checks; loosening a request constraint (a limit, or a pattern such as `LanguageTag`). | minor |
-| **BREAKING** | Removing or renaming an endpoint, member, enum value or code; changing a type, an HTTP status or the meaning of a code; making an optional request member required; tightening a request constraint (a limit, or a pattern such as `LanguageTag`). | major, new path prefix `/api/v2` (from 1.0.0, see below) |
+| **Not breaking** | New endpoints; new optional request members; new response members; new values of a response-only enum (for example `HealthStatus`, `Severity`, `RunStatus`); new error, violation or finding codes; new health checks; loosening a request constraint (a limit, or a pattern such as `LanguageTag`); loosening an ingestion limit. | minor |
+| **BREAKING** | Removing or renaming an endpoint, member, enum value or code; changing a type, an HTTP status or the meaning of a code; making an optional request member required; tightening a request constraint (a limit, or a pattern such as `LanguageTag`); tightening an ingestion limit; removing, renaming or retyping a finding param. | major, new path prefix `/api/v2` (from 1.0.0, see below) |
 
-**Before 1.0.** While the contract version is 0.x, a breaking change raises the minor (0.2.0) and keeps `/api/v1`. `/api/v2` starts with the first breaking change after 1.0.0.
+**Before 1.0.** While the contract version is 0.x, a breaking change raises the minor (0.3.0) and keeps `/api/v1`. `/api/v2` starts with the first breaking change after 1.0.0.
 
-**Client rules.** Clients ignore unknown response members and treat an unknown error or violation code as a generic failure. Because new codes are a minor change, a client or generated deserializer must not throw on an unknown enum value, and a new value in any response-only enum (`HealthStatus`, the param enums) is not breaking for the same reason. A new value of a request enum would be a minor change only because it is additive (0.1 has none). Because request constraints may be loosened in a minor version, clients accept any language string in responses, whatever the current pattern and length. Response schemas are therefore open in the YAML; request bodies are strict (see Conventions).
+**Client rules.** Clients ignore unknown response members and treat an unknown error, violation or finding code as a generic failure. Because new codes are a minor change, a client or generated deserializer must not throw on an unknown enum value, and a new value in any response-only enum (`HealthStatus`, `Severity`, `RunStatus`, `RunPhase`, `ModuleRunStatus`, `ModuleState`, the param enums) is not breaking for the same reason. A new value of a request enum (`InputKind`) would be a minor change only because it is additive. Because request constraints may be loosened in a minor version, clients accept any language string in responses, whatever the current pattern and length. Response schemas are therefore open in the YAML; request bodies are strict (see Conventions).
 
 ## Conventions
 
 - **Base URL:** `http://127.0.0.1:<port>/api/v1`. Only `/api/v1/*` belongs to this contract. Framework endpoints (Quarkus `/q/*`: dev UI, health UI, metrics, OpenAPI UI) are outside it: B2 must disable them outside the dev profile, and in the dev profile they are reachable only on the same `127.0.0.1`-published port.
 - **Binding:** in the packaged app the backend binds to `127.0.0.1` only. In the Docker development environment it listens on all interfaces inside its container and is published on the host only as `127.0.0.1:8080`. Port: `SHIPCHECK_PORT`; in the packaged app Electron chooses it (`DECISIONS.md` #17), 8080 in development.
-- **Environment variables** (`DECISIONS.md` #23): `SHIPCHECK_PORT` (listen port), `SHIPCHECK_SESSION_TOKEN` (the session token), `SHIPCHECK_ALLOWED_ORIGINS` (comma-separated CORS origins) and `SHIPCHECK_ALLOWED_HOSTS` (comma-separated extra host names, without a port; see Host). Electron sets them as described in `docs/desktop.md` (D1); B2 lists them in `.env.example` and the backend README. How the renderer learns the base URL and the token is defined by `docs/desktop.md` (D1). How a browser tab on `:4200` gets the token in development is for F1/D1 to document and is not defined here.
+- **Environment variables** (`DECISIONS.md` #23): `SHIPCHECK_PORT` (listen port), `SHIPCHECK_SESSION_TOKEN` (the session token), `SHIPCHECK_ALLOWED_ORIGINS` (comma-separated CORS origins) and `SHIPCHECK_ALLOWED_HOSTS` (comma-separated extra host names, without a port; see Host). Electron sets them as described in `docs/desktop.md` (D1); B2 lists them in `.env.example` and the backend README. The `desktop` profile also reads `SHIPCHECK_DATA_DIR` (set by Electron to `<userData>/data`, `DECISIONS.md` #25 point 7); it holds the embedded database and, where the operating system has no key store, the protected file of the AI key (decision 40); the run work folders are not there but under `shipcheck.work-dir` (Ingestion); and it is not part of the API. How the renderer learns the base URL and the token is defined by `docs/desktop.md` (D1). How a browser tab on `:4200` gets the token in development is for F1/D1 to document and is not defined here.
 - **Authentication:** every request, health included, sends `Authorization: Bearer <session token>`; only a CORS preflight is exempt. The token is generated by Electron at start and passed to the backend in `SHIPCHECK_SESSION_TOKEN` (`SECURITY.md`, "Local backend"); in development it also comes from that variable. The development token must be generated locally and kept in the untracked `.env`; `.env.example` lists `SHIPCHECK_SESSION_TOKEN` without a value, and the backend (and Compose) refuse to start when it is unset. A fixed value in a versioned file would be a published secret. It has at least 256 bits from a CSPRNG, encoded as base64url (43+ characters), and is compared in constant time. The backend refuses to start if no token is configured. Missing token: 401 `auth.token_missing`; wrong token: 401 `auth.token_invalid`. Every 401 carries `WWW-Authenticate: Bearer`. A request without the token gets 401 `auth.token_missing` (with `WWW-Authenticate: Bearer`), and clients may use exactly that answer to probe whether a backend is listening before they send the token (the desktop supervisor does so); the token rule itself does not change.
 - **Host:** the `Host` header must be `127.0.0.1` or `localhost` (any port), or a host listed in `SHIPCHECK_ALLOWED_HOSTS`. Entries in `SHIPCHECK_ALLOWED_HOSTS` are host names without a port and match the host part of the `Host` header only, ignoring the port (the Docker dev proxy sends e.g. `backend:8080` and the entry is `backend`); `127.0.0.1` and `localhost` always match with any port. Extra hosts exist only for the Docker development environment (e.g. the compose service name behind the dev-server proxy); the packaged app accepts only `127.0.0.1` and `localhost`. Otherwise 403 `request.host_not_allowed`.
-- **CORS:** allowed origins come from `SHIPCHECK_ALLOWED_ORIGINS`, never `*`. Development default: `http://localhost:4200`. The packaged app's origin is set by `docs/desktop.md` (D1) and passed by Electron in the environment. An `OPTIONS` preflight from an allowed origin is answered before the token check and carries no data: 204 with `Access-Control-Allow-Origin` (the request origin), `Access-Control-Allow-Methods: GET, PATCH, OPTIONS`, `Access-Control-Allow-Headers: Authorization, Content-Type` and `Access-Control-Max-Age: 600`. A preflight from a disallowed origin gets 403 with an empty body (not an Error body) and no CORS headers, so the browser blocks the request. Every other response to a request from an allowed origin carries `Access-Control-Allow-Origin: <that origin>` and `Vary: Origin`; responses to requests from other origins get no CORS headers. The preflight is not modeled as an operation in the YAML.
-- **Check order** (first failure wins): Host, CORS preflight, token, routing (404/405), body required but empty or absent (400 `request.malformed`; only `PATCH /settings` requires a body, so a body-less `PATCH` without `Content-Type` gets 400, not 415), media type (415; in 0.1 only `PATCH /settings` can return it, no `GET` declares it), body size (413), JSON parse (400 `request.malformed`), validation (400 `validation.failed`). An unauthenticated caller always gets 401, never 404 or 405. 404, 405 and 413 apply to every path. A 405 carries an `Allow` header listing the methods the path supports (RFC 9110), the same methods as `params.allowed`.
-- **Caching:** every response, success or error, carries `Cache-Control: no-store`, because the packaged app keeps a persistent browser partition (`DECISIONS.md` #25), so no response is stored in the browser cache.
-- **Request limits:** body at most 64 KiB (65536 bytes); larger gives 413 `request.too_large`.
-- **Format:** requests and responses are UTF-8 JSON, member names in camelCase; `UPPER_CASE` enum values only for health status. The only request body in 0.1 is that of `PATCH /settings`, which uses `application/merge-patch+json`; media type parameters such as `; charset=utf-8` are accepted. Responses are always `application/json`. Unknown members in a request are rejected, not ignored; unknown members in a response are ignored by clients (Client rules).
-- **No display text:** responses carry codes and parameters only. The frontend maps codes to text through `docs/i18n.md` (created by F1). Codes are lowercase dot-separated (`group.name`) and never change meaning once released.
+- **CORS:** allowed origins come from `SHIPCHECK_ALLOWED_ORIGINS`, never `*`. Development default: `http://localhost:4200`. The packaged app's origin is set by `docs/desktop.md` (D1) and passed by Electron in the environment. An `OPTIONS` preflight from an allowed origin is answered before the token check and carries no data: 204 with `Access-Control-Allow-Origin` (the request origin), `Access-Control-Allow-Methods: GET, POST, PATCH, DELETE, OPTIONS`, `Access-Control-Allow-Headers: Authorization, Content-Type` and `Access-Control-Max-Age: 600`. A preflight from a disallowed origin gets 403 with an empty body (not an Error body) and no CORS headers, so the browser blocks the request. Every other response to a request from an allowed origin carries `Access-Control-Allow-Origin: <that origin>` and `Vary: Origin`; responses to requests from other origins get no CORS headers. `Location` is not exposed to browsers (`Access-Control-Expose-Headers` is not sent), so clients read the `id` in the body. The preflight is not modeled as an operation in the YAML.
+- **Check order** (first failure wins): Host, CORS preflight, token, routing (404/405), body required but empty or absent (400 `request.malformed`; `PATCH /settings`, `POST /projects` and `POST /projects/{projectId}/runs` require a body, so a body-less one without `Content-Type` gets 400, not 415), media type (415; only the operations with a request body declare it, no `GET` or `DELETE` does), body size (413), JSON parse (400 `request.malformed`), validation of the body and of the query parameters (400 `validation.failed`), existence of the resources named in the path (404 `project.not_found`, `run.not_found`), checks of the local input (422 `input.*`), conflicts with the state of the resource (409 `run.in_progress`), then the work. Validation never looks at stored state, so the same request gets the same 400 whatever the database holds. An unauthenticated caller always gets 401, never 404 or 405. 404, 405 and 413 apply to every path. A 405 carries an `Allow` header listing the methods the path supports (RFC 9110), the same methods as `params.allowed`.
+- **Caching:** every response, success or error, carries `Cache-Control: no-store`, because the packaged app keeps a persistent browser partition (`DECISIONS.md` #25), so no response is stored in the browser cache. A 204 carries it too.
+- **Request limits:** body at most 64 KiB (65536 bytes); larger gives 413 `request.too_large`. Every request body of the contract is far smaller, because a build is never uploaded (see Ingestion).
+- **Format:** requests and responses are UTF-8 JSON, member names in camelCase; `UPPER_CASE` enum values only for health status, lower snake case for the other enums of 0.2. `PATCH /settings` uses `application/merge-patch+json`; `POST /projects` and `POST /projects/{projectId}/runs` use `application/json`; media type parameters such as `; charset=utf-8` are accepted. Responses are always `application/json` (a 204 has no body). Unknown members in a request are rejected, not ignored; unknown members in a response are ignored by clients (Client rules).
+- **Ids and timestamps:** every resource id is a lowercase hyphenated UUID (RFC 9562, version 7), assigned by the backend, never reused, opaque to clients. Only the canonical form, lowercase and hyphenated (`0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11`), names a resource; a path id in capitals, with braces, without hyphens, as a URN or anything else names nothing: 404 of its resource, not 400. A timestamp is an RFC 3339 instant in UTC with milliseconds and a `Z` (`2026-12-15T14:03:22.418Z`); the UI shows it in the user's time zone.
+- **Idempotency:** `GET`, `PATCH` and the effect of `DELETE` are idempotent (a second `DELETE` is a 404, which a client treats as done). `POST` creates a new resource on every call and there is no idempotency key; the UI prevents a double submit.
+- **Create answers:** `POST /projects` answers 201 and `POST /projects/{projectId}/runs` answers 202, both with the new resource in the body and its URL in `Location`.
+- **No display text:** responses carry codes and parameters only. The frontend maps codes to text through `docs/i18n.md`. Codes are lowercase dot-separated (`group.name`) and never change meaning once released. Free text that appears in a response is data of the user or of an analyzed file (project names, paths, excerpts), shown as plain text.
+- **Untrusted text:** project names, `input.path`, artifact and finding paths, `evidence.excerpt` and the string params of findings are shown as plain text, never as HTML, and a path is never used to open a file. Each one is rendered in its own bidirectional isolate (for example a `<bdi>` element), so that a bidi control such as U+202E inside it cannot reorder the text around it; the frontend must do so and F2's tests cover it. The backend replaces control characters (Unicode category Cc) in text taken from analyzed files (paths, excerpts and string params alike, in the sink of `docs/module-interface.md`) by U+FFFD and truncates it to its limit (path 1024 characters, excerpt 500, string param 1024). It does not remove bidi controls from file-derived text, because they can be legitimate in a name or a file; a project name, which the user types, is the one text that is rejected when it contains one (`validation.invalid_characters`). The path of an input is not written to the log above DEBUG level.
 - **Secrets:** the AI key is write-only. The session token and the `Authorization` header are treated the same way. None of them appears in a response, error body, log line or export, and error parameters never echo submitted values. The one exception is the member name in a violation `field` pointer (`validation.unknown_field`, e.g. `/ai/extra`), truncated to 128 characters.
 - No endpoint redirects.
+
+### Lists: paging, sorting, filters
+
+- `limit` (integer, 1 to 200, default 50) and `offset` (integer, 0 to 1000000, default 0) page `GET /projects`, `GET /projects/{projectId}/runs`, `GET /runs/{runId}/findings` and `GET /runs/{runId}/artifacts`. The body is `{ "items": [...], "total": N, "limit": L, "offset": O }`: `total` counts every item that matches the filters, `limit` and `offset` repeat what was applied. `GET /modules` is complete and returns `{ "items": [...] }`.
+- `sort` takes one value of a closed set per operation; a leading `-` means descending; ties are broken by `id`, so every order is total. Projects: `name`, `-name`, `createdAt`, `-createdAt` (default). Runs: no parameter, `createdAt` descending. Artifacts: `path` (default), `-path`, `sizeBytes`, `-sizeBytes`. Findings: `-severity` (default: critical first, then `code`, `location.path` with a missing path first, `location.line`, `id`), `severity` (info first), `code`, `-code`, `path`, `-path`. Strings sort by code point (ordinal), not by locale.
+- A filter repeats its parameter and matches any of the values: `severity=high&severity=critical`. Findings accept `severity`, `moduleId`, `code` and `pathPrefix`; artifacts accept `pathPrefix`. `pathPrefix` is a case-sensitive string prefix, not segment-aware. A `moduleId` or `code` that is well formed but unknown matches nothing and is not an error, so a client keeps working across versions; a malformed one is `validation.invalid_value`.
+- Unknown query parameters are ignored. An invalid value is `400 validation.failed` with one violation per parameter and the `field` `/query/<name>` (for example `/query/limit`): not an integer is `validation.invalid_type` with `expected` `integer`; out of range is `validation.out_of_range` with `min` and `max`; a value outside a closed set or a malformed `moduleId` or `code` is `validation.invalid_value`; an empty `pathPrefix` is `validation.empty`. A parameter that takes one value and is given twice is `validation.invalid_value`.
+- Offsets are positions, not cursors: findings are appended while a run is processed, so the list of a `queued` or `running` run can shift between two requests. A terminal run never changes.
 
 ## Error format
 
@@ -78,28 +91,41 @@ Every non-2xx response (except the 503 body of `/health` and the empty 403 of a 
 | `auth.token_invalid` | 401 | none | Header present, token is not the session token. Carries `WWW-Authenticate: Bearer`. |
 | `request.host_not_allowed` | 403 | none | `Host` is not an allowed host. |
 | `request.malformed` | 400 | none | Body is missing, empty or not valid JSON. A missing or empty body where one is required is checked before the media type. |
-| `request.unsupported_media_type` | 415 | `expected` (string) | Wrong content type on a request with a body: `application/merge-patch+json` expected for `PATCH /settings`. In 0.1 only `PATCH /settings` can return it; no `GET` declares it. A body-less `PATCH` is `request.malformed`, not this. Parameters such as `charset=utf-8` are accepted. |
+| `request.unsupported_media_type` | 415 | `expected` (string) | Wrong content type on a request with a body: `application/merge-patch+json` expected for `PATCH /settings`, `application/json` for the two `POST` operations. Only operations with a request body can return it; no `GET` or `DELETE` declares it. A body-less request is `request.malformed`, not this. Parameters such as `charset=utf-8` are accepted. |
 | `request.too_large` | 413 | `max` (integer, bytes) | Body over 64 KiB. |
-| `validation.failed` | 400 | `violations` (array) | One or more body fields are invalid. |
+| `validation.failed` | 400 | `violations` (array) | One or more body fields or query parameters are invalid. |
 | `resource.not_found` | 404 | none | No such path (after the token check). |
 | `method.not_allowed` | 405 | `allowed` (array of strings) | Path exists, method does not (after the token check). Carries an `Allow` header (RFC 9110) listing the same methods as `allowed`, comma-separated and in the same order, e.g. `Allow: GET, PATCH`. |
-| `server.internal` | 500 | none | Unexpected failure, including a database or keystore failure on settings reads and writes; details only in the local log, never in the response. |
+| `server.internal` | 500 | none | Unexpected failure, including a database failure on settings reads and writes and a key store failure while a key is written or cleared; details only in the local log, never in the response. |
+| `project.not_found` | 404 | none | No project has this id, or the id is not the canonical lowercase hyphenated UUID. After validation (a request with an invalid body or query gets 400 first). |
+| `run.not_found` | 404 | none | No run has this id, or the id is not the canonical lowercase hyphenated UUID. After validation. |
+| `run.in_progress` | 409 | none | `DELETE` of a run that is `running`, or of a project that has a `running` run. A `queued` run is deleted (cancelled) without error. Try again once the run is `completed` or `failed`. |
+| `input.not_found` | 422 | none | `POST /projects/{projectId}/runs`: the path does not exist (a dangling symbolic link included). |
+| `input.not_readable` | 422 | none | The path exists but the backend may not read it (permissions). |
+| `input.kind_mismatch` | 422 | `actualKind` (string: `folder`, `file`, `other`) | `kind` is `folder` but the path is not a directory, or `kind` is `zip` but the path is not a regular file. `actualKind` says what the path is; a pipe, device or socket is `other`. |
+| `input.archive_unreadable` | 422 | none | `kind` is `zip` and the file is empty, is not a zip, or its end-of-central-directory record or central directory cannot be read. A damaged entry later, or an entry name that cannot be decoded, is a finding, not this error. |
+
+422 is used only for a request that is well formed and valid but names local input the backend cannot use; the four `input.*` checks run in the order above and the first failure wins. They only stat the path (see Ingestion). Nothing is created when one fails. The four codes are an existence and kind oracle for a caller with the session token; that is accepted and listed in the residual risks of decision 23.
 
 ### Violation codes
 
-A field yields at most one violation: the first failing check among type, emptiness, length, format (language, URL) and the plain-`http` policy. `settings.ai_incomplete` is a cross-field check evaluated only when the request has no other violation; if there are other violations, only those are returned.
+A field yields at most one violation: the first failing check among type, emptiness, length, format (language, URL, path, characters), range or set and the plain-`http` policy. `settings.ai_incomplete` is a cross-field check evaluated only when the request has no other violation; if there are other violations, only those are returned. A violation `field` is a JSON Pointer into the request body; for a query parameter it is `/query/<name>`.
 
 | Code | Params | When |
 | --- | --- | --- |
-| `validation.required` | none | Reserved for required members (none in the 0.1 settings). |
-| `validation.empty` | none | `ai.baseUrl`, `ai.model` or `ai.apiKey` is an empty string. Use `null` to clear. |
-| `validation.too_long` | `max` (integer) | String longer than its limit: `language` 35, `ai.baseUrl` 2048, `ai.model` 200, `ai.apiKey` 4096. |
-| `validation.invalid_type` | `expected` (`string`, `boolean`, `object`) | Wrong JSON type, including `null` for `language`, `ai.enabled` or `ai`. A body that is not a JSON object: `field` `""`, `expected` `object`. `ai` that is not an object: `field` `/ai`, `expected` `object`. |
+| `validation.required` | none | A required member is absent: `/name` of `POST /projects`; `/input`, `/input/kind` or `/input/path` of `POST /projects/{projectId}/runs`. (The 0.1 settings have no required member.) |
+| `validation.empty` | none | `ai.baseUrl`, `ai.model` or `ai.apiKey` is an empty string (use `null` to clear); `name` is empty or only whitespace after trimming; `input.path` is empty; the query parameter `pathPrefix` is empty. |
+| `validation.too_long` | `max` (integer) | String longer than its limit: `language` 35, `ai.baseUrl` 2048, `ai.model` 200, `ai.apiKey` 4096, `name` 120 (Unicode code points), `input.path` 4096. |
+| `validation.invalid_type` | `expected` (`string`, `boolean`, `object`, `integer`) | Wrong JSON type, including `null` for `language`, `ai.enabled`, `ai`, `name`, `input`, `input.kind` or `input.path`. A body that is not a JSON object: `field` `""`, `expected` `object`. `ai` or `input` that is not an object: `field` `/ai` or `/input`, `expected` `object`. A query parameter that is not a whole number: `/query/<name>`, `expected` `integer`. |
 | `validation.unknown_field` | none | Member not defined by the contract. The member name appears in `field` (the only submitted text ever echoed), truncated to 128 characters. |
 | `validation.invalid_url` | none | `ai.baseUrl` is not an absolute `http` or `https` URL, or contains userinfo (`user:pass@`), a query string or a fragment. |
 | `validation.insecure_url` | none | `ai.baseUrl` uses `http` on a non-loopback host, so the key would travel in clear. |
 | `validation.invalid_language` | none | `language` does not match the pattern in the PATCH rules. |
 | `settings.ai_incomplete` | `missing` (array of `baseUrl`, `model`, `apiKey`) | `ai.enabled` would be `true` while those values are not set after the merge. Only returned when there is no other violation. Always `field: "/ai/enabled"`, even when the cause is a cleared URL, model or key. |
+| `validation.invalid_value` | none | A string outside a closed set: `input.kind` not `folder` or `zip`; a `sort` or `severity` value outside its set; a malformed `moduleId` or `code` filter; a single-value query parameter given twice. |
+| `validation.out_of_range` | `min`, `max` (integers) | A number outside its range, both bounds inclusive: `limit` 1 to 200, `offset` 0 to 1000000. |
+| `validation.invalid_path` | none | `input.path` is not an absolute local path by the grammar of Ingestion: it has a control character, starts with two characters that are each `/` or `\` (a UNC or device path), is relative or drive-relative, lacks the form of its platform (`/...` on Linux, `X:\...` or `X:/...` on Windows) or has a `..` segment. |
+| `validation.invalid_characters` | none | `name` contains a character of the Unicode general categories Cc, Zl, Zp, Cs or Co, or a bidirectional control (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069). Other format characters (the zero width joiner and non-joiner among them) and unassigned code points are accepted. |
 
 ### Param types
 
@@ -111,13 +137,191 @@ Params are typed by this table, by the named schemas in the YAML and by its exam
 | `ParamExpectedMediaType` | string | `params.expected` of `request.unsupported_media_type` |
 | `ParamMaxBytes` | integer (65536) | `params.max` of `request.too_large` |
 | `ParamAllowedMethods` | array of strings (same methods as the 405 `Allow` header) | `params.allowed` of `method.not_allowed` |
-| `ParamExpectedType` | string: `string`, `boolean` or `object` | violation `params.expected` of `validation.invalid_type` |
-| `ParamMaxLength` | integer | violation `params.max` of `validation.too_long` |
+| `ParamActualKind` | string: `folder`, `file` or `other` | `params.actualKind` of `input.kind_mismatch` |
+| `ParamExpectedType` | string: `string`, `boolean`, `object` or `integer` | violation `params.expected` of `validation.invalid_type` |
+| `ParamMaxLength` | integer | violation `params.max` of `validation.too_long` (the limit) and of `validation.out_of_range` (the largest value) |
+| `ParamMinValue` | integer | violation `params.min` of `validation.out_of_range` |
 | `ParamMissing` | array of `baseUrl`, `model`, `apiKey` | violation `params.missing` of `settings.ai_incomplete` |
+
+## Resources
+
+```text
+project 1 ---- n run 1 ---- n artifact          (the inventory of the input)
+                   |------- n finding           (code + params, emitted by a module)
+                   |------- n run module        (which modules ran and how it ended)
+module (compiled in; read-only list)
+```
+
+A **project** is a game under test: an id, a name and a creation time, plus the count and the latest of its runs. A **run** owns its input, a folder or a zip given by absolute local path, and is processed asynchronously. Its **artifacts** are the files that were read; its **findings** are what the modules found. A **module** is an analyzer compiled into the backend (`docs/module-interface.md`); the built-in module `core` ingests the input and reports on the run itself. There is no separate ingestion resource: one `POST /projects/{projectId}/runs` ingests and analyzes. Projects and runs are immutable after creation except for the progress of a run, and deleting one deletes what it owns.
+
+### Run lifecycle
+
+| `status` | Meaning | `phase` | `startedAt` | `finishedAt` |
+| --- | --- | --- | --- | --- |
+| `queued` | Accepted, waiting for the worker. One run is processed at a time, in the order of `createdAt`. | `null` | `null` | `null` |
+| `running` | The worker is processing it. | `ingesting` (the input is inventoried and, for a zip, extracted), then `analyzing` (the engine is detected and the modules run) | set | `null` |
+| `completed` | The pipeline reached its end. The findings can be severe, including a limit that stopped the ingestion. | `null` | set | set |
+| `failed` | The pipeline did not reach its end: the backend stopped, the input disappeared, the ingestion exceeded its time budget, the work folder had no room, or an internal failure. Exactly one `core.run_failed` finding says which (`cause`). | `null` | set (`null` if it never started) | set |
+
+Transitions: `queued` to `running` to `completed` or `failed`; `queued` to `failed` only when the backend stops. A terminal run never changes. When the backend starts, every run that is still `queued` or `running` becomes `failed` with `core.run_failed` and `cause` `interrupted` (its temporary folder is deleted too); the same happens when the backend is stopped during a run. `summary` and `modules` grow while the run is processed, so a client polls `GET /runs/{runId}` (one request per second is enough) until it is terminal. There is no push channel in 0.2. A `queued` run is cancelled by `DELETE /runs/{runId}` (204, and it never starts); a `running` run cannot be stopped, and its `DELETE` is 409 `run.in_progress`; a later cancel endpoint for a running run is an additive change. The worker's claim of a `queued` run and a `DELETE` are atomic, so whichever commits first wins: a run is never deleted while it is processed. The engine (`Run.engine`) is set when detection ends, `generic` when no engine is recognized.
+
+### Ingestion
+
+Ingestion is the first step of a run, done by `core` while `phase` is `ingesting`. It never executes, loads, parses beyond names and sizes, or modifies anything of the input.
+
+**Input is given by path.** The backend runs on the same machine as the user, a build is large, every request body is limited to 64 KiB, and a multipart parser would be new attack surface; so a folder and a zip are both given as an absolute path, and nothing is uploaded or copied except what a zip needs to be extracted. The path must be readable by the backend's user. In the Docker development environment it is a path inside the backend container. Choosing the path with a native dialog needs the desktop preload API and is not part of wave 3 (decision 24); until then F2 offers a text field and strips one pair of surrounding quotation marks, which a path copied from a file manager often carries.
+
+**Path grammar** (`validation.invalid_path`; text only, the file system is not touched). The platform is an injected parameter of the check, as `docs/desktop.md` does for its platform branches, so both branches run in the Linux test container; the packaged app passes the real one. A path is rejected when any rule matches, evaluated in this order:
+
+| Order | Rule (every platform unless stated) |
+| --- | --- |
+| 1 | It contains NUL or another control character (Unicode category Cc). |
+| 2 | Its first two characters are each `/` or `\`: `//server/share`, `\\server\share`, `//?/C:/x`, `\\.\pipe\x`. (A Windows path `\??\C:\x`, a bare `\foo` and the drive-relative `C:foo` fail rules 3 and 4.) |
+| 3 | Linux: it does not start with `/`. |
+| 4 | Windows: it does not start with a letter, `:` and then `\` or `/` (`X:\...`, `X:/...`). |
+| 5 | A segment is `..`. Segments are split on `/`, and on Windows on `\` too (on Linux a backslash is an ordinary name character). |
+
+A valid path is stored with `.` segments and repeated separators removed and no trailing separator (except the root), and with nothing else resolved. Windows is exercised only through this injected platform until the packaged-app compatibility runs of D3 and X4; `SECURITY.md` says so.
+
+**Request-time checks** (422, before anything is created): the path exists (`input.not_found`), can be read (`input.not_readable`), is a directory for `folder` or a regular file for `zip` (`input.kind_mismatch`), and for a zip has a readable central directory (`input.archive_unreadable`). They only stat the path, following the links of the user's own path (a symbolic link as the root or anywhere on the way to it is the user's choice and is followed), and never open a pipe, device or other special file before its kind is known: the kind check comes before any open, a zip of size zero is `input.archive_unreadable` without being opened, and only a regular file is then opened. The stored `input.path` is the path as given, normalized by the grammar above. The input is read in place; if it changes while the run is processed, the result describes whatever was read.
+
+**The worker checks again.** When it picks the run up, the worker repeats the kind and readability checks and, for a zip, opens the file once and reads the central directory and the entries from that one handle, so a file swapped after the request is not read by accident. A path that has vanished, changed kind or become unreadable makes the run `failed` with `core.run_failed` and `cause` `input_unavailable`; it is not an error of the `POST`, which has already answered 202.
+
+**Folder.** Walked in place, depth first, in ordinal order of the relative path (so the result does not depend on the file system). Only entries below the root are never followed: a symbolic link, a Windows junction or any other reparse point is skipped (`core.entry_skipped`, `symlink`), and `InputFiles.open` of `docs/module-interface.md` refuses a link again when a file is opened, so an entry that became a link after the walk is not read. Anything that is neither a directory nor a regular file is skipped (`special_file`); a directory or file that cannot be listed or stat'ed is skipped (`unreadable`). Names are used as the file system gives them: rules 1 to 4 of the entry names below cannot occur in a folder listing or do not apply to it, so a legal Linux name such as `a:b.txt`, or `Foo.png` next to `foo.png`, is never skipped from a folder. Only names and sizes are read. Files are never opened for writing.
+
+**Zip.** Read through the central directory, entries in directory order, and extracted into a folder of the run: `<work>/runs/<runId>`, where `<work>` is the configuration property `shipcheck.work-dir`. Its default is a subfolder of the operating system's temporary directory, not of the user's roaming data folder (`SHIPCHECK_DATA_DIR` is kept in backups and synchronized, a 20 GiB extraction must not be); the Docker development environment points it at the existing backend work volume. The folder is created owner-only (mode 0700 on Linux, the owner's access only on Windows). Every file is written as a regular, non-executable file at a path built from the validated name, and the backend verifies that the resolved path stays inside that folder. Directory entries are ignored. No link is ever created. The folder is deleted when the run ends, whatever the outcome. A folder left by a crash is deleted when the backend starts: the cleanup runs in the background after the backend is ready, removes only folders of `<work>/runs/` that no active run uses, never follows a link, and does not delay readiness. Entries that are themselves archives are extracted as ordinary files and not opened. Entry names are UTF-8 when the entry says so (general-purpose flag bit 11) or when the bytes are valid UTF-8, otherwise CP437, the default of the zip specification; bytes that decode in neither way become U+FFFD and the entry is skipped as `invalid_name`, so a name charset never makes a zip `input.archive_unreadable`. A zip entry whose Unix mode says symbolic link is skipped as `symlink`, and one that says device, pipe or socket as `special_file`. To read these flags (encryption, Unix mode, the encoding flag) B4 may use Apache Commons Compress (Apache-2.0), which the license check of X1 covers; the JDK's `java.util.zip` does not expose them.
+
+**Entry names.** A zip name first has every `\` replaced by `/` and one trailing `/` removed (a trailing `/` marks a directory, which is ignored). The first rule that matches decides:
+
+| Order | Rule | Applies to | `skipReason` | Severity |
+| --- | --- | --- | --- | --- |
+| 1 | The name starts with `/`, or with a drive prefix (`C:`), or is a UNC path | zip | `absolute_path` | `high` |
+| 2 | Any segment is `..` (a segment `.` is dropped) | zip | `path_traversal` | `high` |
+| 3 | The name is empty; a segment is empty; the name contains a control character (Cc); a segment ends with a space or a `.`; a segment contains one of `: < > " \| ? *`; the part of a segment before its first `.` is, case-insensitively, `CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9` or `LPT1` to `LPT9`; or the name has bytes that could not be decoded | zip | `invalid_name` | `medium` |
+| 4 | The name equals an earlier entry once both are normalized to Unicode NFC and lower-cased with the root locale; the first entry in directory order is kept | zip | `duplicate_name` | `medium` |
+| 5 | The relative path is longer than the path limit (1024 characters) | folder, zip | `path_too_long` | `medium` |
+| 6 | The path has more directory levels than the depth limit (64) | folder, zip | `too_deep` | `medium` |
+| 7 | The entry is a symbolic link, junction or reparse point (zip: Unix mode link) | folder, zip | `symlink` | `low` |
+| 8 | The entry is neither a directory nor a regular file: device, pipe, socket (zip: the same Unix modes) | folder, zip | `special_file` | `low` |
+| 9 | The entry is encrypted (general-purpose flag bit 0) | zip | `encrypted` | `medium` |
+| 10 | The compression method is neither stored (0) nor deflated (8) | zip | `unsupported_compression` | `medium` |
+| 11 | The entry is larger than the file limit (8 GiB), by its header or by the bytes written | zip | `too_large` | `medium` |
+| 12 | The entry has produced more than the ratio threshold (64 MiB) and its uncompressed bytes exceed the ratio limit (200) times its compressed bytes | zip | `ratio_exceeded` | `high` |
+| 13 | Listing, reading or writing the entry fails | folder, zip | `unreadable` | `medium` |
+
+Rules 1 to 4 are about the name and cannot occur in a folder listing (a file system never returns an absolute name or `..`, and on Linux `a:b.txt`, a trailing dot or `Foo.png` beside `foo.png` are legal), so a folder is never skipped on them. Rules 11 to 13 are discovered while the entry is written: the partial file is deleted and the entry skipped, and the bytes it did write count toward the aggregate byte limit, because they were written to disk. The rules are the same on every operating system, so the same input gives the same findings everywhere. A skipped entry is not an artifact; it has one `core.entry_skipped` finding. The finding's `location.path` is the entry name as found (control characters replaced, cut at 1024 characters), the one place where a finding path need not be a valid inventory path (it names an entry that is not in the inventory), because the core builds these findings itself and they do not pass the module sink; the exception is closed at both ends: a name that is absolute or contains `..` is never kept, and for `absolute_path` and `path_traversal` the path is `null`, since the reason already says what the entry was.
+
+**Limits and budgets.** All of them are properties of the backend configuration, never environment variables (the four of `DECISIONS.md` #23 stay the only ones), so tests lower them, including the ratio threshold, and stay fast. The defaults below are the contract's numbers: loosening one is a minor change, tightening one is breaking. The names of the properties are B4's to settle, and these are proposed.
+
+| Limit | Kind | Applies to | Default | Property (proposed) | Effect |
+| --- | --- | --- | --- | --- | --- |
+| Entries | aggregate | folder, zip | 200000 | `shipcheck.ingest.max-files` | Stops the ingestion: `core.files_limit_exceeded` (`maxFiles`). Counted over the entries seen: files and skipped entries, directories excluded. |
+| Bytes written | aggregate | zip | 21474836480 (20 GiB) | `shipcheck.ingest.max-total-bytes` | Stops the ingestion: `core.bytes_limit_exceeded` (`maxBytes`). The entry being written is deleted and is not an artifact. |
+| Path length | per entry | folder, zip | 1024 characters | `shipcheck.ingest.max-path-length` | The entry is skipped: `path_too_long`. |
+| Depth | per entry | folder, zip | 64 levels | `shipcheck.ingest.max-depth` | The entry is skipped: `too_deep`. |
+| Entry size | per entry | zip | 8589934592 (8 GiB) | `shipcheck.ingest.max-file-bytes` | The entry is skipped: `too_large`. |
+| Compression ratio | per entry | zip | 200 | `shipcheck.ingest.max-compression-ratio` | The entry is skipped: `ratio_exceeded`. |
+| Ratio threshold | per entry | zip | 64 MiB | `shipcheck.ingest.ratio-threshold-bytes` | The ratio is checked only once an entry has produced more than this. |
+| Ingestion time | budget | folder, zip | 30 minutes | `shipcheck.ingest.timeout` | Wall clock from the start of `ingesting` to its end. When it passes, the worker stops, deletes the extracted folder and the run is `failed` with `core.run_failed` and `cause` `timeout`. |
+| Free space | guard | zip | the declared sizes plus 1 GiB | `shipcheck.ingest.min-free-bytes` | Before extraction the usable space of the work folder's file store must cover the sum of the declared uncompressed sizes of the entries to extract (at most the byte limit) plus this reserve. Otherwise nothing is extracted and the run is `failed` with `core.run_failed` and `cause` `no_space`. A write that fails because the disk is full is the same cause. |
+
+A folder is read in place, so the byte, entry-size and ratio limits and the free-space guard do not apply to it, and a large asset file is not a problem there. Headers can lie: the free-space guard bounds honest archives and the byte, entry-size and ratio limits bound dishonest ones.
+
+**Incomplete input.** When an aggregate limit (entries or bytes) stopped the ingestion, the modules other than `core` are `skipped`: analyzing a partial inventory would report missing files that are only unread. The run is `completed` and the finding of that limit says why. A per-entry limit skips only that entry, with its finding, and the modules still run; an entry that was skipped is not in the inventory, which `docs/module-interface.md` tells module authors. An input with no readable file and no aggregate limit hit gets `core.input_empty` (medium); the modules still run and see an empty inventory.
+
+**Findings are capped.** A run stores at most 1000 findings per code. When a module emits more, the 1000 that come first in the canonical order of `docs/module-interface.md` (path, line, code, params) are kept, so the choice does not depend on the order the module found them in, and one `core.findings_truncated` finding records the code, the cap and how many were dropped. A module's findings are stored when the module ends, so the findings of a `running` run appear module by module.
+
+## Findings
+
+A finding has a stable `code`, its `params`, a `severity`, a `location` and an `evidence`, and no display text.
+
+```json
+{
+  "id": "0198f3c9-5e12-7d04-9a77-4c1d9f2a7b61",
+  "runId": "0198f3c9-4d02-7a10-8e55-2c9b7d6a1f30",
+  "moduleId": "core",
+  "code": "core.entry_skipped",
+  "severity": "medium",
+  "params": { "skipReason": "invalid_name" },
+  "location": { "path": "Docs/notes:v2.txt", "line": null },
+  "evidence": { "excerpt": null }
+}
+```
+
+| Member | Type | Meaning |
+| --- | --- | --- |
+| `moduleId` | string | The module that emitted it, `^[a-z][a-z0-9_]{0,39}$`. Every code of a module starts with its id and a dot. |
+| `code` | string | Member of `FindingCode`. |
+| `severity` | string | `critical`, `high`, `medium`, `low` or `info`, deterministic: the same input gives the same severity. `critical`: the build cannot ship or the result cannot be trusted. `high`: a serious defect, or the analysis is incomplete. `medium`: should be fixed before release. `low`: minor. `info`: informative. An AI severity opinion, when it arrives (B9), is a separate member, never this one. |
+| `params` | object | Interpolation values, per the rules below. |
+| `location.path` | string or null | Path of the file the finding is about, relative to the input root, `/` separators; `null` for a finding about the run. Never used to open a file. A module's path is a normalized relative path (the sink refuses anything else). The one exception is `core.entry_skipped`, whose path is the entry name as found because the entry is not in the inventory; it is `null` for the reasons `absolute_path` and `path_traversal`, so an absolute or `..` form is never stored (see Ingestion). |
+| `location.line` | integer or null | Line, from 1, for a text file. |
+| `evidence.excerpt` | string or null | A short excerpt of the file (at most 500 characters), the only file content a finding carries and the only content the AI may receive. |
+
+### Param naming rules
+
+The same rules are in the YAML, in the description of the document. They bind every module (`docs/module-interface.md`) and are checked by a test that compares the module registry with the YAML.
+
+1. A name matches `^[a-z][A-Za-z0-9]*$` and does not end in `Count` (reserved for the derived values of `docs/i18n.md`).
+2. A name has one type and one meaning in the whole catalogue. It is declared once, under `Finding.params` in the YAML, and a different meaning needs a different name: a limit on entries and a limit on bytes are `maxFiles` and `maxBytes`, never one `max` whose unit depends on another param.
+3. A value is a string, an integer, a number, a boolean or an array of those; never an object, never `null`. A param that does not apply is absent. The params a code lists in its catalogue row are all present for that code, because a message that uses an argument without a value fails (`docs/i18n.md`, "From API params to arguments"); a case that needs other params is another code, not an optional param, so every message is renderable from what it receives. The labels of enum params are used as words of the sentence (`{skipReason}`), never as the selector of a `select`, which would see the label and not the value.
+4. A closed set of values is an `enum` of lower snake case values; the frontend labels it through `values.<param>.<value>`.
+5. A string is data: an identifier, a code, a path relative to the input root, an enum value. At most 1024 characters. Never a sentence, never a secret, never file content (content goes only in `evidence.excerpt`).
+6. A size is in bytes and a duration in milliseconds, and the name says so (`...Bytes`, `...Ms`). A date is a string with `format: date-time`. Prefer integers over floating point.
+7. The path of the file a finding is about is `location.path`, not a param. A param holds another path only when the finding needs a second one.
+8. Codes are `<moduleId>.<name>` or `<moduleId>.<group>.<name>`, lower snake case parts, matching `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,2}$`; no code is a dot-prefix of another.
+9. A released code never changes meaning, severities or required params. Adding an optional param, a code or a severity is minor; removing, renaming or retyping is breaking.
+
+### `FindingCode` catalogue (module `core`)
+
+`core` is the built-in module: it ingests the input and reports on the run and on the other modules. Its codes are the whole `FindingCode` enum in 0.2.0; B7 and B10 add theirs by a minor version. Every param listed is always present for its code.
+
+| Code | Severity | Params | `location.path` | Emitted when |
+| --- | --- | --- | --- | --- |
+| `core.files_limit_exceeded` | `high` | `maxFiles` (integer) | `null` | The input has more entries than the entry limit and the ingestion stopped (see Ingestion). |
+| `core.bytes_limit_exceeded` | `high` | `maxBytes` (integer) | `null` | The extraction of a zip would write more bytes than the byte limit and the ingestion stopped. |
+| `core.entry_skipped` | by `skipReason`: `high` for `path_traversal`, `absolute_path` and `ratio_exceeded`; `medium` for `invalid_name`, `duplicate_name`, `path_too_long`, `too_deep`, `encrypted`, `unsupported_compression`, `too_large` and `unreadable`; `low` for `symlink` and `special_file` | `skipReason` (enum) | the entry name as found, sanitized; `null` for `absolute_path` and `path_traversal` | One entry was not read (see the entry rules). |
+| `core.input_empty` | `medium` | none | `null` | The input has no readable file and no aggregate limit was hit. |
+| `core.run_failed` | `critical` | `cause` (`interrupted`, `input_unavailable`, `internal`, `timeout`, `no_space`) | `null` | The run is `failed`. Exactly one per failed run. |
+| `core.module_failed` | `high` | `module` (string), `cause` (`internal`, `timeout`) | `null` | A module raised an unexpected error or exceeded its time budget; the findings it had emitted stay. |
+| `core.findings_truncated` | `low` | `findingCode` (string), `keptPerCode` (integer), `dropped` (integer) | `null` | A module emitted more than 1000 findings of one code in a run. |
+
+| Param | YAML schema | Type | Meaning |
+| --- | --- | --- | --- |
+| `maxFiles` | `FindingParamMaxFiles` | integer | The entry limit that stopped the ingestion (200000 by default). |
+| `maxBytes` | `FindingParamMaxBytes` | integer, bytes | The limit on the bytes an extraction may write, that stopped the ingestion (20 GiB by default). |
+| `keptPerCode` | `FindingParamKeptPerCode` | integer | How many findings of the cut code were stored (1000). |
+| `skipReason` | `FindingParamSkipReason` | enum `path_traversal`, `absolute_path`, `invalid_name`, `duplicate_name`, `symlink`, `special_file`, `encrypted`, `unsupported_compression`, `path_too_long`, `too_deep`, `too_large`, `ratio_exceeded`, `unreadable` | Why the entry was not read. |
+| `cause` | `FindingParamCause` | enum `interrupted`, `input_unavailable`, `internal`, `timeout`, `no_space` | Why the run or the module failed. |
+| `module` | `FindingParamModule` | string, a module id | The module that failed. |
+| `findingCode` | `FindingParamFindingCode` | string, a finding code (not an enum) | The code whose findings were cut. |
+| `dropped` | `FindingParamDropped` | integer | How many findings were not stored. |
+
+`core.files_limit_exceeded` and `core.bytes_limit_exceeded` are two codes, not one `core.limit_exceeded` with optional params, so that each message is renderable from the params it always has (rule 3 above, decision 36).
 
 ## Endpoints
 
 Examples below are a subset; the YAML has every response example (for instance `databaseDown`, `tokenMissing`, `tokenInvalid`, `hostNotAllowed`, `notFound`, `tooLarge`, `unsupportedMediaType`, `internal`, and the `validation.failed` variants).
+
+| Operation | `operationId` | Success | Errors besides 401, 403, 405, 413, 500 |
+| --- | --- | --- | --- |
+| `GET /health` | `getHealth` | 200, 503 | 404 |
+| `GET /version` | `getVersion` | 200 | 404 |
+| `GET /settings` | `getSettings` | 200 | 404 |
+| `PATCH /settings` | `updateSettings` | 200 | 400, 404, 415 |
+| `GET /projects` | `listProjects` | 200 | 400, 404 |
+| `POST /projects` | `createProject` | 201 | 400, 404, 415 |
+| `GET /projects/{projectId}` | `getProject` | 200 | 404 `project.not_found` |
+| `DELETE /projects/{projectId}` | `deleteProject` | 204 | 404 `project.not_found`, 409 |
+| `GET /projects/{projectId}/runs` | `listRuns` | 200 | 400, 404 `project.not_found` |
+| `POST /projects/{projectId}/runs` | `startRun` | 202 | 400, 404 `project.not_found`, 415, 422 |
+| `GET /runs/{runId}` | `getRun` | 200 | 404 `run.not_found` |
+| `DELETE /runs/{runId}` | `deleteRun` | 204 | 404 `run.not_found`, 409 |
+| `GET /runs/{runId}/findings` | `listFindings` | 200 | 400, 404 `run.not_found` |
+| `GET /runs/{runId}/artifacts` | `listArtifacts` | 200 | 400, 404 `run.not_found` |
+| `GET /modules` | `listModules` | 200 | 404 |
+
+The path parameter names `projectId` and `runId` are part of the contract: the route templates of the backend must use exactly these names, because the contract test compares them with the YAML. A 405 on `/projects` and `/projects/{projectId}/runs` carries `Allow: GET, POST`; on `/projects/{projectId}` and `/runs/{runId}` it carries `Allow: GET, DELETE`; on the other new paths `Allow: GET`.
 
 ### `GET /health`
 
@@ -130,7 +334,7 @@ Readiness check used by Electron to wait for the backend. Needs the token like e
 
 ### `GET /version`
 
-- 200: `{ "version": "0.1.0.0", "apiVersion": "0.1.1" }`. `version` is `MAJOR.MINOR.PATCH.BUILD` from the root `VERSION` file.
+- 200: `{ "version": "0.1.0.0", "apiVersion": "0.2.0" }`. `version` is `MAJOR.MINOR.PATCH.BUILD` from the root `VERSION` file.
 - Errors: 401, 403, 404, 405, 413, 500.
 
 ### `GET /settings`
@@ -145,8 +349,8 @@ Readiness check used by Electron to wait for the backend. Needs the token like e
 ```
 
 - Defaults on a fresh install: `language: "en"`, AI off (`DECISIONS.md` #9), nothing configured.
-- The key is never returned; `apiKeyConfigured` says only whether one is stored.
-- A database or keystore failure while reading is `server.internal` (500); no other code.
+- The key is never returned; `apiKeyConfigured` says only whether one is stored. It comes from a flag stored with the settings in the database, so this operation never touches the key store, and a key store that is locked or missing cannot break the settings screen; a key store failure shows only when the key is used or written.
+- A database failure while reading is `server.internal` (500); no other code.
 - Errors: 401, 403, 404, 405, 413, 500.
 
 ### `PATCH /settings`
@@ -162,21 +366,166 @@ Content type `application/merge-patch+json` only (parameters such as `; charset=
 | `language` | string | Matches `^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$`: a lowercase language subtag of 2 or 3 letters followed by any number of hyphen-separated subtags of 2 to 8 ASCII letters or digits, the usual shapes being `language[-script][-region]` (`en`, `pt-BR`, `zh-Hant-TW`). Extension and private-use subtags are one-character singletons and are not accepted in 0.1. Not checked against the IANA registry. Max 35. `en` and `pt-BR` at least; which languages the UI offers is decided by `docs/i18n.md`. `null` is `validation.invalid_type`. |
 | `ai` | object | Not nullable: `null` or any non-object is `validation.invalid_type` with `field` `/ai`, `expected` `object`. Unknown members are `validation.unknown_field`. |
 | `ai.enabled` | boolean | `true` only if base URL, model and key are all set after the merge, else `settings.ai_incomplete`. `null` is `validation.invalid_type`. |
-| `ai.baseUrl` | string or null | Non-empty (an empty string is `validation.empty`; use `null` to clear). Absolute URL, max 2048, with no userinfo (`user:pass@`), query string or fragment, else `validation.invalid_url`. The rule exists so credentials and keys are not accidentally placed in the URL; it does not make the other free-text settings safe for secrets. `https`; `http` only for loopback hosts (`127.0.0.1`, `localhost`, `[::1]`, for local LLM servers), else `validation.insecure_url`. `null` clears. |
+| `ai.baseUrl` | string or null | Non-empty (an empty string is `validation.empty`; use `null` to clear). Absolute URL, max 2048, with no userinfo (`user:pass@`), query string or fragment, else `validation.invalid_url`. The rule exists so credentials and keys are not accidentally placed in the URL; it does not make the other free-text settings safe for secrets. `https`; `http` only for loopback hosts (`127.0.0.1`, `localhost`, `[::1]`, for local LLM servers), else `validation.insecure_url`. `null` clears. A value different from the stored one (compared as strings, `null` included) also clears the stored key, unless the request sets `ai.apiKey` (see below). |
 | `ai.model` | string or null | Non-empty (an empty string is `validation.empty`; use `null` to clear). Max 200. `null` clears. |
 | `ai.apiKey` | string or null | Non-empty (an empty string is `validation.empty`; use `null` to clear). Write-only, max 4096. `null` clears. Stored locally, never logged or returned. |
 
 - The body must be a JSON object. A missing or empty body is 400 `request.malformed`, checked before the media type, so a body-less `PATCH` without `Content-Type` gets 400, not 415. Any other JSON value (array, string, number, boolean, `null`) is 400 `validation.failed` with one violation: `field` `""` (the root JSON Pointer), `validation.invalid_type`, `params` `{ "expected": "object" }`.
 - An empty JSON object `{}` or `"ai": {}` is a no-op: 200 with the current settings. (A missing or empty body is not `{}`.)
-- `settings.ai_incomplete` is a cross-field check evaluated only when the request has no other violation; if there are other violations, only those are returned. Clearing a value that an enabled AI needs, without also sending `ai.enabled: false`, gives `settings.ai_incomplete`. To turn AI off and clear the key: `{ "ai": { "enabled": false, "apiKey": null } }`.
+- **A new address clears the key.** When `ai.baseUrl` changes (a different string, or `null`), the stored key is cleared and `apiKeyConfigured` becomes `false`, unless the same request sets a non-null `ai.apiKey`. So a key entered for one provider is never sent to another address by a later edit of the URL, and the user, not the backend, decides which key goes with which address. Sending the stored value again changes nothing. The cleared key counts for the next rule: an enabled AI whose address changed without a key in the request is `settings.ai_incomplete` with `missing` `["apiKey"]`, so the user sends `ai.apiKey` with the URL, or `ai.enabled: false`.
+- `settings.ai_incomplete` is a cross-field check evaluated only when the request has no other violation, on the settings as they would be after the merge and after the clearing above; if there are other violations, only those are returned. Clearing a value that an enabled AI needs, without also sending `ai.enabled: false`, gives `settings.ai_incomplete`. To turn AI off and clear the key: `{ "ai": { "enabled": false, "apiKey": null } }`.
 - 200: the full settings after the update (same body as `GET`, `application/json`).
 - 400: `request.malformed` or `validation.failed` (all violations at once, at most one per field, except that `settings.ai_incomplete` is withheld while other violations exist; nothing saved).
-- A database or keystore failure while writing is `server.internal` (500); nothing is saved; no other code.
+- A database failure, or a key store failure while a key is written or cleared, is `server.internal` (500); nothing is saved from the user's point of view (B6 writes the key first and the flag last, and clears the flag first, so a failure never leaves a flag set with no key); no other code.
 - Errors: 401, 403, 404, 405, 413, 415, 500.
+
+### `GET /projects`
+
+Query: `limit`, `offset`, `sort` (`name`, `-name`, `createdAt`, `-createdAt`; default `-createdAt`). 200:
+
+```json
+{
+  "items": [
+    {
+      "id": "0198f3a0-11c4-7e22-a0b3-91d4c7e5f2a6",
+      "name": "Moonlit Courier",
+      "createdAt": "2026-12-14T09:12:40.105Z",
+      "runCount": 0,
+      "lastRun": null
+    }
+  ],
+  "total": 1, "limit": 50, "offset": 0
+}
+```
+
+`lastRun` is a complete run (the shape of `GET /runs/{runId}`) or `null`, so a project list needs no second request. Errors: 400, 401, 403, 404, 405, 413, 500.
+
+### `POST /projects`
+
+Body `application/json`, required: `{ "name": "Starfall" }`. Surrounding whitespace of `name` is removed (Unicode `White_Space`), then it must have 1 to 120 code points and no character of the categories Cc, Zl, Zp, Cs or Co and no bidirectional control (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069). Other format characters, such as the zero width joiner and non-joiner that some scripts need, and unassigned code points are accepted; the UI renders the name in a bidi isolate (Conventions). Names are not unique and there is no rename in 0.2. 201 with the project (`runCount` 0, `lastRun` `null`) and `Location`. 400: `request.malformed` or `validation.failed` (`validation.required`, `validation.empty`, `validation.too_long`, `validation.invalid_characters`, `validation.invalid_type`, `validation.unknown_field`). Errors: 400, 401, 403, 404, 405, 413, 415, 500.
+
+### `GET /projects/{projectId}` and `DELETE /projects/{projectId}`
+
+`GET`: 200 with the project; 404 `project.not_found`. `DELETE`: 204 with no body and everything the project owns deleted (runs, artifacts, findings; its `queued` runs are cancelled with it); 404 `project.not_found`; 409 `run.in_progress` while any of its runs is `running`. Errors: 401, 403, 404, 405, 409 (`DELETE`), 413, 500.
+
+### `GET /projects/{projectId}/runs`
+
+Query: `limit`, `offset`. Runs of the project, newest first by `createdAt`. 200 with `{ items, total, limit, offset }`. Errors: 400, 401, 403, 404 `project.not_found`, 405, 413, 500.
+
+### `POST /projects/{projectId}/runs`
+
+Body `application/json`, required:
+
+```json
+{ "input": { "kind": "zip", "path": "/home/dev/builds/starfall-0.3.1.zip" } }
+```
+
+| Member | Type | Rules |
+| --- | --- | --- |
+| `input` | object | Required, not nullable, no unknown members. |
+| `input.kind` | string | Required. `folder` (a directory, read in place) or `zip` (a zip file, extracted to a temporary folder). Another string is `validation.invalid_value`. |
+| `input.path` | string | Required. An absolute path on the machine of the backend, 1 to 4096 characters, that follows the path grammar of Ingestion (no control character, not a UNC or device path, not drive-relative, no `..` segment), else `validation.invalid_path`. |
+
+- 202 with the run in status `queued` (`startedAt` `null`, `modules` empty, zero counts) and `Location`. The client polls `GET /runs/{runId}`.
+- Order of the checks after the body is valid: the project exists (404 `project.not_found`), then the 422 checks of Ingestion (stat only). Nothing is created when one fails. Whatever is found later, including a path that vanished in between, is the worker's business and ends in a finding or a `failed` run, not in an error of this request.
+- 400: `request.malformed` or `validation.failed` (`validation.required`, `validation.invalid_type`, `validation.invalid_value`, `validation.invalid_path`, `validation.too_long`, `validation.empty`, `validation.unknown_field`).
+- 422: `input.not_found`, `input.not_readable`, `input.kind_mismatch`, `input.archive_unreadable`.
+- Errors: 400, 401, 403, 404, 405, 413, 415, 422, 500.
+
+### `GET /runs/{runId}` and `DELETE /runs/{runId}`
+
+`GET`: 200 with the run; 404 `run.not_found`.
+
+```json
+{
+  "id": "0198f3c9-4d02-7a10-8e55-2c9b7d6a1f30",
+  "projectId": "0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11",
+  "status": "completed",
+  "phase": null,
+  "input": { "kind": "zip", "path": "/home/dev/builds/starfall-0.3.1.zip" },
+  "engine": "generic",
+  "createdAt": "2026-12-15T14:05:41.220Z",
+  "startedAt": "2026-12-15T14:05:41.301Z",
+  "finishedAt": "2026-12-15T14:05:58.907Z",
+  "summary": { "artifacts": 1280, "findings": 3, "bySeverity": { "critical": 0, "high": 1, "medium": 2, "low": 0, "info": 0 } },
+  "modules": [ { "moduleId": "core", "version": "0.1.0", "status": "completed", "findings": 3 } ]
+}
+```
+
+| Member | Meaning |
+| --- | --- |
+| `status`, `phase` | See "Run lifecycle". |
+| `input` | `kind` and the normalized absolute `path`, as accepted. |
+| `engine` | Id of the engine adapter chosen (`generic` when none is recognized), `null` until detection ends. An open set; clients show an unknown id as it is. |
+| `summary` | `artifacts` (files in the inventory), `findings` (stored, markers included) and `bySeverity` (adds up to `findings`). Final once the run is terminal. |
+| `modules` | One entry per module that took part, in the order they started, `core` first: `moduleId`, `version` (the version that ran, so an old run stays interpretable), `status` (`running`, `completed`, `skipped`, `failed`) and `findings`. |
+
+`DELETE`: 204 with no body, deleting the run with its artifacts and findings; a `queued` run is cancelled this way and never starts; 404 `run.not_found`; 409 `run.in_progress` only while it is `running`. Errors: 401, 403, 404, 405, 409 (`DELETE`), 413, 500.
+
+### `GET /runs/{runId}/findings`
+
+Query: `limit`, `offset`, `sort` (`-severity` default, `severity`, `code`, `-code`, `path`, `-path`), and the filters `severity`, `moduleId`, `code` (each repeatable) and `pathPrefix`. 200 with `{ items, total, limit, offset }`; each item is a finding as above. 400: `validation.failed` with `/query/<name>` fields. 404 `run.not_found`. Errors: 400, 401, 403, 404, 405, 413, 500.
+
+### `GET /runs/{runId}/artifacts`
+
+Query: `limit`, `offset`, `sort` (`path` default, `-path`, `sizeBytes`, `-sizeBytes`) and `pathPrefix`. 200:
+
+```json
+{
+  "items": [ { "id": "0198f3c9-5a02-7001-8c10-7e3f5a0b2c02", "path": "Starfall.exe", "sizeBytes": 18874368 } ],
+  "total": 1280, "limit": 1, "offset": 1
+}
+```
+
+The inventory holds the regular files that were read: `path` relative to the input root with `/` separators, `sizeBytes` (for a zip, the bytes extracted). No hash and no classification in 0.2; a module that needs them adds them by a minor version. The inventory outlives the temporary folder of a zip. Errors: 400, 401, 403, 404 `run.not_found`, 405, 413, 500.
+
+### `GET /modules`
+
+200 with `{ "items": [...] }`, the complete list ordered by `id`, each `{ id, version, state, findingCodes }`. `state` is `ready` or `unavailable` (the module failed its start-up self check, every run skips it and the local log says why). `findingCodes` are the codes the module declares. `core` is always present.
+
+```json
+{ "items": [ { "id": "core", "version": "0.1.0", "state": "ready", "findingCodes": ["core.bytes_limit_exceeded", "core.entry_skipped", "core.files_limit_exceeded", "core.findings_truncated", "core.input_empty", "core.module_failed", "core.run_failed"] } ] }
+```
+
+There is no way to enable, disable or choose modules in 0.2: a run uses every module that is `ready`. Errors: 401, 403, 404, 405, 413, 500.
+
+## Texts the frontend must provide
+
+The frontend lane owns the locale files (`docs/i18n.md`); this lists what the new codes need, in `en` and `pt-BR`, in the task that consumes them (F2), so the i18n check (I18N-06) passes. Keys follow "API codes to keys" of `docs/i18n.md`. "Args" are the param names the message may use.
+
+| Namespace | Keys | Args |
+| --- | --- | --- |
+| `errors` | `errors.project.not_found`, `errors.run.not_found`, `errors.run.in_progress`, `errors.input.not_found`, `errors.input.not_readable`, `errors.input.archive_unreadable` | none |
+| `errors` | `errors.input.kind_mismatch` | `actualKind` (label through `values.actual_kind.*`) |
+| `violations` | `violations.validation.invalid_value`, `violations.validation.invalid_path`, `violations.validation.invalid_characters` | none |
+| `violations` | `violations.validation.out_of_range` | `min`, `max` (use `number`) |
+| `findings` | `findings.core.files_limit_exceeded.title`, `.description` (and an optional `.remediation`) | `maxFiles` (`number` or `plural`) |
+| `findings` | `findings.core.bytes_limit_exceeded.title`, `.description` (optional `.remediation`) | `maxBytes` (`number`; the message says the unit, bytes) |
+| `findings` | `findings.core.entry_skipped.title`, `.description` (optional `.remediation`) | `skipReason` (the label of `values.skip_reason.*`, written as `{skipReason}` inside a sentence) |
+| `findings` | `findings.core.input_empty.title`, `.description` (optional `.remediation`) | none |
+| `findings` | `findings.core.run_failed.title`, `.description` (optional `.remediation`) | `cause` (the label of `values.cause.*`, written as `{cause}`) |
+| `findings` | `findings.core.module_failed.title`, `.description` (optional `.remediation`) | `module`, `cause` (the label, as above) |
+| `findings` | `findings.core.findings_truncated.title`, `.description` | `findingCode` (shown as it is), `keptPerCode`, `dropped` (`number` or `plural`) |
+| `values` | `values.skip_reason.path_traversal`, `.absolute_path`, `.invalid_name`, `.duplicate_name`, `.symlink`, `.special_file`, `.encrypted`, `.unsupported_compression`, `.path_too_long`, `.too_deep`, `.too_large`, `.ratio_exceeded`, `.unreadable` | |
+| `values` | `values.cause.interrupted`, `.input_unavailable`, `.internal`, `.timeout`, `.no_space` | |
+| `values` | `values.actual_kind.folder`, `.file`, `.other` | |
+| `values` | `values.expected.integer` (a new value of the existing `values.expected.*`) | |
+
+Labels of enums that are fields of a resource are ordinary keys of the feature namespace F2 chooses (`docs/i18n.md`, decision 12), with these value sets: finding `severity` (`critical`, `high`, `medium`, `low`, `info`), run `status` (`queued`, `running`, `completed`, `failed`), run `phase` (`ingesting`, `analyzing`), run module `status` (`running`, `completed`, `skipped`, `failed`), module `state` (`ready`, `unavailable`), input `kind` (`folder`, `zip`), `engine` (`generic` in 0.2; other ids are shown as they are) and the name of a module by id (`core`; an unknown id is shown as it is). `core.findings_truncated` has no `remediation`. Every message must be renderable from the params its code always has (Param naming rules, 3): a message never uses a param of another code, and the labels of `values.skip_reason.*` and `values.cause.*` are phrases that fit a sentence (for example "it is a symbolic link"), because `docs/i18n.md` hands a message the label, not the raw value, so a `select` on `skipReason` cannot work. Text that came from a file (a path, a module id, a finding code) is shown in a bidi isolate (Conventions, Untrusted text).
+
+## Consequences for the implementation, and the plan
+
+Informative; the tasks decide the details. The per-task file lists and test plans are in the B3 stage 1 report.
+
+- `VersionResource.API_VERSION` becomes `0.2.0`; `ErrorCode` gains the seven codes with the statuses above; `CorsPolicy.ALLOW_METHODS` becomes `GET, POST, PATCH, DELETE, OPTIONS`.
+- Order: B3 (model, module interface, read operations, the two deletes, `GET /modules`), then B4 in two commits (the ingestion core with the zip hardening, then the worker, the recovery and `POST /projects/{projectId}/runs`), B5 (the AI service behind an `AiConfigProvider` port with a fake), B6 (`/settings`, which binds the real provider), B12 (embedded PostgreSQL, no change to this contract). Until a task implements its operations, `OpenApiContractTest` lists them in `NOT_YET_IMPLEMENTED`, as it did for settings.
+- **The commit that publishes this contract is red on purpose** for two checks, and the coordinator should expect it: the backend `OpenApiContractTest` (and the version, error-code and CORS tests that name 0.1.1 or the old method list) fails until B3 lands, and the frontend generated-files check (`api-generate --check`, `API_CONTRACT_VERSION`) and the i18n check I18N-06 fail until F2 regenerates the client and adds the texts of the previous section. Nothing else is affected.
+- F2 regenerates the typed client from the YAML and adds the texts of the previous section.
+- B12 changes nothing in this contract: the embedded database, the stdin lifeline and the exit code 69 belong to `docs/desktop.md`.
 
 ## Decisions for the owner
 
-Choices the documents did not fix. Each is easy to change before approval.
+Choices the documents did not fix. Each is easy to change before approval. Rows 1 to 19 were settled for 0.1; rows 20 onward are the choices of 0.2.0, each stating the recommended default that the draft implements; the rows marked SETTLED (24, 26, 35, 36, 40) were settled by the owner after the first draft and the text above them already follows the settlement.
 
 | # | Choice | Alternatives |
 | --- | --- | --- |
@@ -196,6 +545,34 @@ Choices the documents did not fix. Each is easy to change before approval.
 | 14 | Health uses `UP`/`DOWN`, 503 when DOWN, body is not an Error. | Always 200; Quarkus `/q/health` shape. |
 | 15 | In the Docker development environment the backend listens on all interfaces inside its container and is published on the host only as `127.0.0.1:8080`; the packaged app binds `127.0.0.1` only. | Bind `127.0.0.1` inside the container too (then the published port cannot reach it without host networking). |
 | 16 | Extra `Host` values from configuration exist only for the Docker development environment; the packaged app accepts only `127.0.0.1` and `localhost`. | Accept only `127.0.0.1` and `localhost` in development too (the dev-server proxy would have to rewrite `Host`). |
-| 17 | Response enums (`HealthStatus`, `ErrorCode`, `ViolationCode`, the param enums) stay in the YAML for typed clients, but new codes and new values of any response-only enum are a minor change, not breaking, so the F1 generator/deserializer must not throw on an unknown enum value. | Drop the enums (plain strings, codes documented only here). |
-| 18 | `params` are typed by documentation, the named schemas and the examples, not by `oneOf`, because the F1 generator is not chosen yet; revisit then. | `oneOf` per code now (a discriminated union). |
+| 17 | Response enums (`HealthStatus`, `ErrorCode`, `ViolationCode`, `FindingCode`, the param enums) stay in the YAML for typed clients, but new codes and new values of any response-only enum are a minor change, not breaking, so the F1 generator/deserializer must not throw on an unknown enum value. | Drop the enums (plain strings, codes documented only here). |
+| 18 | `params` are typed by documentation, the named schemas and the examples, not by `oneOf`, because the F1 generator is not chosen yet; revisit then. (F1 chose `openapi-typescript`; revisit when a code needs per-code typing.) | `oneOf` per code now (a discriminated union). |
 | 19 | An empty string for `ai.baseUrl`, `ai.model` or `ai.apiKey` is rejected (`validation.empty`, use `null` to clear); `ai.baseUrl` must not contain userinfo, a query string or a fragment (`validation.invalid_url`). | Treat an empty string as `null`; accept and strip credentials, query and fragment. |
+| 20 | **Version 0.2.0**: everything in this draft is additive (new endpoints, codes and enum values, one wider CORS header), so by the evolution rules it is a minor, not a patch and not a major. | 0.1.2 (the rules reserve patches for clarifications); 0.3.0 (nothing is breaking). |
+| 21 | **Model:** project, then run, then artifacts and findings. A run owns its input and one `POST /projects/{projectId}/runs` ingests and analyzes; there is no ingestion resource. Run ids are global, so `GET /runs/{runId}` needs no project id. | `POST /ingestions` then `POST /runs`; runs nested under projects only. |
+| 22 | **Ids:** UUID version 7, assigned by the backend, opaque; only the canonical lowercase hyphenated form names a resource, any other path id is a 404 of its resource. | Sequential integers; 400 for a malformed id; accept any UUID spelling. |
+| 23 | **Input by absolute local path**, folder and zip alike; a zip is not uploaded (a build is gigabytes, the 64 KiB body limit applies to every request, the file is already on this machine, and a multipart parser is new attack surface). The path follows the grammar of Ingestion (platform injected; `//`, `\\`, drive-relative and `..` rejected on every platform); the 422 checks only stat, and the worker re-checks and opens a zip once. **Residual risks, for `SECURITY.md` to record with B4, stated plainly.** A caller that holds the session token can use the backend as (1) a read primitive: names and sizes of any tree its user can read and, once a module reads content, short excerpts of it; (2) an existence and kind oracle for any path, through the distinct codes `input.not_found`, `input.not_readable`, `input.kind_mismatch` and `input.archive_unreadable`; (3) a disk-write primitive: a zip is extracted, up to the limits, into the work folder. It is reachable from a compromised renderer, which holds the token; a caller that holds the token and runs as the same user could read the files directly, but a renderer is the one component that is not otherwise given the file system. Mitigations that exist: the token, binding to `127.0.0.1`, the limits and the free-space guard, an owner-only work folder, a symbolic link below the root never followed, no execution, and the cleanup of leftover folders at start. | Multipart upload; copying the input into the app's data folder; a path that must be inside folders the user chose through the native picker (D4). |
+| 24 | **No native folder or file picker in wave 3. SETTLED by the owner:** the coordinator opens D4 (desktop preload `pickFolder` and `pickFile`, an amendment of `docs/desktop.md`) in wave 4. Until then F2 uses a text field and strips one pair of surrounding quotation marks from what the user pastes. In the Docker development environment a path is inside the backend container, so X2 must mount its fixtures. | Add the picker to D2 now. |
+| 25 | **Runs are asynchronous:** 202 with the run `queued`, one worker, first come first served, statuses `queued`, `running`, `completed`, `failed`, and polling of `GET /runs/{runId}` about once a second. No push channel. | A synchronous `POST` (it would hold a request for minutes); server-sent events. |
+| 26 | **SETTLED by the owner. Cancel before start only.** `DELETE` of a `queued` run is 204 and the run never starts; `DELETE` of a `running` run, or of a project that has one, is 409 `run.in_progress`. The worker's claim and the delete are atomic. A restart turns active runs into `failed` (`core.run_failed`, `interrupted`). Work is bounded by the ingestion limits, an overall ingestion wall-clock budget (property `shipcheck.ingest.timeout`, 30 minutes, failing the run with `core.run_failed` and `cause` `timeout`) and the module time budget; the causes of `core.run_failed` are `interrupted`, `input_unavailable` (the worker's re-check of the input failed), `internal`, `timeout` and `no_space`. A cancel endpoint for a running run stays a later additive change. | `POST /runs/{runId}/cancel` now (the worker needs cooperative stop points anyway, for shutdown); 409 for every active run, a `queued` one included. |
+| 27 | **Lists:** `limit` and `offset` with `total` (default 50, max 200), closed `sort` sets with a total order, repeated filter parameters, unknown query parameters ignored. | Cursor paging; rejecting unknown parameters. |
+| 28 | **Status codes:** 400 for syntax and schema errors of the body and of the query; 404 for a missing resource; 409 for a state conflict; 422 only for a valid request whose local input is unusable. The order is fixed (Check order). Query violations use `field` `/query/<name>`. | 422 for all validation (rejected in row 7). |
+| 29 | **Violation codes:** `validation.invalid_value`, `validation.out_of_range` (`min`, `max`), `validation.invalid_path`, `validation.invalid_characters` are new; `validation.required` is now used; `expected` gains `integer`. | Reuse `validation.empty` and `validation.invalid_type` for these cases. |
+| 30 | **Project:** a name only (1 to 120 code points, not unique), no rename, no description, no engine hint. The name rejects only bidirectional controls and the categories Cc, Zl, Zp, Cs and Co, so the zero width joiner and non-joiner stay valid; the UI shows it in a bidi isolate. | Unique names; `PATCH /projects/{projectId}`; reject every format character (breaks Persian, Indic and emoji names). |
+| 31 | **Idempotency:** none beyond HTTP semantics. `POST` is not idempotent, a second `DELETE` is a 404. | An `Idempotency-Key` header with a server-side store. |
+| 32 | **Finding shape:** `code`, `params`, one severity of five (`critical` to `info`) that is deterministic, `location` (`path`, `line`), `evidence.excerpt` (500 characters), no timestamp, the file path never a param. An AI severity or report is a later, separate member. | Free-form `details`; severity per code only. |
+| 33 | **Module `core`:** owns seven codes (`files_limit_exceeded`, `bytes_limit_exceeded`, `entry_skipped`, `input_empty`, `run_failed`, `module_failed`, `findings_truncated`); a module's codes start with its id; `core` is listed by `GET /modules` and is the first entry of every run's `modules`. | Ingestion findings under a separate `ingest` namespace owned by no module. |
+| 34 | **Findings are capped** at 1000 per code per run, with one `core.findings_truncated` marker. | No cap; a cap per run. |
+| 35 | **SETTLED by the owner. Per-entry limits skip the entry; only aggregate limits stop the ingestion.** The per-entry limits (path length, depth, entry size, compression ratio) skip that entry with `core.entry_skipped` (reasons `path_too_long`, `too_deep`, `too_large`, `ratio_exceeded`), and the modules still run. The aggregate limits (entries, bytes written) stop the ingestion, keep the artifacts read so far, mark the input incomplete (the other modules are `skipped`) and leave the run `completed` with `core.files_limit_exceeded` or `core.bytes_limit_exceeded`. | A limit of either kind fails the run; every limit stops the ingestion; analyze the partial inventory. |
+| 36 | **SETTLED by the owner. Limits are backend configuration properties, not environment variables**, the ratio threshold (64 MiB) included, so tests stay fast. Proposed numbers (the table in Ingestion): 200000 entries, depth 64, path 1024 characters, 20 GiB written, 8 GiB per entry, ratio 200 once an entry passes 64 MiB; a folder has only the entries, path and depth limits. A free-space guard before extraction (declared sizes plus a 1 GiB reserve) fails the run with `core.run_failed` and `cause` `no_space`. **Drafting consequence, for the owner to confirm:** one `core.limit_exceeded` with the unit as an optional param cannot be rendered, because `docs/i18n.md` fails a message that uses an argument with no value and gives a `select` the label instead of the raw value; so the aggregate limit is two codes, each with one always-present param (`maxFiles`, `maxBytes`), and the truncation marker's `max` is `keptPerCode`. | Other numbers; limits that depend on free disk space; one `core.limit_exceeded` with `maxFiles` and `maxBytes` both optional and a message that shows neither number; one code with a `limit` enum and `max` (the first draft; its message cannot select on the enum). |
+| 37 | **Artifacts** carry a path and a size only: no hash and no classification in 0.2. A module that needs them (B7 for its manifest) adds them by a minor version. | SHA-256 of every file at ingestion; a `role` per artifact. |
+| 38 | **Modules:** `GET /modules` is read-only; modules are compiled in and no plugin is loaded from disk; every `ready` module runs on every run; the engine is detected automatically and `Run.engine` is an open string; only the `generic` adapter ships with B3. No enable, disable, per-run choice or engine override in 0.2. | Toggle (`PATCH /modules/{moduleId}`); per-run module list; engine override on `POST`. |
+| 39 | **CORS:** the preflight answers `Access-Control-Allow-Methods: GET, POST, PATCH, DELETE, OPTIONS`; `Location` is not exposed, clients read the body. | Expose `Location`; allow per-request methods. |
+| 40 | **Settings (B6). SETTLED by the owner on the key.** The 0.1.1 shapes are implemented unchanged, with two rules of behavior: (a) changing `ai.baseUrl` (a different string, `null` included) clears the stored key unless the same request sets `ai.apiKey`, and the cleared key counts for `settings.ai_incomplete`; (b) `apiKeyConfigured` comes from a flag stored with the settings in the database, so `GET /settings` never touches the key store, and a key store failure shows only when a key is used or written (`server.internal`, nothing saved). B6 stores the key with a secret store of the operating system where a library allows it, chosen after a spike that reports the license of the library and of every transitive dependency (candidates such as JNA and a D-Bus binding are LGPL or dual-licensed, which `AGENTS.md` allows only with approval in `DECISIONS.md`) and records the choice in `docs/testing.md`; otherwise in a protected local file under `SHIPCHECK_DATA_DIR`. Wording that must not be overstated: `SECURITY.md` line 62 says "encrypted with the operating system's keystore where available"; B6 amends it to what the code and the tests prove, and says plainly that the fallback file protects against other users and offline copies of the disk, not against a process of the same user. No new error code. A "test the AI connection" endpoint and a preview of "what will be sent" (`SECURITY.md`, AI) belong to B9, the first task that sends anything, as additive changes. | Refuse to store a key without a keystore (new code `settings.key_store_unavailable`); keep the key in memory for the session; clear the key only when the origin (scheme, host, port) changes rather than on any change of the string. |
+| 41 | **B12:** no change to the REST contract. This file only mentions `SHIPCHECK_DATA_DIR`; the lifecycle (stdin lifeline, exit 69, orphan PostgreSQL) stays in `docs/desktop.md` and `DECISIONS.md` #25. | Document the lifecycle here too. |
+| 42 | **Retention:** none. Projects and runs stay until the user deletes them. | Keep only the last N runs per project. |
+| 43 | **Name rules follow the source.** For a zip, rules 1 to 4 of the entry names apply (absolute, `..`, Windows-invalid or reserved names, case and Unicode collisions), and symbolic-link and special Unix modes are skipped. For a folder they do not apply: a legal Linux name such as `a:b.txt`, or `Foo.png` beside `foo.png`, is never skipped, and rules 1 and 2 cannot occur in a listing. Zip names are UTF-8 with a CP437 fallback; a charset never makes a zip unreadable. B4 may use Apache Commons Compress (Apache-2.0) for the flag bits. | The same rules for folders (skips legal Linux names, and a game with `Foo.png` and `foo.png` is a real case); fail the zip on an undecodable name. |
+| 44 | **Work folder:** the property `shipcheck.work-dir`, default a subfolder of the operating system's temporary directory (not the roaming `SHIPCHECK_DATA_DIR`), created owner-only; the Docker development environment points it at the backend work volume; the cleanup of leftover folders at start runs in the background after readiness. | A folder below `SHIPCHECK_DATA_DIR` (backed up and synchronized, so a 20 GiB extraction would be); cleanup before readiness (delays the start by the size of the leftovers). |
+| 45 | **`core.entry_skipped` path:** the entry name as found (sanitized, cut at 1024), the one finding path that need not be a valid inventory path because the entry is not in the inventory and the core, not a module sink, builds it; `null` for `absolute_path` and `path_traversal`, so an absolute or `..` form is never stored. | Always the name as found, `..` included (the first draft); always `null` (loses which entry). |
+| 46 | **Untrusted text is rendered in a bidi isolate.** The backend replaces Cc controls in every file-derived string (path, excerpt, string params) and leaves bidi controls alone, because they can be legitimate; the UI isolates each such text. | The backend strips or rejects bidi controls in file-derived text (alters names and excerpts, which are evidence). |
+| 47 | **B5 and B6 order:** B5 defines an `AiConfigProvider` port with a fake implementation for its tests; B6 binds the real one (settings and key store). The two tasks need no common time. | Run B6 first; let B5 read the settings tables directly. |

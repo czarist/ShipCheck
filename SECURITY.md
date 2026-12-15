@@ -36,6 +36,9 @@ ShipCheck runs on the developer's machine and reads files the developer points i
 - Limits on total extracted size, file count, nesting depth and single-file size protect against archive bombs; hitting a limit produces a finding, not a crash.
 - XML parsers have external entities and DTDs disabled; JSON and other parsers have depth and size limits.
 - Extracted files go to a per-run temporary folder that is deleted when the run ends.
+- The input of a run is an absolute local path (`docs/api.md` 0.2.0, "Path grammar"): on every platform a path starting with two slashes or backslashes (UNC, device and `\\?\` forms) is rejected, as are drive-relative forms and any `..` segment, so the backend never opens a network share on behalf of a request. The request-time checks only `stat` the path and never open a pipe, device or special file. The user's own path is followed; no link below the root is followed, in a folder or in a zip. Windows path rules are tested only through an injected platform until the packaged runs (D3, X4).
+- The per-run work folder is owner-only, outside the roaming profile (the OS temp folder by default), cleaned when the run ends and at start in the background; a free-space guard runs before extraction, and a wall-clock budget bounds ingestion. `input.path` is not logged above DEBUG.
+- Accepted residual risk (`docs/api.md` decision 23): anyone holding the session token, a compromised renderer included, can make the backend read any path its user can read (names and sizes now, excerpts later), learn whether a path exists and what kind it is from the distinct `input.*` errors, and make it write extracted data up to the limits. The token, the loopback binding, the limits and the work-folder rules bound it; a native picker (D4) may later narrow it.
 
 ### Local backend (B2, D1, D2)
 
