@@ -124,7 +124,7 @@ class RequestGateTest {
 
             assertEquals(204, response.statusCode());
             assertEquals(origin, response.header("Access-Control-Allow-Origin"));
-            assertEquals("GET, PATCH, OPTIONS", response.header("Access-Control-Allow-Methods"));
+            assertEquals("GET, POST, PATCH, DELETE, OPTIONS", response.header("Access-Control-Allow-Methods"));
             assertEquals("Authorization, Content-Type", response.header("Access-Control-Allow-Headers"));
             assertEquals("600", response.header("Access-Control-Max-Age"));
             assertEquals("Origin", response.header("Vary"));

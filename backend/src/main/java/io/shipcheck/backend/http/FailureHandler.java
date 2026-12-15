@@ -38,7 +38,8 @@ public class FailureHandler {
             case 404 -> errors.send(context, ErrorCode.RESOURCE_NOT_FOUND);
             case 413 -> errors.send(context, ErrorCode.REQUEST_TOO_LARGE, Map.of("max", RequestGate.MAX_BODY_BYTES));
             default -> {
-                LOG.error("Unexpected failure while handling a request", failure);
+                // by class and place only: a message may quote what the request contained (see Failures)
+                LOG.errorf("Unexpected failure while handling a request: %s", failure == null ? "no failure" : Failures.describe(failure));
                 errors.send(context, ErrorCode.SERVER_INTERNAL);
             }
         }

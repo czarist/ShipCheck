@@ -17,6 +17,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.response.Response;
 import io.shipcheck.backend.api.ErrorCode;
 import io.shipcheck.backend.api.VersionResource;
+import io.shipcheck.backend.api.ViolationCode;
 import io.shipcheck.backend.db.JdbcDatabaseProbe;
 import io.shipcheck.backend.http.RouteTable;
 import io.shipcheck.backend.support.RawHttp;
@@ -54,8 +55,24 @@ class OpenApiContractTest {
     private static final String API_PREFIX = "/api/v1";
     private static final String TEST_ONLY_PREFIX = API_PREFIX + "/_test";
 
-    /** Operations in the contract that a later task implements (B6: settings). */
-    private static final Set<String> NOT_YET_IMPLEMENTED = Set.of("GET /settings", "PATCH /settings");
+    /** Operations in the contract that a later task implements (B4b: starting a run; B6: settings). */
+    private static final Set<String> NOT_YET_IMPLEMENTED =
+            Set.of("GET /settings", "PATCH /settings", "POST /projects/{projectId}/runs");
+
+    /** The operations B3 implements, besides health and version. */
+    private static final Set<String> IMPLEMENTED = Set.of(
+            "GET /health",
+            "GET /version",
+            "GET /projects",
+            "POST /projects",
+            "GET /projects/{projectId}",
+            "DELETE /projects/{projectId}",
+            "GET /projects/{projectId}/runs",
+            "GET /runs/{runId}",
+            "DELETE /runs/{runId}",
+            "GET /runs/{runId}/findings",
+            "GET /runs/{runId}/artifacts",
+            "GET /modules");
 
     private static Path root;
     private static JsonNode openapi;
@@ -123,7 +140,31 @@ class OpenApiContractTest {
 
         assertTrue(documented.containsAll(implemented), "undocumented operations: " + difference(implemented, documented));
         assertEquals(NOT_YET_IMPLEMENTED, difference(documented, implemented));
-        assertEquals(Set.of("GET /health", "GET /version"), implemented);
+        assertEquals(IMPLEMENTED, implemented);
+    }
+
+    @Test
+    void givenTheViolationCatalogue_whenComparedWithTheContract_thenTheCodesAreTheSameSet() throws IOException {
+        Set<String> inYaml = new TreeSet<>();
+        openapi.get("components").get("schemas").get("ViolationCode").get("enum").forEach(code -> inYaml.add(code.asString()));
+        Set<String> inCode = new TreeSet<>();
+        Arrays.stream(ViolationCode.values()).forEach(code -> inCode.add(code.wire()));
+        String markdown = Files.readString(root.resolve("docs/api.md"), StandardCharsets.UTF_8);
+
+        assertEquals(inYaml, inCode);
+        inYaml.forEach(code -> assertTrue(markdown.contains("`" + code + "`"), code + " is in docs/api.md"));
+    }
+
+    @Test
+    void givenTheOperationIdsOfTheYaml_whenComparedWithTheEndpointTable_thenThereAreFifteenAndEachIsNamedInDocsApiMd() throws IOException {
+        String markdown = Files.readString(root.resolve("docs/api.md"), StandardCharsets.UTF_8);
+        Set<String> ids = new TreeSet<>();
+        openapi.get("paths").properties().forEach(path -> path.getValue().properties().stream()
+                .filter(entry -> entry.getValue().isObject() && entry.getValue().has("operationId"))
+                .forEach(entry -> ids.add(entry.getValue().get("operationId").asString())));
+
+        assertEquals(15, ids.size());
+        ids.forEach(id -> assertTrue(markdown.contains("`" + id + "`"), id + " is in the endpoint table of docs/api.md"));
     }
 
     @Test

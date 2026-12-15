@@ -1,0 +1,26 @@
+[
+  {
+    "code": "sample.large_file",
+    "severity": "high",
+    "params": { "sizeBytes": 21 },
+    "path": "a.txt",
+    "line": null,
+    "excerpt": null
+  },
+  {
+    "code": "sample.marker",
+    "severity": "low",
+    "params": { "word": "TODO" },
+    "path": "a.txt",
+    "line": 2,
+    "excerpt": "TODO fix"
+  },
+  {
+    "code": "sample.marker",
+    "severity": "low",
+    "params": { "word": "TODO" },
+    "path": "b/Zed.txt",
+    "line": 1,
+    "excerpt": "TODO"
+  }
+]

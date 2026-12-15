@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Version | **0.1.0** |
+| Version | **0.1.1** |
 | Status | **approved** (2026-12-15, `DECISIONS.md` Approvals) |
 | Owner | backend lane (B3) |
 | Consumers | backend modules (B7 Build Integrity, B10 Input Sequence and every later module), engine adapters, the test harness of B3 |
@@ -15,6 +15,7 @@
 | Version | Date | Change |
 | --- | --- | --- |
 | 0.1.0 | 2026-12-15 | First version: the interface, the lifecycle, the determinism rules, the engine adapters, the registration rules and the checklist for B7 and B10. |
+| 0.1.1 | 2026-12-15 | Additive, found by the review of B3 (R2 accepts it: no module re-declares). Start-up step 4: an unreachable database is a warning and the start continues, `recordModules()` is idempotent and runs again before the first run; a reachable database that refuses the write stops the start. The sink bounds a list param to 100 items and the params of a finding to 8192 bytes of canonical JSON, and a violation fails the module like any invalid finding. A `Detection` confidence outside 0 to 100 is a defect of the adapter and counts as 0. The sandbox also forbids `java.sql`, `javax.sql`, Agroal, Flyway, Vert.x, `javax.net`, `FileChannel`, `ZipFile` and `JarFile`. R10 is stated for every registered module and every param type. The schema needs a UTF8 database. |
 
 ## Principles
 
@@ -71,7 +72,7 @@ shutdown   the worker is interrupted; a run that was active becomes failed (core
 | 1 | CDI gives every `AnalyzerModule` and `EngineAdapter` bean to the registries. | |
 | 2 | Each descriptor is validated by rules R1 to R9 below. | The application does not start; a descriptor is code, so this is a defect that the registry test finds first. |
 | 3 | `selfCheck()` runs for each module: it loads what it needs (rule tables, data files) and returns `ModuleHealth.READY` or `ModuleHealth.unavailable(reasonForTheLog)`. | The module's `state` is `unavailable`, the reason is logged, every run skips it. The application starts. |
-| 4 | A row of table `module` is inserted or updated: id, version, state. | The application does not start (database). |
+| 4 | A row of table `module` is inserted or updated: id, version, state (`recordModules()`, idempotent). | A database that cannot be reached: a warning is logged (the class of the failure, no connection detail), the start continues, `GET /health` is 503 `DOWN` while it is gone and the read side answers 500 `server.internal`; the pipeline calls `recordModules()` again before the first run (B4b), so the row is there when a run needs it. A reachable database that refuses the write (a missing table, a constraint) stops the start: B12 maps that to exit 69. |
 
 ### Per run
 
@@ -163,7 +164,7 @@ public record FindingDraft(String code, Severity severity, Map<String, Object> p
 `FindingDraft` becomes a finding of `docs/api.md`. The sink validates it and throws `InvalidFindingException` (a defect of the module, so the module fails) when:
 
 - the code is not in the descriptor, or the severity is not in the set declared for that code;
-- a param is missing (a declared `required` one), is not declared for the code, has the wrong type, or has a `STRING` value, or a `STRING_LIST` item, outside its declared `values`; a param string (or an item of a list) is longer than 1024 characters;
+- a param is missing (a declared `required` one), is not declared for the code, has the wrong type, or has a `STRING` value, or a `STRING_LIST` item, outside its declared `values`; a param string (or an item of a list) is longer than 1024 characters; a list param has more than 100 items; the params of the finding, written as canonical JSON (the form of the canonical key: member names sorted), are longer than 8192 bytes in UTF-8, so a finding stays a short record whatever the module does;
 - `path` is not a normalized relative path (`/` separators, no leading `/` or `./`, no `..`, no empty segment), is longer than 1024 characters, or `line` is below 1;
 - `excerpt` is longer than 500 characters.
 
@@ -219,7 +220,7 @@ public interface EngineAdapter {
     <T extends EngineCapability> Optional<T> capability(Class<T> type);
 }
 
-public record Detection(int confidence, List<String> evidence) {}     // 0 to 100; the paths that justify it
+public record Detection(int confidence, List<String> evidence) {}     // 0 to 100 (else a defect); the paths that justify it
 
 public interface EngineCapability {}                                  // marker; modules extend it
 
@@ -229,7 +230,7 @@ public interface EngineProfile {                                      // what a 
 }
 ```
 
-- **Detection.** After ingestion the core calls `detect` on every adapter, ordered by id. The adapter with the highest `confidence` of at least 50 is chosen; a tie goes to the smallest id; when none reaches 50 the adapter `generic` is chosen. `generic` always exists, always answers confidence 0, and needs no engine marker, so no engine is ever required. The chosen id is `Run.engine`. Detection reads only names, sizes and, at most, the first bytes of a small file; it is deterministic and never executes anything.
+- **Detection.** After ingestion the core calls `detect` on every adapter, ordered by id. The adapter with the highest `confidence` of at least 50 is chosen; a tie goes to the smallest id; when none reaches 50 the adapter `generic` is chosen. An adapter that throws, answers nothing or answers a confidence outside 0 to 100 has a defect: it counts as 0 and the core logs its id (never the value), so a broken adapter never fails the run and a confidence of 101 never outbids an honest one. `generic` always exists, always answers confidence 0, and needs no engine marker, so no engine is ever required. The chosen id is `Run.engine`. Detection reads only names, sizes and, at most, the first bytes of a small file; it is deterministic and never executes anything.
 - **Capabilities.** A module that needs engine knowledge defines an interface extending `EngineCapability`, in its own `spi` package (for example, "list the asset references of a scene file"), and asks `context.engine().capability(ThatInterface.class)`. An adapter implements the interfaces of the modules it supports. The dependency points from the adapter to the module's `spi`, never from the module to an adapter, so the module compiles and runs without any engine package.
 - **A wrapper folder.** The core does not unwrap a zip whose whole build sits in one top-level folder (`Game-1.2/Game.exe`, `Game-1.2/Game_Data/...`): every path keeps the prefix. Detection and every capability of an adapter must therefore work when the markers sit one directory down, and the adapter may report the prefix it found (an `EngineProfile` method added by B7 when a capability needs it, an additive patch); the adapter's fixtures include a wrapped and an unwrapped build.
 - **Without a capability** the module applies only its engine-independent rules and reports nothing for the rest; it never fails because an engine is `generic`. A module states in its own documentation which of its rules need which capability.
@@ -242,7 +243,7 @@ B3 ships only the `generic` adapter, with no capability. B7 adds the first capab
 ## AI
 
 - AI is never an input of `analyze`: the context has no AI handle, and the sandbox test forbids references to `io.shipcheck.backend.ai` from module and adapter classes. That prefix is the package name B5 must use for the AI service and its client (`AiAnalysisService` lives in `io.shipcheck.backend.ai`), and B5 adds a test that asserts it, so the rule cannot rot into a check of a package that does not exist.
-- An explanation is a separate, optional step after the findings are stored: a module may later implement an enrichment interface (shape defined by B9, the first task that sends anything, as an additive patch of this document, 0.1.1; a module written for `moduleApi` 0.1 keeps running and does not re-declare, R2). It receives findings (code, params, severity, path) and excerpts, never whole files, builds the prompt with file-derived text in a delimited data block, and the result is stored apart from the findings and shown as plain text in the user's language (`SECURITY.md`, "AI").
+- An explanation is a separate, optional step after the findings are stored: a module may later implement an enrichment interface (shape defined by B9, the first task that sends anything, as an additive patch of this document, a version after 0.1.1; a module written for `moduleApi` 0.1 keeps running and does not re-declare, R2). It receives findings (code, params, severity, path) and excerpts, never whole files, builds the prompt with file-derived text in a delimited data block, and the result is stored apart from the findings and shown as plain text in the user's language (`SECURITY.md`, "AI").
 - If AI is off, unconfigured, slow or failing, the run, its findings and its status are identical; only the explanation is absent.
 
 ## Registration and validation
@@ -260,13 +261,14 @@ Rules checked at start-up by the registry; a violation stops the application. `M
 | R7 | `values` is allowed only for `STRING` and `STRING_LIST` params (an array of an enum, as `docs/api.md` rules 3 and 4 and `docs/i18n.md` allow), is non-empty, and each value matches `^[a-z][a-z0-9_]*$`. |
 | R8 | `inputKinds` is not empty. |
 | R9 | A module declares no code outside its namespace. |
-| R10 | (A test, not start-up.) The union of declared codes equals the `FindingCode` enum of the YAML; every declared param is a property of `Finding.params` with the same type and enum values; the frontend's I18N-06 is the check that the texts exist. |
+| R10 | (A test, not start-up.) It runs over every registered module, so a module added later is checked without a new test: the union of the declared codes equals the `FindingCode` enum of the YAML; every declared param is a property of `Finding.params` with the same type (every `ParamType`: strings, numbers, booleans and arrays with their item type) and the same enum values, and `Finding.params` has no property that no module declares; the module's table in `docs/api.md` (the section "`FindingCode` catalogue (module `<id>`)") lists exactly its codes, severities and params. The frontend's I18N-06 is the check that the texts exist. |
 
 Engine registry rules: ids unique and well formed; exactly one `generic`; a capability class extends `EngineCapability`.
 
 ## Persistence
 
 - The core owns the tables of the model (project, run, artifact, finding, run module, module). A module has no database access: it reads the input and emits findings.
+- The schema relies on a UTF-8 database: `path_digest` (SHA-256 of the path in UTF-8) is declared `IMMUTABLE`, which is true only when the database encoding is UTF8. The test databases are created with it, and the embedded PostgreSQL of B12 must be initialised with it. Paths are indexed by their first 256 code points plus that digest, never whole, so a path of the contract's 1024 code points (4096 bytes) fits a btree entry; a list order on a path is the 256-code-point key and then the whole path.
 - A module that needs its own data may own tables named `<moduleId>_*`, created by its own Flyway migration, but `analyze` still cannot read them, because that would make the result depend on state outside the input (D1). Anything a module needs besides the input (an expected-assets list, for example) must enter the run as part of the input or as a documented field of the run request, which is a contract change decided in that module's format document (B7, B10) before any code.
 
 ## Sandbox
@@ -276,11 +278,11 @@ Engine registry rules: ids unique and well formed; exactly one `generic`; a capa
 | Group | Forbidden |
 | --- | --- |
 | Processes and loading | `ProcessBuilder`, `Runtime.exec`, `java.lang.reflect`, `ClassLoader`, `MethodHandles.Lookup.defineClass`, `System.load`, `System.loadLibrary` |
-| Network (the classes that open a connection, not all of `java.net`) | `Socket`, `ServerSocket`, `DatagramSocket`, `MulticastSocket`, `URL`, `URLConnection`, `HttpURLConnection`, `java.net.http.*`, `java.nio.channels.SocketChannel`, `ServerSocketChannel`, `DatagramChannel`, `AsynchronousSocketChannel`, `InetAddress` lookups (`getByName`, `getAllByName`). `java.net.URI`, `URLEncoder` and `URLDecoder` are string handling and stay allowed. |
+| Network (the classes that open a connection, not all of `java.net`) | `Socket`, `ServerSocket`, `DatagramSocket`, `MulticastSocket`, `URL`, `URLConnection`, `HttpURLConnection`, `java.net.http.*`, `java.nio.channels.SocketChannel`, `ServerSocketChannel`, `DatagramChannel`, `AsynchronousSocketChannel`, `InetAddress` lookups (`getByName`, `getAllByName`), `javax.net.*` (socket factories and TLS). `java.net.URI`, `URLEncoder` and `URLDecoder` are string handling and stay allowed. |
 | Environment and time | `System.getenv`, `System.getProperty`, `System.currentTimeMillis`, `System.nanoTime`, `Instant.now`, `LocalDateTime.now` and the other `now` methods |
 | Randomness | `java.util.Random`, `ThreadLocalRandom`, `UUID.randomUUID` |
-| File system (modules reach the files only through `InputFiles`) | `java.nio.file`, `java.io.File*`, `RandomAccessFile` |
-| Framework and storage | `jakarta.persistence`, `jakarta.ws.rs` |
+| File system (modules reach the files only through `InputFiles`) | `java.nio.file`, `java.io.File*`, `RandomAccessFile`, `java.nio.channels.FileChannel`, `java.util.zip.ZipFile`, `java.util.jar.JarFile` |
+| Framework and storage | `jakarta.persistence`, `jakarta.ws.rs`, JDBC (`java.sql`, `javax.sql`), the pool and the migrations (`io.agroal`, `org.flywaydb`), `io.vertx` (a module has no database access and no HTTP types, see "Persistence") |
 | Parsers (use the safe factories) | the XML and JSON parser classes of the JDK and of Jackson |
 | AI | `io.shipcheck.backend.ai` (B5 must use exactly this package name, see "AI") |
 | Layering | from `modules.<id>`: `io.shipcheck.backend.engine` and other modules' packages; from `engine.<engine>`: any `modules` package except an `<id>.spi`, and other engines (see "Packages") |
@@ -335,7 +337,7 @@ Choices the documents did not fix; the recommended default is what this draft sa
 | M7 | `analyze` has no access to data outside the input (D1); a module that needs reference data must get it into the run through its format document and a contract change. | Let a module read its own tables. |
 | M8 | The sandbox is a class-scanning test with the JDK class-file API; the Security Manager no longer exists and a child process per module is heavy. | ArchUnit (a new dependency); a separate process per module. |
 | M9 | `moduleApi` starts at 0.1.0 and a 0.x minor may break modules. | Freeze at 1.0.0 now. |
-| M10 | The AI enrichment interface is defined by B9, the first task that sends anything, as an additive patch of this document (0.1.1) that R2 accepts, so B7, B8 and B10 never re-declare; only the invariants are fixed here. | Define the interface now without a user; a minor (0.2) that makes every module re-declare. |
+| M10 | The AI enrichment interface is defined by B9, the first task that sends anything, as an additive patch of this document (a version after 0.1.1) that R2 accepts, so B7, B8 and B10 never re-declare; only the invariants are fixed here. | Define the interface now without a user; a minor (0.2) that makes every module re-declare. |
 | M11 | The safe XML and JSON factories are created by the first module that parses (B7), with their tests. | Create them in B3 without a user. |
 | M12 | `core` is registered through the same interface, but ingestion is called by the pipeline directly because no `InputFiles` exists yet. | A separate non-module component whose codes are special. |
 | M13 | **A second output channel** (the diff of B7, the curves of B10) is an optional, additive member of `AnalysisContext`, added as a patch of this document before the first module that needs it, with its shape in that module's format document. | A minor of this document that changes `analyze` and makes every module re-declare; B7 and B10 each decide alone. |

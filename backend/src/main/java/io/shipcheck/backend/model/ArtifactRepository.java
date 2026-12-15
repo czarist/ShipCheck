@@ -1,0 +1,88 @@
+package io.shipcheck.backend.model;
+
+import io.shipcheck.backend.db.Transactions;
+import io.shipcheck.backend.model.Views.ArtifactView;
+import io.shipcheck.backend.model.Views.Page;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/** The inventory of a run (docs/api.md, "GET /runs/{runId}/artifacts"). */
+@ApplicationScoped
+public class ArtifactRepository {
+
+    private final Transactions transactions;
+
+    @Inject
+    public ArtifactRepository(Transactions transactions) {
+        this.transactions = transactions;
+    }
+
+    /** The page and the total of the artifacts that match, or empty when the run does not exist. */
+    public Optional<Page<ArtifactView>> list(UUID runId, ListQuery query) {
+        return transactions.read(connection -> {
+            if (!Sql.exists(connection, "analysis_run", runId)) {
+                return Optional.empty();
+            }
+            String prefix = query.pathPrefix();
+            // The database cannot store a NUL, so no path has one: nothing starts with a prefix that does.
+            boolean nothingMatches = prefix != null && prefix.indexOf('\0') >= 0;
+            String where = " WHERE run_id = ?" + (prefix == null ? "" : " AND path LIKE ? ESCAPE '\\'");
+            long total = 0;
+            List<ArtifactView> items = new ArrayList<>();
+            if (!nothingMatches) {
+                try (PreparedStatement count = connection.prepareStatement("SELECT count(*) FROM artifact" + where)) {
+                    bind(count, runId, prefix);
+                    try (ResultSet rows = count.executeQuery()) {
+                        rows.next();
+                        total = rows.getLong(1);
+                    }
+                }
+                try (PreparedStatement select = connection.prepareStatement(
+                        "SELECT id, path, size_bytes FROM artifact" + where + " ORDER BY " + orderBy(query.sort())
+                                + " LIMIT ? OFFSET ?")) {
+                    int next = bind(select, runId, prefix);
+                    select.setInt(next, query.limit());
+                    select.setInt(next + 1, query.offset());
+                    try (ResultSet rows = select.executeQuery()) {
+                        while (rows.next()) {
+                            items.add(new ArtifactView(
+                                    rows.getObject(1, UUID.class).toString(), rows.getString(2), rows.getLong(3)));
+                        }
+                    }
+                }
+            }
+            return Optional.of(new Page<>(items, total, query.limit(), query.offset()));
+        });
+    }
+
+    /** Binds the filter from parameter 1; returns the index of the next free parameter. */
+    private static int bind(PreparedStatement statement, UUID runId, String prefix) throws SQLException {
+        statement.setObject(1, runId);
+        if (prefix == null) {
+            return 2;
+        }
+        statement.setString(2, Sql.likePrefix(prefix));
+        return 3;
+    }
+
+    /**
+     * The order of docs/api.md "Lists": ties are broken by id, ascending in both directions. A path is unique
+     * within a run, so a path order has no ties and needs no tie-break. The unique index holds the first 256
+     * code points of the path and serves that key; the whole path orders the paths that share it.
+     */
+    static String orderBy(String sort) {
+        return switch (sort) {
+            case "-path" -> Sql.PATH_KEY + " DESC, path DESC";
+            case "sizeBytes" -> "size_bytes, id";
+            case "-sizeBytes" -> "size_bytes DESC, id";
+            default -> Sql.PATH_KEY + ", path";
+        };
+    }
+}

@@ -74,7 +74,7 @@ class PolicyTest {
 
         @Test
         void givenTheContractConstants_whenRead_thenTheyAreTheOnesOfDocsApi() {
-            assertEquals("GET, PATCH, OPTIONS", CorsPolicy.ALLOW_METHODS);
+            assertEquals("GET, POST, PATCH, DELETE, OPTIONS", CorsPolicy.ALLOW_METHODS);
             assertEquals("Authorization, Content-Type", CorsPolicy.ALLOW_HEADERS);
             assertEquals("600", CorsPolicy.MAX_AGE_SECONDS);
         }

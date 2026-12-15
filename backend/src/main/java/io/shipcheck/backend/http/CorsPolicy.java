@@ -11,7 +11,7 @@ import java.util.Set;
 public final class CorsPolicy {
 
     /** Fixed answer of an allowed preflight (docs/api.md, CORS). */
-    public static final String ALLOW_METHODS = "GET, PATCH, OPTIONS";
+    public static final String ALLOW_METHODS = "GET, POST, PATCH, DELETE, OPTIONS";
 
     public static final String ALLOW_HEADERS = "Authorization, Content-Type";
     public static final String MAX_AGE_SECONDS = "600";

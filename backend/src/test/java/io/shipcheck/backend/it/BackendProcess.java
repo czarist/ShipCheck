@@ -1,5 +1,6 @@
 package io.shipcheck.backend.it;
 
+import io.shipcheck.backend.support.ThrowawayDatabase;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -35,7 +36,20 @@ final class BackendProcess implements AutoCloseable {
 
     static final String PASSWORD = "QUARKUS_DATASOURCE_PASSWORD";
 
-    private static final String[] DATABASE = {"QUARKUS_DATASOURCE_JDBC_URL", "QUARKUS_DATASOURCE_USERNAME", PASSWORD};
+    private static ThrowawayDatabase database;
+
+    /**
+     * An empty database of its own on the Compose PostgreSQL for every process this JVM starts (the application
+     * migrates it at start), dropped when the JVM ends: the packaged application never runs on the development
+     * database.
+     */
+    private static synchronized ThrowawayDatabase database() {
+        if (database == null) {
+            database = ThrowawayDatabase.createEmpty();
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> database.close()));
+        }
+        return database;
+    }
 
     private final Process process;
     private final Path out;
@@ -58,12 +72,10 @@ final class BackendProcess implements AutoCloseable {
         if (profile != null) {
             env.put(PROFILE, profile);
         }
-        for (String name : DATABASE) {
-            String value = System.getenv(name);
-            if (value != null) {
-                env.put(name, value);
-            }
-        }
+        ThrowawayDatabase own = database();
+        env.put("QUARKUS_DATASOURCE_JDBC_URL", own.jdbcUrl());
+        env.put("QUARKUS_DATASOURCE_USERNAME", own.user());
+        env.put(PASSWORD, own.password());
         return env;
     }
 

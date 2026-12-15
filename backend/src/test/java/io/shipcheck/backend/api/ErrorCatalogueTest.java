@@ -30,18 +30,34 @@ class ErrorCatalogueTest {
                 .collect(Collectors.toMap(ErrorCode::wire, ErrorCode::status, (a, b) -> a, LinkedHashMap::new));
 
         assertEquals(
-                Map.of(
-                        "auth.token_missing", 401,
-                        "auth.token_invalid", 401,
-                        "request.host_not_allowed", 403,
-                        "request.malformed", 400,
-                        "request.unsupported_media_type", 415,
-                        "request.too_large", 413,
-                        "validation.failed", 400,
-                        "resource.not_found", 404,
-                        "method.not_allowed", 405,
-                        "server.internal", 500),
+                Map.ofEntries(
+                        Map.entry("auth.token_missing", 401),
+                        Map.entry("auth.token_invalid", 401),
+                        Map.entry("request.host_not_allowed", 403),
+                        Map.entry("request.malformed", 400),
+                        Map.entry("request.unsupported_media_type", 415),
+                        Map.entry("request.too_large", 413),
+                        Map.entry("validation.failed", 400),
+                        Map.entry("resource.not_found", 404),
+                        Map.entry("method.not_allowed", 405),
+                        Map.entry("server.internal", 500),
+                        Map.entry("project.not_found", 404),
+                        Map.entry("run.not_found", 404),
+                        Map.entry("run.in_progress", 409),
+                        Map.entry("input.not_found", 422),
+                        Map.entry("input.not_readable", 422),
+                        Map.entry("input.kind_mismatch", 422),
+                        Map.entry("input.archive_unreadable", 422)),
                 statuses);
+    }
+
+    @Test
+    void givenTheViolationCatalogue_whenListed_thenEveryCodeIsLowerCaseDotSeparatedAndUnique() {
+        List<String> wire = Arrays.stream(ViolationCode.values()).map(ViolationCode::wire).toList();
+
+        assertEquals(13, wire.size());
+        assertEquals(wire.size(), Set.copyOf(wire).size());
+        assertTrue(wire.stream().allMatch(code -> code.matches("[a-z]+\\.[a-z_]+")));
     }
 
     @Test

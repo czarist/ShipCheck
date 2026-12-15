@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.shipcheck.backend.api.ErrorCode;
 import io.shipcheck.backend.startup.RuntimeSettings;
 import io.shipcheck.backend.support.Fakes;
+import io.shipcheck.backend.support.LogCapture;
 import io.vertx.core.http.HttpMethod;
 import io.vertx.ext.web.handler.HttpException;
 import java.util.List;
@@ -151,6 +152,26 @@ class HandlerUnitTest {
             assertEquals(500, exchange.status);
             assertEquals("{\"code\":\"server.internal\",\"params\":{}}", exchange.body);
             assertFalse(exchange.body.contains("secret"));
+        }
+
+        @Test
+        void givenAnUnexpectedFailureWhoseMessageQuotesAPath_whenHandled_thenTheLogHasTheClassAndNotTheMessage() {
+            try (LogCapture log = new LogCapture()) {
+                failWith(500, new IllegalStateException("cannot read Data/secret-level.bin"));
+
+                assertTrue(log.contains("Unexpected failure while handling a request: java.lang.IllegalStateException"), log.lines().toString());
+                assertFalse(log.contains("secret-level"), "the message is not logged: " + log.linesWith("secret-level"));
+            }
+        }
+
+        @Test
+        void givenAnInternalStatusWithoutAnyException_whenHandled_thenTheLogSaysSo() {
+            try (LogCapture log = new LogCapture()) {
+                Fakes.Exchange exchange = failWith(500, null);
+
+                assertEquals(500, exchange.status);
+                assertTrue(log.contains("Unexpected failure while handling a request: no failure"), log.lines().toString());
+            }
         }
     }
 

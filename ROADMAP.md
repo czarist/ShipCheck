@@ -13,7 +13,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] Line endings normalized with `.gitattributes` (X5)
 
 ## Phase 1 – Core (1–2 weeks)
-- [ ] Base data model and module interface (B3)
+- [x] Base data model and module interface (B3)
 - [ ] Generic ingestion (B4)
 - [ ] AiAnalysisService + RestClient (B5)
 - [ ] Local settings (B6)

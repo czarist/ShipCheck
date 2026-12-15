@@ -14,7 +14,14 @@ public enum ErrorCode {
     VALIDATION_FAILED("validation.failed", 400),
     RESOURCE_NOT_FOUND("resource.not_found", 404),
     METHOD_NOT_ALLOWED("method.not_allowed", 405),
-    SERVER_INTERNAL("server.internal", 500);
+    SERVER_INTERNAL("server.internal", 500),
+    PROJECT_NOT_FOUND("project.not_found", 404),
+    RUN_NOT_FOUND("run.not_found", 404),
+    RUN_IN_PROGRESS("run.in_progress", 409),
+    INPUT_NOT_FOUND("input.not_found", 422),
+    INPUT_NOT_READABLE("input.not_readable", 422),
+    INPUT_KIND_MISMATCH("input.kind_mismatch", 422),
+    INPUT_ARCHIVE_UNREADABLE("input.archive_unreadable", 422);
 
     private final String wire;
     private final int status;

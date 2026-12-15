@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
+import io.shipcheck.backend.support.Errors;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.List;
@@ -39,6 +40,12 @@ class HealthWithoutDatabaseTest {
             return Map.of(
                     "quarkus.datasource.jdbc.url", "jdbc:postgresql://127.0.0.1:1/shipcheck_unreachable",
                     "quarkus.flyway.migrate-at-start", "false");
+        }
+
+        /** The global test database would be created for nothing (and its URL competes with the override). */
+        @Override
+        public boolean disableGlobalTestResources() {
+            return true;
         }
     }
 
@@ -99,6 +106,41 @@ class HealthWithoutDatabaseTest {
 
     @Test
     void givenADatabaseThatCannotBeReached_whenVersionIsRequested_thenTheBackendStillAnswers() {
-        authed().get("/api/v1/version").then().statusCode(200).body("apiVersion", equalTo("0.1.1"));
+        authed().get("/api/v1/version").then().statusCode(200).body("apiVersion", equalTo("0.2.0"));
+    }
+
+    @Test
+    void givenADatabaseThatCannotBeReached_whenModulesAreListed_thenTheyAreAnsweredFromTheRegistryAndStartupWasNotStopped() {
+        authed().get("/api/v1/modules").then()
+                .statusCode(200)
+                .body("items[0].id", equalTo("core"))
+                .body("items[0].state", equalTo("ready"))
+                .body("items[0].findingCodes.size()", equalTo(7));
+    }
+
+    @Test
+    void givenADatabaseThatCannotBeReached_whenTheReadSideIsCalled_thenItIs500ServerInternalWithoutAnyDetail() {
+        String id = "018f0000-0000-7000-8000-000000000001";
+
+        for (var response : List.of(
+                authed().get("/api/v1/projects"),
+                authed().get("/api/v1/projects/" + id),
+                authed().get("/api/v1/projects/" + id + "/runs"),
+                authed().get("/api/v1/runs/" + id),
+                authed().get("/api/v1/runs/" + id + "/findings"),
+                authed().get("/api/v1/runs/" + id + "/artifacts"),
+                authed().delete("/api/v1/runs/" + id),
+                authed().delete("/api/v1/projects/" + id),
+                authed().contentType("application/json").body("{\"name\":\"x\"}").post("/api/v1/projects"))) {
+            Errors.assertError(response, 500, "server.internal", Map.of());
+            assertFalse(response.asString().contains("jdbc"));
+            assertFalse(response.asString().contains("127.0.0.1"));
+        }
+        assertFalse(lines.stream().anyMatch(line -> line.contains("jdbc:postgresql")), "the connection string is never logged");
+    }
+
+    @Test
+    void givenADatabaseThatCannotBeReached_whenTheQueryIsInvalid_thenItIsStill400BecauseTheQueryComesFirst() {
+        Errors.assertError(authed().get("/api/v1/projects?limit=0"), 400, "validation.failed");
     }
 }

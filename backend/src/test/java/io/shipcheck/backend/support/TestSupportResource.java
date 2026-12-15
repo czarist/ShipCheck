@@ -4,6 +4,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import io.shipcheck.backend.api.ApiException;
 import io.shipcheck.backend.api.ErrorCode;
+import io.shipcheck.backend.db.Transactions;
+import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.NotAllowedException;
@@ -16,6 +18,7 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
+import java.sql.PreparedStatement;
 import java.util.List;
 import java.util.Map;
 
@@ -29,6 +32,12 @@ import java.util.Map;
 public class TestSupportResource {
 
     public static final String SECRET = "do-not-leak-this-secret-text";
+
+    /** A path that must never reach a log line. */
+    public static final String PATH_MARKER = "secret-path-marker/ü.bin";
+
+    @Inject
+    Transactions transactions;
 
     /** A body-taking operation like PATCH /settings: merge-patch JSON only. */
     @PATCH
@@ -56,6 +65,36 @@ public class TestSupportResource {
     @Path("/jackson")
     public String jackson() {
         return JsonMapper.builder().build().readTree("{not json").toString();
+    }
+
+    /**
+     * A database failure whose message, in the driver, quotes the row: a CHECK violation of an artifact with a
+     * negative size ("Failing row contains (..., secret-path-marker/ü.bin, -1)"). The log must name the constraint
+     * and never the path.
+     */
+    @GET
+    @Path("/db-check-violation")
+    public String dbCheckViolation() {
+        return insertArtifact("gen_random_uuid()", -1);
+    }
+
+    /** A unique violation on a path of a run, whose detail in the driver quotes the key. */
+    @GET
+    @Path("/db-unique-violation/{run}")
+    public String dbUniqueViolation(@PathParam("run") String run) {
+        return insertArtifact("'" + run + "'::uuid", 1);
+    }
+
+    private String insertArtifact(String runExpression, long size) {
+        return transactions.write(connection -> {
+            try (PreparedStatement statement = connection.prepareStatement(
+                    "INSERT INTO artifact (id, run_id, path, size_bytes) VALUES (gen_random_uuid(), " + runExpression + ", ?, ?)")) {
+                statement.setString(1, PATH_MARKER);
+                statement.setLong(2, size);
+                statement.executeUpdate();
+                return "inserted";
+            }
+        });
     }
 
     @GET

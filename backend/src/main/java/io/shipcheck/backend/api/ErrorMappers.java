@@ -1,5 +1,6 @@
 package io.shipcheck.backend.api;
 
+import io.shipcheck.backend.http.Failures;
 import io.shipcheck.backend.http.RequestGate;
 import io.shipcheck.backend.http.RouteTable;
 import jakarta.ws.rs.NotAllowedException;
@@ -60,9 +61,10 @@ public class ErrorMappers {
         };
     }
 
+    /** Logged by class and place only: a message may quote a path, a name or a row (see {@link Failures}). */
     @ServerExceptionMapper
     public Response unexpected(Throwable e) {
-        LOG.error("Unexpected failure while handling a request", e);
+        LOG.errorf("Unexpected failure while handling a request: %s", Failures.describe(e));
         return response(ErrorCode.SERVER_INTERNAL, Map.of());
     }
 

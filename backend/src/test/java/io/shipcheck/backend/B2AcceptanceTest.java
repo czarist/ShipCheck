@@ -48,7 +48,7 @@ class B2AcceptanceTest {
         authed().get("/api/v1/version").then()
                 .statusCode(200)
                 .body("version", matchesPattern("\\d+\\.\\d+\\.\\d+\\.\\d+"))
-                .body("apiVersion", equalTo("0.1.1"));
+                .body("apiVersion", equalTo("0.2.0"));
     }
 
     @Test
@@ -75,7 +75,7 @@ class B2AcceptanceTest {
                 .then()
                 .statusCode(204)
                 .header("Access-Control-Allow-Origin", "http://localhost:4200")
-                .header("Access-Control-Allow-Methods", "GET, PATCH, OPTIONS")
+                .header("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS")
                 .header("Access-Control-Allow-Headers", "Authorization, Content-Type");
     }
 
