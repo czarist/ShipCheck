@@ -4,8 +4,9 @@
 // to the desktop").
 //
 // The build is optional only while frontend/Makefile has no `build` target. Once it has one,
-// desktop/Makefile sets SHIPCHECK_REQUIRE_FRONTEND_BUILD=1 and the first test below fails when the
-// build is not mounted, so the cross-check can never be skipped silently.
+// desktop/Makefile sets SHIPCHECK_REQUIRE_FRONTEND_BUILD=1 and every test below that needs the build
+// fails when it is not mounted (`requireFrontendBuild()`, tests/support/frontend-gate.ts), so the
+// cross-check can never be skipped silently.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -17,7 +18,7 @@ import { createLogger } from '../../src/main/log/logger';
 import { contractCsp, normalizeNonce } from '../support/contract';
 import { plain, readDoc, section, tableRows } from '../support/docs';
 import { FakeBackend } from '../support/fake-backend';
-import { FRONTEND_BUILD, hasFrontendBuild, launch, type Running } from '../support/launch';
+import { FRONTEND_BUILD, hasFrontendBuild, launch, requireFrontendBuild, type Running } from '../support/launch';
 
 const required = process.env['SHIPCHECK_REQUIRE_FRONTEND_BUILD'] === '1';
 
@@ -32,7 +33,7 @@ test.describe('the frontend production build is part of the run once the fronten
 });
 
 test.describe('the real frontend locale files', () => {
-  test.skip(!hasFrontendBuild(), 'no frontend build mounted: run `make -C frontend build` first');
+  requireFrontendBuild();
 
   const read = (...parts: string[]): unknown => JSON.parse(fs.readFileSync(path.join(FRONTEND_BUILD, ...parts), 'utf8'));
 
@@ -89,7 +90,7 @@ test.describe('the real frontend locale files', () => {
 });
 
 test.describe('the real frontend production build, loaded in the app', () => {
-  test.skip(!hasFrontendBuild(), 'no frontend build mounted: run `make -C frontend build` first');
+  requireFrontendBuild();
 
   let backend: FakeBackend;
   let running: Running;

@@ -99,6 +99,7 @@ Change to an approved contract: the implementer **stops** and tells the coordina
 | B12 | backend | `desktop` profile: start/stop embedded PostgreSQL (bundled binaries, free port on 127.0.0.1, app-data folder, generated credentials, migrations on start); port and token from environment; stdin EOF as the stop request, exit 69 on database failure, a live orphan PostgreSQL stopped or refused, `SHIPCHECK_DATA_DIR` (`DECISIONS.md` #25 point 7) | Phase 1 |
 | F2 | frontend | Base UI: projects, runs, findings list, settings | Phase 1 |
 | D2 | desktop | Start/stop the backend from Electron, wait for health (two-phase), clean shutdown; the lifecycle checks CP4, CP10 and CP17-21 of `docs/desktop.md` against a fake backend in the desktop container (`DECISIONS.md` #25 point 5); registers the generated token with the logger (`Logger.addSecret`) and emits `starting` on every restart | Phase 1 |
+| D2b | desktop | Headless `external` entry for the integrated stack: `make -C desktop external` runs the real Electron under Xvfb in the stack's Compose network and exits 0 only when the shell is `ready` and the page's own health call from `app://shipcheck` got 200 (CP5 and CP7 with the real UI); distinct exit codes name the reason, the token is never printed; `docs/desktop.md` 0.1.3. X2 stage 2 wires it to the real backend | Phase 1 |
 | X2 | infra | Integrated environment: `make up`, `make smoke`, `make down`; includes `backend/docker-compose.backend.yml` and fails early when `SHIPCHECK_SESSION_TOKEN` is unset; the Electron `external` run (`docs/desktop.md`) | Phase 1 |
 | B7 | backend | Build Integrity: `docs/manifest.md` + folder/manifest analysis | Phase 2 |
 | B8 | backend | Build Integrity: deterministic rules (missing assets, broken references) | Phase 2 |
@@ -124,7 +125,7 @@ Within a cell, tasks run sequentially in the order written. Cells in the same wa
 | 0 (alone) | — | — | — | X0 |
 | 1 | B1 | — | — | X5 |
 | 2 | B2 | F1 | D1 | X1 |
-| 3 | B3, B4, B5, B6, B12 | F2 | D2 | X2, X6 |
+| 3 | B3, B4, B5, B6, B12 | F2 | D2, D2b | X2, X6 |
 | 4 | B7, B8, B9 | F3 | D4 | X3 |
 | 5 | B10, B11 | F4 | — | — |
 | 6 | — | F5 | D3 | X4 |

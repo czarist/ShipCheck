@@ -7,7 +7,8 @@
 //   CP4      binds 127.0.0.1:<SHIPCHECK_PORT> only
 //   CP5      GET /api/v1/health: 401 auth.token_missing without a token, 200 UP / 503 DOWN with it
 //   CP7      CORS for the exact origin app://shipcheck (preflight methods as docs/api.md 0.2.0)
-//   CP8      Host: the host part is exactly 127.0.0.1 or localhost, any port; else 403
+//   CP8      Host: the host part is exactly 127.0.0.1 or localhost, any port, or a name of
+//            SHIPCHECK_ALLOWED_HOSTS (host names without a port, docs/api.md 0.1.1); else 403
 //   CP9/CP10 stops on stdin EOF and on SIGTERM; both can be switched off
 //   CP13     can print the token on purpose (to prove it is redacted)
 //
@@ -57,6 +58,16 @@ const origins = (process.env.SHIPCHECK_ALLOWED_ORIGINS || '')
   .split(',')
   .map((origin) => origin.trim())
   .filter(Boolean);
+// Extra host names of the Docker development environment; 127.0.0.1 and localhost always match.
+const allowedHosts = ['127.0.0.1', 'localhost'].concat(
+  (process.env.SHIPCHECK_ALLOWED_HOSTS || '')
+    .split(',')
+    .map((host) => host.trim())
+    .filter(Boolean),
+);
+// 127.0.0.1 unless a test needs another loopback address (127.0.0.2 stands for a Compose service
+// name, D2b); nothing here listens on all interfaces.
+const listenHost = config.listenHost || '127.0.0.1';
 
 function describeProcess(address) {
   return {
@@ -143,16 +154,18 @@ const server = http.createServer((request, response) => {
       method: request.method,
       url: request.url,
       host: request.headers.host,
+      origin: request.headers.origin ?? null,
       auth,
       remote: request.socket.remoteAddress,
       local: request.socket.localAddress,
     }),
   );
 
-  // docs/api.md 0.1.1: the host part of `Host` is exactly `127.0.0.1` or `localhost`, on any port.
+  // docs/api.md 0.1.1: the host part of `Host` is exactly `127.0.0.1` or `localhost`, on any port,
+  // or one of SHIPCHECK_ALLOWED_HOSTS (compared on the host part only).
   const host = String(request.headers.host || '');
   const hostPart = host.replace(/:[0-9]*$/, '');
-  if (hostPart !== '127.0.0.1' && hostPart !== 'localhost') {
+  if (!allowedHosts.includes(hostPart)) {
     respond(request, response, 403, { code: 'request.host_not_allowed', params: {} });
     return;
   }
@@ -247,9 +260,9 @@ server.on('error', (error) => {
   process.exit(1);
 });
 setTimeout(() => {
-  server.listen(port, '127.0.0.1', () => {
+  server.listen(port, listenHost, () => {
     upSince = Date.now();
     write(`info-${spawnNumber}.json`, describeProcess(server.address()));
-    console.log(`listening on 127.0.0.1:${port}`);
+    console.log(`listening on ${listenHost}:${port}`);
   });
 }, config.startDelayMs || 0);

@@ -1,0 +1,68 @@
+# The headless `external` entry (task D2b): the real Electron app, under Xvfb, connected to a backend
+# that someone else runs (the Compose backend of X2). Merged over docker-compose.yml by
+# `make -C desktop external`:
+#   docker compose -p <project> -f docker-compose.yml -f docker-compose.external.yml run --rm desktop-external
+# It exits 0 only when the shell reached `ready` AND the real page's own GET /api/v1/health from the
+# origin app://shipcheck got 200 (scripts/external-check.mjs; the exit codes are in desktop/README.md).
+#
+# Not in docker-compose.yml: that file's test service has no network at all, and this one needs the
+# project network that the integrated stack creates.
+name: shipcheck
+
+services:
+  desktop-external:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # The same image as desktop-test: Node, Xvfb, Electron and the lane's dependencies.
+    image: shipcheck-desktop-test
+    # The mounted script, not the copy baked into the image: a change to it needs no `make image`.
+    entrypoint: ["sh", "/src/scripts/container-run.sh"]
+    command: ["external"]
+    init: true
+    user: "1000:1000"
+    # Nothing is published, nothing is written to the image: the app is copied to memory-backed
+    # folders, together with Electron's profile, Xvfb's lock files and a temporary home.
+    read_only: true
+    shm_size: "1gb"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:mode=1777
+      - /work:mode=1777,size=512m
+    environment:
+      HOME: /work/home
+      # Where the backend is, and the shared development token it runs with (the same variable and
+      # value as the backend and the frontend dev proxy). Interpolated, never written here, never
+      # on a command line, never printed.
+      SHIPCHECK_DESKTOP_BACKEND_URL: ${SHIPCHECK_DESKTOP_BACKEND_URL:-http://backend:8080}
+      SHIPCHECK_SESSION_TOKEN: "${SHIPCHECK_SESSION_TOKEN:?SHIPCHECK_SESSION_TOKEN is not set (export the token of .env that the backend runs with)}"
+      SHIPCHECK_DESKTOP_LOG_LEVEL: ${SHIPCHECK_DESKTOP_LOG_LEVEL:-info}
+      # Budgets in milliseconds; empty means the script's defaults (a minute and ten seconds to ready,
+      # twenty seconds for the page's call, a minute for Electron to open its window).
+      SHIPCHECK_EXTERNAL_READY_MS: ${SHIPCHECK_EXTERNAL_READY_MS:-}
+      SHIPCHECK_EXTERNAL_PAGE_MS: ${SHIPCHECK_EXTERNAL_PAGE_MS:-}
+      SHIPCHECK_EXTERNAL_LAUNCH_MS: ${SHIPCHECK_EXTERNAL_LAUNCH_MS:-}
+    volumes:
+      # The lane folder, read-only: the container works on a private copy (container-run.sh).
+      - type: bind
+        source: .
+        target: /src
+        read_only: true
+        bind:
+          create_host_path: false
+      # The frontend production build (`make -C frontend build`), read-only; copied inside.
+      - type: bind
+        source: ../frontend/dist/shipcheck/browser
+        target: /frontend-build
+        read_only: true
+        bind:
+          create_host_path: false
+
+# The network of the integrated stack, which this run joins and never creates. Its name is the
+# project's default network, `<project>_default`; `make -C desktop external` derives it from
+# SHIPCHECK_EXTERNAL_PROJECT (default shipcheck) or takes SHIPCHECK_EXTERNAL_NETWORK as it is.
+networks:
+  default:
+    name: ${SHIPCHECK_EXTERNAL_NETWORK:-shipcheck_default}
+    external: true

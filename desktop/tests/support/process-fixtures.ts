@@ -31,6 +31,8 @@ export interface FakeBehavior {
   healthWithoutToken?: boolean;
   rejectValidToken?: boolean;
   settingsMarker?: string;
+  /** Where the fake listens: 127.0.0.1 (default) or another loopback address (127.0.0.2 stands for a Compose service name). */
+  listenHost?: string;
 }
 
 export interface FakeInfo {
@@ -51,6 +53,7 @@ export interface FakeRequest {
   method: string;
   url: string;
   host: string;
+  origin: string | null;
   auth: 'none' | 'valid' | 'invalid';
   remote: string;
   local: string;
@@ -104,6 +107,25 @@ export function listProcesses(): ProcessRow[] {
 /** Living (not zombie) processes whose command line contains `needle`. */
 export function processesWith(needle: string): ProcessRow[] {
   return listProcesses().filter((row) => !row.stat.startsWith('Z') && row.args.includes(needle));
+}
+
+/**
+ * SIGKILLs the living processes whose command line contains `needle` (never this process) and
+ * returns the pids it signalled. Only for what a test started and gave a needle of its own.
+ */
+export function killProcessesWith(needle: string): number[] {
+  if (needle === '') return [];
+  const killed: number[] = [];
+  for (const row of processesWith(needle)) {
+    if (row.pid === process.pid) continue;
+    try {
+      process.kill(row.pid, 'SIGKILL');
+      killed.push(row.pid);
+    } catch {
+      // gone between the listing and the signal
+    }
+  }
+  return killed;
 }
 
 /** Files under `root` (regular files only) whose bytes contain any needle. */

@@ -4,6 +4,7 @@
 #   test      typecheck, build, unit tests with the coverage gate, Electron tests under Xvfb
 #   version   propagate SHIPCHECK_VERSION (the root `make version` passes it)
 #   licenses  the shipped dependency inventory on stdout (infra/README.md)
+#   external  the headless `external` entry for the integrated stack (docs/desktop.md, desktop/README.md)
 #
 # Recipes are plain commands so they run under sh and cmd.exe alike.
 
@@ -35,7 +36,7 @@ DESKTOP_UID := $(or $(shell id -u 2>/dev/null),1000)
 DESKTOP_GID := $(or $(shell id -g 2>/dev/null),1000)
 export DESKTOP_UID DESKTOP_GID
 
-.PHONY: test test-unit test-functional typecheck build image renderer run-tests run-unit run-functional lock version licenses down
+.PHONY: test test-unit test-functional typecheck build image renderer run-tests run-unit run-functional lock version licenses down external
 
 # --- tests -----------------------------------------------------------------------------------
 
@@ -86,6 +87,30 @@ lock:
 
 down:
 	@$(BASE) down
+
+# --- the headless `external` entry (task D2b) ------------------------------------------------
+
+# The real Electron app, under Xvfb, against the backend of the integrated stack (X2). It joins the
+# stack's network (`<project>_default`) and publishes nothing; exit 0 only when the shell reached
+# `ready` and the real page's own GET /api/v1/health from app://shipcheck got 200. Needs:
+#   SHIPCHECK_SESSION_TOKEN          the token the backend runs with (from the environment, never printed)
+#   SHIPCHECK_DESKTOP_BACKEND_URL    default http://backend:8080
+#   SHIPCHECK_EXTERNAL_PROJECT       the Compose project of the stack, default shipcheck
+#   SHIPCHECK_EXTERNAL_NETWORK       the network to join, default <project>_default
+#   the frontend production build    `make -C frontend build` (or `make -C desktop renderer`)
+# make reports every failure of the run as exit status 2; the code of the check (desktop/README.md)
+# is on its last line of output ("Error N") and is the container's exit code when the service is run
+# directly. Recipes are expanded when they run, so the checks below cost nothing for other targets.
+EXTERNAL_PROJECT := $(or $(SHIPCHECK_EXTERNAL_PROJECT),shipcheck)
+EXTERNAL_NETWORK := $(or $(SHIPCHECK_EXTERNAL_NETWORK),$(EXTERNAL_PROJECT)_default)
+export SHIPCHECK_EXTERNAL_NETWORK := $(EXTERNAL_NETWORK)
+EXTERNAL_COMPOSE := docker compose -p $(EXTERNAL_PROJECT) -f docker-compose.yml -f docker-compose.external.yml
+
+external:
+	$(if $(SHIPCHECK_SESSION_TOKEN),,$(error external: SHIPCHECK_SESSION_TOKEN is not set. Export the token of .env that the backend runs with))
+	$(if $(wildcard $(FRONTEND_BUILD_DIR)/index.html),,$(error external: the frontend production build is missing. Run make -C frontend build first))
+	$(if $(filter $(EXTERNAL_NETWORK),$(shell docker network ls --filter name=$(EXTERNAL_NETWORK) --format {{.Name}})),,$(error external: the Docker network $(EXTERNAL_NETWORK) does not exist. Start the integrated stack first or set SHIPCHECK_EXTERNAL_PROJECT or SHIPCHECK_EXTERNAL_NETWORK))
+	@$(EXTERNAL_COMPOSE) $(RUN) desktop-external
 
 # --- version and licenses --------------------------------------------------------------------
 

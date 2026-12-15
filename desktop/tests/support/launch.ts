@@ -1,10 +1,11 @@
-import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron as electron, test, type ElectronApplication, type Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { BackendConnection, BackendStatus } from '../../src/shared/types';
 import type { HarnessConfig, RecordedCall } from '../harness/main';
+import { frontendBuildGate, MISSING_BUILD_FAILURE, MISSING_BUILD_SKIP } from './frontend-gate';
 
 // Playwright runs with the lane folder (/opt/desktop in the container) as its working directory.
 const LANE = process.cwd();
@@ -18,6 +19,22 @@ const CHROMIUM_FLAGS = ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usag
 export const FIXTURE_RENDERER = path.join(LANE, 'tests', 'fixtures', 'renderer');
 export const FRONTEND_BUILD = path.join(LANE, 'renderer');
 export const hasFrontendBuild = (): boolean => fs.existsSync(path.join(FRONTEND_BUILD, 'index.html'));
+
+/**
+ * Call at the top of a spec or inside a `describe` whose tests need the real frontend build: the
+ * tests are skipped when the build is missing and the build is optional, and they FAIL when it is
+ * missing and required (SHIPCHECK_REQUIRE_FRONTEND_BUILD=1, tests/support/frontend-gate.ts).
+ */
+export function requireFrontendBuild(): void {
+  const gate = frontendBuildGate(process.env, hasFrontendBuild());
+  if (gate === 'fail') {
+    test.beforeEach(() => {
+      throw new Error(MISSING_BUILD_FAILURE);
+    });
+  } else {
+    test.skip(gate === 'skip', MISSING_BUILD_SKIP);
+  }
+}
 
 export interface AppOptions {
   /** Default true: the `isPackaged` value passed to the start sequence. */

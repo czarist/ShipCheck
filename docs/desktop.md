@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Version | **0.1.2** |
+| Version | **0.1.3** |
 | Status | **approved (2026-12-15)** |
 | Owner | desktop lane (D1) |
 | Consumers | backend (B2, B12: environment, exit codes, shutdown), infra (X2: Compose for `external` runs), frontend (F1, F2: preload API, origin, CSP, build artifact), desktop (D2, D3) |
@@ -17,6 +17,7 @@ This is the contract between the Electron shell and everything around it: the ba
 | 0.1.0 | 2026-12-15 | First version, written after the cross review with `docs/i18n.md` (`DECISIONS.md` #25) and approved on 2026-12-15 (open decisions settled by the coordinator, section 13). |
 | 0.1.1 | 2026-12-15 | From the D1 implementation; no name, value or member changes (status stays approved). **Three behavior points are ratified here, they are more than clarifications:** (1) the navigation guard allows any URL under `app://shipcheck`, not only the current document (5.5); (2) `onBackendStatus` does not deliver a status equal to the previous one (4.1); (3) when the bootstrap catalogue itself is damaged, the last-resort fatal box shows the product name and the raw message key (8.1). **Clarifications:** a response that is not HTML carries the same CSP without the nonce (5.2, 5.3); File > Quit and any other `app.quit()` end in `before-quit` (reason `quit`), closing the last window goes through `window-all-closed` (reason `window-all-closed`) and ends in `app.exit()`, and the ladder is idempotent either way (6.1, 6.2); `SIGTERM` and `SIGINT` reach the ladder as a graceful quit on Linux (6.2); the third renderer crash inside the window is the fatal one (6.2 and the constant `RENDERER_CRASH_LIMIT`); the frontend build is mounted read-only into the test container and copied inside it, the host copy into `desktop/renderer` belongs to D3 (Staging and task scope). |
 | 0.1.2 | 2026-12-15 | From the D2 implementation and its review; clarifications only, no name, value or member changes (status stays approved). (1) `restartBackend()` emits `starting` first, keeps the backend port when it can still be bound and otherwise takes a new one, after which the window reloads (the rule of section 7 applies to the manual restart too), and always takes a new port after `backend.contract_mismatch`, because a foreign server was just seen on the old one (4.1, 7); (2) `external` mode runs the readiness wait at start and again on every `restartBackend()`, not once (2.1); (3) in phase 2 every status other than 200 with `status: "UP"` and any 5xx is a contract violation, 3xx and the 4xx other than the four listed included (section 3); (4) the token of `external` mode is 1 to `EXTERNAL_TOKEN_MAX_CHARS` printable ASCII characters (2.1) |
+| 0.1.3 | 2026-12-15 | From D2b and the D2 review; clarifications only, no name, value or member changes (status stays approved). (1) A second `SIGTERM` from the operating system ends the Electron process at once on Linux, because Chromium restores the default action after it has turned the first into a graceful quit; the ladder cannot hold it, and the backend then stops through the stdin lifeline only; a second `SIGINT`, `app.quit()` or a closing window during the ladder is held, as 6.1 says (6.2); (2) the headless `external` entry for X2, `make -C desktop external`, runs the real Electron against the Compose backend and exits 0 only when the shell reached `ready` and the real page's own `GET /api/v1/health` from `app://shipcheck` got 200; its interface and exit codes are in `desktop/README.md` (10.1) |
 
 Versioning follows `docs/api.md`: patch for clarifications, minor for additions (a new preload member, a new menu item, a new environment variable); before 1.0.0 a breaking change (a changed variable name, exit code, origin or preload member) raises the minor, after 1.0.0 the major. The contract version is independent of the application version (`VERSION`).
 
@@ -426,7 +427,7 @@ This is a requirement on the frontend artifact (`frontend/dist/shipcheck/browser
 
 ### 6.1 The stop ladder (managed modes)
 
-On every quit path the same ladder runs once (`shutdown(reason)`); a second trigger while it runs is ignored. In `external` mode and in mode none the ladder only hides the window and exits.
+On every quit path the same ladder runs once (`shutdown(reason)`); a second trigger while it runs is ignored, with one exception the app cannot hold: a second operating-system `SIGTERM` on Linux, which ends Electron at once (6.2). In `external` mode and in mode none the ladder only hides the window and exits.
 
 1. Set the status `stopping`; cancel pending restart timers; stop the health loop.
 2. Hide the window at once (the user sees the app close immediately).
@@ -446,6 +447,7 @@ Total worst case: `STOP_GRACE_MS` + `STOP_KILL_WAIT_MS`, with the window already
 | Menu File > Quit, any other `app.quit()` | `before-quit` cancels the default quit and runs the ladder with the reason `quit`, then `app.exit(0)` |
 | Window close, last window closed | `window-all-closed` runs the ladder with the reason `window-all-closed`, then `app.exit(0)`; `app.exit` raises no `before-quit`. The ladder is idempotent: a second trigger while it runs (6.1) does not start it again, so it runs once either way |
 | `SIGTERM` or `SIGINT` to Electron (Linux) | The same ladder, then exit code 0. Chromium turns the signal into a graceful quit, so the log names the reason `quit`; a reason `signal:<name>` is logged only if the signal reaches Node's own handler first |
+| A second `SIGTERM` from the OS while the ladder runs (Linux) | Chromium restores the default action after turning the first `SIGTERM` into a graceful quit, so the second one ends the Electron process at once: the ladder does not finish, nothing is flushed and no `SIGTERM` or kill reaches the backend. The backend then stops through the stdin lifeline only (6.1 step 3, `STOP_GRACE_MS`). Any other second trigger, a second `SIGINT`, `app.quit()` or a closing window, is held by `before-quit` and the ladder completes (6.1) |
 | Windows logoff or shutdown (`session-end`) | The same ladder; the OS may end the app sooner, and then the lifeline stops the backend |
 | Quit while `starting` or `restarting` | The ladder; there may be no child yet; the pending spawn or backoff timer is cancelled |
 | Uncaught exception in main | Log (redacted message and stack), show the fatal dialog (`unexpected`) best-effort, run the ladder, exit code 1. An unhandled promise rejection is logged and the app continues |
@@ -550,7 +552,7 @@ Three kinds of check, kept apart (`DECISIONS.md` #25 point 5):
 
 - **Backend** tests belong to B2 or B12, against the real backend.
 - **Desktop** tests run in the desktop container against a fake backend process (a Node script that honors this table; the container has no JRE, so the real backend never runs there). Each check has one owning task: D1 owns CP16 and the page-fetch half of CP7; D2 owns every other desktop cell, and in particular the lifecycle checks CP4, CP10, CP17 to CP21, the same list as the staging table; D3 re-verifies CP4, CP10, CP15 and CP18 to CP21 on the packaged app. D1 still unit-tests its own modules for the coverage gate.
-- **X2** `external` runs cover only the API contract points (health, token, CORS, Host, output hygiene: CP1, CP5 to CP8, CP13). X2 does not check process listings, single instance, orphans after quit or crash, logs on disk or the data folder.
+- **X2** `external` runs cover only the API contract points (health, token, CORS, Host, output hygiene: CP1, CP5 to CP8, CP13). The entry X2 calls is `make -C desktop external` (`desktop/README.md`): the real Electron under Xvfb, in the stack's network, in `external` mode; it exits 0 only when the shell reached `ready` and the real page's own `GET /api/v1/health` from `app://shipcheck` got 200 (CP5 and CP7 with the real UI), and otherwise with a code that names the reason (a wrong token, a refused Host, a refused origin, an unreachable backend). X2 does not check process listings, single instance, orphans after quit or crash, logs on disk or the data folder.
 
 | # | Point | Backend (B2, B12) | Desktop (D1, D2; D3 on the packaged app) | X2 (`external` runs) |
 | --- | --- | --- | --- | --- |

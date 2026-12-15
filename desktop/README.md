@@ -6,7 +6,7 @@ frontend's locale files, and supervises the backend (token, port, spawn, health 
 [`docs/desktop.md`](../docs/desktop.md); this file only says how to build, test and configure the
 lane. Everything runs in Docker: no Node, npm or Electron on the host.
 
-## What exists (tasks D1 and D2)
+## What exists (tasks D1, D2 and D2b)
 
 | Area | Status |
 | --- | --- |
@@ -15,6 +15,7 @@ lane. Everything runs in Docker: no Node, npm or Electron on the host.
 | Menus (File, Edit, View with Language, Help), About and fatal dialogs from the locale files, bootstrap catalogue | done, tested |
 | Logging to `<userData>/logs/desktop.log` with redaction and rotation | done, tested |
 | Backend lifecycle: token, free port, spawn (`packaged`, `spawn-dev`), two-phase health wait, early-exit retry, crash restart, `external` mode, stdin lifeline and stop ladder, `backend.log` | done (D2), tested against a **fake backend**: the embedded PostgreSQL (B12) and the real backend are not started by any test of this lane |
+| Headless `external` entry for the integrated stack: the real Electron, under Xvfb, against the Compose backend (`make -C desktop external`, [below](#the-headless-external-entry-for-the-integrated-stack-d2b)) | done (D2b), proved against the fake backend; the run against the real backend is X2's |
 | Packaging with electron-builder (AppImage, deb, NSIS), fuses | **D3** |
 
 ## Targets
@@ -32,6 +33,7 @@ Run from this folder (`make -C desktop <target>`) or, for `test`, from the repos
 | `make lock` | regenerates `package-lock.json` (needs the npm registry); then `make image` and `make notices` at the root |
 | `make version` | rewrites `package.json` (first three parts) and `build-info.json` (all four) from `SHIPCHECK_VERSION`; the root `make version` calls it |
 | `make licenses` | prints the shipped dependency inventory (`infra/README.md`) |
+| `make external` | the headless `external` entry for the integrated stack (needs `SHIPCHECK_SESSION_TOKEN`, the frontend build and the stack's Docker network; see the section below) |
 | `make down` | stops what the lane started |
 
 The test container has no network (`network_mode: none`), mounts this folder read-only and works on
@@ -42,6 +44,96 @@ Makefile also passes `SHIPCHECK_REQUIRE_FRONTEND_BUILD=1`, and the cross-check t
 being skipped if the build is missing. Without that target the spec is skipped and every other test
 uses the built-in fixture renderer in `tests/fixtures/renderer`. The host copy into `desktop/renderer`
 belongs to D3 packaging; D1 writes nothing into this folder. `make lock` runs as the host user.
+
+## The headless `external` entry for the integrated stack (D2b)
+
+`make -C desktop external` starts the **real Electron app** (`dist/main.js`, the production entry, not the
+test harness) under Xvfb in a container that joins the integrated stack's Docker network, in `external` mode
+(`docs/desktop.md` 2.1) against the backend named by `SHIPCHECK_DESKTOP_BACKEND_URL`. It exits **0 only when**
+
+1. the shell's supervisor reached `ready` (the two-phase health wait of `docs/desktop.md` section 3 passed with
+   the shared token), **and**
+2. the **real page**, served as `app://shipcheck`, made its own `GET /api/v1/health` to the backend and got 200
+   (so the browser's CORS preflight passed: CP5 and CP7 with the real UI), **and**
+3. a preflight `OPTIONS /api/v1/settings` from `app://shipcheck` asking for `PATCH` with
+   `authorization,content-type` gets 204, `Access-Control-Allow-Origin: app://shipcheck` exactly, and the method
+   and headers allowed (`docs/api.md`).
+
+Otherwise it exits non-zero with the key of the reason on stderr (`external-check: FAILED <key> (exit <n>): ...`),
+the status code that was seen, what to change, and the last lines of the app's own `desktop.log` (redacted).
+The first load of the window may have made its call before the check was listening, so the check reloads the
+window once, armed, and observes the page's call from its beginning.
+
+**What is proved about the token, and what is not.** The token reaches the script and Electron through the
+environment only: no argument (content tests of the Compose file, `Makefile` and `container-run.sh`), no URL, and
+no output: every line the script prints goes through a redaction (the token, its percent-encoded and JSON-escaped
+spellings, `Bearer <x>` and `SHIPCHECK_SESSION_TOKEN=<x>`), also what Node itself writes to stdout or stderr
+(through a writer that holds a line back until it is whole, so a token split across two writes is still caught) and
+a crash of the script (`internal_error`, exit 1, printed through the same redaction). **Not proved:** the profile
+folder of the run (Electron's user data, `desktop.log`) is deleted by the script when it ends, and no test scans it
+for the token.
+
+**The interface X2 calls**
+
+| What | Value |
+| --- | --- |
+| Make target | `make -C desktop external` (needs `make` 4.2 or newer and Docker; nothing else on the host) |
+| Compose service | `desktop-external` in `desktop/docker-compose.external.yml`, merged over `desktop/docker-compose.yml`: `docker compose -p <project> -f docker-compose.yml -f docker-compose.external.yml run --rm -T desktop-external` (from `desktop/`) |
+| `SHIPCHECK_SESSION_TOKEN` | **required**: the token the backend runs with (the `.env` one). From the environment of the caller, never an argument |
+| `SHIPCHECK_DESKTOP_BACKEND_URL` | default `http://backend:8080`; `http://<service>:<port>`, nothing else |
+| `SHIPCHECK_EXTERNAL_PROJECT` | the Compose project of the stack, default `shipcheck` (also used for `-p`) |
+| `SHIPCHECK_EXTERNAL_NETWORK` | the network to join, default `<project>_default`; it must exist, the run never creates it |
+| `SHIPCHECK_EXTERNAL_READY_MS`, `SHIPCHECK_EXTERNAL_PAGE_MS`, `SHIPCHECK_EXTERNAL_LAUNCH_MS` | optional budgets in milliseconds (500 to 600000), empty means the default: 70000 until the shell reports `ready` or `failed` (the 60 s start budget of the contract plus 10 s), 20000 for the page's call after `ready`, 60000 for Electron to open its window |
+| `SHIPCHECK_DESKTOP_LOG_LEVEL` | optional, default `info`; the log level of the app (`desktop.log`, whose last lines are printed on a failure) |
+| `SHIPCHECK_EXTERNAL_APP_DIR` | optional, for tests: the folder with `package.json` and `dist/` the script starts; default the lane folder the script is in. Not passed by the Compose service |
+| `SHIPCHECK_EXTERNAL_WORK` | optional, read only by `scripts/container-run.sh` inside the container: where the private copy of the lane is made, default `/work/app` (memory-backed). Not passed by the Compose service |
+| Before the run | `make -C frontend build` (the production build, mounted read-only and copied inside); the backend started with `SHIPCHECK_ALLOWED_ORIGINS` containing `app://shipcheck` and `SHIPCHECK_ALLOWED_HOSTS` containing the service name used in the URL (`backend`) |
+| Fails early (exit 2 of `make`, a message, nothing started) | the token is not set, the frontend build is missing, or the network does not exist |
+| Exit status | of the container: a code of the first table below, or one of the second (the container around the check). `make` itself exits 2 for any failed run (its own rule); the code of the check is in make's `Error <n>` line. X2 that needs the code runs the Compose service directly |
+
+**Exit codes** (`scripts/external-check.mjs`; a unit test keeps this table and the script in step)
+
+| Code | Key | Meaning |
+| --- | --- | --- |
+| 0 | `ok` | the shell reached ready and the real page got 200 from `GET /api/v1/health` |
+| 1 | `internal_error` | this script failed unexpectedly |
+| 20 | `config_invalid` | the environment or the app folder of this run is unusable (nothing was started) |
+| 21 | `electron_failed` | Electron did not start, closed early, or did not report a status |
+| 22 | `backend_unreachable` | no HTTP answer from the backend (refused, host name unknown, timeout) |
+| 23 | `backend_not_ready` | the backend answers but never reported UP (5xx or 503 DOWN) within the budget |
+| 24 | `backend_mismatch` | what answers is not the ShipCheck backend of `docs/api.md`: a status or code the contract does not allow, such as a 403 other than `request.host_not_allowed` |
+| 25 | `token_rejected` | 401 `auth.token_invalid` for the session token, also when the page's own call got the same refusal: `SHIPCHECK_SESSION_TOKEN` differs from the backend token |
+| 26 | `host_refused` | 403 `request.host_not_allowed`, also when the page's own call or the preflight got the same refusal: the service name is not in `SHIPCHECK_ALLOWED_HOSTS` of the backend |
+| 27 | `origin_refused` | the CORS preflight from `app://shipcheck` is refused (403, or a 2xx without exactly that `Access-Control-Allow-Origin`): the origin is not in `SHIPCHECK_ALLOWED_ORIGINS` of the backend |
+| 28 | `page_call_failed` | the page's own health call got another status or code, ran at another origin than `app://shipcheck`, or failed in the browser while the preflight probe passes |
+| 29 | `page_call_missing` | the page made no health call within the budget |
+| 30 | `preflight_mismatch` | the CORS preflight answer is not the documented one (another status than 204, or PATCH, authorization or content-type not allowed) although the origin is not refused |
+
+One code, one cause. 25 and 26 are shared with the page on purpose: the page's own `GET /api/v1/health` is made
+with the same Host and token as the probes, so when it got the same refusal (401 `auth.token_invalid`, 403
+`request.host_not_allowed`) the cause, and therefore the code, is the same. Any other 401 or 403, from the probes or
+from the page, is not a refusal the contract names: from the probes it is 24, from the page 28 (unless the preflight
+probe shows a refusal that explains it).
+
+**Exit codes outside the check.** These come from the container around the script, not from the check; the check
+never uses them (a unit test keeps this table and `container-run.sh` in step).
+
+| Code | Meaning |
+| --- | --- |
+| 1 | the build step of the container failed (nothing was checked), or the script's own `internal_error` |
+| 2 | the container could not prepare: the image is out of step with the lane's dependencies (`make image`), the private copy or the home folder could not be made |
+| 64 | usage: an unknown mode name passed to `container-run.sh` |
+| 126 and above | the shell or the system, not the check: a command that is not found or not executable, a signal (137 killed, 143 terminated). The check did not report |
+
+**The container.** Same image as the test container (`shipcheck-desktop-test`; `make image` when the
+dependencies change). Non-root (`1000:1000`), read-only root file system, `cap_drop: [ALL]`,
+`no-new-privileges`, no published port; `/tmp` and `/work` are memory-backed (the app is copied to `/work/app`,
+the image's `node_modules` is linked in, `dist/` is built there, Electron's profile and Xvfb's lock files live
+in memory). `/src` (this folder) and `/frontend-build` are mounted read-only. The entrypoint is the mounted
+`scripts/container-run.sh`, so a change to it needs no image rebuild. Chromium runs with `--no-sandbox`
+(containers cannot create the OS sandbox); the window keeps the production `webPreferences`, and this entry proves
+the API contract points CP1, CP5 to CP8 and CP13 with the real UI, not the OS sandbox, process listings, orphans
+or the data folder (`docs/desktop.md` 10.1: those are D2 and D3).
 
 ## Environment variables
 
@@ -60,6 +152,10 @@ first two, or an invalid value, is `failed` / `backend.config_invalid` (a variab
 
 A packaged app ignores every `SHIPCHECK_DESKTOP_*` variable except `SHIPCHECK_DESKTOP_LOG_LEVEL`.
 
+The headless entry above adds `SHIPCHECK_EXTERNAL_PROJECT` and `SHIPCHECK_EXTERNAL_NETWORK` (read by the Makefile),
+`SHIPCHECK_EXTERNAL_READY_MS`, `SHIPCHECK_EXTERNAL_PAGE_MS`, `SHIPCHECK_EXTERNAL_LAUNCH_MS` and
+`SHIPCHECK_EXTERNAL_APP_DIR` (read by the script; the last one is for the tests). Electron does not read them.
+
 ## Layout
 
 ```text
@@ -73,7 +169,10 @@ src/main/backend/
 src/preload/     the sandboxed preload (one bundled file): api.ts builds window.shipcheckDesktop
 src/shared/      names shared by main and preload (channels, error codes, types)
 locales/         desktop-owned bootstrap catalogue: the five dialog.fatal.* keys (docs/desktop.md A.3)
-scripts/         build.mjs (esbuild), version.mjs, licenses.mjs, coverage-gate.mjs, container-run.sh
+scripts/         build.mjs (esbuild), version.mjs, licenses.mjs, coverage-gate.mjs, container-run.sh,
+                 external-check.mjs (the headless `external` entry, with its .d.mts)
+docker-compose.yml, docker-compose.renderer.yml, docker-compose.external.yml
+                 the test and tool services; the frontend build mount; the `desktop-external` service
 tests/unit/      vitest: every module against fakes of the Electron API (src/main/electron-like.ts)
 tests/functional, tests/acceptance, tests/regression
                  Playwright on the real Electron under Xvfb; tests/harness is the test-only entry that
@@ -86,8 +185,12 @@ tests/fixtures/fake-backend
                  backend.cjs: a plain Node fake of the backend (docs/desktop.md 10.1) that honors the
                  contract points the supervisor relies on and misbehaves on request (FAKE_BACKEND)
 tests/support/process-fixtures.ts
-                 workspace of one fake-backend run: report folder, unique marker, process listing, the
-                 packaged layout of section 2.6 with a `java` that is the fake
+                 workspace of one fake-backend run: report folder, unique marker, process listing and kill,
+                 the packaged layout of section 2.6 with a `java` that is the fake
+tests/support/external-run.ts, frontend-gate.ts
+                 the `external` entry's runner (its own TMPDIR, a kill before the test timeout, every run
+                 tracked and cleaned up even after a timeout) and the rule for a missing frontend build:
+                 skipped while optional, a failure once SHIPCHECK_REQUIRE_FRONTEND_BUILD=1
 ```
 
 ## Testing notes
