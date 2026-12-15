@@ -1,0 +1,64 @@
+# Desktop lane (task X1). CI only calls `make` targets: the logic lives in the Makefile
+# and in desktop/Makefile (DECISIONS.md #21), so a local run and CI do the same thing.
+# Until desktop/Makefile exists, `make test-desktop` skips and the job is green.
+# desktop/ consumes the frontend production build and its locale files (DECISIONS.md #7,
+# docs/i18n.md), so frontend/** is a trigger too; narrow it when docs/desktop.md names
+# the exact inputs. logos/** is a trigger because the app icon comes from there.
+# Path filters are not evaluated for tag pushes: a tag runs every workflow.
+# Keep the push and pull_request path lists identical (checked by `make test-infra`).
+name: Desktop
+
+on:
+  push:
+    branches: [main, dev]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+.[0-9]+']
+    paths:
+      - 'desktop/**'
+      - 'frontend/**'
+      - 'docs/desktop.md'
+      - 'docs/api.md'
+      - 'docs/api.openapi.yaml'
+      - 'docs/i18n.md'
+      - 'logos/**'
+      - 'VERSION'
+      - 'Makefile'
+      - 'docker-compose*.yml'
+      - '.env.example'
+      - '.github/workflows/desktop.yml'
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - 'frontend/**'
+      - 'docs/desktop.md'
+      - 'docs/api.md'
+      - 'docs/api.openapi.yaml'
+      - 'docs/i18n.md'
+      - 'logos/**'
+      - 'VERSION'
+      - 'Makefile'
+      - 'docker-compose*.yml'
+      - '.env.example'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: make test-desktop
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tool versions
+        run: make info
+      - name: Desktop tests in Docker (headless)
+        run: make test-desktop

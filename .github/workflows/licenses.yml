@@ -1,0 +1,70 @@
+# Supply chain (task X1): no GPL/AGPL (and no unapproved LGPL, MPL or EPL) in any lane's
+# dependency inventory, and THIRD_PARTY_NOTICES.md matches those inventories. Each lane
+# publishes its inventory with an optional `licenses` target in <lane>/Makefile; a lane
+# without it is skipped with a message (infra/README.md).
+# Path filters are not evaluated for tag pushes: a tag runs every workflow (full gate).
+# Keep the push and pull_request path lists identical (checked by `make test-infra`).
+name: Licenses
+
+on:
+  push:
+    branches: [main, dev]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+.[0-9]+']
+    paths:
+      - 'backend/pom.xml'
+      - 'backend/**/pom.xml'
+      - 'backend/Makefile'
+      - 'frontend/package.json'
+      - 'frontend/package-lock.json'
+      - 'frontend/Makefile'
+      - 'desktop/package.json'
+      - 'desktop/package-lock.json'
+      - 'desktop/Makefile'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'DECISIONS.md'
+      - 'infra/**'
+      - 'Makefile'
+      - 'docker-compose*.yml'
+      - '.env.example'
+      - '.github/workflows/licenses.yml'
+  pull_request:
+    paths:
+      - 'backend/pom.xml'
+      - 'backend/**/pom.xml'
+      - 'backend/Makefile'
+      - 'frontend/package.json'
+      - 'frontend/package-lock.json'
+      - 'frontend/Makefile'
+      - 'desktop/package.json'
+      - 'desktop/package-lock.json'
+      - 'desktop/Makefile'
+      - 'THIRD_PARTY_NOTICES.md'
+      - 'DECISIONS.md'
+      - 'infra/**'
+      - 'Makefile'
+      - 'docker-compose*.yml'
+      - '.env.example'
+      - '.github/workflows/licenses.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  licenses:
+    name: make license-check notices-check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tool versions
+        run: make info
+      - name: License check and notices check
+        run: make -k license-check notices-check

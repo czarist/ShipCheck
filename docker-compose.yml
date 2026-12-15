@@ -31,5 +31,53 @@ services:
         bind:
           create_host_path: false
 
+  # Python tooling (standard library only) for the license check, THIRD_PARTY_NOTICES.md and
+  # the infra tests (X1): `make license-check notices notices-check test-infra`. It never
+  # writes to the repository (the Makefile redirects its stdout), has no network, no
+  # capabilities and a read-only root and mounts, and runs as an unprivileged user.
+  infra-tools:
+    image: python:3.15.3-alpine3.25
+    profiles: ["tools"]
+    entrypoint: ["python", "-I", "-B"]
+    working_dir: /repo
+    user: "65534:65534"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    volumes:
+      - type: bind
+        source: ./infra
+        target: /repo/infra
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./.github
+        target: /repo/.github
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./docker-compose.yml
+        target: /repo/docker-compose.yml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./DECISIONS.md
+        target: /repo/DECISIONS.md
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./THIRD_PARTY_NOTICES.md
+        target: /repo/THIRD_PARTY_NOTICES.md
+        read_only: true
+        bind:
+          create_host_path: false
+
 volumes:
   pgdata:

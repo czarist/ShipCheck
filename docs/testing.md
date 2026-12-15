@@ -2,7 +2,7 @@
 
 Every layer has a `make` target and runs in Docker. Nothing is installed or run on the host besides Docker, Docker Compose, git and GNU make. This is the target programme: each layer is built by the task named in "Who builds what", and the reviewer checks that the task delivered it. Tool versions are pinned by the task that introduces them and recorded in "Tools".
 
-`make test` runs the fast layers of every lane. `make test-all` runs every layer except performance and the manual checklist, each suite once. `make ci-test` is what CI runs on a tag, with `make -k` so one failure does not hide the others.
+`make test` runs the fast layers of every lane. `make test-all` runs every layer except performance and the manual checklist, each suite once. On a tag, CI runs the five workflows of `.github/workflows/` (path filters are not evaluated for tags), which together cover what `make test-all` runs; `make ci-test` is the local equivalent, with `make -k` so one failure does not hide the others.
 
 Rule for every change: **coverage stays at or above 80% (lines, methods and classes) in each lane, and the layers the change touches are updated** (also in `AGENTS.md`).
 
@@ -49,6 +49,8 @@ Integration tests exercise one piece against a real service and assert what only
 | X0 | PostgreSQL is internal only: no `ports:` key and no host networking on the `postgres` service | `make check-compose` (part of `make test`) |
 | X0 | `VERSION` has four numeric parts; `make version` propagates it to lanes that have a Makefile | `make check-version` (part of `make test`) |
 | X0 | Workflows are validated with `actionlint` when any exists | `make lint-workflows` (part of `make test`) |
+| X1 | Workflows validated and follow the lane rules (SHA-pinned actions, read-only token, timeouts, `run:` calls only `make`) | `make lint-workflows`, `make test-infra` |
+| X1 | No GPL/AGPL dependency; notices match the lane inventories | `make license-check`, `make notices-check` (part of `make test-all`) |
 
 ## Regression
 
@@ -76,5 +78,8 @@ Nothing is excluded except tests, generated code (API client generated from `doc
 | GNU make (host) | make | 4.4.1 (needs 4.2+ for `$(file <)`) |
 | Database (dev, tests) | `postgres` image | `19.0-alpine3.25` |
 | Workflow lint | `rhysd/actionlint` image | `1.7.12` |
+| Infra tooling (license check, notices, infra tests) | `python` image, standard library only (`infra-tools` service, X1) | `3.15.3-alpine3.25` |
+| CI runner | GitHub-hosted runner label | `ubuntu-24.04` (X1) |
+| CI checkout | `actions/checkout`, pinned by commit SHA | `v7.0.1` = `3d3c42e5aac5ba805825da76410c181273ba90b1` (X1) |
 | OpenAPI lint | `redocly/cli` image | `2.92.0` (B1: `docker run --rm -v <repo>/docs:/spec:ro redocly/cli:2.92.0 lint /spec/api.openapi.yaml`) |
 | (further rows added by the task that introduces each tool) | | |

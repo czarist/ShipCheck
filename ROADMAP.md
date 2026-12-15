@@ -9,7 +9,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [ ] Local Quarkus with health checks and database connection (B2)
 - [ ] Basic Angular setup with i18n (English, Portuguese) (F1)
 - [ ] Basic Electron shell (D1)
-- [ ] CI per lane (X1)
+- [x] CI per lane, license check and third-party notices (X1)
 - [x] Line endings normalized with `.gitattributes` (X5)
 
 ## Phase 1 – Core (1–2 weeks)
@@ -21,6 +21,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [ ] Embedded PostgreSQL for the packaged app (B12)
 - [ ] Electron starts and stops the backend (D2)
 - [ ] Integrated environment and smoke tests (X2)
+- [ ] Security scanners: dependency audit, secret scan, static analysis (X6)
 
 ## Phase 2 – Build Integrity Module (1–2 weeks)
 - [ ] Manifest format and folder/manifest analysis (B7)

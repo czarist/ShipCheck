@@ -1,0 +1,63 @@
+# Backend lane (task X1). CI only calls `make` targets: the logic lives in the Makefile
+# and in backend/Makefile (DECISIONS.md #21), so a local run and CI do the same thing.
+# Until backend/Makefile exists, `make test-backend` skips and the job is green.
+# Path filters are not evaluated for tag pushes: a tag runs every workflow (full gate).
+# Keep the push and pull_request path lists identical (checked by `make test-infra`).
+name: Backend
+
+on:
+  push:
+    branches: [main, dev]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+.[0-9]+']
+    paths:
+      - 'backend/**'
+      - 'docs/api.md'
+      - 'docs/api.openapi.yaml'
+      - 'docs/module-interface.md'
+      - 'docs/manifest.md'
+      - 'docs/input-sequence.md'
+      - 'docs/desktop.md'
+      - 'docs/i18n.md'
+      - 'VERSION'
+      - 'Makefile'
+      - 'docker-compose*.yml'
+      - '.env.example'
+      - '.github/workflows/backend.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'docs/api.md'
+      - 'docs/api.openapi.yaml'
+      - 'docs/module-interface.md'
+      - 'docs/manifest.md'
+      - 'docs/input-sequence.md'
+      - 'docs/desktop.md'
+      - 'docs/i18n.md'
+      - 'VERSION'
+      - 'Makefile'
+      - 'docker-compose*.yml'
+      - '.env.example'
+      - '.github/workflows/backend.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: make test-backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tool versions
+        run: make info
+      - name: Backend tests in Docker
+        run: make test-backend

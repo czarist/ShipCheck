@@ -28,12 +28,21 @@ VER_ZEROS := $(filter-out 0,$(filter 0%,$(VER_PARTS)))
 PLUGGED := $(strip $(foreach l,$(LANES),$(if $(wildcard $(l)/Makefile),$(l))))
 WORKFLOWS := $(wildcard .github/workflows/*.yml .github/workflows/*.yaml)
 
-.PHONY: help config lint-workflows check-compose test test-all ci-test \
-        $(addprefix test-,$(LANES)) version check-version up down
+.PHONY: help info config lint-workflows check-compose check-infra test-infra \
+        test test-all ci-test $(addprefix test-,$(LANES)) version check-version up down \
+        test-infra-python test-infra-probe license-check notices notices-check
 
 help:
-	@echo Targets: test test-all ci-test config lint-workflows version up down
+	@echo Targets: test test-all ci-test check-infra test-infra config lint-workflows version info up down
+	@echo Licenses: license-check notices notices-check inventory
 	@echo Lane targets: test-backend test-frontend test-desktop delegate to the lane Makefile
+
+# Versions of the host tools; CI prints them first so a runner change is visible in the log.
+info:
+	@docker --version
+	@docker compose version
+	@$(MAKE) --version
+	@git --version
 
 # A lane plugs in by providing <lane>/Makefile with a `test` target (and a
 # `version` target taking SHIPCHECK_VERSION=). Missing lane Makefile: skipped.
@@ -69,10 +78,50 @@ else
 	@echo actionlint: skipped, no .github/workflows yet
 endif
 
-test: check-version check-compose lint-workflows $(addprefix test-,$(LANES))
-test-all: test
+# Everything the infra lane owns: VERSION, Compose rules, actionlint, tooling tests.
+check-infra: check-version check-compose lint-workflows test-infra
+
+test: check-infra $(addprefix test-,$(LANES))
+test-all: test license-check notices-check
 ci-test:
 	@$(MAKE) -k test-all
+
+# --- X1: tooling image, tests, license check and third-party notices -----------
+# infra-tools is a Python container (standard library only, no network, read-only
+# mounts) that runs infra/scripts/licenses.py and the tests in infra/tests.
+# infra/license.mk collects each lane's dependency inventory (`make inventory`), failing
+# closed for a lane that has dependencies but no `licenses` target.
+include infra/license.mk
+TOOLS := $(COMPOSE) --profile tools run --rm -T infra-tools
+LICENSES_PY := /repo/infra/scripts/licenses.py
+LICENSE_ARGS := --inventory $(INVENTORY) --decisions DECISIONS.md
+NOTICES := THIRD_PARTY_NOTICES.md
+
+# Python tests in the tools container, then the tests of the inventory probe, which drive
+# infra/license.mk against the throwaway layouts in infra/tests/probe/cases with GNU make.
+test-infra: test-infra-python test-infra-probe
+
+test-infra-python:
+	@$(TOOLS) -m unittest discover -s /repo/infra/tests
+
+test-infra-probe:
+	@$(MAKE) -s --no-print-directory -C infra/tests/probe
+
+license-check: inventory
+	@$(TOOLS) $(LICENSES_PY) check $(LICENSE_ARGS) --lanes $(LANES)
+
+# The notices file is mounted into the tools container, so it must exist; a missing one
+# is bootstrapped. A malformed inventory is caught by the validation pass before the
+# output file is touched, so it cannot truncate the committed file; git restores it in
+# any other failure.
+notices: inventory
+	$(if $(wildcard $(NOTICES)),,$(file > $(NOTICES),$(HASH) bootstrap))
+	@$(TOOLS) $(LICENSES_PY) notices --validate $(LICENSE_ARGS) --lanes $(LANES)
+	@$(TOOLS) $(LICENSES_PY) notices $(LICENSE_ARGS) --lanes $(LANES) > $(NOTICES)
+	@echo notices: $(NOTICES) regenerated
+
+notices-check: inventory
+	@$(TOOLS) $(LICENSES_PY) notices-check $(LICENSE_ARGS) --notices $(NOTICES) --lanes $(LANES)
 
 check-version:
 	$(if $(or $(VER_JUNK),$(filter-out 4,$(words $(VER_PARTS))),$(filter-out 3,$(words $(VER_DOTS))),$(VER_ZEROS)),$(error VERSION must be MAJOR.MINOR.PATCH.BUILD: four numbers joined by dots and no leading zeros, got "$(VER)"))

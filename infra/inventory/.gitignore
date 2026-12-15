@@ -1,0 +1,4 @@
+# Per-lane dependency inventories collected by `make inventory` (generated, never committed).
+# This file keeps the folder in the repository so the Makefile can write into it.
+*
+!.gitignore

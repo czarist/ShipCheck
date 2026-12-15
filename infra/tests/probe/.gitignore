@@ -1,0 +1,2 @@
+# Written by the probe tests (INVENTORY=. inside each case).
+*.tsv
