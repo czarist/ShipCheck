@@ -55,6 +55,8 @@
     }
   },
   "client_errors": {
+    "desktop_busy": "Já há uma janela de escolha aberta. Conclua ou feche essa primeiro.",
+    "desktop_dialog_failed": "A janela de escolha não devolveu um caminho utilizável. Digite o caminho.",
     "desktop_incompatible": {
       "description": "O aplicativo desktop e a interface são de versões diferentes, então o mecanismo local não pode ser usado. Instale uma versão compatível do ShipCheck.",
       "title": "Versão do aplicativo incompatível"
@@ -82,6 +84,15 @@
       "detail": "Software livre e de código aberto sob a licença MIT.",
       "message": "ShipCheck {version}",
       "title": "Sobre o ShipCheck"
+    },
+    "pick_file": {
+      "filter_zip": "Arquivos zip",
+      "select": "Selecionar arquivo",
+      "title": "Escolher o arquivo zip do build"
+    },
+    "pick_folder": {
+      "select": "Selecionar pasta",
+      "title": "Escolher a pasta do build"
     }
   },
   "errors": {

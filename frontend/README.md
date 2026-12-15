@@ -88,7 +88,7 @@ Inside the container (`make shell`): `npm run lint`, `npm run format`, `npm run 
   frontend labels, with a reason; empty now). An enum is skipped only when it is `ErrorCode`, `ViolationCode` or
   `FindingCode`, or when a `params` property of `Error`, `Violation` or a `Finding*` schema references it (its labels
   are the `values.*` keys of I18N-06). The name of a schema skips nothing: a new enum called `FooCode` or `ParamFoo`
-  that nothing references fails the check until it is listed. `docs/i18n.md` 0.2.0 documents the rule.
+  that nothing references fails the check until it is listed. `docs/i18n.md` 0.3.0 documents the rule.
 - Backend codes and parameters become text in `code-messages.ts`: `errors.<code>`, `violations.<code>`,
   `findings.<code>.<part>`, `backend.<name>.<part>` and the labels `values.<param>.<value>`; failures of the client itself
   use `client_errors.*` (`desktop_incompatible` is the text for a preload API of an unknown version). An unknown

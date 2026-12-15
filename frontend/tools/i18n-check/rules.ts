@@ -699,6 +699,8 @@ export function checkMenusAndDialogs(input: CheckInput): Problem[] {
       if (segments[2] === 'title') hasTitle.add(group);
       if (namespace === 'dialog' && segments[1] === 'fatal')
         add(key, 'dialog.fatal.* belongs to the desktop bootstrap catalogue, not here');
+      if (namespace === 'dialog' && segments[2] === 'select' && /[_&]/.test(value))
+        add(key, 'a dialog "select" value is a native button label and has no "_" or "&"');
       if (namespace === 'menu')
         menus.set(group, (menus.get(group) ?? new Map()).set(segments[2] ?? '', value));
     }

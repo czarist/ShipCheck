@@ -1,5 +1,14 @@
 {
-  "unused": [],
+  "unused": [
+    {
+      "key": "client_errors.desktop_busy",
+      "reason": "text of the preload rejection desktop.busy; the picker UI that shows it is F3, which removes this entry"
+    },
+    {
+      "key": "client_errors.desktop_dialog_failed",
+      "reason": "text of the preload rejection desktop.dialog_failed; the picker UI that shows it is F3, which removes this entry"
+    }
+  ],
   "enumLabels": [
     { "schema": "Severity", "prefix": "results.severity" },
     { "schema": "RunStatus", "prefix": "runs.status" },

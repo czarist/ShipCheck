@@ -73,6 +73,25 @@ describe('f1.acceptance: keys supplied to the desktop', () => {
     expect(rows.filter((row) => row.key.startsWith('backend.')).length).toBe(18);
   });
 
+  it('lists the 27 keys the desktop references (18 menu, 4 About, 5 picker keys of 0.3.0), none with an argument', () => {
+    const desktop = rows.filter(
+      (row) => row.key.startsWith('menu.') || row.key.startsWith('dialog.'),
+    );
+    expect(desktop).toHaveLength(27);
+    const pickers = desktop.filter((row) => row.key.startsWith('dialog.pick_'));
+    expect(pickers.map((row) => row.key)).toEqual([
+      'dialog.pick_folder.title',
+      'dialog.pick_folder.select',
+      'dialog.pick_file.title',
+      'dialog.pick_file.select',
+      'dialog.pick_file.filter_zip',
+    ]);
+    expect(pickers.every((row) => row.args.length === 0)).toBe(true);
+    // The native button labels: no "_" and no "&" in any language (a GTK label reads "_" as a mnemonic).
+    for (const row of pickers.filter((entry) => entry.key.endsWith('.select')))
+      expect(`${row.en}${row.pt}`).not.toMatch(/[_&]/);
+  });
+
   it('has every key in en and pt-BR with the listed text', () => {
     const problems: string[] = [];
     for (const row of rows) {

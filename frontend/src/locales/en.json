@@ -55,6 +55,8 @@
     }
   },
   "client_errors": {
+    "desktop_busy": "A chooser is already open. Finish or close it first.",
+    "desktop_dialog_failed": "The chooser did not give a usable path. Type the path instead.",
     "desktop_incompatible": {
       "description": "The desktop app and its interface come from different versions, so the local engine cannot be used. Install a matching version of ShipCheck.",
       "title": "Incompatible app version"
@@ -82,6 +84,15 @@
       "detail": "Free and open source software under the MIT license.",
       "message": "ShipCheck {version}",
       "title": "About ShipCheck"
+    },
+    "pick_file": {
+      "filter_zip": "Zip archives",
+      "select": "Select file",
+      "title": "Choose the build zip file"
+    },
+    "pick_folder": {
+      "select": "Select folder",
+      "title": "Choose the build folder"
     }
   },
   "errors": {

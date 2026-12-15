@@ -631,6 +631,31 @@ describe('I18N-10 menus and dialogs', () => {
     );
   });
 
+  it('keeps "_" and "&" out of the native button label of a dialog (a "select" value)', () => {
+    for (const value of ['Select_file', '&Select', 'Select & go', 'Select&']) {
+      expectLine(
+        checkMenusAndDialogs(
+          makeInput(
+            withKeys(['dialog.pick_file.title', 'Pick'], ['dialog.pick_file.select', value]),
+          ),
+        ),
+        'dialog.pick_file.select: a dialog "select" value is a native button label and has no "_" or "&"',
+      );
+    }
+    expect(
+      lines(
+        checkMenusAndDialogs(
+          makeInput(
+            withKeys(
+              ['dialog.pick_file.title', 'Pick a_file & more'],
+              ['dialog.pick_file.select', 'Select file'],
+            ),
+          ),
+        ),
+      ),
+    ).toEqual([]);
+  });
+
   it('checks mnemonics: "&" followed by a letter or digit, at most one, unique per menu and among menu titles', () => {
     expectLine(
       checkMenusAndDialogs(makeInput(withKey('menu.file.open', 'Open &'))),
