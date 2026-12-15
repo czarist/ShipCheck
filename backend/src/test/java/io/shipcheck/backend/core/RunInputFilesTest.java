@@ -110,20 +110,40 @@ class RunInputFilesTest {
     }
 
     @Test
-    void givenAFileThatGrewAfterTheWalk_whenRead_thenNoMoreThanTheRecordedSizeIsReturned() throws IOException {
+    void givenAFileThatGrewAfterTheWalk_whenRead_thenNoMoreThanTheRecordedSizeIsReturnedAndAskingForMoreFails() throws IOException {
         Files.writeString(root.resolve("a.txt"), "alpha and a lot more than the inventory recorded");
 
-        assertEquals("alpha", text(files.open(a)));
-        assertArrayEquals("alpha".getBytes(StandardCharsets.UTF_8), files.readUpTo(a, 1000));
+        // a reader that stops at the recorded size gets the recorded bytes and sees nothing wrong
+        assertArrayEquals("alpha".getBytes(StandardCharsets.UTF_8), files.readUpTo(a, 5));
+        assertArrayEquals("alp".getBytes(StandardCharsets.UTF_8), files.readUpTo(a, 3));
+        // a reader that asks for more than the recorded size is told that there is more
+        assertThrows(IOException.class, () -> text(files.open(a)));
+        assertThrows(IOException.class, () -> files.readUpTo(a, 1000));
         try (InputStream in = files.open(a)) {
             assertEquals('a', in.read());
             assertEquals(2, in.skip(2));
             byte[] buffer = new byte[10];
             assertEquals(2, in.read(buffer, 0, 10));
-            assertEquals(-1, in.read(buffer, 0, 10));
-            assertEquals(-1, in.read());
             assertEquals(0, in.available());
+            assertThrows(IOException.class, () -> in.read(buffer, 0, 10));
             assertFalse(in.markSupported());
+        }
+    }
+
+    @Test
+    void givenAFileThatShrankAfterTheWalk_whenRead_thenTheEndComesEarlyAndNothingIsInvented() throws IOException {
+        Files.writeString(root.resolve("a.txt"), "al");
+
+        assertEquals("al", text(files.open(a)));
+        assertArrayEquals("al".getBytes(StandardCharsets.UTF_8), files.readUpTo(a, 1000));
+    }
+
+    @Test
+    void givenAFileOfTheRecordedSize_whenReadPastItsEnd_thenItEndsWithoutAFailureEvenTwice() throws IOException {
+        try (InputStream in = files.open(a)) {
+            assertEquals("alpha", new String(in.readNBytes(5), StandardCharsets.UTF_8));
+            assertEquals(-1, in.read());
+            assertEquals(-1, in.read(new byte[3], 0, 3));
         }
     }
 
@@ -141,7 +161,10 @@ class RunInputFilesTest {
             assertEquals(10, in.available());
             assertEquals(0, in.skip(-5));
             assertEquals(10, in.skip(100));
-            assertEquals(-1, in.read());
+            // the recorded size is delivered and the file has more: that is said, not hidden
+            assertThrows(IOException.class, in::read);
+            assertThrows(IOException.class, in::read, "the failure is not forgotten after it was raised once");
+            assertEquals(0, in.read(new byte[4], 0, 0));
         }
     }
 

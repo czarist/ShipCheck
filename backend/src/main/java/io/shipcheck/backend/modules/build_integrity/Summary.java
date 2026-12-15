@@ -46,6 +46,8 @@ final class Summary {
     private long expected;
     private boolean unexpectedChecked;
     private long unexpected;
+    private long brokenReferences;
+    private long hashedBytes;
 
     private Summary(String state, String manifestPath, boolean manifestRead, Build build) {
         this.state = state;
@@ -86,8 +88,27 @@ final class Summary {
         groups.computeIfAbsent(group, id -> zero()).merge(status, 1L, Long::sum);
     }
 
+    /** A file that was counted {@code from} is {@code to} after all (hashing decides what was {@code unverified}). */
+    void recount(String group, Status from, Status to) {
+        statuses.merge(from, -1L, Long::sum);
+        statuses.merge(to, 1L, Long::sum);
+        EnumMap<Status, Long> counts = groups.get(group);
+        counts.merge(from, -1L, Long::sum);
+        counts.merge(to, 1L, Long::sum);
+    }
+
     void unexpected(long count) {
         unexpected = count;
+    }
+
+    /** The true count of {@code broken_reference}. */
+    void brokenReferences(long count) {
+        brokenReferences = count;
+    }
+
+    /** The bytes that BI6 read and hashed. */
+    void hashedBytes(long bytes) {
+        hashedBytes = bytes;
     }
 
     Map<String, Object> document() {
@@ -98,8 +119,8 @@ final class Summary {
         document.put("statuses", counts(statuses));
         document.put("unexpectedChecked", unexpectedChecked);
         document.put("unexpected", unexpected);
-        document.put("brokenReferences", 0L);
-        document.put("hashedBytes", 0L);
+        document.put("brokenReferences", brokenReferences);
+        document.put("hashedBytes", hashedBytes);
         List<Object> list = new ArrayList<>();
         groups.forEach((id, counts) -> {
             Map<String, Object> group = new LinkedHashMap<>();

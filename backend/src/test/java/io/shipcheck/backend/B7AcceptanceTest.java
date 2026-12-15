@@ -168,7 +168,7 @@ class B7AcceptanceTest {
     // ---- the sample builds ---------------------------------------------------------------------------
 
     @Test
-    void givenTheCompleteBuildInAFolder_whenARunIsStarted_thenThereIsNoFindingAndSevenFilesAreUnverified() throws Exception {
+    void givenTheCompleteBuildInAFolder_whenARunIsStarted_thenThereIsNoFindingAndSevenFilesAreOk() throws Exception {
         JsonNode run = run(createProject(), "folder", folder(SampleBuilds.complete()));
 
         assertEquals("completed", run.get("status").asString());
@@ -179,8 +179,9 @@ class B7AcceptanceTest {
         JsonNode document = result(run);
         assertEquals("ok", document.get("manifestState").asString());
         assertEquals(7, document.get("expected").asInt());
-        assertEquals(7, document.get("statuses").get("unverified").asInt());
-        assertEquals(0, document.get("hashedBytes").asInt());
+        assertEquals(7, document.get("statuses").get("ok").asInt());
+        assertEquals(0, document.get("statuses").get("unverified").asInt());
+        assertEquals(182, document.get("hashedBytes").asInt());
         assertEquals(0, document.get("unexpected").asInt());
         assertEquals("Starfall", document.get("manifest").get("build").get("name").asString());
         assertEquals(5, document.get("groups").size());
@@ -188,13 +189,19 @@ class B7AcceptanceTest {
     }
 
     @Test
-    void givenTheBrokenBuildInAFolder_whenARunIsStarted_thenTheFindingsAreTheFourOfB7InTheCanonicalOrder() throws Exception {
+    void givenTheBrokenBuildInAFolder_whenARunIsStarted_thenTheSevenFindingsOfTheDocumentComeInTheCanonicalOrder() throws Exception {
         JsonNode run = run(createProject(), "folder", folder(SampleBuilds.broken()));
 
         JsonNode findings = findings(run, "build_integrity");
-        assertEquals(List.of("file_case_mismatch", "file_missing", "file_size_mismatch", "unexpected_file"), codes(findings));
         assertEquals(
-                List.of("Starfall_Data/audio/sfx_jump.ogg", "Starfall_Data/audio/theme.ogg", "Starfall_Data/textures/hero.png", "Thumbs.db"),
+                List.of(
+                        "file_case_mismatch", "file_missing", "broken_reference", "broken_reference", "file_hash_mismatch",
+                        "file_size_mismatch", "unexpected_file"),
+                codes(findings));
+        assertEquals(
+                List.of(
+                        "Starfall_Data/audio/sfx_jump.ogg", "Starfall_Data/audio/theme.ogg", "Starfall_Data/level0",
+                        "Starfall_Data/level0", "Starfall_Data/shaders/lit.shader", "Starfall_Data/textures/hero.png", "Thumbs.db"),
                 paths(findings));
         assertEquals(
                 Map.of("fileGroup", "audio", "foundPath", "Starfall_Data/audio/Sfx_Jump.ogg"),
@@ -202,12 +209,16 @@ class B7AcceptanceTest {
                         "fileGroup", findings.get(0).get("params").get("fileGroup").asString(),
                         "foundPath", findings.get(0).get("params").get("foundPath").asString()));
         assertEquals("high", findings.get(1).get("severity").asString());
-        assertEquals(19, findings.get(2).get("params").get("expectedBytes").asInt());
-        assertEquals(9, findings.get(2).get("params").get("actualBytes").asInt());
-        assertEquals("low", findings.get(3).get("severity").asString());
-        assertEquals(4, run.get("summary").get("findings").asInt());
+        assertEquals(19, findings.get(5).get("params").get("expectedBytes").asInt());
+        assertEquals(9, findings.get(5).get("params").get("actualBytes").asInt());
+        assertEquals("low", findings.get(6).get("severity").asString());
+        assertEquals(7, run.get("summary").get("findings").asInt());
         JsonNode statuses = result(run).get("statuses");
-        assertEquals(3, statuses.get("unverified").asInt());
+        assertEquals(2, statuses.get("ok").asInt());
+        assertEquals(1, statuses.get("hash_mismatch").asInt());
+        assertEquals(0, statuses.get("unverified").asInt());
+        assertEquals(2, result(run).get("brokenReferences").asInt());
+        assertEquals(119, result(run).get("hashedBytes").asInt());
         assertEquals(1, statuses.get("missing").asInt());
         assertEquals(1, statuses.get("optional_missing").asInt());
         assertEquals(1, statuses.get("size_mismatch").asInt());
@@ -220,7 +231,11 @@ class B7AcceptanceTest {
         JsonNode run = run(createProject(), "zip", zip(SampleBuilds.wrapped()));
 
         JsonNode findings = findings(run, "build_integrity");
-        assertEquals(List.of("file_case_mismatch", "file_missing", "file_size_mismatch", "unexpected_file"), codes(findings));
+        assertEquals(
+                List.of(
+                        "file_case_mismatch", "file_missing", "broken_reference", "broken_reference", "file_hash_mismatch",
+                        "file_size_mismatch", "unexpected_file"),
+                codes(findings));
         assertTrue(paths(findings).stream().allMatch(path -> path.startsWith("Starfall-0.3.1/")), paths(findings).toString());
         assertEquals(
                 "Starfall-0.3.1/Starfall_Data/audio/Sfx_Jump.ogg", findings.get(0).get("params").get("foundPath").asString());
@@ -340,6 +355,6 @@ class B7AcceptanceTest {
         assertEquals("0.1.0", module.get("version").asString());
         assertEquals("ready", module.get("state").asString());
         assertFalse(module.get("aiReport").asBoolean(), "the AI report comes with B9");
-        assertEquals(9, module.get("findingCodes").size());
+        assertEquals(13, module.get("findingCodes").size());
     }
 }

@@ -120,20 +120,42 @@ public final class RunInputFiles implements InputFiles {
         }
     }
 
-    /** Reads no more than the size the inventory recorded, whatever the file has grown to. */
+    /**
+     * Delivers no more than the size the inventory recorded, whatever the file has grown to, and says so: when a reader
+     * that has had every recorded byte asks for more and the file has more, the read fails with an {@link IOException}
+     * (docs/module-interface.md 0.1.5), so a module cannot take the prefix of a grown file for the file. A reader that
+     * stops at the recorded size never asks, and sees no difference.
+     */
     private static final class AtMost extends FilterInputStream {
 
         private long remaining;
+        private boolean ended;
+        private boolean grown;
 
         AtMost(InputStream in, long limit) {
             super(in);
             this.remaining = Math.max(limit, 0);
         }
 
+        /** The recorded size has been delivered: end of file, or a file that is larger than the inventory says. */
+        private int beyond() throws IOException {
+            if (!grown && !ended) {
+                if (super.read() >= 0) {
+                    grown = true;
+                } else {
+                    ended = true;
+                }
+            }
+            if (grown) {
+                throw new IOException("the file is larger than the inventory says");
+            }
+            return -1;
+        }
+
         @Override
         public int read() throws IOException {
             if (remaining <= 0) {
-                return -1;
+                return beyond();
             }
             int next = super.read();
             if (next >= 0) {
@@ -144,8 +166,11 @@ public final class RunInputFiles implements InputFiles {
 
         @Override
         public int read(byte[] buffer, int offset, int length) throws IOException {
+            if (length == 0) {
+                return 0;
+            }
             if (remaining <= 0) {
-                return -1;
+                return beyond();
             }
             int count = super.read(buffer, offset, (int) Math.min(length, remaining));
             if (count > 0) {

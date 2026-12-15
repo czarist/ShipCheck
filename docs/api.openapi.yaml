@@ -1432,7 +1432,7 @@ paths:
               schema: { $ref: "#/components/schemas/ModuleList" }
               examples:
                 builtIn:
-                  summary: The built-in module and Build Integrity, the contract whole (the thirteen codes and the AI report, once B8 and B9 have landed; the running backend lists nine codes for `build_integrity` and `aiReport` false until then, and `docs/api.md` shows that list).
+                  summary: The built-in module and Build Integrity, the contract whole (the thirteen codes, which the running backend lists since B8, and the AI report, once B9 has landed; until then the running backend has `aiReport` false, and `docs/api.md` shows that list).
                   value:
                     items:
                       - id: build_integrity

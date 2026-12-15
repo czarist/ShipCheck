@@ -16,7 +16,7 @@ public interface AnalysisContext {
     /** The optional second output: one result document per module and run. */
     ResultSink results();
 
-    /** For metadata only, never for a result (D2). */
+    /** For metadata, never for a result, except a time bound that the module's format document states (D2, 0.1.5). */
     Clock clock();
 
     Cancellation cancellation();

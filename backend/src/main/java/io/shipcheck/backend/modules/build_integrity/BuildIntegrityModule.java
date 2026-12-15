@@ -13,8 +13,10 @@ import io.shipcheck.backend.module.ParamSpec;
 import io.shipcheck.backend.module.ParamType;
 import io.shipcheck.backend.module.Severity;
 import io.shipcheck.backend.modules.build_integrity.ManifestReader.Problem;
+import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.io.IOException;
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -53,6 +55,10 @@ public class BuildIntegrityModule implements AnalyzerModule {
     public static final String FILE_CASE_MISMATCH = "build_integrity.file_case_mismatch";
     public static final String FILE_SKIPPED = "build_integrity.file_skipped";
     public static final String UNEXPECTED_FILE = "build_integrity.unexpected_file";
+    public static final String FILE_HASH_MISMATCH = "build_integrity.file_hash_mismatch";
+    public static final String BROKEN_REFERENCE = "build_integrity.broken_reference";
+    public static final String HASH_NOT_CHECKED = "build_integrity.hash_not_checked";
+    public static final String HASHING_LIMITED = "build_integrity.hashing_limited";
     public static final String SKIP_LIST_TRUNCATED = "build_integrity.skip_list_truncated";
 
     /** The values of {@code skipReason}: the list of the core and of {@code FindingParamSkipReason} (rule R6). */
@@ -111,7 +117,64 @@ public class BuildIntegrityModule implements AnalyzerModule {
                     new FindingCodeSpec(
                             FILE_SKIPPED, BY_FLAGS, List.of(FILE_GROUP, ParamSpec.requiredEnum("skipReason", SKIP_REASONS))),
                     new FindingCodeSpec(UNEXPECTED_FILE, Set.of(Severity.LOW), List.of()),
+                    new FindingCodeSpec(
+                            FILE_HASH_MISMATCH,
+                            BY_FLAGS,
+                            List.of(
+                                    FILE_GROUP,
+                                    ParamSpec.required("expectedSha256", ParamType.STRING),
+                                    ParamSpec.required("actualSha256", ParamType.STRING))),
+                    new FindingCodeSpec(
+                            BROKEN_REFERENCE, BY_FLAGS, List.of(ParamSpec.required("referenceTarget", ParamType.STRING))),
+                    new FindingCodeSpec(HASH_NOT_CHECKED, Set.of(Severity.MEDIUM), List.of(FILE_GROUP)),
+                    new FindingCodeSpec(
+                            HASHING_LIMITED,
+                            Set.of(Severity.MEDIUM),
+                            List.of(
+                                    ParamSpec.requiredEnum("limitedBy", "bytes", "time"),
+                                    ParamSpec.required("maxHashedBytes", ParamType.INTEGER),
+                                    ParamSpec.required("notChecked", ParamType.INTEGER))),
                     new FindingCodeSpec(SKIP_LIST_TRUNCATED, Set.of(Severity.MEDIUM), List.of())));
+
+    /** The defaults of {@code shipcheck.build-integrity.*} (docs/manifest.md, 4.4): 8 GiB and 200 seconds. */
+    static final long DEFAULT_MAX_HASHED_BYTES = 8L * 1024 * 1024 * 1024;
+
+    static final Duration DEFAULT_HASH_TIME_LIMIT = Duration.ofSeconds(200);
+
+    private final long maxHashedBytes;
+    private final long hashTimeLimitMillis;
+
+    /** The module with the defaults of the properties. */
+    public BuildIntegrityModule() {
+        this(DEFAULT_MAX_HASHED_BYTES, DEFAULT_HASH_TIME_LIMIT);
+    }
+
+    @Inject
+    public BuildIntegrityModule(BuildIntegrityConfig config) {
+        this(config.maxHashedBytes(), config.hashTimeLimit());
+    }
+
+    /**
+     * @param maxHashedBytes at least 1: it is a param of {@code hashing_limited}
+     * @param hashTimeLimit not negative
+     * @throws IllegalArgumentException for a value that no run could use, so a wrong property stops the start
+     */
+    BuildIntegrityModule(long maxHashedBytes, Duration hashTimeLimit) {
+        if (maxHashedBytes < 1) {
+            throw new IllegalArgumentException("shipcheck.build-integrity.max-hashed-bytes must be at least 1");
+        }
+        if (hashTimeLimit == null || hashTimeLimit.isNegative()) {
+            throw new IllegalArgumentException("shipcheck.build-integrity.hash-time-limit must not be negative");
+        }
+        this.maxHashedBytes = maxHashedBytes;
+        long millis;
+        try {
+            millis = hashTimeLimit.toMillis();
+        } catch (ArithmeticException e) {
+            millis = Long.MAX_VALUE;
+        }
+        this.hashTimeLimitMillis = millis;
+    }
 
     @Override
     public ModuleDescriptor descriptor() {
@@ -165,11 +228,13 @@ public class BuildIntegrityModule implements AnalyzerModule {
 
     @Override
     public void analyze(AnalysisContext context) throws InterruptedException {
+        // the clock of the context is read for nothing but the time bound of hashing (docs/manifest.md, 4.4)
+        long started = context.clock().millis();
         InputFiles files = context.files();
         Discovery discovery = Discovery.of(files, context.cancellation());
         switch (discovery.candidates().size()) {
             case 0 -> missing(context);
-            case 1 -> single(context, discovery);
+            case 1 -> single(context, discovery, started);
             default -> ambiguous(context, discovery);
         }
     }
@@ -193,7 +258,7 @@ public class BuildIntegrityModule implements AnalyzerModule {
         context.results().put(SUMMARY_SCHEMA, Summary.withoutManifest("ambiguous").document());
     }
 
-    private static void single(AnalysisContext context, Discovery discovery) throws InterruptedException {
+    private void single(AnalysisContext context, Discovery discovery, long started) throws InterruptedException {
         String path = discovery.candidates().keySet().iterator().next();
         InputFiles files = context.files();
         ManifestReader.Result result;
@@ -224,7 +289,7 @@ public class BuildIntegrityModule implements AnalyzerModule {
             context.results().put(SUMMARY_SCHEMA, Summary.invalid(path).document());
             return;
         }
-        new BuildCheck(context, path, result.manifest()).run();
+        new BuildCheck(context, path, result.manifest(), started, maxHashedBytes, hashTimeLimitMillis).run();
     }
 
     private static ManifestReader.Result read(InputFiles files, FileEntry entry, String prefix) {

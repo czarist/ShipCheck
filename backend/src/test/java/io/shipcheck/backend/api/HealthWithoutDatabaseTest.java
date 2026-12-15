@@ -118,7 +118,7 @@ class HealthWithoutDatabaseTest {
                 .body("items.find { it.id == 'core' }.state", equalTo("ready"))
                 .body("items.find { it.id == 'core' }.findingCodes.size()", equalTo(7))
                 .body("items.find { it.id == 'build_integrity' }.state", equalTo("ready"))
-                .body("items.find { it.id == 'build_integrity' }.findingCodes.size()", equalTo(9));
+                .body("items.find { it.id == 'build_integrity' }.findingCodes.size()", equalTo(13));
     }
 
     @Test

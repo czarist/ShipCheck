@@ -79,7 +79,7 @@ class BuildIntegrityModuleTest {
     // ---- the sample builds ------------------------------------------------------------------------------
 
     @Test
-    void givenTheCompleteBuild_whenAnalyzed_thenThereIsNoFindingAndSevenFilesAreUnverified() throws Exception {
+    void givenTheCompleteBuild_whenAnalyzed_thenThereIsNoFindingAndSevenFilesAreOk() throws Exception {
         Outcome outcome = run(SampleBuilds.complete());
 
         assertTrue(outcome.applied());
@@ -88,7 +88,7 @@ class BuildIntegrityModuleTest {
     }
 
     @Test
-    void givenTheBrokenBuild_whenAnalyzed_thenTheFindingsAreTheFourOfB7() throws Exception {
+    void givenTheBrokenBuild_whenAnalyzed_thenTheFindingsAreTheSevenOfTheDocument() throws Exception {
         Outcome outcome = run(SampleBuilds.broken());
 
         ModuleTestKit.assertGolden("build-integrity-broken.json", outcome);
@@ -109,9 +109,18 @@ class BuildIntegrityModuleTest {
                 List.of(
                         "Starfall-0.3.1/Starfall_Data/audio/sfx_jump.ogg",
                         "Starfall-0.3.1/Starfall_Data/audio/theme.ogg",
+                        "Starfall-0.3.1/Starfall_Data/level0",
+                        "Starfall-0.3.1/Starfall_Data/level0",
+                        "Starfall-0.3.1/Starfall_Data/shaders/lit.shader",
                         "Starfall-0.3.1/Starfall_Data/textures/hero.png",
                         "Starfall-0.3.1/Thumbs.db"),
                 paths(outcome));
+        assertEquals(
+                List.of(
+                        "Starfall-0.3.1/Starfall_Data/audio/sfx_jump.ogg",
+                        "Starfall-0.3.1/Starfall_Data/audio/theme.ogg"),
+                of(outcome, BuildIntegrityModule.BROKEN_REFERENCE).stream().map(f -> f.params().get("referenceTarget")).toList(),
+                "a reference carries the wrapper folder too");
         assertEquals(
                 "Starfall-0.3.1/Starfall_Data/audio/Sfx_Jump.ogg",
                 of(outcome, BuildIntegrityModule.FILE_CASE_MISMATCH).get(0).params().get("foundPath"));
@@ -403,17 +412,21 @@ class BuildIntegrityModuleTest {
     }
 
     @Test
-    void givenAFileWithTheRightSizeAndNoHash_whenAnalyzed_thenItIsOkAndAHashDeclaredOneIsUnverified() throws Exception {
+    void givenAFileWithTheRightSizeAndNoHashOrTheRightHash_whenAnalyzed_thenItIsOk() throws Exception {
         Outcome outcome = run(files(
                 "shipcheck.manifest.json",
-                manifest("\"files\":[{\"path\":\"a\",\"size\":1},{\"path\":\"b\"},{\"path\":\"c\",\"size\":1,\"sha256\":\"" + "0".repeat(64) + "\"}]"),
+                manifest("\"files\":[{\"path\":\"a\",\"size\":1},{\"path\":\"b\"},{\"path\":\"c\",\"size\":1,\"sha256\":\"" + ONE + "\"}]"),
                 "a", "1", "b", "anything", "c", "1"));
 
         assertEquals(List.of(), codes(outcome));
-        JsonNode statuses = document(outcome).get("statuses");
-        assertEquals(2, statuses.get("ok").asLong());
-        assertEquals(1, statuses.get("unverified").asLong());
+        JsonNode summary = document(outcome);
+        assertEquals(3, summary.get("statuses").get("ok").asLong());
+        assertEquals(0, summary.get("statuses").get("unverified").asLong());
+        assertEquals(1, summary.get("hashedBytes").asLong(), "only the file that declares a hash is read");
     }
+
+    /** The SHA-256 of the one byte "1". */
+    static final String ONE = "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b";
 
     @Test
     void givenACriticalMissingFile_whenAnalyzed_thenTheFindingIsCriticalAndAnOptionalOneHasNoFinding() throws Exception {
@@ -667,6 +680,10 @@ class BuildIntegrityModuleTest {
                         "build_integrity.file_case_mismatch",
                         "build_integrity.file_skipped",
                         "build_integrity.unexpected_file",
+                        "build_integrity.file_hash_mismatch",
+                        "build_integrity.broken_reference",
+                        "build_integrity.hash_not_checked",
+                        "build_integrity.hashing_limited",
                         "build_integrity.skip_list_truncated"),
                 descriptor.findingCodes().stream().map(code -> code.code()).collect(java.util.stream.Collectors.toSet()));
     }
@@ -746,8 +763,11 @@ class BuildIntegrityModuleTest {
         Outcome truncated = ModuleTestKit.run(
                 MODULE, ModuleTestKit.files(files("a", "1"), List.of(), false), ModuleTestKit.genericEngine(), ModuleTestKit.neverCancelled(), ModuleTestKit.CLOCK);
 
-        ModuleTestKit.assertEveryDeclaredCodeIsProduced(
-                MODULE.descriptor(), List.of(run(SampleBuilds.broken()), skipped, run(noManifest), ambiguous, invalid, truncated));
+        List<Outcome> outcomes = new ArrayList<>(
+                List.of(run(SampleBuilds.broken()), skipped, run(noManifest), ambiguous, invalid, truncated));
+        outcomes.addAll(BuildIntegrityHashingTest.outcomesOfBothHashingLimitsAndTheReadFailure());
+
+        ModuleTestKit.assertEveryDeclaredCodeIsProduced(MODULE.descriptor(), outcomes);
     }
 
     @Test

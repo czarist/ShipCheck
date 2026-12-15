@@ -264,16 +264,13 @@ class CatalogueContractTest {
     }
 
     @Test
-    void givenThePendingCodesOfTheApplication_whenTheirParamsAreListed_thenTheyAreOnlyTheParamsOfPendingCodes() {
-        Set<String> carried = new TreeSet<>();
-        io.shipcheck.backend.support.PendingContract.CODES.forEach(code -> code.params().forEach(param -> carried.add(param.name())));
-
+    void givenThePendingCodesOfTheApplication_whenListed_thenTheNamesAreDerivedFromTheSpecifications() {
+        // B8 declared the last pending codes: nothing of the finding catalogue is pending, and the set is derived
+        assertEquals(List.of(), io.shipcheck.backend.support.PendingContract.CODES);
+        assertEquals(Set.of(), io.shipcheck.backend.support.PendingContract.FINDING_CODES);
         assertEquals(
-                new TreeSet<>(Set.of("fileGroup", "expectedSha256", "actualSha256", "referenceTarget", "limitedBy", "maxHashedBytes", "notChecked")),
-                carried);
-        assertEquals(
-                io.shipcheck.backend.support.PendingContract.FINDING_CODES,
-                io.shipcheck.backend.support.PendingContract.CODES.stream().map(FindingCodeSpec::code).collect(java.util.stream.Collectors.toSet()));
+                new TreeSet<>(Set.of("probe.later", "second.other")),
+                new CatalogueChecks.Pending(List.of(LATER, OTHER)).codes());
     }
 
     // ---- what is specific to core ---------------------------------------------------------------

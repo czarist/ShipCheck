@@ -2,16 +2,16 @@
   "manifestState": "ok",
   "manifest": { "path": "shipcheck.manifest.json", "formatVersion": 1, "build": { "name": "Starfall", "version": "0.3.1", "platform": "windows-x64" } },
   "expected": 7,
-  "statuses": { "ok": 0, "missing": 1, "optional_missing": 1, "size_mismatch": 1, "hash_mismatch": 0, "case_mismatch": 1, "skipped": 0, "unverified": 3 },
+  "statuses": { "ok": 2, "missing": 1, "optional_missing": 1, "size_mismatch": 1, "hash_mismatch": 1, "case_mismatch": 1, "skipped": 0, "unverified": 0 },
   "unexpectedChecked": true,
   "unexpected": 1,
-  "brokenReferences": 0,
-  "hashedBytes": 0,
+  "brokenReferences": 2,
+  "hashedBytes": 119,
   "groups": [
     { "id": "audio", "expected": 2, "statuses": { "ok": 0, "missing": 1, "optional_missing": 0, "size_mismatch": 0, "hash_mismatch": 0, "case_mismatch": 1, "skipped": 0, "unverified": 0 } },
-    { "id": "data", "expected": 2, "statuses": { "ok": 0, "missing": 0, "optional_missing": 1, "size_mismatch": 0, "hash_mismatch": 0, "case_mismatch": 0, "skipped": 0, "unverified": 1 } },
-    { "id": "executable", "expected": 1, "statuses": { "ok": 0, "missing": 0, "optional_missing": 0, "size_mismatch": 0, "hash_mismatch": 0, "case_mismatch": 0, "skipped": 0, "unverified": 1 } },
+    { "id": "data", "expected": 2, "statuses": { "ok": 1, "missing": 0, "optional_missing": 1, "size_mismatch": 0, "hash_mismatch": 0, "case_mismatch": 0, "skipped": 0, "unverified": 0 } },
+    { "id": "executable", "expected": 1, "statuses": { "ok": 1, "missing": 0, "optional_missing": 0, "size_mismatch": 0, "hash_mismatch": 0, "case_mismatch": 0, "skipped": 0, "unverified": 0 } },
     { "id": "graphics", "expected": 1, "statuses": { "ok": 0, "missing": 0, "optional_missing": 0, "size_mismatch": 1, "hash_mismatch": 0, "case_mismatch": 0, "skipped": 0, "unverified": 0 } },
-    { "id": "shaders", "expected": 1, "statuses": { "ok": 0, "missing": 0, "optional_missing": 0, "size_mismatch": 0, "hash_mismatch": 0, "case_mismatch": 0, "skipped": 0, "unverified": 1 } }
+    { "id": "shaders", "expected": 1, "statuses": { "ok": 0, "missing": 0, "optional_missing": 0, "size_mismatch": 0, "hash_mismatch": 1, "case_mismatch": 0, "skipped": 0, "unverified": 0 } }
   ]
 }

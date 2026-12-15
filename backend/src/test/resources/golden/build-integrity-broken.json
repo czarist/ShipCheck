@@ -16,6 +16,34 @@
     "excerpt": null
   },
   {
+    "code": "build_integrity.broken_reference",
+    "severity": "high",
+    "params": { "referenceTarget": "Starfall_Data/audio/sfx_jump.ogg" },
+    "path": "Starfall_Data/level0",
+    "line": null,
+    "excerpt": null
+  },
+  {
+    "code": "build_integrity.broken_reference",
+    "severity": "high",
+    "params": { "referenceTarget": "Starfall_Data/audio/theme.ogg" },
+    "path": "Starfall_Data/level0",
+    "line": null,
+    "excerpt": null
+  },
+  {
+    "code": "build_integrity.file_hash_mismatch",
+    "severity": "high",
+    "params": {
+      "actualSha256": "2459ed657d35665a521b7ef924704a3fa03c46fb6b960f33a804a382f511ac09",
+      "expectedSha256": "67d572fff8688ccf444dcbd8fc94a657265cbcab7b2c35bf892a424783013822",
+      "fileGroup": "shaders"
+    },
+    "path": "Starfall_Data/shaders/lit.shader",
+    "line": null,
+    "excerpt": null
+  },
+  {
     "code": "build_integrity.file_size_mismatch",
     "severity": "high",
     "params": { "actualBytes": 9, "expectedBytes": 19, "fileGroup": "graphics" },

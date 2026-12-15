@@ -74,6 +74,23 @@ class BuildIntegrityMemoryTest {
     }
 
     @Test
+    void givenFiveHundredThousandBrokenReferences_whenAnalyzedInASmallHeap_thenTheyAreCountedAndOnlyAThousandFindingsAreKept() throws Exception {
+        Outcome outcome = probe(128, "references");
+
+        assertEquals(0, outcome.exit(), outcome.output());
+        assertEquals(
+                "RESULT codes=[build_integrity.broken_reference] findings=1000 state=ok expected=500 ok=500", outcome.result());
+    }
+
+    @Test
+    void givenSixtyThousandFilesThatDeclareAHash_whenAnalyzedInASmallHeap_thenEveryFileIsHashedAndForgotten() throws Exception {
+        Outcome outcome = probe(256, "hashes");
+
+        assertEquals(0, outcome.exit(), outcome.output());
+        assertEquals("RESULT codes=[] findings=0 state=ok expected=60000 ok=60000", outcome.result());
+    }
+
+    @Test
     void givenAHundredThousandWrapperFolders_whenAnalyzedInASmallHeap_thenTheFindingHoldsOnlyTheFirstHundred() throws Exception {
         Outcome outcome = probe(128, "candidates");
 
