@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Version | **0.1.4** (format version **1**) |
-| Status | **approved** with B7 stage 1 (2026-12-15, `DECISIONS.md` #34 to #40). **B7 implements it** (manifest discovery and parse, BI1 to BI5, BI9, the result document, the nine B7 finding codes); **B8 implements** BI6 and BI7 (hashes, references, `file_hash_mismatch`, `hash_not_checked`, `broken_reference`, `hashing_limited`); **B9** (the AI report) is still to come, and the parts it owns are marked in the text. |
+| Status | **approved** with B7 stage 1 (2026-12-15, `DECISIONS.md` #34 to #40). **B7 implements it** (manifest discovery and parse, BI1 to BI5, BI9, the result document, the nine B7 finding codes); **B8 implements** BI6 and BI7 (hashes, references, `file_hash_mismatch`, `hash_not_checked`, `broken_reference`, `hashing_limited`); **B9 implements** the AI report (section 6; the enrichment SPI, the preview, the queue and the three operations), with no change to the text of any rule. |
 | Owner | backend lane (B7) |
 | Consumers | backend (B7, B8, B9), the sample builds of X3, the Build Integrity UI of F3 (texts and the diff view), the AI report of B9 |
 | Module | id `build_integrity`, version `0.1.0`, `moduleApi` `0.1` (`docs/module-interface.md` 0.1.4) |
@@ -240,7 +240,7 @@ For each expected file that is present (status other than `missing`, `case_misma
 | **B8** (delivered) | BI6 and BI7: `file_hash_mismatch`, `hash_not_checked`, `hashing_limited`, `broken_reference`; the hash figures of the result document; the properties `shipcheck.build-integrity.max-hashed-bytes` and `hash-time-limit`; `B8AcceptanceTest` and `B8HashLimitsAcceptanceTest`. | Anything of AI. |
 | **B9** | The AI report (section 6): the enrichment hook of the module interface, the preview and report endpoints, the storage, the settings checks, the preview API in the `ai` package; `B9AcceptanceTest` with a fake AI client. | New rules. |
 
-The REST contract (`docs/api.md`) is published once, as 0.3.0, so the frontend (F3) can be built against all of it; B7, B8 and B9 implement their share, and the contract tests list the operations that a task has not yet implemented as pending (from B8 on, only the three AI operations of B9), exactly as the wave-3 tasks did. The module is `0.1.0` in its release; the descriptors of the intermediate commits declare the codes that commit implements (B7 declared nine, B8 declares all thirteen; the module is not released before B9).
+The REST contract (`docs/api.md`) is published once, as 0.3.0, so the frontend (F3) can be built against all of it; B7, B8 and B9 implement their share, and the contract tests listed the operations that a task had not yet implemented as pending (from B8 on, only the three AI operations of B9; the list is empty since B9), exactly as the wave-3 tasks did. The module is `0.1.0` in its release; the descriptors of the intermediate commits declare the codes that commit implements (B7 declared nine, B8 declares all thirteen; the module is not released before B9).
 
 ## 5. What the module outputs
 
@@ -321,7 +321,7 @@ The module's results are complete without AI. The report is an **explanation**, 
   | 1 | `build` | `name`, `version`, `platform` and `manifestState` as one line of `key=value` pairs |
   | 2 | `totals` | `expected`, the eight status counts, `unexpected` (or `unexpectedChecked=false`), `brokenReferences` as one line |
   | 3 | `omitted` | `findings=N groups=M`: how many findings and groups are **not** among the facts below |
-  | 4 | `group1` ... `group10` | one fact per group: `id` and its non-zero status counts; the 10 groups with the most files that are not `ok`, ties by `id` |
+  | 4 | `group1` ... `group10` | one fact per group: `id` and its non-zero status counts; the 10 groups with the most files that are not `ok`, ties by `id`; when fewer than 10 groups have a problem, the list is filled up with the groups that have none (ties by `id`; their non-zero counts are `ok` only), so a build with 5 groups shows all 5 |
   | 5 | `finding1` ... `finding20` | one finding each: `severity`, `code`, `path` and its params as `key=value` pairs; the first 20 by severity (most severe first), then code, then path |
 
   At most 33 facts. The worst case is about 3 x 360 + 10 x 200 + 20 x 400 characters of values, near 11000 characters of JSON with the quoting, below the 12000 of `max-data-chars`; the renderer remains the guarantee, because it drops the facts that do not fit and says `truncated`. A test builds the worst case and asserts that it either fits or `truncated` is true. No excerpt exists to be sent. Paths, groups and the build name are file-derived text and travel only as fact values, which the renderer cleans, cuts and quotes as data between random delimiters (`SECURITY.md`: prompt injection); they are never part of the instruction.

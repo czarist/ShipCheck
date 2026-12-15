@@ -89,6 +89,54 @@ public class AiAnalysisService {
         }
     }
 
+    /** How a preview writes the random marker of the data block, which is chosen again for every request. */
+    public static final String NONCE_MARK = "<nonce>";
+
+    /**
+     * What {@link #complete} would send for this prompt now, whatever the AI settings are and without contacting any
+     * server: the same rendering function, with the language of the settings (a settings failure is {@code en}). The
+     * system message shows the marker of its data block as {@link #NONCE_MARK}.
+     */
+    public AiPreview preview(AiPrompt prompt) {
+        String language = PromptRenderer.languageTag(currentLanguage());
+        PromptRenderer.Rendered rendered = renderer.renderAll(prompt, language);
+        return new AiPreview(
+                language,
+                rendered.system().replace(rendered.nonce(), NONCE_MARK),
+                rendered.task(),
+                rendered.facts(),
+                rendered.truncated());
+    }
+
+    /** Whether a call would be made now; a failure to read the settings is reported by the call itself, as a result. */
+    public AiAvailability availability() {
+        try {
+            AiResult refusal = check(config.current());
+            if (refusal == null) {
+                return AiAvailability.AVAILABLE;
+            }
+            return switch (refusal.status()) {
+                case DISABLED -> AiAvailability.DISABLED;
+                case NOT_CONFIGURED -> AiAvailability.NOT_CONFIGURED;
+                // an unreadable configuration is the call's own failure, shown by the report
+                default -> AiAvailability.AVAILABLE;
+            };
+        } catch (RuntimeException e) {
+            LOG.warnf("AI settings could not be read: %s", e.getClass().getName());
+            return AiAvailability.AVAILABLE;
+        }
+    }
+
+    private String currentLanguage() {
+        try {
+            AiConfig current = config.current();
+            return current == null ? null : current.language();
+        } catch (RuntimeException e) {
+            LOG.warnf("AI settings could not be read: %s", e.getClass().getName());
+            return null;
+        }
+    }
+
     private AiResult call(AiConfig current, AiPrompt prompt, BooleanSupplier cancelled) {
         URI base = AiBaseUrl.check(current.baseUrl()).uri();
         List<ChatMessage> messages = renderer.render(prompt, current.language());

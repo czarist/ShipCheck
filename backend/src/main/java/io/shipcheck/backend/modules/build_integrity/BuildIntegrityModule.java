@@ -2,6 +2,7 @@ package io.shipcheck.backend.modules.build_integrity;
 
 import io.shipcheck.backend.module.AnalysisContext;
 import io.shipcheck.backend.module.AnalyzerModule;
+import io.shipcheck.backend.module.EnrichmentInput;
 import io.shipcheck.backend.module.FileEntry;
 import io.shipcheck.backend.module.FindingCodeSpec;
 import io.shipcheck.backend.module.FindingDraft;
@@ -11,6 +12,8 @@ import io.shipcheck.backend.module.ModuleDescriptor;
 import io.shipcheck.backend.module.ModuleHealth;
 import io.shipcheck.backend.module.ParamSpec;
 import io.shipcheck.backend.module.ParamType;
+import io.shipcheck.backend.module.ReportEnricher;
+import io.shipcheck.backend.module.ReportPrompt;
 import io.shipcheck.backend.module.Severity;
 import io.shipcheck.backend.modules.build_integrity.ManifestReader.Problem;
 import jakarta.inject.Inject;
@@ -40,7 +43,7 @@ import java.util.function.BiFunction;
  * state: every run works on its own context.
  */
 @Singleton
-public class BuildIntegrityModule implements AnalyzerModule {
+public class BuildIntegrityModule implements AnalyzerModule, ReportEnricher {
 
     public static final String ID = "build_integrity";
     public static final String VERSION = "0.1.0";
@@ -217,6 +220,15 @@ public class BuildIntegrityModule implements AnalyzerModule {
             return ModuleHealth.unavailable("SHA-256 is not available");
         }
         return ModuleHealth.READY;
+    }
+
+    /**
+     * The question of the AI report (docs/manifest.md, section 6): a constant instruction and at most 33 facts built from
+     * the stored result and findings. Pure, and nothing here knows an AI type.
+     */
+    @Override
+    public ReportPrompt prompt(EnrichmentInput input) {
+        return ReportFacts.prompt(input);
     }
 
     /** A folder or a zip with at least one file: an empty input already has {@code core.input_empty}. */

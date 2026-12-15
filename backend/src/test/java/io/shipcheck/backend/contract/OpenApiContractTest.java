@@ -73,7 +73,10 @@ class OpenApiContractTest {
             "GET /runs/{runId}/findings",
             "GET /runs/{runId}/artifacts",
             "GET /modules",
-            "GET /runs/{runId}/modules/{moduleId}/result");
+            "GET /runs/{runId}/modules/{moduleId}/result",
+            "GET /runs/{runId}/modules/{moduleId}/ai-report/preview",
+            "POST /runs/{runId}/modules/{moduleId}/ai-report",
+            "GET /runs/{runId}/modules/{moduleId}/ai-report");
 
     private static Path root;
     private static JsonNode openapi;

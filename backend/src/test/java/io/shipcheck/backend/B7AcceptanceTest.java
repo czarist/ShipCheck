@@ -340,7 +340,7 @@ class B7AcceptanceTest {
     }
 
     @Test
-    void givenTheRegisteredModules_whenTheyAreListed_thenBuildIntegrityIsThereWithItsCodesAndNoAiReportYet() {
+    void givenTheRegisteredModules_whenTheyAreListed_thenBuildIntegrityIsThereWithItsCodesAndAnAiReport() {
         Response response = authed().get("/api/v1/modules");
 
         assertEquals(200, response.statusCode(), response.asString());
@@ -354,7 +354,12 @@ class B7AcceptanceTest {
         }
         assertEquals("0.1.0", module.get("version").asString());
         assertEquals("ready", module.get("state").asString());
-        assertFalse(module.get("aiReport").asBoolean(), "the AI report comes with B9");
+        assertTrue(module.get("aiReport").asBoolean(), "Build Integrity implements the enrichment SPI (B9)");
         assertEquals(13, module.get("findingCodes").size());
+        for (JsonNode item : items) {
+            if (item.get("id").asString().equals("core")) {
+                assertFalse(item.get("aiReport").asBoolean(), "core has no AI report");
+            }
+        }
     }
 }

@@ -10,6 +10,8 @@ import io.shipcheck.backend.module.AnalysisContext;
 import io.shipcheck.backend.module.AnalyzerModule;
 import io.shipcheck.backend.module.Cancellation;
 import io.shipcheck.backend.module.EngineCapability;
+import io.shipcheck.backend.module.EnrichmentInput;
+import io.shipcheck.backend.module.StoredFinding;
 import io.shipcheck.backend.module.EngineProfile;
 import io.shipcheck.backend.module.FileEntry;
 import io.shipcheck.backend.module.FindingSink;
@@ -42,6 +44,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -106,6 +109,21 @@ public final class ModuleTestKit {
             }
             return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(list).replace("\r\n", "\n") + "\n";
         }
+    }
+
+    /**
+     * What the core hands the module's enrichment (B9) for a run that ended like {@code outcome}: the stored result document
+     * and the findings, in the canonical order in which the core stores them.
+     */
+    public static EnrichmentInput enrichment(String moduleId, String version, Outcome outcome) {
+        Map<String, Object> result =
+                outcome.document().isPresent() ? JSON.readValue(outcome.documentJson(), new TypeReference<Map<String, Object>>() {}) : Map.of();
+        List<StoredFinding> findings = new ArrayList<>();
+        for (RunFindingSink.Stored stored : outcome.findings()) {
+            findings.add(new StoredFinding(
+                    stored.code(), stored.severity(), stored.path(), stored.line(), stored.params(), stored.excerpt()));
+        }
+        return new EnrichmentInput(RUN_ID.toString(), moduleId, version, result, findings);
     }
 
     // ---- the input -----------------------------------------------------------------------------

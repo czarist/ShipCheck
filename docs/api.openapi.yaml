@@ -1432,7 +1432,7 @@ paths:
               schema: { $ref: "#/components/schemas/ModuleList" }
               examples:
                 builtIn:
-                  summary: The built-in module and Build Integrity, the contract whole (the thirteen codes, which the running backend lists since B8, and the AI report, once B9 has landed; until then the running backend has `aiReport` false, and `docs/api.md` shows that list).
+                  summary: The built-in module and Build Integrity, the contract whole (the thirteen codes and the AI report, which the running backend lists since B9).
                   value:
                     items:
                       - id: build_integrity
@@ -1604,7 +1604,12 @@ paths:
       operationId: getAiReport
       tags: [modules]
       summary: The AI report of a module in a run.
-      description: "A 405 carries `Allow: GET, POST`."
+      description: |
+        The errors of this operation are 404 only, in this order: `run.not_found`; `module_run.not_found` (no `completed`
+        row for the module in the run, the module has no AI report, or the run is still `queued` or `running` and no report
+        exists: the shared 409 `module_run.in_progress` rule does not apply here); `ai_report.not_found` (the module's row
+        is `completed` and nobody asked). A report that exists is served in any state of the run. A 405 carries
+        `Allow: GET, POST`.
       responses:
         "200":
           description: The report, in any status.
@@ -1665,7 +1670,7 @@ paths:
       summary: Ask for an AI report (asynchronous).
       description: |
         No request body: a body that is present and not empty is 400 `request.malformed`. Answers 202 with the report
-        `pending`; poll `GET` on the same path. Replaces a `ready` or `failed` report. The reports are generated one at
+        `pending` and `Location: /api/v1/runs/{runId}/modules/{moduleId}/ai-report`; poll `GET` on the same path. Replaces a `ready` or `failed` report. The reports are generated one at
         a time, in the order requested.
       responses:
         "202":
@@ -1719,7 +1724,7 @@ components:
         type: string
         enum: [no-store]
     Location:
-      description: URL of the created resource (`/api/v1/projects/{id}` or `/api/v1/runs/{id}`). Informative only, because a browser does not expose it across origins; clients read the `id` of the body.
+      description: URL of the created resource (`/api/v1/projects/{id}`, `/api/v1/runs/{id}`, or `/api/v1/runs/{runId}/modules/{moduleId}/ai-report` for an AI report, which has no id of its own). Informative only, because a browser does not expose it across origins; clients read the `id` of the body.
       schema:
         type: string
   parameters:
@@ -2780,7 +2785,7 @@ components:
           items: { $ref: "#/components/schemas/FindingCode" }
         aiReport:
           type: boolean
-          description: The module can produce an AI report (`POST .../ai-report`). False for `core` and, until B9, for every module.
+          description: The module can produce an AI report (`POST .../ai-report`). False for `core`, true for `build_integrity`.
     ModuleList:
       type: object
       required: [items]

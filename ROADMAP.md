@@ -26,7 +26,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 ## Phase 2 – Build Integrity Module (1–2 weeks)
 - [x] Manifest format and folder/manifest analysis (B7)
 - [x] Deterministic rules (B8)
-- [ ] Findings + AI report (B9)
+- [x] Findings + AI report (B9)
 - [x] Module UI (F3)
 - [ ] Sample builds and end-to-end smoke (X3)
 

@@ -58,6 +58,40 @@ public final class Views {
     public record ModuleResultView(
             String runId, String moduleId, String moduleVersion, String schema, Map<String, Object> document) {}
 
-    /** {@code aiReport} is whether the module can write an AI report (false until B9). */
+    /** {@code failure} of an AI report: the lower case {@code AiResult} status (or {@code interrupted}) and cause. */
+    public record AiReportFailureView(String status, String cause) {}
+
+    public record AiReportFactsView(int sent, boolean truncated) {}
+
+    /**
+     * {@code GET /runs/{runId}/modules/{moduleId}/ai-report}: {@code text} is the plain text answer (only when
+     * {@code ready}), {@code failure} is set only when {@code failed}.
+     */
+    public record AiReportView(
+            String runId,
+            String moduleId,
+            String instructionId,
+            String status,
+            String language,
+            String createdAt,
+            String finishedAt,
+            String text,
+            AiReportFailureView failure,
+            AiReportFactsView facts) {}
+
+    public record AiReportFactView(String label, String value) {}
+
+    /** {@code GET .../ai-report/preview}: what the next request would send. */
+    public record AiReportPreviewView(
+            String runId,
+            String moduleId,
+            String instructionId,
+            String instruction,
+            String systemMessage,
+            String language,
+            List<AiReportFactView> facts,
+            boolean truncated) {}
+
+    /** {@code aiReport} is whether the module can write an AI report (it implements {@code ReportEnricher}). */
     public record ModuleView(String id, String version, String state, List<String> findingCodes, boolean aiReport) {}
 }

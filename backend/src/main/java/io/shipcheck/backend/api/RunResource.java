@@ -6,15 +6,20 @@ import io.shipcheck.backend.model.FindingRepository;
 import io.shipcheck.backend.model.ListQuery;
 import io.shipcheck.backend.model.ModuleResultRepository;
 import io.shipcheck.backend.model.RunRepository;
+import io.shipcheck.backend.model.Views.AiReportPreviewView;
+import io.shipcheck.backend.model.Views.AiReportView;
 import io.shipcheck.backend.model.Views.ArtifactView;
 import io.shipcheck.backend.model.Views.FindingView;
 import io.shipcheck.backend.model.Views.ModuleResultView;
 import io.shipcheck.backend.model.Views.Page;
 import io.shipcheck.backend.model.Views.RunView;
+import io.shipcheck.backend.report.AiReportService;
 import io.vertx.core.http.HttpServerRequest;
+import io.vertx.ext.web.RoutingContext;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.Context;
@@ -44,6 +49,9 @@ public class RunResource {
 
     @Inject
     ModuleResultRepository results;
+
+    @Inject
+    AiReportService aiReports;
 
     @GET
     @Path("/{runId}")
@@ -91,6 +99,43 @@ public class RunResource {
             case NOT_FOUND -> throw new ApiException(ErrorCode.MODULE_RUN_NOT_FOUND);
             case FOUND -> lookup.view();
         };
+    }
+
+    /**
+     * What the next {@code POST} of the AI report would send, whatever the AI settings are; it never contacts a server. The
+     * module id is read from the raw path like the run id, so only its canonical spelling names a module.
+     */
+    @GET
+    @Path("/{runId}/modules/{moduleId}/ai-report/preview")
+    public AiReportPreviewView getAiReportPreview(@Context HttpServerRequest request) {
+        return aiReports.preview(runId(request), moduleId(request));
+    }
+
+    /** The AI report of a module in a run, in any status. */
+    @GET
+    @Path("/{runId}/modules/{moduleId}/ai-report")
+    public AiReportView getAiReport(@Context HttpServerRequest request) {
+        return aiReports.get(runId(request), moduleId(request));
+    }
+
+    /**
+     * Asks for an AI report: 202 with the report {@code pending}, which the worker writes one at a time. The operation
+     * takes no body (400 {@code request.malformed} for one that is not empty), and the check order is the gate's, then the
+     * body, then the run, the module's row, the AI settings and the report that may be pending.
+     */
+    @POST
+    @Path("/{runId}/modules/{moduleId}/ai-report")
+    public Response requestAiReport(@Context HttpServerRequest request, @Context RoutingContext context) {
+        NoBody.require(request, context);
+        AiReportView report = aiReports.request(runId(request), moduleId(request));
+        return Response.status(202)
+                .header("Location", "/api/v1/runs/" + report.runId() + "/modules/" + report.moduleId() + "/ai-report")
+                .entity(report)
+                .build();
+    }
+
+    private static String moduleId(HttpServerRequest request) {
+        return PathIds.moduleId(request.path()).orElse(null);
     }
 
     /** Only the canonical form names a run; anything else names none. */

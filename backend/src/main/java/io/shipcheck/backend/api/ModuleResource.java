@@ -3,6 +3,7 @@ package io.shipcheck.backend.api;
 import io.shipcheck.backend.core.ModuleRegistry;
 import io.shipcheck.backend.core.RegisteredModule;
 import io.shipcheck.backend.model.Views.ModuleView;
+import io.shipcheck.backend.module.ReportEnricher;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -34,7 +35,7 @@ public class ModuleResource {
                 module.descriptor().version(),
                 module.state().wire(),
                 ModuleRegistry.codesOf(module.descriptor()),
-                false);
+                module.module() instanceof ReportEnricher);
     }
 
     /** The body of docs/api.md "GET /modules". */

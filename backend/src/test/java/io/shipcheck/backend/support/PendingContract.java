@@ -26,15 +26,13 @@ public final class PendingContract {
     public static final Set<String> FINDING_CODES =
             CODES.stream().map(FindingCodeSpec::code).collect(Collectors.toUnmodifiableSet());
 
-    /** Operations of the contract that the application does not implement yet: the AI report of B9. */
-    public static final Set<String> OPERATIONS = Set.of(
-            "GET /runs/{runId}/modules/{moduleId}/ai-report/preview",
-            "POST /runs/{runId}/modules/{moduleId}/ai-report",
-            "GET /runs/{runId}/modules/{moduleId}/ai-report");
+    /** Operations of the contract that the application does not implement yet (none: B9 implemented the three of the AI report). */
+    public static final Set<String> OPERATIONS = Set.of();
 
     /**
      * True while the AI report operations are pending: no module has an AI report yet, so {@code aiReport} is false in
-     * the running list of modules, whatever the example of the contract shows (it shows the contract whole).
+     * the running list of modules, whatever the example of the contract shows (it shows the contract whole). False since
+     * B9, so the example is compared as it is.
      */
     public static boolean aiReportPending() {
         return OPERATIONS.stream().anyMatch(operation -> operation.contains("/ai-report"));

@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Version | **0.1.5** (a patch of 0.1.4; B7 implements the skipped entries and the result channel, B8 the two clarifications of 0.1.5, the enrichment SPI is B9's and is marked "(B9, not implemented yet)") |
+| Version | **0.1.5** (a patch of 0.1.4; B7 implements the skipped entries and the result channel, B8 the two clarifications of 0.1.5, the enrichment SPI is implemented by B9, with no change to its text) |
 | Status | **approved** (0.1.3: 2026-12-15; 0.1.4: approved with B7 stage 1, 2026-12-15, `DECISIONS.md` #34 to #40; 0.1.5: found by B8 and its review, 2026-12-15, no rule that a module relied on changes) |
 | Owner | backend lane (B3) |
 | Consumers | backend modules (B7 Build Integrity, B10 Input Sequence and every later module), engine adapters, the test harness of B3 |
@@ -267,10 +267,10 @@ B3 ships only the `generic` adapter, with no capability. B7 adds the first capab
 ## AI
 
 - AI is never an input of `analyze`: the context has no AI handle, and the sandbox test forbids references to `io.shipcheck.backend.ai` from module and adapter classes. That prefix is the package name B5 must use for the AI service and its client (`AiAnalysisService` lives in `io.shipcheck.backend.ai`), and B5 adds a test that asserts it, so the rule cannot rot into a check of a package that does not exist.
-- An explanation is a separate, optional step after the findings are stored: a module may implement an enrichment interface (**0.1.4: defined below, "The enrichment SPI", for B9, the first task that sends anything; B9 has not implemented it yet**; it was announced as an additive patch after 0.1.2; a module written for `moduleApi` 0.1 keeps running and does not re-declare, R2). It receives findings (code, params, severity, path) and excerpts, never whole files, builds the prompt with file-derived text in a delimited data block, and the result is stored apart from the findings and shown as plain text in the user's language (`SECURITY.md`, "AI").
+- An explanation is a separate, optional step after the findings are stored: a module may implement an enrichment interface (**0.1.4: defined below, "The enrichment SPI", for B9, the first task that sends anything; implemented by B9 in `io.shipcheck.backend.module`, as `ReportEnricher`**; it was announced as an additive patch after 0.1.2; a module written for `moduleApi` 0.1 keeps running and does not re-declare, R2). It receives findings (code, params, severity, path) and excerpts, never whole files, builds the prompt with file-derived text in a delimited data block, and the result is stored apart from the findings and shown as plain text in the user's language (`SECURITY.md`, "AI").
 - The service (B5, 0.1.3): `AiAnalysisService.complete(runId, AiPrompt, cancelled)` returns an `AiResult` whose status is `OK`, `DISABLED`, `NOT_CONFIGURED`, `UNAVAILABLE`, `REFUSED` or `TIMEOUT` with a stable cause code; it turns every `RuntimeException` into `UNAVAILABLE` (an `Error` propagates), never carries text that the remote said, and only an `OK` has text. An `AiPrompt` is an instruction that the enrichment's own code wrote as a constant and a list of facts (a label chosen by the code, a value that may be text of a file); file text is never part of the instruction. The enrichment treats the answer as untrusted plain text. What B5 sends and how it limits it is in `backend/README.md` ("AI (B5)") and `SECURITY.md`.
 - If AI is off, unconfigured, slow or failing, the run, its findings and its status are identical; only the explanation is absent.
-- **The enrichment SPI (0.1.4, B9: not implemented yet).** B9 adds, in `io.shipcheck.backend.module` (not in `ai`, which modules may not reference), an optional interface that a module bean implements besides `AnalyzerModule`; a module written for `moduleApi` 0.1 that does not implement it is unaffected and does not re-declare (R2):
+- **The enrichment SPI (0.1.4, implemented by B9).** B9 adds, in `io.shipcheck.backend.module` (not in `ai`, which modules may not reference), an optional interface that a module bean implements besides `AnalyzerModule`; a module written for `moduleApi` 0.1 that does not implement it is unaffected and does not re-declare (R2):
 
   ```java
   public interface ReportEnricher {
