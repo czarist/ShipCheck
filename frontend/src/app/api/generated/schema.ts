@@ -354,14 +354,18 @@ export interface paths {
         };
         /**
          * The AI report of a module in a run.
-         * @description A 405 carries `Allow: GET, POST`.
+         * @description The errors of this operation are 404 only, in this order: `run.not_found`; `module_run.not_found` (no `completed`
+         *     row for the module in the run, the module has no AI report, or the run is still `queued` or `running` and no report
+         *     exists: the shared 409 `module_run.in_progress` rule does not apply here); `ai_report.not_found` (the module's row
+         *     is `completed` and nobody asked). A report that exists is served in any state of the run. A 405 carries
+         *     `Allow: GET, POST`.
          */
         get: operations["getAiReport"];
         put?: never;
         /**
          * Ask for an AI report (asynchronous).
          * @description No request body: a body that is present and not empty is 400 `request.malformed`. Answers 202 with the report
-         *     `pending`; poll `GET` on the same path. Replaces a `ready` or `failed` report. The reports are generated one at
+         *     `pending` and `Location: /api/v1/runs/{runId}/modules/{moduleId}/ai-report`; poll `GET` on the same path. Replaces a `ready` or `failed` report. The reports are generated one at
          *     a time, in the order requested.
          */
         post: operations["requestAiReport"];
@@ -835,7 +839,7 @@ export interface components {
             state: components["schemas"]["ModuleState"];
             /** @description The finding codes the module declares, ordered by code. */
             findingCodes: components["schemas"]["FindingCode"][];
-            /** @description The module can produce an AI report (`POST .../ai-report`). False for `core` and, until B9, for every module. */
+            /** @description The module can produce an AI report (`POST .../ai-report`). False for `core`, true for `build_integrity`. */
             aiReport: boolean;
         };
         /** @description The complete list, not paged. */
@@ -1205,7 +1209,7 @@ export interface components {
     headers: {
         /** @description Always `no-store`. Every response, success or error, carries it, because the packaged app keeps a persistent browser partition. */
         CacheControl: "no-store";
-        /** @description URL of the created resource (`/api/v1/projects/{id}` or `/api/v1/runs/{id}`). Informative only, because a browser does not expose it across origins; clients read the `id` of the body. */
+        /** @description URL of the created resource (`/api/v1/projects/{id}`, `/api/v1/runs/{id}`, or `/api/v1/runs/{runId}/modules/{moduleId}/ai-report` for an AI report, which has no id of its own). Informative only, because a browser does not expose it across origins; clients read the `id` of the body. */
         Location: string;
     };
     pathItems: never;

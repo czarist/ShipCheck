@@ -322,6 +322,21 @@ describe('AiReportPanel confirming', () => {
     expect(opened.el.querySelector('#ai-report-confirm-build_integrity')).not.toBeNull();
   });
 
+  it('refuses once and does not loop: no second request, no reading of a report, no retry', async () => {
+    const opened = await open({ ai: 'off', interval: 5 });
+    await preview(opened);
+    await confirm(opened);
+    expect(opened.el.querySelector('#ai-report-unavailable-build_integrity')).not.toBeNull();
+    const posts = () => opened.api.requests.filter((r) => r.method === 'POST').length;
+    const asked = opened.api.requests.length;
+    expect(posts()).toBe(1);
+    await new Promise<void>((resolve) => setTimeout(resolve, 60));
+    expect(opened.api.requests.length).toBe(asked);
+    expect(posts()).toBe(1);
+    expect(text(opened.el)).not.toContain(en.common.retry);
+    expect(opened.el.querySelector('#ai-report-pending-build_integrity')).toBeNull();
+  });
+
   it('says why when AI is on but not set up', async () => {
     const opened = await open({ ai: 'incomplete' });
     await preview(opened);
@@ -435,6 +450,35 @@ describe('AiReportPanel with a report that exists', () => {
       en.ai_report.result.facts_truncated,
     );
     expect(button(opened.el, en.ai_report.retry)).toBeTruthy();
+  });
+
+  it('shows a report that a restart of the backend left interrupted, without polling, and offers to ask again', async () => {
+    const opened = await open({
+      ai: 'on',
+      prepare: (api) => {
+        const original = api.handle.bind(api);
+        api.handle = (request) => {
+          const response = original(request);
+          if (request.method !== 'GET' || !request.path.endsWith('/ai-report')) return response;
+          return {
+            status: 200,
+            headers: response.headers,
+            body: JSON.stringify({
+              ...API_EXAMPLES.getAiReport['200'].failed,
+              failure: { status: 'interrupted', cause: null },
+            }),
+          };
+        };
+      },
+    });
+    const failure = text(opened.el.querySelector('#ai-report-failure-build_integrity'));
+    expect(failure).toContain(en.ai_report.failure_status.interrupted);
+    expect(failure).not.toContain(en.ai_report.failure.cause.replace('{cause}', ''));
+    expect(opened.el.querySelector('#ai-report-pending-build_integrity')).toBeNull();
+    expect(button(opened.el, en.ai_report.retry)).toBeTruthy();
+    const asked = opened.api.requests.length;
+    await new Promise<void>((resolve) => setTimeout(resolve, 30));
+    expect(opened.api.requests.length).toBe(asked);
   });
 
   it('keeps reading a report that was pending when the page opened', async () => {
@@ -673,6 +717,25 @@ describe('AiReportPanel focus, announcements and robustness (F3 review)', () => 
       1000,
     );
     expect(text(opened.el)).not.toContain(en.ai_report.failed_load);
+  });
+
+  it('treats a 404 "nobody asked" of a read while waiting as the end of the report: it offers the preview again', async () => {
+    const opened = await open({
+      ai: 'on',
+      interval: 20,
+      prepare: (api) => (api.aiReportPolls = 100000),
+    });
+    await preview(opened);
+    await confirm(opened);
+    expect(opened.el.querySelector('#ai-report-pending-build_integrity')).not.toBeNull();
+    opened.api.forceNext('getAiReport', '404', 'reportNotFound');
+    await until(
+      opened.fixture,
+      () => opened.el.querySelector('#ai-report-preview-button-build_integrity') !== null,
+    );
+    const asked = opened.api.requests.length;
+    await new Promise<void>((resolve) => setTimeout(resolve, 80));
+    expect(opened.api.requests.length).toBe(asked);
   });
 
   it('gives up on the third failed read in a row and shows the failure with a retry', async () => {

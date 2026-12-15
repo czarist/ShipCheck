@@ -989,14 +989,29 @@ export class MockApi {
     const started = example('requestAiReport', '202', 'started') as AiReport;
     const report: AiReport = { ...started, runId, moduleId, createdAt: this.timestamp() };
     this.reports.set(key, { report, remaining: this.aiReportPolls });
-    return { status: 202, body: clone(report) };
+    return {
+      status: 202,
+      body: clone(report),
+      headers: { location: `/api/v1/runs/${runId}/modules/${moduleId}/ai-report` },
+    };
   }
 
+  /**
+   * The errors of this operation are 404 only (`docs/api.md`, `getAiReport`): the run; the module row (none
+   * `completed`, no AI report for the module, or a run still `queued` or `running` with no report: never the 409
+   * `module_run.in_progress`); then "nobody asked". A report that exists is served in any state of the run.
+   */
   private getAiReport(runId: string, moduleId: string): Answer {
-    const refusal = this.aiModule('getAiReport', runId, moduleId);
-    if (refusal) return refusal;
+    const run = this.runs.get(runId);
+    if (!run) return this.example('getAiReport', '404', 'runNotFound');
     const held = this.reports.get(`${runId}/${moduleId}`);
-    if (!held) return this.example('getAiReport', '404', 'reportNotFound');
+    if (!held) {
+      const row = run.modules.find((module) => module.moduleId === moduleId);
+      const capable = this.modules.find((module) => module.id === moduleId)?.aiReport === true;
+      if (row?.status !== 'completed' || !capable)
+        return this.example('getAiReport', '404', 'moduleRunNotFound');
+      return this.example('getAiReport', '404', 'reportNotFound');
+    }
     if (held.report.status === 'pending') {
       if (held.remaining > 0) held.remaining -= 1;
       else held.report = this.finishedReport(held.report);

@@ -960,6 +960,67 @@ describe('MockApi module results and AI reports (API 0.3.0)', () => {
     expect(api.handle(request('POST', target)).status).toBe(202);
   });
 
+  it('answers the request of a report with the Location of the report, and checks AI before a pending report', () => {
+    const api = new MockApi({ empty: true });
+    const runId = run(api);
+    aiOn(api);
+    const target = path(runId, 'build_integrity', 'ai-report');
+    const started = api.handle(request('POST', target));
+    expect(started.headers['location']).toBe(
+      `/api/v1/runs/${runId}/modules/build_integrity/ai-report`,
+    );
+    // AI is turned off while the report is pending: ai.not_available comes before ai_report.in_progress.
+    api.settings = { ...api.settings, ai: { ...api.settings.ai, enabled: false } };
+    expect(body(api.handle(request('POST', target)))).toEqual(
+      API_EXAMPLES.requestAiReport['409'].aiOff,
+    );
+    aiOn(api);
+    expect(body(api.handle(request('POST', target)))).toEqual(
+      API_EXAMPLES.requestAiReport['409'].reportInProgress,
+    );
+  });
+
+  it('answers the read of a report with 404 only, in the order of the contract, and never 409 module_run.in_progress', () => {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('Borealis');
+    const finished = run(api);
+    const running = api.addRun(project.id, {
+      status: 'running',
+      modules: [
+        {
+          moduleId: 'build_integrity',
+          version: '0.1.0',
+          status: 'running',
+          findings: 0,
+          hasResult: false,
+        },
+      ],
+    });
+    const queued = api.addRun(project.id, { status: 'queued', modules: [] });
+    api.autoAdvance = false;
+    const code = (runId: string, moduleId: string) => get(api, path(runId, moduleId, 'ai-report'));
+    expect(code('019b2a64-0000-7000-8000-000000000000', 'build_integrity')).toMatchObject({
+      status: 404,
+      data: API_EXAMPLES.getAiReport['404'].runNotFound,
+    });
+    // The module has no AI report, or the run is still going and nothing was asked.
+    for (const answer of [
+      code(finished, 'core'),
+      code(running.id, 'build_integrity'),
+      code(queued.id, 'build_integrity'),
+    ]) {
+      expect(answer).toMatchObject({
+        status: 404,
+        data: API_EXAMPLES.getAiReport['404'].moduleRunNotFound,
+      });
+    }
+    // The row is completed and nobody asked.
+    expect(code(finished, 'build_integrity')).toMatchObject({
+      status: 404,
+      data: API_EXAMPLES.getAiReport['404'].reportNotFound,
+    });
+  });
+
   it('ends a report as failed or interrupted when the test asks for it', () => {
     const api = new MockApi({ empty: true });
     const runId = run(api);
