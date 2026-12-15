@@ -40,3 +40,26 @@ describe('PageFocus', () => {
     expect(document.activeElement?.id).toBe('list');
   });
 });
+
+describe('PageFocus for an element that the next render brings (F3 review)', () => {
+  it('byIdAfterRender focuses an element that is not on the page yet, once the page has rendered', () => {
+    configureHarness();
+    document.body.innerHTML = '<a href="#x">x</a>';
+    const focus = TestBed.inject(PageFocus);
+    focus.byIdAfterRender('late');
+    document.body.insertAdjacentHTML('beforeend', '<h2 id="late" tabindex="-1">Late</h2>');
+    expect(document.activeElement?.id).not.toBe('late');
+    TestBed.inject(ApplicationRef).tick();
+    expect(document.activeElement?.id).toBe('late');
+  });
+
+  it('isOn tells whether an element has the focus now', () => {
+    configureHarness();
+    document.body.innerHTML = '<h2 id="a" tabindex="-1">A</h2><h2 id="b" tabindex="-1">B</h2>';
+    const focus = TestBed.inject(PageFocus);
+    focus.byId('a');
+    expect(focus.isOn('a')).toBe(true);
+    expect(focus.isOn('b')).toBe(false);
+    expect(focus.isOn('missing')).toBe(false);
+  });
+});

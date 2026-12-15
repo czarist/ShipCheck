@@ -41,6 +41,58 @@ describe.each([
     expect(l.moduleState('disabled')).toBe('disabled');
     expect(l.inputKind('tar')).toBe('tar');
     expect(l.engine('unity')).toBe('unity');
-    expect(l.moduleName('build_integrity')).toBe('build_integrity');
+    expect(l.moduleName('input_sequence')).toBe('input_sequence');
+  });
+});
+
+describe.each([
+  ['en', en],
+  ['pt-BR', ptBR],
+] as const)('EnumLabels of Build Integrity and the AI report in %s', (tag, catalogue) => {
+  const labels = async (): Promise<EnumLabels> => {
+    await startI18n({ hint: tag });
+    return TestBed.inject(EnumLabels);
+  };
+
+  it('labels every value of the new enums from the locale file', async () => {
+    const l = await labels();
+    for (const value of ['ok', 'missing', 'ambiguous', 'invalid'] as const)
+      expect(l.manifestState(value)).toBe(catalogue.integrity.manifest_state[value]);
+    for (const value of [
+      'ok',
+      'missing',
+      'optional_missing',
+      'size_mismatch',
+      'hash_mismatch',
+      'case_mismatch',
+      'skipped',
+      'unverified',
+    ] as const)
+      expect(l.fileStatus(value)).toBe(catalogue.integrity.status[value]);
+    for (const value of ['pending', 'ready', 'failed'] as const)
+      expect(l.aiReportStatus(value)).toBe(catalogue.ai_report.status[value]);
+    for (const value of [
+      'disabled',
+      'not_configured',
+      'unavailable',
+      'refused',
+      'timeout',
+      'interrupted',
+    ] as const)
+      expect(l.aiFailureStatus(value)).toBe(catalogue.ai_report.failure_status[value]);
+    for (const value of Object.keys(catalogue.ai_report.failure_cause).filter(
+      (key) => key !== 'unknown',
+    ) as (keyof typeof catalogue.ai_report.failure_cause)[])
+      expect(l.aiFailureCause(value)).toBe(catalogue.ai_report.failure_cause[value]);
+    expect(l.moduleName('build_integrity')).toBe(catalogue.modules.name.build_integrity);
+  });
+
+  it('writes a value this build does not know as a generic "unknown" text, never as the raw value', async () => {
+    const l = await labels();
+    expect(l.manifestState('half')).toBe(catalogue.integrity.manifest_state.unknown);
+    expect(l.fileStatus('corrupt')).toBe(catalogue.integrity.status.unknown);
+    expect(l.aiReportStatus('queued')).toBe(catalogue.ai_report.status.unknown);
+    expect(l.aiFailureStatus('exploded')).toBe(catalogue.ai_report.failure_status.unknown);
+    expect(l.aiFailureCause('a_new_cause')).toBe(catalogue.ai_report.failure_cause.unknown);
   });
 });

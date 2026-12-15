@@ -28,6 +28,8 @@ import { isolate, neutralize } from '../i18n/bidi';
 import { CodeMessages, type FindingText } from '../i18n/code-messages';
 import { EnumLabels } from '../i18n/enum-labels';
 import { TranslatePipe } from '../i18n/translate.pipe';
+import { AiReportPanel } from '../ai-report/ai-report-panel';
+import { BuildIntegrityPanel } from '../integrity/build-integrity-panel';
 import { FailureAlert } from '../shared/failure-alert';
 import { BytesPipe } from '../shared/bytes.pipe';
 import type { Loadable } from '../shared/loadable';
@@ -61,6 +63,8 @@ const isActive = (run: Run): boolean => run.status === 'queued' || run.status ==
 @Component({
   selector: 'app-run-page',
   imports: [
+    AiReportPanel,
+    BuildIntegrityPanel,
     BytesPipe,
     FailureAlert,
     Pager,
@@ -93,6 +97,34 @@ export class RunPage {
   protected readonly catalogue = signal<readonly Module[]>([]);
   /** The run is known to have `core.*_limit_exceeded` findings: it did not read all of its input. */
   protected readonly incomplete = signal(false);
+  /**
+   * The run has a `core.findings_truncated` finding: some findings were not kept, the list is not complete.
+   * `'unknown'`: the check itself failed, which the Build Integrity panel says instead of showing nothing.
+   */
+  protected readonly truncated = signal<boolean | 'unknown'>(false);
+  /** The row of the module `build_integrity` when it has a result to show. */
+  protected readonly integrityRow = computed(() => {
+    const state = this.run();
+    if (state.kind !== 'ready') return null;
+    return (
+      state.data.modules.find(
+        (row) => row.moduleId === 'build_integrity' && row.status === 'completed' && row.hasResult,
+      ) ?? null
+    );
+  });
+  /** The modules of this run that can write an AI report (the catalogue says so) and ended well. */
+  protected readonly aiModules = computed(() => {
+    const state = this.run();
+    if (state.kind !== 'ready') return [];
+    const capable = new Set(
+      this.catalogue()
+        .filter((module) => module.aiReport)
+        .map((module) => module.id),
+    );
+    return state.data.modules
+      .filter((row) => row.status === 'completed' && capable.has(row.moduleId))
+      .map((row) => row.moduleId);
+  });
 
   protected readonly findings = signal<Loadable<FindingList>>({ kind: 'loading' });
   protected readonly findingsBusy = signal(false);
@@ -237,6 +269,13 @@ export class RunPage {
     this.sort.set((event.target as HTMLSelectElement).value as FindingSort);
   }
 
+  /** "Show these findings" of a module panel: the list below is filtered to the module and gets the focus. */
+  protected showModuleFindings(moduleId: string): void {
+    this.offset.set(0);
+    this.moduleFilter.set(moduleId);
+    this.focus.byId('findings-filters');
+  }
+
   protected clearFilters(): void {
     this.offset.set(0);
     this.severityFilter.set([]);
@@ -267,6 +306,7 @@ export class RunPage {
     this.incompleteChecked = null;
     this.lastFindingCount = null;
     this.incomplete.set(false);
+    this.truncated.set(false);
     const result = await this.api.getRun(this.runId());
     if (call !== this.latestRun) return;
     if (!result.ok) {
@@ -305,17 +345,23 @@ export class RunPage {
     this.poller.stop();
     if (this.incompleteChecked !== run.id) {
       this.incompleteChecked = run.id;
-      void this.checkIncomplete(run.id);
+      void this.checkIncomplete(run);
     }
   }
 
-  private async checkIncomplete(runId: string): Promise<void> {
+  private async checkIncomplete(run: Run): Promise<void> {
+    const runId = run.id;
     if (this.destroyed) return;
     const result = await this.api.listFindings(runId, {
       code: [...INCOMPLETE_INPUT_CODES],
       limit: 1,
     });
     if (runId === this.runId() && result.ok) this.incomplete.set(result.data.total > 0);
+    // Only the Build Integrity panel shows the mark, so a run without that module does not ask.
+    if (!run.modules.some((row) => row.moduleId === 'build_integrity')) return;
+    const cut = await this.api.listFindings(runId, { code: ['core.findings_truncated'], limit: 1 });
+    if (this.destroyed || runId !== this.runId()) return;
+    this.truncated.set(cut.ok ? cut.data.total > 0 : 'unknown');
   }
 
   private async loadCatalogue(): Promise<void> {

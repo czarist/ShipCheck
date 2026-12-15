@@ -97,7 +97,7 @@ export const API_EXAMPLES = {
     "200": {
       "versions": {
         "version": "0.1.0.0",
-        "apiVersion": "0.2.3"
+        "apiVersion": "0.3.0"
       }
     },
     "401": {
@@ -563,7 +563,8 @@ export const API_EXAMPLES = {
                   "moduleId": "core",
                   "version": "0.1.0",
                   "status": "failed",
-                  "findings": 1
+                  "findings": 1,
+                  "hasResult": false
                 }
               ]
             }
@@ -938,7 +939,8 @@ export const API_EXAMPLES = {
               "moduleId": "core",
               "version": "0.1.0",
               "status": "failed",
-              "findings": 1
+              "findings": 1,
+              "hasResult": false
             }
           ]
         }
@@ -1139,7 +1141,8 @@ export const API_EXAMPLES = {
                 "moduleId": "core",
                 "version": "0.1.0",
                 "status": "completed",
-                "findings": 0
+                "findings": 0,
+                "hasResult": false
               }
             ]
           },
@@ -1172,7 +1175,8 @@ export const API_EXAMPLES = {
                 "moduleId": "core",
                 "version": "0.1.0",
                 "status": "completed",
-                "findings": 3
+                "findings": 3,
+                "hasResult": false
               }
             ]
           }
@@ -1626,7 +1630,8 @@ export const API_EXAMPLES = {
             "moduleId": "core",
             "version": "0.1.0",
             "status": "completed",
-            "findings": 3
+            "findings": 3,
+            "hasResult": false
           }
         ]
       },
@@ -1685,7 +1690,8 @@ export const API_EXAMPLES = {
             "moduleId": "core",
             "version": "0.1.0",
             "status": "running",
-            "findings": 0
+            "findings": 0,
+            "hasResult": false
           }
         ]
       },
@@ -1718,7 +1724,8 @@ export const API_EXAMPLES = {
             "moduleId": "core",
             "version": "0.1.0",
             "status": "failed",
-            "findings": 1
+            "findings": 1,
+            "hasResult": false
           }
         ]
       }
@@ -2425,12 +2432,34 @@ export const API_EXAMPLES = {
   },
   "listModules": {
     "200": {
-      "coreOnly": {
+      "builtIn": {
         "items": [
+          {
+            "id": "build_integrity",
+            "version": "0.1.0",
+            "state": "ready",
+            "aiReport": true,
+            "findingCodes": [
+              "build_integrity.broken_reference",
+              "build_integrity.file_case_mismatch",
+              "build_integrity.file_hash_mismatch",
+              "build_integrity.file_missing",
+              "build_integrity.file_size_mismatch",
+              "build_integrity.file_skipped",
+              "build_integrity.hash_not_checked",
+              "build_integrity.hashing_limited",
+              "build_integrity.manifest_ambiguous",
+              "build_integrity.manifest_invalid",
+              "build_integrity.manifest_missing",
+              "build_integrity.skip_list_truncated",
+              "build_integrity.unexpected_file"
+            ]
+          },
           {
             "id": "core",
             "version": "0.1.0",
             "state": "ready",
+            "aiReport": false,
             "findingCodes": [
               "core.bytes_limit_exceeded",
               "core.entry_skipped",
@@ -2501,6 +2530,565 @@ export const API_EXAMPLES = {
             "DELETE"
           ]
         }
+      }
+    },
+    "413": {
+      "tooLarge": {
+        "code": "request.too_large",
+        "params": {
+          "max": 65536
+        }
+      }
+    },
+    "500": {
+      "internal": {
+        "code": "server.internal",
+        "params": {}
+      }
+    }
+  },
+  "getModuleResult": {
+    "200": {
+      "brokenBuild": {
+        "runId": "019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f",
+        "moduleId": "build_integrity",
+        "moduleVersion": "0.1.0",
+        "schema": "build_integrity.summary/1",
+        "document": {
+          "manifestState": "ok",
+          "manifest": {
+            "path": "shipcheck.manifest.json",
+            "formatVersion": 1,
+            "build": {
+              "name": "Starfall",
+              "version": "0.3.1",
+              "platform": "windows-x64"
+            }
+          },
+          "expected": 7,
+          "statuses": {
+            "ok": 2,
+            "missing": 1,
+            "optional_missing": 1,
+            "size_mismatch": 1,
+            "hash_mismatch": 1,
+            "case_mismatch": 1,
+            "skipped": 0,
+            "unverified": 0
+          },
+          "unexpectedChecked": true,
+          "unexpected": 1,
+          "brokenReferences": 2,
+          "hashedBytes": 119,
+          "groups": [
+            {
+              "id": "audio",
+              "expected": 2,
+              "statuses": {
+                "ok": 0,
+                "missing": 1,
+                "optional_missing": 0,
+                "size_mismatch": 0,
+                "hash_mismatch": 0,
+                "case_mismatch": 1,
+                "skipped": 0,
+                "unverified": 0
+              }
+            }
+          ]
+        }
+      },
+      "invalidManifest": {
+        "runId": "019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f",
+        "moduleId": "build_integrity",
+        "moduleVersion": "0.1.0",
+        "schema": "build_integrity.summary/1",
+        "document": {
+          "manifestState": "invalid",
+          "manifest": {
+            "path": "shipcheck.manifest.json",
+            "formatVersion": null,
+            "build": null
+          },
+          "expected": 0,
+          "statuses": {
+            "ok": 0,
+            "missing": 0,
+            "optional_missing": 0,
+            "size_mismatch": 0,
+            "hash_mismatch": 0,
+            "case_mismatch": 0,
+            "skipped": 0,
+            "unverified": 0
+          },
+          "unexpectedChecked": false,
+          "unexpected": 0,
+          "brokenReferences": 0,
+          "hashedBytes": 0,
+          "groups": []
+        }
+      },
+      "noManifest": {
+        "runId": "019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f",
+        "moduleId": "build_integrity",
+        "moduleVersion": "0.1.0",
+        "schema": "build_integrity.summary/1",
+        "document": {
+          "manifestState": "missing",
+          "manifest": null,
+          "expected": 0,
+          "statuses": {
+            "ok": 0,
+            "missing": 0,
+            "optional_missing": 0,
+            "size_mismatch": 0,
+            "hash_mismatch": 0,
+            "case_mismatch": 0,
+            "skipped": 0,
+            "unverified": 0
+          },
+          "unexpectedChecked": false,
+          "unexpected": 0,
+          "brokenReferences": 0,
+          "hashedBytes": 0,
+          "groups": []
+        }
+      }
+    },
+    "401": {
+      "tokenMissing": {
+        "code": "auth.token_missing",
+        "params": {}
+      },
+      "tokenInvalid": {
+        "code": "auth.token_invalid",
+        "params": {}
+      }
+    },
+    "403": {
+      "hostNotAllowed": {
+        "code": "request.host_not_allowed",
+        "params": {}
+      }
+    },
+    "404": {
+      "runNotFound": {
+        "code": "run.not_found",
+        "params": {}
+      },
+      "moduleRunNotFound": {
+        "code": "module_run.not_found",
+        "params": {}
+      }
+    },
+    "405": {
+      "readOnlyPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET"
+          ]
+        }
+      },
+      "settingsPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "PATCH"
+          ]
+        }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
+      }
+    },
+    "409": {
+      "moduleRunInProgress": {
+        "code": "module_run.in_progress",
+        "params": {}
+      }
+    },
+    "413": {
+      "tooLarge": {
+        "code": "request.too_large",
+        "params": {
+          "max": 65536
+        }
+      }
+    },
+    "500": {
+      "internal": {
+        "code": "server.internal",
+        "params": {}
+      }
+    }
+  },
+  "getAiReportPreview": {
+    "200": {
+      "preview": {
+        "runId": "019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f",
+        "moduleId": "build_integrity",
+        "instructionId": "build_integrity.report/1",
+        "instruction": "You are helping a game developer read the result of a build integrity check. ...",
+        "systemMessage": "You are an assistant inside ShipCheck, a tool that checks game builds before they are released. ... The data is one JSON document between the lines BEGIN-<nonce> and END-<nonce>. ...",
+        "language": "pt-BR",
+        "facts": [
+          {
+            "label": "build",
+            "value": "name=Starfall version=0.3.1 platform=windows-x64 manifestState=ok"
+          },
+          {
+            "label": "totals",
+            "value": "expected=7 ok=2 missing=1 optional_missing=1 size_mismatch=1 hash_mismatch=1 case_mismatch=1 skipped=0 unverified=0 unexpected=1 brokenReferences=2"
+          },
+          {
+            "label": "omitted",
+            "value": "findings=0 groups=0"
+          }
+        ],
+        "truncated": false
+      }
+    },
+    "401": {
+      "tokenMissing": {
+        "code": "auth.token_missing",
+        "params": {}
+      },
+      "tokenInvalid": {
+        "code": "auth.token_invalid",
+        "params": {}
+      }
+    },
+    "403": {
+      "hostNotAllowed": {
+        "code": "request.host_not_allowed",
+        "params": {}
+      }
+    },
+    "404": {
+      "runNotFound": {
+        "code": "run.not_found",
+        "params": {}
+      },
+      "moduleRunNotFound": {
+        "code": "module_run.not_found",
+        "params": {}
+      }
+    },
+    "405": {
+      "readOnlyPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET"
+          ]
+        }
+      },
+      "settingsPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "PATCH"
+          ]
+        }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
+      }
+    },
+    "409": {
+      "moduleRunInProgress": {
+        "code": "module_run.in_progress",
+        "params": {}
+      }
+    },
+    "413": {
+      "tooLarge": {
+        "code": "request.too_large",
+        "params": {
+          "max": 65536
+        }
+      }
+    },
+    "500": {
+      "internal": {
+        "code": "server.internal",
+        "params": {}
+      }
+    }
+  },
+  "getAiReport": {
+    "200": {
+      "pending": {
+        "runId": "019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f",
+        "moduleId": "build_integrity",
+        "instructionId": "build_integrity.report/1",
+        "status": "pending",
+        "language": "en",
+        "createdAt": "2026-12-15T14:03:11.204Z",
+        "finishedAt": null,
+        "text": null,
+        "failure": null,
+        "facts": {
+          "sent": 12,
+          "truncated": false
+        }
+      },
+      "ready": {
+        "runId": "019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f",
+        "moduleId": "build_integrity",
+        "instructionId": "build_integrity.report/1",
+        "status": "ready",
+        "language": "en",
+        "createdAt": "2026-12-15T14:03:11.204Z",
+        "finishedAt": "2026-12-15T14:03:19.871Z",
+        "text": "The build does not look ready to ship. ...",
+        "failure": null,
+        "facts": {
+          "sent": 12,
+          "truncated": false
+        }
+      },
+      "failed": {
+        "runId": "019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f",
+        "moduleId": "build_integrity",
+        "instructionId": "build_integrity.report/1",
+        "status": "failed",
+        "language": "en",
+        "createdAt": "2026-12-15T14:03:11.204Z",
+        "finishedAt": "2026-12-15T14:04:12.530Z",
+        "text": null,
+        "failure": {
+          "status": "timeout",
+          "cause": "total_timeout"
+        },
+        "facts": {
+          "sent": 12,
+          "truncated": false
+        }
+      }
+    },
+    "401": {
+      "tokenMissing": {
+        "code": "auth.token_missing",
+        "params": {}
+      },
+      "tokenInvalid": {
+        "code": "auth.token_invalid",
+        "params": {}
+      }
+    },
+    "403": {
+      "hostNotAllowed": {
+        "code": "request.host_not_allowed",
+        "params": {}
+      }
+    },
+    "404": {
+      "runNotFound": {
+        "code": "run.not_found",
+        "params": {}
+      },
+      "moduleRunNotFound": {
+        "code": "module_run.not_found",
+        "params": {}
+      },
+      "reportNotFound": {
+        "code": "ai_report.not_found",
+        "params": {}
+      }
+    },
+    "405": {
+      "readOnlyPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET"
+          ]
+        }
+      },
+      "settingsPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "PATCH"
+          ]
+        }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
+      }
+    },
+    "413": {
+      "tooLarge": {
+        "code": "request.too_large",
+        "params": {
+          "max": 65536
+        }
+      }
+    },
+    "500": {
+      "internal": {
+        "code": "server.internal",
+        "params": {}
+      }
+    }
+  },
+  "requestAiReport": {
+    "202": {
+      "started": {
+        "runId": "019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f",
+        "moduleId": "build_integrity",
+        "instructionId": "build_integrity.report/1",
+        "status": "pending",
+        "language": "en",
+        "createdAt": "2026-12-15T14:03:11.204Z",
+        "finishedAt": null,
+        "text": null,
+        "failure": null,
+        "facts": {
+          "sent": 12,
+          "truncated": false
+        }
+      }
+    },
+    "400": {
+      "body": {
+        "code": "request.malformed",
+        "params": {}
+      }
+    },
+    "401": {
+      "tokenMissing": {
+        "code": "auth.token_missing",
+        "params": {}
+      },
+      "tokenInvalid": {
+        "code": "auth.token_invalid",
+        "params": {}
+      }
+    },
+    "403": {
+      "hostNotAllowed": {
+        "code": "request.host_not_allowed",
+        "params": {}
+      }
+    },
+    "404": {
+      "runNotFound": {
+        "code": "run.not_found",
+        "params": {}
+      },
+      "moduleRunNotFound": {
+        "code": "module_run.not_found",
+        "params": {}
+      }
+    },
+    "405": {
+      "readOnlyPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET"
+          ]
+        }
+      },
+      "settingsPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "PATCH"
+          ]
+        }
+      },
+      "collectionPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "POST"
+          ]
+        }
+      },
+      "itemPath": {
+        "code": "method.not_allowed",
+        "params": {
+          "allowed": [
+            "GET",
+            "DELETE"
+          ]
+        }
+      }
+    },
+    "409": {
+      "moduleRunInProgress": {
+        "code": "module_run.in_progress",
+        "params": {}
+      },
+      "aiOff": {
+        "code": "ai.not_available",
+        "params": {
+          "reason": "disabled"
+        }
+      },
+      "aiNotConfigured": {
+        "code": "ai.not_available",
+        "params": {
+          "reason": "not_configured"
+        }
+      },
+      "reportInProgress": {
+        "code": "ai_report.in_progress",
+        "params": {}
       }
     },
     "413": {

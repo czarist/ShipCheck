@@ -25,6 +25,11 @@ export type Artifact = Schemas['Artifact'];
 export type ArtifactList = Schemas['ArtifactList'];
 export type Module = Schemas['Module'];
 export type ModuleList = Schemas['ModuleList'];
+export type ModuleResult = Schemas['ModuleResult'];
+export type BuildIntegritySummary = Schemas['BuildIntegritySummary'];
+export type BuildIntegrityStatuses = Schemas['BuildIntegrityStatuses'];
+export type AiReportPreview = Schemas['AiReportPreview'];
+export type AiReport = Schemas['AiReport'];
 
 type Query<K extends keyof operations> = NonNullable<operations[K]['parameters']['query']>;
 export type ProjectsQuery = Query<'listProjects'>;

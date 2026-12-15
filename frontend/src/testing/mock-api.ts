@@ -1,11 +1,21 @@
 // The mocked backend of the frontend lane (F1, extended by F2): answers the endpoints of docs/api.openapi.yaml.
 // Error answers are the examples of that file (src/testing/generated/api-examples.ts is generated from it) and
 // the data of a fresh instance is built from its examples, so tests never depend on a real backend and never
-// invent an answer the contract does not show. The behavior follows docs/api.md 0.2.3: ids, paging, sorting,
+// invent an answer the contract does not show. The behavior follows docs/api.md 0.3.0: ids, paging, sorting,
 // filters, the run lifecycle (a request for an active run moves it one step: queued, ingesting, analyzing, done),
 // project and run deletion with 409, and the settings rules (a new base URL clears the key).
 // Framework free on purpose: unit and component tests use it as a `fetch`, Playwright tests as a route handler.
-import type { Artifact, Finding, Module, Project, Run, Severity } from '../app/api/models';
+import type {
+  AiReport,
+  AiReportPreview,
+  Artifact,
+  Finding,
+  Module,
+  Project,
+  Run,
+  RunModule,
+  Severity,
+} from '../app/api/models';
 import { API_EXAMPLES } from './generated/api-examples';
 
 export interface MockRequest {
@@ -69,11 +79,21 @@ const example = (operation: Operation, status: string, name: string): unknown =>
 /** What the modules find in a run, as the mock will store it when the run reaches its end. */
 export type PlannedFinding = Omit<Finding, 'id' | 'runId'>;
 
+/** A result document that a module puts for a run (`GET /runs/{runId}/modules/{moduleId}/result`). */
+export interface PlannedResult {
+  readonly moduleId: string;
+  readonly version?: string;
+  readonly schema?: string;
+  readonly document: unknown;
+}
+
 export interface RunPlan {
   /** Files the ingestion reads. */
   readonly artifacts: number;
   readonly findings: readonly PlannedFinding[];
   readonly outcome: 'completed' | 'failed';
+  /** The modules besides `core` that take part and put a result; their rows end `completed` with `hasResult`. */
+  readonly results?: readonly PlannedResult[];
 }
 
 /** What a path is on the machine of the (fake) backend; see `MockApi.fileSystem`. */
@@ -115,9 +135,22 @@ export class MockApi {
    * path that follows the grammar is accepted. Set: a path that is not listed is `input.not_found`.
    */
   fileSystem: Record<string, FileSystemEntry> | undefined;
-  modules: Module[] = (example('listModules', '200', 'coreOnly') as { items: Module[] }).items;
+  modules: Module[] = (example('listModules', '200', 'builtIn') as { items: Module[] }).items;
+  /**
+   * `unimplemented`: the three AI operations answer as an unknown path (404 `resource.not_found`), as the real
+   * backend does until B9 (docs/api.md 0.3.0).
+   */
+  aiOperations: 'available' | 'unimplemented' = 'available';
+  /** How many reads of a `pending` AI report still answer `pending` before it ends. */
+  aiReportPolls = 2;
+  /** How a requested AI report ends. */
+  aiReportOutcome: 'ready' | 'failed' | 'interrupted' = 'ready';
+  /** The text of a report that ends `ready`. */
+  aiReportText = 'The build is missing two files of the audio group.\nCheck the manifest first.';
 
   private readonly forced: Forced[] = [];
+  private readonly results = new Map<string, { schema: string; document: unknown }>();
+  private readonly reports = new Map<string, { report: AiReport; remaining: number }>();
   private readonly projects = new Map<string, Pick<Project, 'id' | 'name' | 'createdAt'>>();
   private readonly runs = new Map<string, Run>();
   private readonly findings = new Map<string, Finding[]>();
@@ -190,7 +223,13 @@ export class MockApi {
       startedAt: this.timestamp(),
       finishedAt: this.timestamp(),
       modules: [
-        { moduleId: 'core', version: '0.1.0', status: 'completed', findings: stored.length },
+        {
+          moduleId: 'core',
+          version: '0.1.0',
+          status: 'completed',
+          findings: stored.length,
+          hasResult: false,
+        },
       ],
       ...clone(fields),
       id,
@@ -233,7 +272,9 @@ export class MockApi {
       run.status = 'running';
       run.phase = 'ingesting';
       run.startedAt = this.timestamp();
-      run.modules = [{ moduleId: 'core', version: '0.1.0', status: 'running', findings: 0 }];
+      run.modules = [
+        { moduleId: 'core', version: '0.1.0', status: 'running', findings: 0, hasResult: false },
+      ];
       run.summary = { ...run.summary, artifacts: Math.floor(plan.artifacts / 2) };
     } else if (run.status === 'running' && run.phase === 'ingesting') {
       run.phase = 'analyzing';
@@ -263,15 +304,64 @@ export class MockApi {
       run.phase = null;
       run.finishedAt = this.timestamp();
       run.summary = this.summaryOf(plan.artifacts, stored);
+      const others = (plan.results ?? []).map((result): RunModule => ({
+        moduleId: result.moduleId,
+        version: result.version ?? '0.1.0',
+        status: 'completed',
+        findings: stored.filter((finding) => finding.moduleId === result.moduleId).length,
+        hasResult: true,
+      }));
       run.modules = [
         {
           moduleId: 'core',
           version: '0.1.0',
           status: failed ? 'failed' : 'completed',
-          findings: stored.length,
+          findings: stored.length - others.reduce((sum, row) => sum + row.findings, 0),
+          hasResult: false,
         },
+        ...others,
       ];
+      for (const result of plan.results ?? []) {
+        this.results.set(`${runId}/${result.moduleId}`, {
+          schema: result.schema ?? 'build_integrity.summary/1',
+          document: clone(result.document),
+        });
+      }
     }
+  }
+
+  /**
+   * Gives a finished run the result document of a module (its row ends `completed` with `hasResult`), the way a
+   * run that was planned with `RunPlan.results` ends.
+   */
+  setModuleResult(
+    runId: string,
+    moduleId: string,
+    document: unknown,
+    schema = 'build_integrity.summary/1',
+  ): void {
+    const run = this.runs.get(runId);
+    if (!run) throw new Error(`No run ${runId}`);
+    this.results.set(`${runId}/${moduleId}`, { schema, document: clone(document) });
+    const findings = (this.findings.get(runId) ?? []).filter(
+      (finding) => finding.moduleId === moduleId,
+    ).length;
+    const row = run.modules.find((module) => module.moduleId === moduleId);
+    if (row) Object.assign(row, { status: 'completed', hasResult: true, findings });
+    else
+      run.modules.push({
+        moduleId,
+        version: '0.1.0',
+        status: 'completed',
+        findings,
+        hasResult: true,
+      });
+  }
+
+  /** The AI report of a run and module as the mock holds it, for tests. */
+  aiReportOf(runId: string, moduleId: string): AiReport | undefined {
+    const held = this.reports.get(`${runId}/${moduleId}`);
+    return held && clone(held.report);
   }
 
   // ------------------------------------------------------------------ requests
@@ -308,7 +398,7 @@ export class MockApi {
       return this.example(entry!.operation, entry!.status, entry!.example);
     }
     const query = new URLSearchParams(request.query ?? '');
-    const { operation, id } = match;
+    const { operation, id, ids } = match;
     switch (operation) {
       case 'getHealth':
         return this.health === 'up'
@@ -349,6 +439,20 @@ export class MockApi {
         return this.listArtifacts(id, query);
       case 'listModules':
         return { status: 200, body: { items: clone(this.modules) } };
+      case 'getModuleResult':
+        return this.getModuleResult(ids[0] ?? '', ids[1] ?? '');
+      case 'getAiReportPreview':
+        return this.aiOperations === 'unimplemented'
+          ? this.example('getHealth', '404', 'notFound')
+          : this.getAiReportPreview(ids[0] ?? '', ids[1] ?? '');
+      case 'requestAiReport':
+        return this.aiOperations === 'unimplemented'
+          ? this.example('getHealth', '404', 'notFound')
+          : this.requestAiReport(ids[0] ?? '', ids[1] ?? '', request);
+      case 'getAiReport':
+        return this.aiOperations === 'unimplemented'
+          ? this.example('getHealth', '404', 'notFound')
+          : this.getAiReport(ids[0] ?? '', ids[1] ?? '');
       default:
         return this.example('getHealth', '404', 'notFound');
     }
@@ -357,7 +461,7 @@ export class MockApi {
   private match(
     request: MockRequest,
   ):
-    | { kind: 'operation'; operation: Operation; id: string }
+    | { kind: 'operation'; operation: Operation; id: string; ids: readonly string[] }
     | { kind: 'method'; allow: readonly string[] }
     | { kind: 'none' } {
     const table: readonly {
@@ -380,13 +484,26 @@ export class MockApi {
       { pattern: /^\/runs\/([^/]+)\/findings$/, methods: { GET: 'listFindings' } },
       { pattern: /^\/runs\/([^/]+)\/artifacts$/, methods: { GET: 'listArtifacts' } },
       { pattern: /^\/modules$/, methods: { GET: 'listModules' } },
+      {
+        pattern: /^\/runs\/([^/]+)\/modules\/([^/]+)\/result$/,
+        methods: { GET: 'getModuleResult' },
+      },
+      {
+        pattern: /^\/runs\/([^/]+)\/modules\/([^/]+)\/ai-report\/preview$/,
+        methods: { GET: 'getAiReportPreview' },
+      },
+      {
+        pattern: /^\/runs\/([^/]+)\/modules\/([^/]+)\/ai-report$/,
+        methods: { GET: 'getAiReport', POST: 'requestAiReport' },
+      },
     ];
     for (const { pattern, methods } of table) {
       const found = pattern.exec(request.path);
       if (!found) continue;
       const operation = methods[request.method];
       if (operation === undefined) return { kind: 'method', allow: Object.keys(methods) };
-      return { kind: 'operation', operation, id: decodeURIComponent(found[1] ?? '') };
+      const ids = found.slice(1).map((part) => decodeURIComponent(part));
+      return { kind: 'operation', operation, id: ids[0] ?? '', ids };
     }
     return { kind: 'none' };
   }
@@ -783,6 +900,136 @@ export class MockApi {
     this.runs.delete(id);
     this.findings.delete(id);
     this.artifacts.delete(id);
+    for (const key of [...this.results.keys(), ...this.reports.keys()]) {
+      if (key.startsWith(`${id}/`)) {
+        this.results.delete(key);
+        this.reports.delete(key);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ results and AI reports
+
+  /**
+   * The checks every path of a module in a run shares (docs/api.md 0.3.0, "The paths of a module in a run"):
+   * the run, then the module's row. `undefined` when the row can be used.
+   */
+  private moduleRow(
+    operation: Operation,
+    runId: string,
+    moduleId: string,
+  ): { answer: Answer } | { row: RunModule } {
+    const run = this.runs.get(runId);
+    if (!run) return { answer: this.example(operation, '404', 'runNotFound') };
+    const row = MODULE_ID.test(moduleId)
+      ? run.modules.find((module) => module.moduleId === moduleId)
+      : undefined;
+    if (!MODULE_ID.test(moduleId))
+      return { answer: this.example(operation, '404', 'moduleRunNotFound') };
+    if (!row) {
+      return {
+        answer:
+          run.status === 'queued' || run.status === 'running'
+            ? this.example(operation, '409', 'moduleRunInProgress')
+            : this.example(operation, '404', 'moduleRunNotFound'),
+      };
+    }
+    if (row.status === 'running')
+      return { answer: this.example(operation, '409', 'moduleRunInProgress') };
+    if (row.status !== 'completed')
+      return { answer: this.example(operation, '404', 'moduleRunNotFound') };
+    return { row };
+  }
+
+  private getModuleResult(runId: string, moduleId: string): Answer {
+    const found = this.moduleRow('getModuleResult', runId, moduleId);
+    if ('answer' in found) return found.answer;
+    const stored = this.results.get(`${runId}/${moduleId}`);
+    if (!found.row.hasResult || !stored)
+      return this.example('getModuleResult', '404', 'moduleRunNotFound');
+    return {
+      status: 200,
+      body: {
+        runId,
+        moduleId,
+        moduleVersion: found.row.version,
+        schema: stored.schema,
+        document: clone(stored.document),
+      },
+    };
+  }
+
+  /** The module has an AI report, and the module's row can be used; else the answer to give. */
+  private aiModule(operation: Operation, runId: string, moduleId: string): Answer | undefined {
+    const found = this.moduleRow(operation, runId, moduleId);
+    if ('answer' in found) return found.answer;
+    return this.modules.find((module) => module.id === moduleId)?.aiReport === true
+      ? undefined
+      : this.example(operation, '404', 'moduleRunNotFound');
+  }
+
+  private getAiReportPreview(runId: string, moduleId: string): Answer {
+    const refusal = this.aiModule('getAiReportPreview', runId, moduleId);
+    if (refusal) return refusal;
+    const preview = example('getAiReportPreview', '200', 'preview') as AiReportPreview;
+    return { status: 200, body: { ...preview, runId, moduleId } };
+  }
+
+  private requestAiReport(runId: string, moduleId: string, request: MockRequest): Answer {
+    if (request.body.trim() !== '') return this.example('requestAiReport', '400', 'body');
+    const refusal = this.aiModule('requestAiReport', runId, moduleId);
+    if (refusal) return refusal;
+    const ai = this.settings.ai;
+    if (ai['enabled'] !== true) return this.example('requestAiReport', '409', 'aiOff');
+    if (!ai['baseUrl'] || !ai['model'] || ai['apiKeyConfigured'] !== true)
+      return this.example('requestAiReport', '409', 'aiNotConfigured');
+    const key = `${runId}/${moduleId}`;
+    if (this.reports.get(key)?.report.status === 'pending')
+      return this.example('requestAiReport', '409', 'reportInProgress');
+    const started = example('requestAiReport', '202', 'started') as AiReport;
+    const report: AiReport = { ...started, runId, moduleId, createdAt: this.timestamp() };
+    this.reports.set(key, { report, remaining: this.aiReportPolls });
+    return { status: 202, body: clone(report) };
+  }
+
+  private getAiReport(runId: string, moduleId: string): Answer {
+    const refusal = this.aiModule('getAiReport', runId, moduleId);
+    if (refusal) return refusal;
+    const held = this.reports.get(`${runId}/${moduleId}`);
+    if (!held) return this.example('getAiReport', '404', 'reportNotFound');
+    if (held.report.status === 'pending') {
+      if (held.remaining > 0) held.remaining -= 1;
+      else held.report = this.finishedReport(held.report);
+    }
+    return { status: 200, body: clone(held.report) };
+  }
+
+  private finishedReport(pending: AiReport): AiReport {
+    const finishedAt = this.timestamp();
+    if (this.aiReportOutcome === 'ready') {
+      const ready = example('getAiReport', '200', 'ready') as AiReport;
+      return {
+        ...ready,
+        runId: pending.runId,
+        moduleId: pending.moduleId,
+        createdAt: pending.createdAt,
+        finishedAt,
+        text: this.aiReportText,
+      };
+    }
+    const failed = example('getAiReport', '200', 'failed') as AiReport;
+    const failure =
+      this.aiReportOutcome === 'interrupted'
+        ? { status: 'interrupted' as const, cause: null }
+        : failed.failure;
+    return {
+      ...failed,
+      runId: pending.runId,
+      moduleId: pending.moduleId,
+      createdAt: pending.createdAt,
+      finishedAt,
+      failure,
+    };
   }
 
   private summaryOf(artifacts: number, findings: readonly Finding[]): Run['summary'] {

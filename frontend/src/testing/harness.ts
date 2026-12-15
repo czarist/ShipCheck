@@ -28,6 +28,8 @@ export const DESKTOP_BASE_URL = 'http://127.0.0.1:18080/api/v1';
 const LOCALE_FILES: Readonly<Record<string, unknown>> = { index, en, 'pt-BR': ptBR };
 
 export interface FakeDesktop extends ShipCheckDesktop {
+  readonly pickFolder: Mock<() => Promise<string | null>>;
+  readonly pickFile: Mock<() => Promise<string | null>>;
   readonly getBackendConnection: Mock<() => Promise<BackendConnection>>;
   readonly restartBackend: Mock<() => Promise<void>>;
   readonly setLanguage: Mock<(locale: string) => Promise<void>>;
@@ -54,6 +56,8 @@ export function createFakeDesktop(
     getBackendConnection: vi.fn(() => Promise.resolve(connection)),
     restartBackend: vi.fn(() => Promise.resolve()),
     setLanguage: vi.fn(() => Promise.resolve()),
+    pickFolder: vi.fn(() => Promise.resolve<string | null>('/home/dev/builds/chosen')),
+    pickFile: vi.fn(() => Promise.resolve<string | null>('/home/dev/builds/chosen.zip')),
     onLanguageRequested: (listener) => {
       languageListeners.add(listener);
       return () => languageListeners.delete(listener);

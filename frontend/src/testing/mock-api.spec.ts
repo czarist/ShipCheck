@@ -313,7 +313,7 @@ describe('MockApi runs', () => {
     const done = get(api, `/runs/${run.id}`).data;
     expect(done.summary).toMatchObject({ artifacts: 4, findings: 1, bySeverity: { medium: 1 } });
     expect(done.modules).toEqual([
-      { moduleId: 'core', version: '0.1.0', status: 'completed', findings: 1 },
+      { moduleId: 'core', version: '0.1.0', status: 'completed', findings: 1, hasResult: false },
     ]);
     expect(done.finishedAt).not.toBeNull();
     expect(get(api, '/runs/nope').status).toBe(404);
@@ -552,13 +552,16 @@ describe('MockApi findings, artifacts and modules', () => {
 
   it('answers the module catalogue, and the findings of a contract example', () => {
     const api = new MockApi();
-    expect(get(api, '/modules').data.items.map((m: { id: string }) => m.id)).toEqual(['core']);
+    expect(get(api, '/modules').data.items.map((m: { id: string }) => m.id)).toEqual([
+      'build_integrity',
+      'core',
+    ]);
     expect(exampleFindings('page').length).toBeGreaterThan(0);
     expect(() => exampleFindings('nope')).toThrow('The contract has no example');
   });
 });
 
-describe('MockApi and the examples of API 0.2.3', () => {
+describe('MockApi and the examples of API 0.3.0', () => {
   it('lists the projects exactly as the listProjects example does (three runs, the latest one failed)', () => {
     const example = API_EXAMPLES.listProjects['200'].page;
     const listed = get(new MockApi(), '/projects');
@@ -598,8 +601,8 @@ describe('MockApi and the examples of API 0.2.3', () => {
 
   it('serves the version example with the contract version of the generated client', () => {
     const version = get(new MockApi(), '/version').data;
-    expect(version.apiVersion).toBe(API_CONTRACT_VERSION);
-    expect(API_CONTRACT_VERSION).toBe('0.2.3');
+    expect(version).toEqual(API_EXAMPLES.getVersion['200'].versions);
+    expect(API_CONTRACT_VERSION).toBe('0.3.0');
   });
 });
 
@@ -823,5 +826,222 @@ describe('createMockFetch', () => {
     const outside = await fetchLike('http://localhost/elsewhere');
     expect(outside.status).toBe(404);
     expect(api.requests[1]?.path).toBe('/elsewhere');
+  });
+});
+
+describe('MockApi module results and AI reports (API 0.3.0)', () => {
+  const run = (api: MockApi, withResult = true): string => {
+    const project = api.addProject('Aurora');
+    const added = api.addRun(project.id, { findings: [], artifacts: 3 });
+    if (withResult)
+      api.setModuleResult(
+        added.id,
+        'build_integrity',
+        API_EXAMPLES.getModuleResult['200'].brokenBuild.document,
+      );
+    return added.id;
+  };
+  const aiOn = (api: MockApi): void => {
+    api.settings = structuredClone(API_EXAMPLES.getSettings['200'].aiEnabled) as never;
+  };
+  const path = (runId: string, moduleId: string, tail: string): string =>
+    `/runs/${runId}/modules/${moduleId}/${tail}`;
+
+  it('serves the result of a module that put one, with its schema, and nothing for a module that did not', () => {
+    const api = new MockApi({ empty: true });
+    const runId = run(api);
+    const answer = get(api, path(runId, 'build_integrity', 'result'));
+    expect(answer.status).toBe(200);
+    expect(answer.data).toMatchObject({
+      runId,
+      moduleId: 'build_integrity',
+      schema: 'build_integrity.summary/1',
+      document: API_EXAMPLES.getModuleResult['200'].brokenBuild.document,
+    });
+    expect(get(api, path(runId, 'core', 'result'))).toMatchObject({
+      status: 404,
+      data: API_EXAMPLES.getModuleResult['404'].moduleRunNotFound,
+    });
+    expect(get(api, path(runId, 'ghost', 'result')).status).toBe(404);
+    expect(get(api, path('not-a-uuid', 'core', 'result')).status).toBe(404);
+  });
+
+  it('answers 404 for an unknown run and 409 for a module that is still running', () => {
+    const api = new MockApi({ empty: true });
+    const unknown = get(api, path('0198f3ee-0000-7000-8000-000000000000', 'core', 'result'));
+    expect(unknown).toMatchObject({
+      status: 404,
+      data: API_EXAMPLES.getModuleResult['404'].runNotFound,
+    });
+    const project = api.addProject('Aurora');
+    const running = api.addRun(project.id, {
+      status: 'running',
+      phase: 'analyzing',
+      modules: [
+        { moduleId: 'core', version: '0.1.0', status: 'running', findings: 0, hasResult: false },
+      ],
+    });
+    const queued = api.addRun(project.id, { status: 'queued', modules: [] });
+    api.autoAdvance = false;
+    expect(get(api, path(running.id, 'core', 'result'))).toMatchObject({
+      status: 409,
+      data: API_EXAMPLES.getModuleResult['409'].moduleRunInProgress,
+    });
+    expect(get(api, path(queued.id, 'core', 'result'))).toMatchObject({
+      status: 409,
+      data: API_EXAMPLES.getModuleResult['409'].moduleRunInProgress,
+    });
+  });
+
+  it('allows only GET on the result and the preview, and GET and POST on the report', () => {
+    const api = new MockApi({ empty: true });
+    const runId = run(api);
+    const put = api.handle(request('PUT', path(runId, 'build_integrity', 'result')));
+    expect(put.status).toBe(405);
+    expect(put.headers['Allow']).toBe('GET');
+    expect(
+      api.handle(request('POST', path(runId, 'build_integrity', 'ai-report/preview'))).status,
+    ).toBe(405);
+    const report = api.handle(request('DELETE', path(runId, 'build_integrity', 'ai-report')));
+    expect(report.status).toBe(405);
+    expect(report.headers['Allow']).toBe('GET, POST');
+  });
+
+  it('serves the preview only for a module whose catalogue entry has an AI report', () => {
+    const api = new MockApi({ empty: true });
+    const runId = run(api);
+    const answer = get(api, path(runId, 'build_integrity', 'ai-report/preview'));
+    expect(answer.status).toBe(200);
+    expect(answer.data).toMatchObject({ runId, moduleId: 'build_integrity', language: 'pt-BR' });
+    expect(get(api, path(runId, 'core', 'ai-report/preview')).status).toBe(404);
+  });
+
+  it('refuses a report with 409 ai.not_available when AI is off or not set up, with the reason', () => {
+    const api = new MockApi({ empty: true });
+    const runId = run(api);
+    const target = path(runId, 'build_integrity', 'ai-report');
+    const off = api.handle(request('POST', target));
+    expect(off.status).toBe(409);
+    expect(body(off)).toEqual(API_EXAMPLES.requestAiReport['409'].aiOff);
+    aiOn(api);
+    api.settings = { ...api.settings, ai: { ...api.settings.ai, apiKeyConfigured: false } };
+    const incomplete = api.handle(request('POST', target));
+    expect(body(incomplete)).toEqual(API_EXAMPLES.requestAiReport['409'].aiNotConfigured);
+  });
+
+  it('rejects a body on the request of a report', () => {
+    const api = new MockApi({ empty: true });
+    const runId = run(api);
+    aiOn(api);
+    const answer = api.handle(
+      json('POST', path(runId, 'build_integrity', 'ai-report'), { anything: true }),
+    );
+    expect(answer.status).toBe(400);
+    expect(body(answer)).toEqual(API_EXAMPLES.requestAiReport['400'].body);
+  });
+
+  it('starts a report (202), refuses a second while it is pending, and ends it after the planned reads', () => {
+    const api = new MockApi({ empty: true });
+    const runId = run(api);
+    aiOn(api);
+    api.aiReportPolls = 2;
+    const target = path(runId, 'build_integrity', 'ai-report');
+    expect(get(api, target).status).toBe(404);
+    const started = api.handle(request('POST', target));
+    expect(started.status).toBe(202);
+    expect(body(started)).toMatchObject({ status: 'pending', runId, moduleId: 'build_integrity' });
+    expect(api.handle(request('POST', target)).status).toBe(409);
+    expect(get(api, target).data.status).toBe('pending');
+    expect(get(api, target).data.status).toBe('pending');
+    const ready = get(api, target);
+    expect(ready.data).toMatchObject({ status: 'ready', text: api.aiReportText, failure: null });
+    expect(api.aiReportOf(runId, 'build_integrity')?.status).toBe('ready');
+    // The report is finished: a new request starts another one.
+    expect(api.handle(request('POST', target)).status).toBe(202);
+  });
+
+  it('ends a report as failed or interrupted when the test asks for it', () => {
+    const api = new MockApi({ empty: true });
+    const runId = run(api);
+    aiOn(api);
+    api.aiReportPolls = 0;
+    const target = path(runId, 'build_integrity', 'ai-report');
+    api.aiReportOutcome = 'failed';
+    api.handle(request('POST', target));
+    expect(get(api, target).data).toMatchObject({
+      status: 'failed',
+      text: null,
+      failure: { status: 'timeout', cause: 'total_timeout' },
+    });
+    api.aiReportOutcome = 'interrupted';
+    api.handle(request('POST', target));
+    expect(get(api, target).data.failure).toEqual({ status: 'interrupted', cause: null });
+  });
+
+  it('answers the three AI operations as an unknown path when they are not implemented, as the backend does before B9', () => {
+    const api = new MockApi({ empty: true });
+    const runId = run(api);
+    aiOn(api);
+    api.aiOperations = 'unimplemented';
+    for (const [method, tail] of [
+      ['GET', 'ai-report/preview'],
+      ['POST', 'ai-report'],
+      ['GET', 'ai-report'],
+    ] as const) {
+      const answer = api.handle(request(method, path(runId, 'build_integrity', tail)));
+      expect(answer.status, `${method} ${tail}`).toBe(404);
+      expect(body(answer)).toMatchObject({ code: 'resource.not_found' });
+    }
+  });
+
+  it('forgets the result and the report of a run that is deleted', () => {
+    const api = new MockApi({ empty: true });
+    const runId = run(api);
+    aiOn(api);
+    api.aiReportPolls = 0;
+    api.handle(request('POST', path(runId, 'build_integrity', 'ai-report')));
+    expect(api.handle(request('DELETE', `/runs/${runId}`)).status).toBe(204);
+    expect(api.aiReportOf(runId, 'build_integrity')).toBeUndefined();
+    expect(get(api, path(runId, 'build_integrity', 'result')).status).toBe(404);
+  });
+
+  it('puts the planned results of a run it starts, with hasResult on the row and the counts of its own findings', () => {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('Aurora');
+    api.runPlan = () => ({
+      artifacts: 2,
+      findings: [
+        {
+          moduleId: 'build_integrity',
+          code: 'build_integrity.file_missing',
+          severity: 'high',
+          params: { fileGroup: 'audio' },
+          location: { path: 'a.bin', line: null },
+          evidence: { excerpt: null },
+        } as never,
+      ],
+      outcome: 'completed',
+      results: [
+        {
+          moduleId: 'build_integrity',
+          document: API_EXAMPLES.getModuleResult['200'].brokenBuild.document,
+        },
+      ],
+    });
+    api.autoAdvance = false;
+    const started = body(
+      api.handle(
+        json('POST', `/projects/${project.id}/runs`, {
+          input: { kind: 'folder', path: '/home/dev/b' },
+        }),
+      ),
+    ) as { id: string };
+    for (let step = 0; step < 4; step++) api.advance(started.id);
+    const finished = get(api, `/runs/${started.id}`).data;
+    expect(finished.modules).toEqual([
+      expect.objectContaining({ moduleId: 'core', findings: 0, hasResult: false }),
+      expect.objectContaining({ moduleId: 'build_integrity', findings: 1, hasResult: true }),
+    ]);
+    expect(get(api, path(started.id, 'build_integrity', 'result')).status).toBe(200);
   });
 });

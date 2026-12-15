@@ -1,14 +1,5 @@
 {
-  "unused": [
-    {
-      "key": "client_errors.desktop_busy",
-      "reason": "text of the preload rejection desktop.busy; the picker UI that shows it is F3, which removes this entry"
-    },
-    {
-      "key": "client_errors.desktop_dialog_failed",
-      "reason": "text of the preload rejection desktop.dialog_failed; the picker UI that shows it is F3, which removes this entry"
-    }
-  ],
+  "unused": [],
   "enumLabels": [
     { "schema": "Severity", "prefix": "results.severity" },
     { "schema": "RunStatus", "prefix": "runs.status" },
@@ -16,6 +7,18 @@
     { "schema": "ModuleRunStatus", "prefix": "modules.status" },
     { "schema": "ModuleState", "prefix": "modules.state" },
     { "schema": "InputKind", "prefix": "runs.input_kind" },
+    {
+      "schema": "BuildIntegrityManifestState",
+      "prefix": "integrity.manifest_state",
+      "extra": ["unknown"]
+    },
+    { "schema": "AiReportStatus", "prefix": "ai_report.status", "extra": ["unknown"] },
+    {
+      "schema": "AiReportFailureStatus",
+      "prefix": "ai_report.failure_status",
+      "extra": ["unknown"]
+    },
+    { "schema": "AiReportFailureCause", "prefix": "ai_report.failure_cause", "extra": ["unknown"] },
     {
       "schema": "HealthStatus",
       "prefix": "app.health",

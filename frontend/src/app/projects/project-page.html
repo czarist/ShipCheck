@@ -39,11 +39,11 @@
         <p class="max-w-prose text-muted">{{ 'runs.start.description' | t }}</p>
         <div class="flex flex-col gap-1">
           <label for="run-kind" class="font-medium">{{ 'runs.start.kind_label' | t }}</label>
-          <select id="run-kind" class="field w-fit" (change)="onKind($event)">
-            <option value="folder" [selected]="kind() === 'folder'">
+          <select id="run-kind" class="field w-fit" [value]="kind()" (change)="onKind($event)">
+            <option value="folder">
               {{ 'runs.input_kind.folder' | t }}
             </option>
-            <option value="zip" [selected]="kind() === 'zip'">
+            <option value="zip">
               {{ 'runs.input_kind.zip' | t }}
             </option>
           </select>
@@ -60,16 +60,47 @@
               class="field min-w-0 flex-1 font-mono"
               [value]="path()"
               [attr.aria-invalid]="pathProblem() === null ? null : 'true'"
-              [attr.aria-describedby]="
-                pathProblem() === null ? 'run-path-hint' : 'run-path-hint run-path-error'
-              "
+              [attr.aria-describedby]="pathDescribedBy()"
               (input)="onPath($event)"
             />
+            @if (canPick) {
+              <button
+                type="button"
+                class="btn-secondary"
+                [disabled]="picking()"
+                (click)="choose('folder')"
+              >
+                <i class="fas fa-folder-open" aria-hidden="true"></i>
+                <span>{{ 'runs.start.choose_folder' | t }}</span>
+              </button>
+              <button
+                type="button"
+                class="btn-secondary"
+                [disabled]="picking()"
+                (click)="choose('zip')"
+              >
+                <i class="fas fa-file-zipper" aria-hidden="true"></i>
+                <span>{{ 'runs.start.choose_file' | t }}</span>
+              </button>
+            }
             <button type="submit" class="btn-primary" [disabled]="starting()">
               <i class="fas fa-play" aria-hidden="true"></i>
               <span>{{ 'runs.start.submit' | t }}</span>
             </button>
           </div>
+          @if (canPick) {
+            <p id="run-pick-hint" class="text-sm text-muted">{{ 'runs.start.picker_hint' | t }}</p>
+            @if (pickProblem(); as problem) {
+              <p
+                id="run-pick-error"
+                class="flex items-start gap-2 text-sm font-semibold text-accent"
+                role="alert"
+              >
+                <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+                <span>{{ problem }}</span>
+              </p>
+            }
+          }
           <p id="run-path-hint" class="text-sm text-muted">{{ 'runs.start.path_hint' | t }}</p>
           @if (pathProblemText(); as problem) {
             <p

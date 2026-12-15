@@ -1,0 +1,240 @@
+<section class="flex flex-col gap-4" [attr.aria-labelledby]="id('title')" data-aos="fade-up">
+  <h2 [id]="id('title')" class="text-xl font-semibold">{{ 'ai_report.heading' | t }}</h2>
+  <p class="max-w-prose text-muted">{{ 'ai_report.intro' | t }}</p>
+
+  @let current = report();
+  @switch (current.kind) {
+    @case ('loading') {
+      <p class="flex items-center gap-2 text-muted" role="status">
+        <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+        <span>{{ 'common.loading' | t }}</span>
+      </p>
+    }
+    @case ('failed') {
+      <app-failure-alert
+        [failure]="current.failure"
+        [heading]="'ai_report.failed_load' | t"
+        [retryable]="true"
+        (retry)="reloadReport()"
+      />
+    }
+    @case ('ready') {
+      @if (current.data; as entry) {
+        <div [id]="id('result')" class="card flex flex-col gap-3" tabindex="-1">
+          <p class="flex flex-wrap items-center gap-3">
+            <span class="font-semibold">{{ labels.aiReportStatus(entry.status) }}</span>
+            <span class="text-sm text-muted">{{
+              'ai_report.result.created' | t: { when: entry.createdAt }
+            }}</span>
+          </p>
+
+          @switch (entry.status) {
+            @case ('pending') {
+              <p class="flex items-center gap-2" role="status" tabindex="-1" [id]="id('pending')">
+                <i class="fas fa-spinner fa-spin text-accent" aria-hidden="true"></i>
+                <span>{{ 'ai_report.pending' | t }}</span>
+              </p>
+              @if (stalled()) {
+                <div class="flex flex-wrap items-center gap-3">
+                  <p>{{ 'ai_report.still_pending' | t }}</p>
+                  <button type="button" class="btn-secondary" (click)="checkAgain()">
+                    <i class="fas fa-rotate-right" aria-hidden="true"></i>
+                    <span>{{ 'ai_report.still_pending_action' | t }}</span>
+                  </button>
+                </div>
+              }
+            }
+            @case ('ready') {
+              <div
+                [id]="id('text')"
+                class="whitespace-pre-wrap break-words rounded-md border border-line bg-bg p-3"
+                role="region"
+                tabindex="0"
+                [attr.lang]="entry.language"
+                [attr.aria-label]="'ai_report.result.text_label' | t"
+              >
+                <bdi>{{ neutral(entry.text ?? '') }}</bdi>
+              </div>
+              <p class="text-sm text-muted">
+                {{ 'ai_report.result.facts_sent' | t: { sent: entry.facts.sent } }}
+                @if (entry.facts.truncated) {
+                  {{ 'ai_report.result.facts_truncated' | t }}
+                }
+              </p>
+            }
+            @case ('failed') {
+              <div
+                [id]="id('failure')"
+                class="flex flex-col gap-1 border-l-4 border-l-accent pl-3"
+                role="alert"
+              >
+                <p class="font-semibold">
+                  <i class="fas fa-triangle-exclamation text-accent" aria-hidden="true"></i>
+                  {{ 'ai_report.failure.heading' | t }}
+                </p>
+                @if (entry.failure; as failure) {
+                  <p>
+                    {{
+                      'ai_report.failure.status'
+                        | t: { status: labels.aiFailureStatus(failure.status) }
+                    }}
+                  </p>
+                  @if (failure.cause; as cause) {
+                    <p>
+                      {{ 'ai_report.failure.cause' | t: { cause: labels.aiFailureCause(cause) } }}
+                    </p>
+                  }
+                }
+                @if (failedBySettings()) {
+                  <a
+                    class="inline-flex w-fit items-center gap-2 underline underline-offset-4"
+                    routerLink="/settings"
+                  >
+                    <i class="fas fa-gear" aria-hidden="true"></i>
+                    <span>{{ 'ai_report.open_settings' | t }}</span>
+                  </a>
+                }
+              </div>
+            }
+          }
+        </div>
+      }
+    }
+  }
+
+  @if (unavailable()) {
+    <div [id]="id('unavailable')" class="flex flex-col gap-2" tabindex="-1">
+      <app-failure-alert [failure]="requestFailure()!" [heading]="'ai_report.not_available' | t" />
+      <a
+        class="inline-flex w-fit items-center gap-2 underline underline-offset-4"
+        routerLink="/settings"
+      >
+        <i class="fas fa-gear" aria-hidden="true"></i>
+        <span>{{ 'ai_report.open_settings' | t }}</span>
+      </a>
+    </div>
+  } @else if (requestFailure(); as failure) {
+    <app-failure-alert [failure]="failure" [heading]="'ai_report.request_failed' | t" />
+  }
+
+  @let shown = preview();
+  @if (shown.kind === 'closed') {
+    @if (!pending()) {
+      <div>
+        <button
+          [id]="id('preview-button')"
+          type="button"
+          class="btn-secondary"
+          [disabled]="current.kind === 'loading'"
+          (click)="showPreview()"
+        >
+          <i class="fas fa-eye" aria-hidden="true"></i>
+          <span>
+            @if (current.kind === 'ready' && current.data !== null) {
+              {{ 'ai_report.retry' | t }}
+            } @else {
+              {{ 'ai_report.preview.button' | t }}
+            }
+          </span>
+        </button>
+      </div>
+    }
+  } @else {
+    <section
+      [id]="id('preview')"
+      class="card flex flex-col gap-4"
+      [attr.aria-labelledby]="id('preview-title')"
+    >
+      <h3 [id]="id('preview-title')" class="text-lg font-semibold" tabindex="-1">
+        {{ 'ai_report.preview.heading' | t }}
+      </h3>
+      @switch (shown.kind) {
+        @case ('loading') {
+          <p class="flex items-center gap-2 text-muted" role="status">
+            <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+            <span>{{ 'common.loading' | t }}</span>
+          </p>
+        }
+        @case ('failed') {
+          <app-failure-alert
+            [failure]="shown.failure"
+            [heading]="'ai_report.preview.failed' | t"
+            [retryable]="true"
+            (retry)="showPreview()"
+          />
+        }
+        @case ('ready') {
+          @if (previewChanged()) {
+            <p class="flex items-start gap-2 font-semibold">
+              <i class="fas fa-circle-info text-accent" aria-hidden="true"></i>
+              <span>{{ 'ai_report.preview.changed' | t }}</span>
+            </p>
+          }
+          <p class="text-sm text-muted">
+            {{ 'ai_report.preview.language' | t: { language: neutral(shown.data.language) } }}
+          </p>
+          <div class="flex flex-col gap-1">
+            <h4 class="font-semibold">{{ 'ai_report.preview.instruction' | t }}</h4>
+            <pre
+              [id]="id('instruction')"
+              lang="en"
+              class="whitespace-pre-wrap break-words rounded-md border border-line bg-bg p-3 font-mono text-sm"
+              >{{ neutral(shown.data.instruction) }}</pre>
+          </div>
+          <div class="flex flex-col gap-1">
+            <h4 class="font-semibold">{{ 'ai_report.preview.system_message' | t }}</h4>
+            <pre
+              [id]="id('system-message')"
+              lang="en"
+              class="whitespace-pre-wrap break-words rounded-md border border-line bg-bg p-3 font-mono text-sm"
+              >{{ neutral(shown.data.systemMessage) }}</pre>
+          </div>
+          <div class="flex flex-col gap-1">
+            <h4 class="font-semibold">
+              {{ 'ai_report.preview.facts' | t: { count: shown.data.facts.length } }}
+            </h4>
+            @if (shown.data.facts.length === 0) {
+              <p class="text-muted">{{ 'ai_report.preview.facts_empty' | t }}</p>
+            } @else {
+              <dl
+                [id]="id('facts')"
+                class="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]"
+              >
+                @for (fact of shown.data.facts; track $index) {
+                  <dt class="font-mono text-muted">
+                    <bdi>{{ neutral(fact.label) }}</bdi>
+                  </dt>
+                  <dd class="whitespace-pre-wrap break-words">
+                    <bdi>{{ neutral(fact.value) }}</bdi>
+                  </dd>
+                }
+              </dl>
+            }
+            @if (shown.data.truncated) {
+              <p class="text-sm">
+                <i class="fas fa-triangle-exclamation text-accent" aria-hidden="true"></i>
+                {{ 'ai_report.preview.facts_truncated' | t }}
+              </p>
+            }
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <button
+              [id]="id('confirm')"
+              type="button"
+              class="btn-primary"
+              [disabled]="requesting()"
+              (click)="confirm()"
+            >
+              <i class="fas fa-paper-plane" aria-hidden="true"></i>
+              <span>{{ 'ai_report.confirm' | t }}</span>
+            </button>
+            <button type="button" class="btn-secondary" (click)="hidePreview()">
+              <i class="fas fa-eye-slash" aria-hidden="true"></i>
+              <span>{{ 'ai_report.preview.hide' | t }}</span>
+            </button>
+          </div>
+        }
+      }
+    </section>
+  }
+</section>

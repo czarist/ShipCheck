@@ -10,6 +10,19 @@ export const DESKTOP_API = new InjectionToken<ShipCheckDesktop | undefined>('DES
 /** The only version of the preload API this build understands. */
 const SUPPORTED_API_VERSION = 1;
 
+/**
+ * What a chooser gave back. `failed` carries the rejection code of `docs/desktop.md` 4.1 that the frontend shows
+ * (`desktop.busy`, `desktop.not_applicable`); every other rejection (`desktop.dialog_failed`,
+ * `desktop.forbidden_sender`, a result that is not a path) is `desktop.dialog_failed`.
+ */
+export type PickResult =
+  | { readonly kind: 'chosen'; readonly path: string }
+  | { readonly kind: 'cancelled' }
+  | {
+      readonly kind: 'failed';
+      readonly code: 'desktop.busy' | 'desktop.not_applicable' | 'desktop.dialog_failed';
+    };
+
 /** The connection was asked for while the backend is not ready, or the shell refused. */
 export class BackendNotReadyError extends Error {
   constructor(detail: string) {
@@ -70,6 +83,47 @@ export class DesktopBridge {
   /** Tells the shell which language is active (menus and dialogs follow). A no-op outside Electron. */
   setLanguage(tag: string): Promise<void> {
     return this.api && this.available ? this.api.setLanguage(tag) : Promise.resolve();
+  }
+
+  /**
+   * The system choosers exist: the shell is the version that has `pickFolder` and `pickFile` (`docs/desktop.md`
+   * 0.2.0, 4.1), detected by `typeof`. False in a plain browser and in an older shell: the text field stays the
+   * only way to give a path.
+   */
+  readonly canPick =
+    this.available &&
+    typeof this.api?.pickFolder === 'function' &&
+    typeof this.api?.pickFile === 'function';
+
+  /** Opens the system folder chooser. Call it only from a click; nothing is opened when `canPick` is false. */
+  pickFolder(): Promise<PickResult> {
+    return this.pick('pickFolder');
+  }
+
+  /** Opens the system file chooser (offers `*.zip`). */
+  pickFile(): Promise<PickResult> {
+    return this.pick('pickFile');
+  }
+
+  private async pick(method: 'pickFolder' | 'pickFile'): Promise<PickResult> {
+    const call = this.canPick ? this.api?.[method] : undefined;
+    if (call === undefined) return { kind: 'failed', code: 'desktop.dialog_failed' };
+    try {
+      const path: unknown = await call.call(this.api);
+      if (path === null) return { kind: 'cancelled' };
+      // The shell resolves a string or null and nothing else; anything else is a failed dialog, never a path.
+      if (typeof path === 'string' && path !== '') return { kind: 'chosen', path };
+      return { kind: 'failed', code: 'desktop.dialog_failed' };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      return {
+        kind: 'failed',
+        code:
+          message === 'desktop.busy' || message === 'desktop.not_applicable'
+            ? message
+            : 'desktop.dialog_failed',
+      };
+    }
   }
 
   /** Calls the listener when the user picks a language in the Electron menu. Returns the unsubscribe function. */

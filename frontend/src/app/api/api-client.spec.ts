@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
+import { API_EXAMPLES } from '../../testing/generated/api-examples';
 import {
   DESKTOP_BASE_URL,
   SESSION_TOKEN,
@@ -241,7 +242,7 @@ describe('api-result helpers', () => {
   });
 });
 
-describe('ApiClient projects, runs, findings, artifacts and modules (API 0.2.3)', () => {
+describe('ApiClient projects, runs, findings, artifacts and modules (API 0.3.0)', () => {
   const sent = (h: ReturnType<typeof configureHarness>, index = 0): URL =>
     new URL(h.seen[index]?.url ?? '');
 
@@ -404,7 +405,10 @@ describe('ApiClient projects, runs, findings, artifacts and modules (API 0.2.3)'
     const artifacts = await api.listArtifacts(runId, { sort: '-sizeBytes', limit: 2 });
     expect(artifacts).toMatchObject({ ok: true, data: { limit: 2 } });
     expect(Object.fromEntries(sent(h, 1).searchParams)).toEqual({ sort: '-sizeBytes', limit: '2' });
-    expect(await api.listModules()).toMatchObject({ ok: true, data: { items: [{ id: 'core' }] } });
+    expect(await api.listModules()).toMatchObject({
+      ok: true,
+      data: { items: [{ id: 'build_integrity', aiReport: true }, { id: 'core' }] },
+    });
     expect(await api.listFindings('nope')).toMatchObject({
       ok: false,
       failure: { code: 'run.not_found' },
@@ -424,5 +428,181 @@ describe('ApiClient projects, runs, findings, artifacts and modules (API 0.2.3)'
       `Bearer ${SESSION_TOKEN}`,
     ]);
     expect(h.seen.every((request) => request.url.startsWith(DESKTOP_BASE_URL))).toBe(true);
+  });
+});
+
+describe('ApiClient module results and AI reports (API 0.3.0)', () => {
+  const setup = () => {
+    const h = configureHarness();
+    const project = h.api.addProject('Aurora');
+    const run = h.api.addRun(project.id, {});
+    h.api.setModuleResult(
+      run.id,
+      'build_integrity',
+      API_EXAMPLES.getModuleResult['200'].brokenBuild.document,
+    );
+    return { h, run, api: TestBed.inject(ApiClient) };
+  };
+
+  it('reads the result of a module with its schema and document', async () => {
+    const { h, run, api } = setup();
+    const result = await api.getModuleResult(run.id, 'build_integrity');
+    expect(result).toMatchObject({
+      ok: true,
+      status: 200,
+      data: { runId: run.id, moduleId: 'build_integrity', schema: 'build_integrity.summary/1' },
+    });
+    expect(h.api.requests.at(-1)?.path).toBe(`/runs/${run.id}/modules/build_integrity/result`);
+    expect(await api.getModuleResult(run.id, 'core')).toMatchObject({
+      ok: false,
+      failure: { status: 404, code: 'module_run.not_found' },
+    });
+  });
+
+  it('reads the preview with GET and requests a report with POST and no body', async () => {
+    const { h, run, api } = setup();
+    h.api.settings = structuredClone(API_EXAMPLES.getSettings['200'].aiEnabled) as never;
+    expect(await api.getAiReportPreview(run.id, 'build_integrity')).toMatchObject({
+      ok: true,
+      data: { moduleId: 'build_integrity', instructionId: 'build_integrity.report/1' },
+    });
+    expect(await api.getAiReport(run.id, 'build_integrity')).toMatchObject({
+      ok: false,
+      failure: { status: 404, code: 'ai_report.not_found' },
+    });
+    const started = await api.requestAiReport(run.id, 'build_integrity');
+    expect(started).toMatchObject({ ok: true, status: 202, data: { status: 'pending' } });
+    const post = h.api.requests.at(-1);
+    expect(post?.method).toBe('POST');
+    expect(post?.path).toBe(`/runs/${run.id}/modules/build_integrity/ai-report`);
+    expect(post?.body).toBe('');
+    expect(await api.getAiReport(run.id, 'build_integrity')).toMatchObject({
+      ok: true,
+      data: { status: 'pending' },
+    });
+  });
+
+  it('turns the refusals of the AI report into failures with their code and params', async () => {
+    const { run, api } = setup();
+    expect(await api.requestAiReport(run.id, 'build_integrity')).toMatchObject({
+      ok: false,
+      failure: { status: 409, code: 'ai.not_available', params: { reason: 'disabled' } },
+    });
+  });
+});
+
+describe('ApiClient shape guards of the 0.3.0 answers (F3 review)', () => {
+  const setup = () => {
+    const h = configureHarness();
+    const project = h.api.addProject('Aurora');
+    const run = h.api.addRun(project.id, {});
+    h.api.setModuleResult(
+      run.id,
+      'build_integrity',
+      API_EXAMPLES.getModuleResult['200'].brokenBuild.document,
+    );
+    h.api.settings = structuredClone(API_EXAMPLES.getSettings['200'].aiEnabled) as never;
+    return { h, run, api: TestBed.inject(ApiClient) };
+  };
+  /** Makes the next answer of the mock a 200 with this body. */
+  const answerWith = (h: ReturnType<typeof configureHarness>, body: unknown): void => {
+    const original = h.api.handle.bind(h.api);
+    h.api.handle = (request) => ({
+      ...original(request),
+      status: 200,
+      body: JSON.stringify(body),
+    });
+  };
+  const unreadable = { ok: false, failure: { source: 'client', code: 'unreadable_response' } };
+
+  it.each([
+    ['not an object', 'text'],
+    ['without a document', { runId: 'r', moduleId: 'm', schema: 'build_integrity.summary/1' }],
+    [
+      'a summary without statuses',
+      {
+        schema: 'build_integrity.summary/1',
+        document: { manifestState: 'ok', groups: [], expected: 1 },
+      },
+    ],
+    [
+      'a summary whose groups are not a list',
+      {
+        schema: 'build_integrity.summary/1',
+        document: { manifestState: 'ok', statuses: {}, groups: 5, expected: 1 },
+      },
+    ],
+  ])('turns a result that is %s into an unreadable answer', async (_name, body) => {
+    const { h, run, api } = setup();
+    answerWith(h, body);
+    expect(await api.getModuleResult(run.id, 'build_integrity')).toMatchObject(unreadable);
+  });
+
+  it('lets a result of a schema it does not know through: the panel shows nothing for it', async () => {
+    const { h, run, api } = setup();
+    answerWith(h, {
+      runId: run.id,
+      moduleId: 'x',
+      schema: 'x.summary/9',
+      document: { anything: 1 },
+    });
+    expect(await api.getModuleResult(run.id, 'build_integrity')).toMatchObject({ ok: true });
+  });
+
+  it.each([
+    ['not an object', []],
+    [
+      'a status that is not text',
+      { status: 3, language: 'en', createdAt: 'x', facts: { sent: 1 } },
+    ],
+    ['facts without a count', { status: 'ready', language: 'en', createdAt: 'x', facts: {} }],
+    [
+      'a failure that is not an object',
+      { status: 'failed', language: 'en', createdAt: 'x', facts: { sent: 1 }, failure: 'no' },
+    ],
+  ])(
+    'turns a report that is %s into an unreadable answer, for the read and the request',
+    async (_name, body) => {
+      const { h, run, api } = setup();
+      answerWith(h, body);
+      expect(await api.getAiReport(run.id, 'build_integrity')).toMatchObject(unreadable);
+      expect(await api.requestAiReport(run.id, 'build_integrity')).toMatchObject(unreadable);
+    },
+  );
+
+  it.each([
+    [
+      'facts that are not a list',
+      { instruction: 'a', systemMessage: 'b', language: 'en', truncated: false, facts: 'x' },
+    ],
+    [
+      'a fact without a value',
+      {
+        instruction: 'a',
+        systemMessage: 'b',
+        language: 'en',
+        truncated: false,
+        facts: [{ label: 'x' }],
+      },
+    ],
+    [
+      'no flag for the left-out facts',
+      { instruction: 'a', systemMessage: 'b', language: 'en', facts: [] },
+    ],
+    [
+      'an instruction that is not text',
+      { instruction: 1, systemMessage: 'b', language: 'en', truncated: false, facts: [] },
+    ],
+  ])('turns a preview with %s into an unreadable answer', async (_name, body) => {
+    const { h, run, api } = setup();
+    answerWith(h, body);
+    expect(await api.getAiReportPreview(run.id, 'build_integrity')).toMatchObject(unreadable);
+  });
+
+  it('accepts the examples of the contract as they are', async () => {
+    const { run, api } = setup();
+    expect(await api.getModuleResult(run.id, 'build_integrity')).toMatchObject({ ok: true });
+    expect(await api.getAiReportPreview(run.id, 'build_integrity')).toMatchObject({ ok: true });
+    expect(await api.requestAiReport(run.id, 'build_integrity')).toMatchObject({ ok: true });
   });
 });

@@ -29,4 +29,14 @@ export class PageFocus {
   byId(id: string): void {
     this.document.getElementById(id)?.focus();
   }
+
+  /** The element with this id has the keyboard focus now. */
+  isOn(id: string): boolean {
+    return this.document.activeElement?.id === id;
+  }
+
+  /** `byId` once the page has been rendered again: for an element that the state just set brings into the page. */
+  byIdAfterRender(id: string): void {
+    afterNextRender(() => this.byId(id), { injector: this.injector });
+  }
 }

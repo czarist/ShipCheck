@@ -10,12 +10,15 @@ import {
 } from './api-result';
 import type { paths } from './generated/schema';
 import type {
+  AiReport,
+  AiReportPreview,
   ArtifactList,
   ArtifactsQuery,
   FindingList,
   FindingsQuery,
   Health,
   ModuleList,
+  ModuleResult,
   Project,
   ProjectList,
   ProjectsQuery,
@@ -178,6 +181,61 @@ export class ApiClient {
     return this.exec<ModuleList>((o) => this.client.GET('/modules', o));
   }
 
+  /** The result document of a module in a run (`RunModule.hasResult`); a `schema` this client does not know shows nothing. */
+  getModuleResult(runId: string, moduleId: string): Promise<ApiResult<ModuleResult>> {
+    return this.exec<ModuleResult>(
+      (o) =>
+        this.client.GET('/runs/{runId}/modules/{moduleId}/result', {
+          ...o,
+          params: { path: { runId, moduleId } },
+        }),
+      undefined,
+      false,
+      isModuleResult,
+    );
+  }
+
+  /** What the next `requestAiReport` would send, whatever the AI settings are; nothing is sent. */
+  getAiReportPreview(runId: string, moduleId: string): Promise<ApiResult<AiReportPreview>> {
+    return this.exec<AiReportPreview>(
+      (o) =>
+        this.client.GET('/runs/{runId}/modules/{moduleId}/ai-report/preview', {
+          ...o,
+          params: { path: { runId, moduleId } },
+        }),
+      undefined,
+      false,
+      isAiReportPreview,
+    );
+  }
+
+  /** 202: the report is `pending`; poll `getAiReport`. No request body. */
+  requestAiReport(runId: string, moduleId: string): Promise<ApiResult<AiReport>> {
+    return this.exec<AiReport>(
+      (o) =>
+        this.client.POST('/runs/{runId}/modules/{moduleId}/ai-report', {
+          ...o,
+          params: { path: { runId, moduleId } },
+        }),
+      undefined,
+      false,
+      isAiReport,
+    );
+  }
+
+  getAiReport(runId: string, moduleId: string): Promise<ApiResult<AiReport>> {
+    return this.exec<AiReport>(
+      (o) =>
+        this.client.GET('/runs/{runId}/modules/{moduleId}/ai-report', {
+          ...o,
+          params: { path: { runId, moduleId } },
+        }),
+      undefined,
+      false,
+      isAiReport,
+    );
+  }
+
   private async endpoint(): Promise<Endpoint> {
     if (this.desktop.incompatible) throw new Error('unsupported desktop API version');
     if (this.desktop.available) {
@@ -192,6 +250,7 @@ export class ApiClient {
     send: Send,
     accept?: (status: number, error: unknown) => T | undefined,
     empty = false,
+    valid?: (data: unknown) => boolean,
   ): Promise<ApiResult<T>> {
     let endpoint: Endpoint;
     try {
@@ -212,7 +271,7 @@ export class ApiClient {
       });
       if (response.ok) {
         if (empty) return { ok: true, status: response.status, data: undefined as T };
-        return data === undefined
+        return data === undefined || (valid !== undefined && !valid(data))
           ? { ok: false, failure: clientFailure('unreadable_response') }
           : { ok: true, status: response.status, data: data as T };
       }
@@ -233,5 +292,49 @@ function isHealth(value: unknown): value is Health {
     typeof value === 'object' &&
     value !== null &&
     typeof (value as { status?: unknown }).status === 'string'
+  );
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+const isText = (value: unknown): value is string => typeof value === 'string';
+
+/**
+ * Light shape guards of the 200 answers that the templates read deeply (a later or broken backend must give
+ * `unreadable_response`, never a TypeError in a template). They check what the page dereferences, not the schema.
+ */
+function isModuleResult(value: unknown): boolean {
+  if (!isRecord(value) || !isText(value['schema']) || !isRecord(value['document'])) return false;
+  if (value['schema'] !== 'build_integrity.summary/1') return true;
+  const document = value['document'];
+  return (
+    isText(document['manifestState']) &&
+    isRecord(document['statuses']) &&
+    Array.isArray(document['groups']) &&
+    typeof document['expected'] === 'number'
+  );
+}
+
+function isAiReport(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isText(value['status']) &&
+    isText(value['language']) &&
+    isText(value['createdAt']) &&
+    isRecord(value['facts']) &&
+    typeof value['facts']['sent'] === 'number' &&
+    (value['failure'] === null || value['failure'] === undefined || isRecord(value['failure']))
+  );
+}
+
+function isAiReportPreview(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    isText(value['instruction']) &&
+    isText(value['systemMessage']) &&
+    isText(value['language']) &&
+    typeof value['truncated'] === 'boolean' &&
+    Array.isArray(value['facts']) &&
+    value['facts'].every((fact) => isRecord(fact) && isText(fact['label']) && isText(fact['value']))
   );
 }

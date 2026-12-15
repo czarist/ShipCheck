@@ -97,8 +97,142 @@ export class EnumLabels {
     return value === 'generic' ? this.i18n.t('runs.engine.generic') : value;
   }
 
-  /** The name of a module by id (`core` in 0.2); another id is shown as it is. */
+  /** The name of a module by id (`core` and `build_integrity`); another id is shown as it is. */
   moduleName(id: string): string {
-    return id === 'core' ? this.i18n.t('modules.name.core') : id;
+    switch (id) {
+      case 'core':
+        return this.i18n.t('modules.name.core');
+      case 'build_integrity':
+        return this.i18n.t('modules.name.build_integrity');
+      default:
+        return id;
+    }
+  }
+
+  /** `manifestState` of the Build Integrity result; a value that this build does not know is a generic text. */
+  manifestState(value: string): string {
+    switch (value) {
+      case 'ok':
+        return this.i18n.t('integrity.manifest_state.ok');
+      case 'missing':
+        return this.i18n.t('integrity.manifest_state.missing');
+      case 'ambiguous':
+        return this.i18n.t('integrity.manifest_state.ambiguous');
+      case 'invalid':
+        return this.i18n.t('integrity.manifest_state.invalid');
+      default:
+        return this.i18n.t('integrity.manifest_state.unknown');
+    }
+  }
+
+  /** The eight statuses of an expected file (the members of `BuildIntegrityStatuses`). */
+  fileStatus(value: string): string {
+    switch (value) {
+      case 'ok':
+        return this.i18n.t('integrity.status.ok');
+      case 'missing':
+        return this.i18n.t('integrity.status.missing');
+      case 'optional_missing':
+        return this.i18n.t('integrity.status.optional_missing');
+      case 'size_mismatch':
+        return this.i18n.t('integrity.status.size_mismatch');
+      case 'hash_mismatch':
+        return this.i18n.t('integrity.status.hash_mismatch');
+      case 'case_mismatch':
+        return this.i18n.t('integrity.status.case_mismatch');
+      case 'skipped':
+        return this.i18n.t('integrity.status.skipped');
+      case 'unverified':
+        return this.i18n.t('integrity.status.unverified');
+      default:
+        return this.i18n.t('integrity.status.unknown');
+    }
+  }
+
+  aiReportStatus(value: string): string {
+    switch (value) {
+      case 'pending':
+        return this.i18n.t('ai_report.status.pending');
+      case 'ready':
+        return this.i18n.t('ai_report.status.ready');
+      case 'failed':
+        return this.i18n.t('ai_report.status.failed');
+      default:
+        return this.i18n.t('ai_report.status.unknown');
+    }
+  }
+
+  /** `failure.status` of an AI report. */
+  aiFailureStatus(value: string): string {
+    switch (value) {
+      case 'disabled':
+        return this.i18n.t('ai_report.failure_status.disabled');
+      case 'not_configured':
+        return this.i18n.t('ai_report.failure_status.not_configured');
+      case 'unavailable':
+        return this.i18n.t('ai_report.failure_status.unavailable');
+      case 'refused':
+        return this.i18n.t('ai_report.failure_status.refused');
+      case 'timeout':
+        return this.i18n.t('ai_report.failure_status.timeout');
+      case 'interrupted':
+        return this.i18n.t('ai_report.failure_status.interrupted');
+      default:
+        return this.i18n.t('ai_report.failure_status.unknown');
+    }
+  }
+
+  /** `failure.cause` of an AI report; a cause that this build does not know is a generic failure, never raw text. */
+  aiFailureCause(value: string): string {
+    switch (value) {
+      case 'disabled':
+        return this.i18n.t('ai_report.failure_cause.disabled');
+      case 'missing_setting':
+        return this.i18n.t('ai_report.failure_cause.missing_setting');
+      case 'url_invalid':
+        return this.i18n.t('ai_report.failure_cause.url_invalid');
+      case 'url_insecure':
+        return this.i18n.t('ai_report.failure_cause.url_insecure');
+      case 'url_unsafe':
+        return this.i18n.t('ai_report.failure_cause.url_unsafe');
+      case 'request_too_large':
+        return this.i18n.t('ai_report.failure_cause.request_too_large');
+      case 'redirect':
+        return this.i18n.t('ai_report.failure_cause.redirect');
+      case 'http_client_error':
+        return this.i18n.t('ai_report.failure_cause.http_client_error');
+      case 'http_server_error':
+        return this.i18n.t('ai_report.failure_cause.http_server_error');
+      case 'rate_limited':
+        return this.i18n.t('ai_report.failure_cause.rate_limited');
+      case 'network':
+        return this.i18n.t('ai_report.failure_cause.network');
+      case 'dns':
+        return this.i18n.t('ai_report.failure_cause.dns');
+      case 'bad_content_type':
+        return this.i18n.t('ai_report.failure_cause.bad_content_type');
+      case 'bad_encoding':
+        return this.i18n.t('ai_report.failure_cause.bad_encoding');
+      case 'response_too_large':
+        return this.i18n.t('ai_report.failure_cause.response_too_large');
+      case 'bad_json':
+        return this.i18n.t('ai_report.failure_cause.bad_json');
+      case 'empty_answer':
+        return this.i18n.t('ai_report.failure_cause.empty_answer');
+      case 'cancelled':
+        return this.i18n.t('ai_report.failure_cause.cancelled');
+      case 'busy':
+        return this.i18n.t('ai_report.failure_cause.busy');
+      case 'connect_timeout':
+        return this.i18n.t('ai_report.failure_cause.connect_timeout');
+      case 'read_timeout':
+        return this.i18n.t('ai_report.failure_cause.read_timeout');
+      case 'total_timeout':
+        return this.i18n.t('ai_report.failure_cause.total_timeout');
+      case 'internal':
+        return this.i18n.t('ai_report.failure_cause.internal');
+      default:
+        return this.i18n.t('ai_report.failure_cause.unknown');
+    }
   }
 }

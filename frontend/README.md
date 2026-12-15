@@ -17,20 +17,34 @@ The Angular UI of ShipCheck. It is built here, served by the Electron shell as `
 
 ## What exists (task F2)
 
-The base UI, against the mocked API generated from the examples of `docs/api.openapi.yaml` 0.2.3 (the real backend for
+The base UI, against the mocked API generated from the examples of `docs/api.openapi.yaml` 0.3.0 (the real backend for
 these endpoints is B3 to B6).
 
 | Area | Status |
 | --- | --- |
 | Shell: header with brand, navigation (`Projects`, `Settings`), the health of the engine and the language picker (hidden on Settings, which has its own); skip link; focus moves to the main region after each navigation | done |
 | Projects: paged and sorted list, create with name checks, delete after a confirmation, empty state (`/projects`) | done |
-| Project: its runs with status and phase, start a run from an absolute path typed or pasted (one pair of quotes is removed; no native picker), the `422 input.*` answers translated, polling about once a second while a run is `queued` or `running`, cancel a queued run, delete a finished one after a confirmation, `409 run.in_progress` shown (`/projects/:projectId`) | done |
+| Project: its runs with status and phase, start a run from an absolute path typed or pasted (one pair of quotes is removed; the desktop adds native choosers, F3), the `422 input.*` answers translated, polling about once a second while a run is `queued` or `running`, cancel a queued run, delete a finished one after a confirmation, `409 run.in_progress` shown (`/projects/:projectId`) | done |
 | Run: summary, modules, findings with filters (severity, module, code, path prefix), sort and paging, each finding written from its code and params, location and excerpt as plain text, hint when a limit stopped the reading of the input, the file inventory in a disclosure (`/runs/:runId`) | done |
 | Settings: AI on or off, address, model, write-only API key (only `apiKeyConfigured` is known; changing the address warns that the saved key is removed), the language, the analyzer modules read only (`/settings`) | done |
 | Untrusted text (names, paths, excerpts, module ids, string params) is plain text in a bidi isolate (`<bdi>` in templates, U+2068 and U+2069 inside messages) after `neutralize` (`bidi.ts`) replaced any of U+2066 to U+2069 in it with U+FFFD, so a pop in the text cannot close the isolate early; no `[innerHTML]`, no `bypassSecurityTrust*` | done |
 | Polling stops for good when a page is destroyed (`Poller.dispose`, and the counters of the loaders): an answer that arrives later starts nothing | done |
 | Focus after an action that removes the pressed button: Clear filters moves it to the filters group, cancelling a queued run to the heading of the runs list, deleting to the main region | done |
 | Accessibility: WCAG 2.1 A and AA with axe on every screen in `en` and `pt-BR`, keyboard use, native `<dialog>` confirmations, no horizontal overflow at 960 x 600, reduced motion | done |
+
+## What exists (task F3)
+
+Build Integrity, the AI report and the native choosers, against the mocked API of `docs/api.openapi.yaml` 0.3.0. The
+real backend has the result of Build Integrity from B8 and the AI operations from B9, so these screens are exercised
+only against the mock until then; a backend that answers 404 for the AI operations leaves the run page working (the
+AI panel shows the failure and keeps the rest).
+
+| Area | Status |
+| --- | --- |
+| Build Integrity on a finished run (`app-build-integrity-panel`): the state of the manifest, the build, the totals, the count of files per status with a bar each, the groups, a mark when the findings list was cut, and "Show these findings", which filters the list by the module. It does not list every expected file (`docs/manifest.md` BI-9): the totals, the counts and the findings tell what is wrong | done |
+| The findings of the module (`build_integrity.*`, 13 codes) are written from their code and params; paths, groups and hashes are plain text | done |
+| AI report (`app-ai-report-panel`): preview of exactly what would be sent (instruction, system message, facts), a confirmation, the request, reading again with a growing wait until it ends, the answer as plain text (line breaks from CSS only), the refusal `ai.not_available` with its reason and a link to the settings | done |
+| Native choosers in the new-run form, only when the preload has `pickFolder` and `pickFile`; called only from a click; the chosen path fills the editable field and is judged by the backend when the run starts | done |
 
 ## Bundle size
 
@@ -68,10 +82,11 @@ Inside the container (`make shell`): `npm run lint`, `npm run format`, `npm run 
 | `src/app/shared/` | `FailureAlert`, `Pager`, `ConfirmDialog`, severity and run status badges, `bytes` pipe, `Loadable` |
 | `src/app/shell/` | the header (brand, navigation, health, language picker) |
 | `src/app/projects/`, `runs/`, `settings/` | the screens, lazy loaded one by one |
+| `src/app/integrity/`, `ai-report/` | the Build Integrity view and the AI report with its preview (F3), shown by the run page |
 | `src/locales/` | `index.json` (manifest), `en.json`, `pt-BR.json`; copied verbatim to `locales/` in the build |
 | `src/testing/` | harness, mocked API (`mock-api.ts`), generated examples |
 | `tools/` | i18n check, API generator, build and coverage checks, license inventory, version setter (all tested) |
-| `tests/browser/` | Playwright: CSP and acceptance (`f1.acceptance.pw.ts`), axe, runtime language switch, dev proxy |
+| `tests/browser/` | Playwright: CSP and acceptance (`f1.acceptance.pw.ts`, `f2.acceptance.pw.ts`, `f3.acceptance.pw.ts`), axe, runtime language switch, dev proxy |
 
 ## i18n
 
@@ -88,7 +103,7 @@ Inside the container (`make shell`): `npm run lint`, `npm run format`, `npm run 
   frontend labels, with a reason; empty now). An enum is skipped only when it is `ErrorCode`, `ViolationCode` or
   `FindingCode`, or when a `params` property of `Error`, `Violation` or a `Finding*` schema references it (its labels
   are the `values.*` keys of I18N-06). The name of a schema skips nothing: a new enum called `FooCode` or `ParamFoo`
-  that nothing references fails the check until it is listed. `docs/i18n.md` 0.3.0 documents the rule.
+  that nothing references fails the check until it is listed. `docs/i18n.md` 0.3.1 documents the rule.
 - Backend codes and parameters become text in `code-messages.ts`: `errors.<code>`, `violations.<code>`,
   `findings.<code>.<part>`, `backend.<name>.<part>` and the labels `values.<param>.<value>`; failures of the client itself
   use `client_errors.*` (`desktop_incompatible` is the text for a preload API of an unknown version). An unknown

@@ -98,10 +98,11 @@ describe('SettingsPage loading', () => {
     expect(withText(el, 'label', en.settings.ai.remove_key)).toBeUndefined();
     expect(saveButton(el).disabled).toBe(true);
     const modules = all(el, '#settings-modules-title ~ ul > li').map((li) => text(li));
-    expect(modules).toHaveLength(1);
-    expect(modules[0]).toContain(en.modules.name.core);
-    expect(modules[0]).toContain('0.1.0');
-    expect(modules[0]).toContain(en.modules.state.ready);
+    expect(modules).toHaveLength(2);
+    expect(modules[0]).toContain(en.modules.name.build_integrity);
+    expect(modules[1]).toContain(en.modules.name.core);
+    expect(modules[1]).toContain('0.1.0');
+    expect(modules[1]).toContain(en.modules.state.ready);
   });
 
   it('never puts a stored key on the page, even when a backend sends it by mistake: the field stays empty', async () => {
@@ -146,7 +147,7 @@ describe('SettingsPage loading', () => {
       ) as HTMLButtonElement
     ).click();
     await idle(fixture);
-    expect(all(el, '#settings-modules-title ~ ul > li')).toHaveLength(1);
+    expect(all(el, '#settings-modules-title ~ ul > li')).toHaveLength(2);
   });
 
   it('writes a module that is unavailable with its state', async () => {

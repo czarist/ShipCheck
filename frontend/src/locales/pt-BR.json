@@ -1,4 +1,84 @@
 {
+  "ai_report": {
+    "confirm": "Enviar e escrever o relatório",
+    "done": "Relatório de IA: {status}.",
+    "failed_load": "Não foi possível carregar o relatório de IA.",
+    "failure": {
+      "cause": "Detalhe: {cause}",
+      "heading": "Não foi possível escrever o relatório",
+      "status": "Motivo: {status}"
+    },
+    "failure_cause": {
+      "bad_content_type": "a resposta não era JSON",
+      "bad_encoding": "a resposta tinha uma codificação não compatível",
+      "bad_json": "não foi possível ler a resposta",
+      "busy": "outra solicitação de IA estava em andamento",
+      "cancelled": "a solicitação foi cancelada",
+      "connect_timeout": "a conexão demorou demais",
+      "disabled": "a IA está desativada",
+      "dns": "o nome do servidor não foi encontrado",
+      "empty_answer": "a resposta não tinha texto",
+      "http_client_error": "o servidor recusou a solicitação (HTTP 4xx)",
+      "http_server_error": "o servidor falhou (HTTP 5xx)",
+      "internal": "ocorreu um erro interno",
+      "missing_setting": "falta uma configuração (endereço, modelo ou chave)",
+      "network": "ocorreu um erro de rede",
+      "rate_limited": "o servidor pediu para ir mais devagar (limite de uso)",
+      "read_timeout": "o servidor demorou demais para responder",
+      "redirect": "o servidor tentou redirecionar, o que não é permitido",
+      "request_too_large": "a solicitação era grande demais",
+      "response_too_large": "a resposta era grande demais",
+      "total_timeout": "a solicitação demorou demais",
+      "unknown": "um erro que esta versão não conhece",
+      "url_insecure": "o endereço deve usar https (ou http neste computador)",
+      "url_invalid": "o endereço da IA não é válido",
+      "url_unsafe": "o endereço da IA aponta para um lugar não permitido"
+    },
+    "failure_status": {
+      "disabled": "a IA está desativada",
+      "interrupted": "o relatório foi interrompido porque o aplicativo parou",
+      "not_configured": "a IA não está totalmente configurada",
+      "refused": "o servidor de IA recusou a solicitação",
+      "timeout": "o servidor de IA demorou demais",
+      "unavailable": "não foi possível usar o servidor de IA",
+      "unknown": "um erro que esta versão não conhece"
+    },
+    "heading": "Relatório de IA",
+    "intro": "Um servidor de IA que você configurou pode escrever um relatório curto sobre estes resultados. Nada é enviado até você confirmar, e a IA nunca muda uma gravidade.",
+    "not_available": "A IA não está disponível para este relatório.",
+    "open_settings": "Abrir as configurações",
+    "pending": "O relatório está sendo escrito. Esta página verifica de novo sozinha.",
+    "preview": {
+      "button": "Ver o que será enviado",
+      "changed": "O que seria enviado mudou desde que você abriu a prévia, por exemplo o idioma. Leia de novo e confirme.",
+      "facts": "Fatos ({count, number})",
+      "facts_empty": "Nenhum fato.",
+      "facts_truncated": "Alguns fatos ficaram de fora por causa dos limites de tamanho.",
+      "failed": "Não foi possível carregar a prévia.",
+      "heading": "O que seria enviado ao seu servidor de IA",
+      "hide": "Ocultar a prévia",
+      "instruction": "Instrução",
+      "language": "Idioma da resposta: {language}",
+      "opened": "Prévia aberta. Leia o que seria enviado e depois confirme ou oculte.",
+      "system_message": "Mensagem do sistema"
+    },
+    "request_failed": "Não foi possível solicitar o relatório.",
+    "result": {
+      "created": "Solicitado em {when, date, medium} {when, time, short}",
+      "facts_sent": "{sent, plural, one {# fato foi enviado} many {# de fatos foram enviados} other {# fatos foram enviados}}.",
+      "facts_truncated": "Alguns fatos ficaram de fora por causa dos limites de tamanho.",
+      "text_label": "Texto do relatório"
+    },
+    "retry": "Escrever o relatório de novo",
+    "status": {
+      "failed": "Com falha",
+      "pending": "Sendo escrito",
+      "ready": "Pronto",
+      "unknown": "Desconhecido"
+    },
+    "still_pending": "O relatório está demorando. Ele ainda pode terminar.",
+    "still_pending_action": "Verificar de novo"
+  },
   "app": {
     "health": {
       "checking": "Verificando o mecanismo local...",
@@ -61,6 +141,7 @@
       "description": "O aplicativo desktop e a interface são de versões diferentes, então o mecanismo local não pode ser usado. Instale uma versão compatível do ShipCheck.",
       "title": "Versão do aplicativo incompatível"
     },
+    "desktop_not_applicable": "O aplicativo está sendo fechado, então não é possível abrir a janela de escolha.",
     "locale_load_failed": "Os arquivos do idioma {name} não puderam ser carregados. O idioma não foi alterado.",
     "no_response": "O mecanismo local não respondeu.",
     "timeout": "O mecanismo local demorou demais para responder.",
@@ -96,6 +177,13 @@
     }
   },
   "errors": {
+    "ai": {
+      "not_available": "A IA não está disponível: {reason}."
+    },
+    "ai_report": {
+      "in_progress": "Já há um relatório de IA sendo escrito para este módulo.",
+      "not_found": "Nenhum relatório de IA foi solicitado para este módulo."
+    },
     "auth": {
       "token_invalid": "O mecanismo local rejeitou o token da sessão.",
       "token_missing": "O aplicativo não conseguiu se autenticar no mecanismo local (token ausente)."
@@ -108,6 +196,10 @@
     },
     "method": {
       "not_allowed": "Esta ação não é permitida aqui (métodos permitidos: {allowed})."
+    },
+    "module_run": {
+      "in_progress": "O módulo ainda não terminou. Tente de novo quando a execução acabar.",
+      "not_found": "Este módulo não tem resultado nesta execução."
     },
     "project": {
       "not_found": "Este projeto não foi encontrado. Ele pode ter sido excluído."
@@ -145,6 +237,69 @@
     "violation": "Este valor não é válido (código: {code})."
   },
   "findings": {
+    "build_integrity": {
+      "broken_reference": {
+        "description": "Este arquivo faz referência a {referenceTarget}, que o build não tem.",
+        "remediation": "Adicione o arquivo referenciado ou corrija a referência.",
+        "title": "Referência a um arquivo ausente"
+      },
+      "file_case_mismatch": {
+        "description": "O arquivo esperado (grupo {fileGroup}) não está lá, mas {foundPath} corresponde a ele, exceto por maiúsculas e minúsculas ou pela forma Unicode. Isso falha em um sistema que diferencia maiúsculas de minúsculas.",
+        "remediation": "Renomeie o arquivo para o caminho exato do manifesto.",
+        "title": "O nome do arquivo difere em maiúsculas e minúsculas"
+      },
+      "file_hash_mismatch": {
+        "description": "O SHA-256 do arquivo (grupo {fileGroup}) é {actualSha256}, mas o manifesto declara {expectedSha256}.",
+        "remediation": "Gere o arquivo de novo, ou atualize o hash no manifesto se a mudança for intencional.",
+        "title": "O conteúdo do arquivo difere do manifesto"
+      },
+      "file_missing": {
+        "description": "O manifesto exige um arquivo do grupo {fileGroup} que o build não tem.",
+        "remediation": "Adicione o arquivo ao build, ou marque-o como opcional no manifesto.",
+        "title": "Arquivo obrigatório ausente"
+      },
+      "file_size_mismatch": {
+        "description": "O arquivo (grupo {fileGroup}) tem {actualBytes, number} bytes, mas o manifesto declara {expectedBytes, number} bytes.",
+        "remediation": "Gere o arquivo de novo, ou atualize o tamanho no manifesto se a mudança for intencional.",
+        "title": "O arquivo tem o tamanho errado"
+      },
+      "file_skipped": {
+        "description": "O arquivo, ou uma pasta acima dele (grupo {fileGroup}), não foi lido: {skipReason}.",
+        "title": "O arquivo não foi lido"
+      },
+      "hash_not_checked": {
+        "description": "O arquivo (grupo {fileGroup}) declara um hash, mas não pôde ser lido para calculá-lo.",
+        "title": "Hash do arquivo não verificado"
+      },
+      "hashing_limited": {
+        "description": "O cálculo de hashes parou no {limitedBy}; {notChecked, plural, one {# arquivo ficou} many {# de arquivos ficaram} other {# arquivos ficaram}} sem hash.",
+        "title": "O cálculo de hashes foi limitado"
+      },
+      "manifest_ambiguous": {
+        "description": "{candidatesTotal, plural, one {# manifesto foi encontrado} many {# de manifestos foram encontrados} other {# manifestos foram encontrados}} ({candidates}), então nenhum foi usado.",
+        "remediation": "Mantenha um único shipcheck.manifest.json no build.",
+        "title": "Mais de um manifesto do build"
+      },
+      "manifest_invalid": {
+        "description": "O manifesto não pode ser usado: {manifestProblem}. Posição no manifesto (JSON Pointer): {manifestPointer}",
+        "remediation": "Corrija o manifesto; nada foi comparado enquanto ele não for válido.",
+        "title": "O manifesto do build não é válido"
+      },
+      "manifest_missing": {
+        "description": "A entrada não tem shipcheck.manifest.json na raiz nem uma pasta abaixo, então nada pôde ser comparado.",
+        "remediation": "Adicione um manifesto que liste os arquivos que o build deve conter.",
+        "title": "Sem manifesto do build"
+      },
+      "skip_list_truncated": {
+        "description": "A lista de entradas que a ingestão ignorou está incompleta, então um arquivo ausente informado aqui pode ser uma delas.",
+        "title": "A lista de arquivos ignorados está incompleta"
+      },
+      "unexpected_file": {
+        "description": "O build tem um arquivo que o manifesto não lista.",
+        "remediation": "Liste o arquivo no manifesto ou remova-o do build.",
+        "title": "Arquivo não listado no manifesto"
+      }
+    },
     "core": {
       "bytes_limit_exceeded": {
         "description": "A extração do arquivo gravaria mais de {maxBytes, number} bytes, então o ShipCheck parou. A análise está incompleta.",
@@ -182,6 +337,65 @@
       }
     }
   },
+  "integrity": {
+    "build": {
+      "format_version": "Versão do formato",
+      "heading": "Build",
+      "manifest_path": "Arquivo do manifesto",
+      "name": "Nome",
+      "platform": "Plataforma",
+      "unknown": "Não disponível",
+      "version": "Versão"
+    },
+    "failed": "Não foi possível carregar o resultado de Integridade do build.",
+    "groups": {
+      "empty": "Nenhum arquivo esperado neste grupo.",
+      "files": "{count, plural, one {# arquivo esperado} many {# de arquivos esperados} other {# arquivos esperados}}",
+      "heading": "Grupos"
+    },
+    "heading": "Integridade do build",
+    "limit_note": "Esta visão mostra totais, contagens por grupo e achados. Ela não lista cada arquivo esperado com o seu status.",
+    "manifest_state": {
+      "ambiguous": "Mais de um manifesto",
+      "invalid": "Manifesto inválido",
+      "missing": "Sem manifesto",
+      "ok": "Manifesto válido",
+      "unknown": "estado desconhecido"
+    },
+    "note": {
+      "ambiguous": "Foi encontrado mais de um manifesto, então nenhum foi usado e nada foi comparado.",
+      "invalid": "Não foi possível usar o manifesto, então nada foi comparado. Os achados dizem o que está errado.",
+      "missing": "O build não tem manifesto, então nada foi comparado. Os achados dizem o que é necessário."
+    },
+    "number": "{value, number}",
+    "pointer_root": "o manifesto inteiro",
+    "scope_note": "A Integridade do build compara os arquivos do build com o manifesto do próprio build. É uma verificação de empacotamento, não uma verificação de adulteração ou de malware.",
+    "show_findings": "Mostrar estes achados",
+    "state_label": "Manifesto",
+    "status": {
+      "case_mismatch": "Maiúsculas/minúsculas diferentes",
+      "hash_mismatch": "Hash diferente",
+      "heading": "Arquivos esperados por status",
+      "missing": "Ausente",
+      "ok": "Conforme",
+      "optional_missing": "Opcional, ausente",
+      "share": "{count, number} de {total, number}",
+      "size_mismatch": "Tamanho diferente",
+      "skipped": "Não lido",
+      "unknown": "status desconhecido",
+      "unverified": "Não verificado"
+    },
+    "totals": {
+      "broken_references": "Referências quebradas",
+      "expected": "Arquivos esperados",
+      "hashed_bytes": "Dados com hash calculado",
+      "heading": "Totais",
+      "unexpected": "Arquivos não listados",
+      "unexpected_not_checked": "Não verificado: o manifesto não pede isso"
+    },
+    "truncated": "Alguns achados não foram guardados (o limite é de 1.000 por código). Os totais acima são exatos; a lista de achados não está completa.",
+    "truncated_unknown": "Não foi possível verificar se a lista de achados está completa."
+  },
   "menu": {
     "edit": {
       "copy": "&Copiar",
@@ -212,6 +426,7 @@
   },
   "modules": {
     "name": {
+      "build_integrity": "Integridade do build",
       "core": "Núcleo"
     },
     "state": {
@@ -394,6 +609,8 @@
       "failed": "Não foi possível excluir a execução."
     },
     "start": {
+      "choose_file": "Escolher zip",
+      "choose_folder": "Escolher pasta",
       "description": "Uma execução lê uma pasta ou um arquivo zip deste computador e o verifica. Os arquivos só são lidos, nunca executados.",
       "done": "A execução foi colocada na fila.",
       "failed": "Não foi possível iniciar a execução.",
@@ -401,6 +618,7 @@
       "kind_label": "Tipo de entrada",
       "path_hint": "Digite ou cole o caminho completo. Aspas ao redor dele são removidas.",
       "path_label": "Caminho neste computador",
+      "picker_hint": "Um caminho escolhido aqui preenche o campo e ainda pode ser editado.",
       "submit": "Iniciar execução"
     },
     "status": {
@@ -478,10 +696,36 @@
       "object": "um objeto",
       "string": "texto"
     },
+    "limited_by": {
+      "bytes": "limite de bytes ({maxHashedBytes, number} bytes)",
+      "time": "limite de tempo"
+    },
+    "manifest_problem": {
+      "duplicate_key": "um nome se repete em um objeto",
+      "duplicate_path": "o mesmo arquivo está listado duas vezes",
+      "encoding": "o texto não é UTF-8 válido",
+      "invalid_path": "um caminho não é válido",
+      "invalid_value": "um valor não é permitido",
+      "missing_member": "falta um membro obrigatório",
+      "more_problems": "há mais problemas do que os 20 informados",
+      "syntax": "o JSON está malformado",
+      "too_deep": "o aninhamento é profundo demais",
+      "too_large": "o arquivo é grande demais",
+      "too_long": "um texto é longo demais",
+      "too_many_items": "há itens demais",
+      "unknown_member": "um membro não faz parte do formato",
+      "unreadable": "não foi possível ler o arquivo",
+      "unsupported_version": "a versão do formato não é compatível",
+      "wrong_type": "um valor tem o tipo errado"
+    },
     "missing": {
       "api_key": "a chave de API",
       "base_url": "a URL base",
       "model": "o modelo"
+    },
+    "reason": {
+      "disabled": "ela está desativada nas configurações",
+      "not_configured": "ela está ativada, mas falta o endereço, o modelo ou a chave"
     },
     "skip_reason": {
       "absolute_path": "o caminho é absoluto em vez de relativo à entrada",

@@ -119,3 +119,85 @@ describe('DesktopBridge in Electron', () => {
     expect(desktop.statusListeners.size).toBe(0);
   });
 });
+
+describe('DesktopBridge system choosers (F3, docs/desktop.md 4.1 and 4.2)', () => {
+  const bridgeOf = (desktop = createFakeDesktop()) => {
+    configureHarness({ desktop });
+    return { desktop, bridge: TestBed.inject(DesktopBridge) };
+  };
+
+  it('are offered only by a shell that has both functions', () => {
+    expect(bridgeOf().bridge.canPick).toBe(true);
+    TestBed.resetTestingModule();
+    const old = createFakeDesktop();
+    Reflect.deleteProperty(old, 'pickFile');
+    expect(bridgeOf(old).bridge.canPick).toBe(false);
+    TestBed.resetTestingModule();
+    configureHarness();
+    expect(TestBed.inject(DesktopBridge).canPick).toBe(false);
+    TestBed.resetTestingModule();
+    expect(bridgeOf(createFakeDesktop({ apiVersion: 2 })).bridge.canPick).toBe(false);
+  });
+
+  it('return the chosen path, or cancelled when the user closes the chooser', async () => {
+    const { desktop, bridge } = bridgeOf();
+    await expect(bridge.pickFolder()).resolves.toEqual({
+      kind: 'chosen',
+      path: '/home/dev/builds/chosen',
+    });
+    await expect(bridge.pickFile()).resolves.toEqual({
+      kind: 'chosen',
+      path: '/home/dev/builds/chosen.zip',
+    });
+    desktop.pickFolder.mockResolvedValueOnce(null);
+    desktop.pickFile.mockResolvedValueOnce(null);
+    await expect(bridge.pickFolder()).resolves.toEqual({ kind: 'cancelled' });
+    await expect(bridge.pickFile()).resolves.toEqual({ kind: 'cancelled' });
+  });
+
+  it('pass on the codes the shell documents and turn every other failure into desktop.dialog_failed', async () => {
+    const { desktop, bridge } = bridgeOf();
+    for (const code of ['desktop.busy', 'desktop.not_applicable', 'desktop.dialog_failed']) {
+      desktop.pickFolder.mockRejectedValueOnce(new Error(code));
+      await expect(bridge.pickFolder()).resolves.toEqual({ kind: 'failed', code });
+    }
+    desktop.pickFile.mockRejectedValueOnce(new Error('something else'));
+    await expect(bridge.pickFile()).resolves.toEqual({
+      kind: 'failed',
+      code: 'desktop.dialog_failed',
+    });
+    desktop.pickFile.mockRejectedValueOnce('not an Error');
+    await expect(bridge.pickFile()).resolves.toEqual({
+      kind: 'failed',
+      code: 'desktop.dialog_failed',
+    });
+  });
+
+  it('never return a path that is not a non-empty string', async () => {
+    const { desktop, bridge } = bridgeOf();
+    for (const value of ['', 42, { path: '/x' }, undefined, ['/x']]) {
+      desktop.pickFolder.mockResolvedValueOnce(value as never);
+      await expect(bridge.pickFolder()).resolves.toEqual({
+        kind: 'failed',
+        code: 'desktop.dialog_failed',
+      });
+    }
+  });
+
+  it('do nothing in a plain browser or with a shell that has no chooser', async () => {
+    configureHarness();
+    await expect(TestBed.inject(DesktopBridge).pickFile()).resolves.toEqual({
+      kind: 'failed',
+      code: 'desktop.dialog_failed',
+    });
+    TestBed.resetTestingModule();
+    const old = createFakeDesktop();
+    Reflect.deleteProperty(old, 'pickFolder');
+    const { bridge } = bridgeOf(old);
+    await expect(bridge.pickFolder()).resolves.toEqual({
+      kind: 'failed',
+      code: 'desktop.dialog_failed',
+    });
+    expect(old.pickFile).not.toHaveBeenCalled();
+  });
+});

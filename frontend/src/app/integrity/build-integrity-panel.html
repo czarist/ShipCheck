@@ -1,0 +1,266 @@
+@if (visible()) {
+  <section class="flex flex-col gap-4" aria-labelledby="integrity-title" data-aos="fade-up">
+    <h2 id="integrity-title" class="text-xl font-semibold">{{ 'integrity.heading' | t }}</h2>
+    <p id="integrity-scope-note" class="max-w-prose text-sm text-muted">
+      {{ 'integrity.scope_note' | t }}
+    </p>
+
+    @let state = result();
+    @switch (state.kind) {
+      @case ('loading') {
+        <p class="flex items-center gap-2 text-muted" role="status">
+          <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+          <span>{{ 'common.loading' | t }}</span>
+        </p>
+      }
+      @case ('failed') {
+        <app-failure-alert
+          [failure]="state.failure"
+          [heading]="'integrity.failed' | t"
+          [retryable]="true"
+          (retry)="reload()"
+        />
+      }
+      @case ('ready') {
+        @if (state.data; as summary) {
+          <div class="card flex flex-col gap-5">
+            <p class="flex flex-wrap items-center gap-3">
+              <span class="text-muted">{{ 'integrity.state_label' | t }}</span>
+              <span
+                id="integrity-state"
+                class="inline-flex items-center gap-1.5 rounded-full border-2 border-accent px-2.5 py-0.5 text-sm font-semibold"
+              >
+                @switch (summary.manifestState) {
+                  @case ('ok') {
+                    <i class="fas fa-circle-check" aria-hidden="true"></i>
+                  }
+                  @case ('missing') {
+                    <i class="fas fa-circle-xmark" aria-hidden="true"></i>
+                  }
+                  @case ('ambiguous') {
+                    <i class="fas fa-clone" aria-hidden="true"></i>
+                  }
+                  @case ('invalid') {
+                    <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                  }
+                  @default {
+                    <i class="fas fa-circle-question" aria-hidden="true"></i>
+                  }
+                }
+                <span>{{ labels.manifestState(summary.manifestState) }}</span>
+              </span>
+            </p>
+
+            @switch (summary.manifestState) {
+              @case ('missing') {
+                <p id="integrity-note" class="max-w-prose" role="note">
+                  {{ 'integrity.note.missing' | t }}
+                </p>
+              }
+              @case ('ambiguous') {
+                <p id="integrity-note" class="max-w-prose" role="note">
+                  {{ 'integrity.note.ambiguous' | t }}
+                </p>
+              }
+              @case ('invalid') {
+                <p id="integrity-note" class="max-w-prose" role="note">
+                  {{ 'integrity.note.invalid' | t }}
+                </p>
+              }
+            }
+
+            @if (summary.manifest; as manifest) {
+              <section class="flex flex-col gap-2" aria-labelledby="integrity-build-title">
+                <h3 id="integrity-build-title" class="text-lg font-semibold">
+                  {{ 'integrity.build.heading' | t }}
+                </h3>
+                <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
+                  <dt class="text-muted">{{ 'integrity.build.manifest_path' | t }}</dt>
+                  <dd>
+                    <bdi class="break-all font-mono text-sm">{{ neutral(manifest.path) }}</bdi>
+                  </dd>
+                  <dt class="text-muted">{{ 'integrity.build.format_version' | t }}</dt>
+                  <dd>
+                    @if (manifest.formatVersion !== null) {
+                      {{ 'integrity.number' | t: { value: manifest.formatVersion } }}
+                    } @else {
+                      <span class="text-muted">{{ 'integrity.build.unknown' | t }}</span>
+                    }
+                  </dd>
+                  <dt class="text-muted">{{ 'integrity.build.name' | t }}</dt>
+                  <dd>
+                    @if (manifest.build?.name; as name) {
+                      <bdi class="break-words">{{ neutral(name) }}</bdi>
+                    } @else {
+                      <span class="text-muted">{{ 'integrity.build.unknown' | t }}</span>
+                    }
+                  </dd>
+                  <dt class="text-muted">{{ 'integrity.build.version' | t }}</dt>
+                  <dd>
+                    @if (manifest.build?.version; as version) {
+                      <bdi class="break-words">{{ neutral(version) }}</bdi>
+                    } @else {
+                      <span class="text-muted">{{ 'integrity.build.unknown' | t }}</span>
+                    }
+                  </dd>
+                  <dt class="text-muted">{{ 'integrity.build.platform' | t }}</dt>
+                  <dd>
+                    @if (manifest.build?.platform; as platform) {
+                      <bdi class="break-words">{{ neutral(platform) }}</bdi>
+                    } @else {
+                      <span class="text-muted">{{ 'integrity.build.unknown' | t }}</span>
+                    }
+                  </dd>
+                </dl>
+              </section>
+            }
+
+            @if (summary.manifestState === 'ok') {
+              <section class="flex flex-col gap-2" aria-labelledby="integrity-totals-title">
+                <h3 id="integrity-totals-title" class="text-lg font-semibold">
+                  {{ 'integrity.totals.heading' | t }}
+                </h3>
+                <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
+                  <dt class="text-muted">{{ 'integrity.totals.expected' | t }}</dt>
+                  <dd id="integrity-expected">
+                    {{ 'integrity.number' | t: { value: summary.expected } }}
+                  </dd>
+                  <dt class="text-muted">{{ 'integrity.totals.unexpected' | t }}</dt>
+                  <dd id="integrity-unexpected">
+                    @if (summary.unexpectedChecked) {
+                      {{ 'integrity.number' | t: { value: summary.unexpected } }}
+                    } @else {
+                      <span class="text-muted">{{
+                        'integrity.totals.unexpected_not_checked' | t
+                      }}</span>
+                    }
+                  </dd>
+                  <dt class="text-muted">{{ 'integrity.totals.broken_references' | t }}</dt>
+                  <dd id="integrity-broken">
+                    {{ 'integrity.number' | t: { value: summary.brokenReferences } }}
+                  </dd>
+                  <dt class="text-muted">{{ 'integrity.totals.hashed_bytes' | t }}</dt>
+                  <dd id="integrity-hashed">{{ summary.hashedBytes | bytes }}</dd>
+                </dl>
+              </section>
+
+              <section class="flex flex-col gap-2" aria-labelledby="integrity-status-title">
+                <h3 id="integrity-status-title" class="text-lg font-semibold">
+                  {{ 'integrity.status.heading' | t }}
+                </h3>
+                <ul class="flex flex-col gap-2">
+                  @for (status of statuses; track status) {
+                    <li class="flex flex-col gap-1" [attr.data-status]="status">
+                      <div class="flex flex-wrap items-baseline justify-between gap-x-4">
+                        <span>{{ labels.fileStatus(status) }}</span>
+                        <span class="text-sm text-muted">{{
+                          'integrity.status.share'
+                            | t: { count: count(summary.statuses, status), total: summary.expected }
+                        }}</span>
+                      </div>
+                      <div
+                        class="h-2 w-full overflow-hidden rounded-full border border-line bg-bg"
+                        aria-hidden="true"
+                      >
+                        <div
+                          class="h-full"
+                          [class.bg-accent]="status === 'ok'"
+                          [class.bg-fg]="status !== 'ok'"
+                          [style.width.%]="
+                            percent(count(summary.statuses, status), summary.expected)
+                          "
+                        ></div>
+                      </div>
+                    </li>
+                  }
+                </ul>
+              </section>
+
+              @if (summary.groups.length > 0) {
+                <section class="flex flex-col gap-3" aria-labelledby="integrity-groups-title">
+                  <h3 id="integrity-groups-title" class="text-lg font-semibold">
+                    {{ 'integrity.groups.heading' | t }}
+                  </h3>
+                  <ul class="flex flex-col gap-3">
+                    @for (group of summary.groups; track group.id) {
+                      <li
+                        class="rounded-md border border-line bg-bg p-3"
+                        [attr.data-group]="group.id"
+                      >
+                        <p class="flex flex-wrap items-baseline justify-between gap-x-4">
+                          <bdi class="break-all font-mono font-semibold">{{
+                            neutral(group.id)
+                          }}</bdi>
+                          <span class="text-sm text-muted">{{
+                            'integrity.groups.files' | t: { count: group.expected }
+                          }}</span>
+                        </p>
+                        @if (group.expected === 0) {
+                          <p class="text-sm text-muted">{{ 'integrity.groups.empty' | t }}</p>
+                        } @else {
+                          <ul class="mt-2 flex flex-col gap-2">
+                            @for (status of present(group.statuses); track status) {
+                              <li class="flex flex-col gap-1" [attr.data-status]="status">
+                                <div
+                                  class="flex flex-wrap items-baseline justify-between gap-x-4 text-sm"
+                                >
+                                  <span>{{ labels.fileStatus(status) }}</span>
+                                  <span class="text-muted">{{
+                                    'integrity.status.share'
+                                      | t
+                                        : {
+                                            count: count(group.statuses, status),
+                                            total: group.expected,
+                                          }
+                                  }}</span>
+                                </div>
+                                <div
+                                  class="h-2 w-full overflow-hidden rounded-full border border-line bg-surface"
+                                  aria-hidden="true"
+                                >
+                                  <div
+                                    class="h-full"
+                                    [class.bg-accent]="status === 'ok'"
+                                    [class.bg-fg]="status !== 'ok'"
+                                    [style.width.%]="
+                                      percent(count(group.statuses, status), group.expected)
+                                    "
+                                  ></div>
+                                </div>
+                              </li>
+                            }
+                          </ul>
+                        }
+                      </li>
+                    }
+                  </ul>
+                </section>
+              }
+            }
+
+            @if (findingsTruncated() === true) {
+              <div class="flex items-start gap-3 border-l-4 border-l-accent pl-3" role="note">
+                <i class="fas fa-triangle-exclamation mt-1 text-accent" aria-hidden="true"></i>
+                <p id="integrity-truncated">{{ 'integrity.truncated' | t }}</p>
+              </div>
+            } @else if (findingsTruncated() === 'unknown') {
+              <div class="flex items-start gap-3 border-l-4 border-l-accent pl-3" role="note">
+                <i class="fas fa-triangle-exclamation mt-1 text-accent" aria-hidden="true"></i>
+                <p id="integrity-truncated-unknown">{{ 'integrity.truncated_unknown' | t }}</p>
+              </div>
+            }
+
+            <p class="max-w-prose text-sm text-muted">{{ 'integrity.limit_note' | t }}</p>
+
+            <div>
+              <button type="button" class="btn-secondary" (click)="showFindings.emit()">
+                <i class="fas fa-list" aria-hidden="true"></i>
+                <span>{{ 'integrity.show_findings' | t }}</span>
+              </button>
+            </div>
+          </div>
+        }
+      }
+    }
+  </section>
+}

@@ -17,6 +17,7 @@ afterEach(() => vi.restoreAllMocks());
 
 /** Params that make every message of a code complete (docs/api.openapi.yaml). */
 const ERROR_PARAMS: Record<string, Record<string, unknown>> = {
+  'ai.not_available': { reason: 'not_configured' },
   'input.kind_mismatch': { actualKind: 'file' },
   'method.not_allowed': { allowed: ['GET', 'PATCH'] },
   'request.too_large': { max: 1048576 },
@@ -187,7 +188,68 @@ const SKIP_REASONS = [
   'unreadable',
 ] as const;
 const CAUSES = ['interrupted', 'input_unavailable', 'internal', 'timeout', 'no_space'] as const;
+const MANIFEST_PROBLEMS = [
+  'syntax',
+  'encoding',
+  'too_large',
+  'too_deep',
+  'too_many_items',
+  'too_long',
+  'duplicate_key',
+  'unknown_member',
+  'missing_member',
+  'wrong_type',
+  'invalid_value',
+  'invalid_path',
+  'duplicate_path',
+  'unsupported_version',
+  'unreadable',
+  'more_problems',
+] as const;
+const SHA = 'a'.repeat(64);
+/** The codes of the module `build_integrity` with params that complete every message (docs/api.md 0.3.0). */
+const BUILD_INTEGRITY_CASES: readonly (readonly [string, Record<string, unknown>])[] = [
+  ['build_integrity.manifest_missing', {}],
+  [
+    'build_integrity.manifest_ambiguous',
+    { candidates: ['a/shipcheck.manifest.json', 'b/shipcheck.manifest.json'], candidatesTotal: 2 },
+  ],
+  ...MANIFEST_PROBLEMS.map(
+    (manifestProblem) =>
+      [
+        'build_integrity.manifest_invalid',
+        { manifestProblem, manifestPointer: '/files/0' },
+      ] as const,
+  ),
+  ['build_integrity.manifest_invalid', { manifestProblem: 'syntax', manifestPointer: '' }],
+  ['build_integrity.file_missing', { fileGroup: 'audio' }],
+  [
+    'build_integrity.file_size_mismatch',
+    { fileGroup: 'default', expectedBytes: 1048576, actualBytes: 1024 },
+  ],
+  [
+    'build_integrity.file_hash_mismatch',
+    { fileGroup: 'default', expectedSha256: SHA, actualSha256: 'b'.repeat(64) },
+  ],
+  ['build_integrity.file_case_mismatch', { fileGroup: 'audio', foundPath: 'Data/Music.OGG' }],
+  ...SKIP_REASONS.map(
+    (skipReason) => ['build_integrity.file_skipped', { fileGroup: 'audio', skipReason }] as const,
+  ),
+  ['build_integrity.unexpected_file', {}],
+  ['build_integrity.broken_reference', { referenceTarget: 'Data/missing.bin' }],
+  ['build_integrity.hash_not_checked', { fileGroup: 'default' }],
+  [
+    'build_integrity.hashing_limited',
+    { limitedBy: 'bytes', maxHashedBytes: 8589934592, notChecked: 12 },
+  ],
+  [
+    'build_integrity.hashing_limited',
+    { limitedBy: 'time', maxHashedBytes: 8589934592, notChecked: 1 },
+  ],
+  ['build_integrity.skip_list_truncated', {}],
+];
 const FINDING_CASES: readonly (readonly [string, Record<string, unknown>])[] = [
+  ...BUILD_INTEGRITY_CASES,
   ['core.files_limit_exceeded', { maxFiles: 200000 }],
   ['core.bytes_limit_exceeded', { maxBytes: 21474836480 }],
   ...SKIP_REASONS.map((skipReason) => ['core.entry_skipped', { skipReason }] as const),
@@ -217,8 +279,11 @@ describe.each(['en', 'pt-BR'])('CodeMessages: findings of the core in %s', (tag)
       expect(`${text.title} ${text.description} ${text.remediation ?? ''}`, label).not.toMatch(
         /[{}]/,
       );
-      // Only core.findings_truncated has no remediation (docs/api.md).
-      expect(text.remediation === undefined, label).toBe(code === 'core.findings_truncated');
+      // The remediation is optional (docs/api.md, 0.3.0): the codes that have none are the ones where the
+      // description already says what to do or there is nothing to do.
+      if (code === 'core.findings_truncated') expect(text.remediation, label).toBeUndefined();
+      if (code.startsWith('core.') && code !== 'core.findings_truncated')
+        expect(text.remediation, label).toBeDefined();
     }
   });
 
@@ -366,3 +431,94 @@ describe('CodeMessages failures', () => {
     expect(codes.violationTexts({ source: 'client', code: 'timeout' })).toEqual([]);
   });
 });
+
+describe.each(['en', 'pt-BR'])(
+  'CodeMessages: AI refusals and chooser rejections (F3) in %s',
+  (tag) => {
+    it('writes ai.not_available with the reason as words, for both reasons', async () => {
+      await startI18n({ hint: tag });
+      const codes = TestBed.inject(CodeMessages);
+      const i18n = TestBed.inject(I18nService);
+      for (const reason of ['disabled', 'not_configured']) {
+        const failure: ApiFailure = {
+          source: 'api',
+          status: 409,
+          code: 'ai.not_available',
+          params: { reason },
+        };
+        const shown = codes.failureText(failure);
+        expect(shown).toContain(i18n.format(`values.reason.${reason}`));
+        expect(shown).not.toMatch(/[{}]/);
+      }
+    });
+
+    it('writes the other new errors of the contract', async () => {
+      await startI18n({ hint: tag });
+      const codes = TestBed.inject(CodeMessages);
+      const i18n = TestBed.inject(I18nService);
+      for (const code of [
+        'module_run.not_found',
+        'module_run.in_progress',
+        'ai_report.not_found',
+        'ai_report.in_progress',
+      ]) {
+        const shown = codes.failureText({ source: 'api', status: 409, code, params: {} });
+        expect(shown, code).toBe(i18n.format(`errors.${code}`));
+      }
+    });
+
+    it('writes the three rejections of a system chooser', async () => {
+      await startI18n({ hint: tag });
+      const codes = TestBed.inject(CodeMessages);
+      const i18n = TestBed.inject(I18nService);
+      expect(codes.desktopPickText('desktop.busy')).toBe(i18n.format('client_errors.desktop_busy'));
+      expect(codes.desktopPickText('desktop.not_applicable')).toBe(
+        i18n.format('client_errors.desktop_not_applicable'),
+      );
+      expect(codes.desktopPickText('desktop.dialog_failed')).toBe(
+        i18n.format('client_errors.desktop_dialog_failed'),
+      );
+    });
+  },
+);
+
+describe.each(['en', 'pt-BR'])(
+  'CodeMessages: sentences of Build Integrity (F3 review) in %s',
+  (tag) => {
+    const bytes = tag === 'en' ? '8,589,934,592' : '8.589.934.592';
+
+    it('prints the byte budget only when the bytes stopped the hashing', async () => {
+      await startI18n({ hint: tag });
+      const codes = TestBed.inject(CodeMessages);
+      const base = { maxHashedBytes: 8589934592, notChecked: 3 };
+      expect(
+        codes.findingText('build_integrity.hashing_limited', { ...base, limitedBy: 'bytes' })
+          .description,
+      ).toContain(bytes);
+      const byTime = codes.findingText('build_integrity.hashing_limited', {
+        ...base,
+        limitedBy: 'time',
+      });
+      expect(byTime.description).not.toContain(bytes);
+      expect(byTime.description).not.toMatch(/bytes|byte/);
+    });
+
+    it('never ends the sentence of an invalid manifest with an empty position', async () => {
+      await startI18n({ hint: tag });
+      const codes = TestBed.inject(CodeMessages);
+      const i18n = TestBed.inject(I18nService);
+      const whole = codes.findingText('build_integrity.manifest_invalid', {
+        manifestProblem: 'syntax',
+        manifestPointer: '',
+      });
+      expect(whole.description).toContain(i18n.format('integrity.pointer_root'));
+      expect(whole.description).not.toMatch(/[:] *$/);
+      const at = codes.findingText('build_integrity.manifest_invalid', {
+        manifestProblem: 'syntax',
+        manifestPointer: '/files/0',
+      });
+      expect(at.description).toContain('/files/0');
+      expect(at.description).not.toContain(i18n.format('integrity.pointer_root'));
+    });
+  },
+);

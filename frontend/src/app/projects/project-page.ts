@@ -18,6 +18,7 @@ import { PageFocus } from '../core/page-focus';
 import { Poller } from '../core/poller';
 import { POLL_INTERVAL_MS } from '../core/tokens';
 import { whenBackendReady } from '../desktop/backend-ready';
+import { DesktopBridge } from '../desktop/desktop-bridge';
 import { isolate, neutralize } from '../i18n/bidi';
 import { CodeMessages } from '../i18n/code-messages';
 import { EnumLabels } from '../i18n/enum-labels';
@@ -47,8 +48,9 @@ export function cleanPath(raw: string): string {
 
 /**
  * One project (docs/api.md, "Runs"): its runs with their progress, the form that starts a run on an absolute
- * path of the machine of the backend (typed or pasted: the browser cannot pick a folder and the backend
- * never reads outside the path), and the removal of a run.
+ * path of the machine of the backend (typed or pasted; the desktop shell also offers its native choosers, which
+ * only fill the field: a browser cannot pick a folder, and the backend never reads outside the path), and the
+ * removal of a run.
  */
 @Component({
   selector: 'app-project-page',
@@ -62,6 +64,7 @@ export class ProjectPage {
   private readonly i18n = inject(I18nService);
   private readonly announcer = inject(Announcer);
   private readonly focus = inject(PageFocus);
+  private readonly desktop = inject(DesktopBridge);
   private readonly pathInput = viewChild<ElementRef<HTMLInputElement>>('pathInput');
 
   /** The `:projectId` of the route. */
@@ -87,6 +90,10 @@ export class ProjectPage {
     const problem = this.pathProblem();
     return problem === null ? null : this.codes.violationText(problem.code, problem.params);
   });
+  /** The shell has the system choosers (`docs/desktop.md` 0.2.0); false in a plain browser. */
+  protected readonly canPick = this.desktop.canPick;
+  protected readonly picking = signal(false);
+  protected readonly pickProblem = signal<string | null>(null);
   protected readonly starting = signal(false);
   protected readonly startFailure = signal<ApiFailure | null>(null);
 
@@ -153,6 +160,39 @@ export class ProjectPage {
 
   protected onPath(event: Event): void {
     this.path.set((event.target as HTMLInputElement).value);
+    // The problem was about the earlier choice: once the user edits the field it no longer applies.
+    this.pickProblem.set(null);
+  }
+
+  /** What describes the path field: its hint, the one of the choosers, and the problems that are shown. */
+  protected readonly pathDescribedBy = computed(() =>
+    [
+      'run-path-hint',
+      ...(this.canPick ? ['run-pick-hint'] : []),
+      ...(this.pickProblem() === null ? [] : ['run-pick-error']),
+      ...(this.pathProblem() === null ? [] : ['run-path-error']),
+    ].join(' '),
+  );
+
+  /**
+   * Opens the system chooser of the desktop (only from a click) and puts the chosen path in the field, which stays
+   * editable and is not treated as checked: the backend judges it when the run starts (docs/desktop.md 8.5).
+   */
+  protected async choose(what: 'folder' | 'zip'): Promise<void> {
+    if (this.picking()) return;
+    this.picking.set(true);
+    this.pickProblem.set(null);
+    const result = await (what === 'folder' ? this.desktop.pickFolder() : this.desktop.pickFile());
+    if (this.destroyed) return;
+    this.picking.set(false);
+    if (result.kind === 'chosen') {
+      this.kind.set(what);
+      this.path.set(result.path);
+      this.pathProblem.set(null);
+      this.pathInput()?.nativeElement.focus();
+    } else if (result.kind === 'failed') {
+      this.pickProblem.set(this.codes.desktopPickText(result.code));
+    }
   }
 
   protected async start(event: Event): Promise<void> {

@@ -10,6 +10,7 @@ import {
   settle,
 } from '../../testing/harness';
 import { createGate, sleep } from '../../testing/gate';
+import { API_EXAMPLES } from '../../testing/generated/api-examples';
 import { MockApi, type PlannedFinding } from '../../testing/mock-api';
 import {
   all,
@@ -779,5 +780,289 @@ describe('RunPage with the desktop shell', () => {
     desktop.emitStatus({ state: 'ready' });
     await idle(fixture);
     expect(items(el)).toHaveLength(3);
+  });
+});
+
+describe('RunPage Build Integrity and AI report (F3)', () => {
+  type Summary = (typeof API_EXAMPLES.getModuleResult)['200']['brokenBuild']['document'];
+  const summary = (): Summary =>
+    structuredClone(API_EXAMPLES.getModuleResult['200'].brokenBuild.document) as Summary;
+  const bi = (
+    code: string,
+    params: Record<string, unknown>,
+    path: string | null,
+    severity: PlannedFinding['severity'] = 'high',
+  ): PlannedFinding =>
+    finding({
+      moduleId: 'build_integrity',
+      code,
+      severity,
+      params,
+      location: { path, line: null },
+    });
+
+  function integrityRun(
+    findings: readonly PlannedFinding[] = [],
+    document: unknown = summary(),
+    configure?: (api: MockApi) => void,
+  ) {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('Aurora');
+    const run = api.addRun(project.id, { findings, artifacts: 7 });
+    api.setModuleResult(run.id, 'build_integrity', document);
+    configure?.(api);
+    return { api, run };
+  }
+
+  it('shows the Build Integrity panel for a finished run that has a result, and the AI report next to it', async () => {
+    const { api, run } = integrityRun();
+    const { el } = await open(run.id, { api });
+    expect(text(el.querySelector('#integrity-title'))).toBe(en.integrity.heading);
+    expect(text(el.querySelector('#integrity-state'))).toBe(en.integrity.manifest_state.ok);
+    expect(text(el.querySelector('#ai-report-title-build_integrity'))).toBe(en.ai_report.heading);
+    expect(
+      api.requests.some((request) => request.path.endsWith('/modules/build_integrity/result')),
+    ).toBe(true);
+  });
+
+  it('shows neither panel for a run whose modules have no result, and asks for none', async () => {
+    const { api, run } = withFindings([]);
+    const { el } = await open(run.id, { api });
+    expect(el.querySelector('#integrity-title')).toBeNull();
+    expect(el.querySelector('#ai-report-title-build_integrity')).toBeNull();
+    expect(api.requests.some((request) => request.path.includes('/modules/'))).toBe(false);
+  });
+
+  it('shows no AI report when the catalogue says the module has none', async () => {
+    const { api, run } = integrityRun([], summary(), (mock) => {
+      mock.modules = mock.modules.map((module) => ({ ...module, aiReport: false }));
+    });
+    const { el } = await open(run.id, { api });
+    expect(el.querySelector('#integrity-title')).not.toBeNull();
+    expect(el.querySelector('#ai-report-title-build_integrity')).toBeNull();
+  });
+
+  it('shows no AI report while the module list could not be read', async () => {
+    const { api, run } = integrityRun();
+    api.forceNext('listModules', '500', 'internal');
+    const { el } = await open(run.id, { api });
+    expect(el.querySelector('#integrity-title')).not.toBeNull();
+    expect(el.querySelector('#ai-report-title-build_integrity')).toBeNull();
+  });
+
+  it('writes the findings of the module from their code and params, with the path as text', async () => {
+    const hostile = 'Data/<img src=x>\u{202E}.bin';
+    const { api, run } = integrityRun([
+      bi('build_integrity.file_missing', { fileGroup: 'audio' }, hostile),
+      bi(
+        'build_integrity.file_hash_mismatch',
+        { fileGroup: 'default', expectedSha256: 'a'.repeat(64), actualSha256: 'b'.repeat(64) },
+        'Data/core.bin',
+      ),
+      bi('build_integrity.hash_not_checked', { fileGroup: 'default' }, 'Data/big.bin', 'info'),
+      bi('build_integrity.unexpected_file', {}, 'Data/extra.bin', 'low'),
+    ]);
+    const { el } = await open(run.id, { api });
+    const shown = titles(el);
+    expect(shown).toContain(en.findings.build_integrity.file_missing.title);
+    expect(shown).toContain(en.findings.build_integrity.file_hash_mismatch.title);
+    expect(shown).toContain(en.findings.build_integrity.hash_not_checked.title);
+    expect(shown).toContain(en.findings.build_integrity.unexpected_file.title);
+    expect(el.querySelector('#findings-title ~ ul img')).toBeNull();
+    expect(text(el.querySelector('#findings-title ~ ul'))).toContain('<img src=x>');
+    expect(text(el.querySelector('#findings-title ~ ul'))).toContain('audio');
+    expect(text(el.querySelector('#findings-title ~ ul'))).toContain('a'.repeat(64));
+  });
+
+  it('writes those findings in Portuguese when the language changes, without asking again', async () => {
+    const { api, run } = integrityRun([
+      bi('build_integrity.file_missing', { fileGroup: 'audio' }, 'a.bin'),
+    ]);
+    const { el, fixture } = await open(run.id, { api });
+    const asked = api.requests.length;
+    await TestBed.inject(I18nService).activate('pt-BR', false);
+    await settle(fixture);
+    expect(titles(el)).toContain(ptBR.findings.build_integrity.file_missing.title);
+    expect(text(el.querySelector('#integrity-title'))).toBe(ptBR.integrity.heading);
+    expect(api.requests).toHaveLength(asked);
+  });
+
+  it('"Show these findings" filters the list by the module and moves the focus to the filters', async () => {
+    const { api, run } = integrityRun([
+      bi('build_integrity.file_missing', { fileGroup: 'audio' }, 'a.bin'),
+      skipped('weird-name'),
+    ]);
+    const { el, fixture } = await open(run.id, { api });
+    expect(items(el)).toHaveLength(2);
+    (withText(el, 'button', en.integrity.show_findings) as HTMLButtonElement).click();
+    await idle(fixture);
+    expect((el.querySelector('#filter-module') as HTMLSelectElement).value).toBe('build_integrity');
+    expect(titles(el)).toEqual([en.findings.build_integrity.file_missing.title]);
+    expect(listQueries(api, run.id).at(-1)).toContain('moduleId=build_integrity');
+    expect(document.activeElement?.id).toBe('findings-filters');
+  });
+
+  it('marks the panel when the findings were cut by the limit of the run, and only then', async () => {
+    const cut = finding({
+      code: 'core.findings_truncated',
+      severity: 'info',
+      params: { findingCode: 'build_integrity.file_missing', keptPerCode: 1000, dropped: 12 },
+    });
+    const truncated = integrityRun([cut]);
+    const first = await open(truncated.run.id, { api: truncated.api });
+    expect(text(first.el.querySelector('#integrity-truncated'))).toBe(en.integrity.truncated);
+    document.body.innerHTML = '';
+    TestBed.resetTestingModule();
+    const plain = integrityRun();
+    const second = await open(plain.run.id, { api: plain.api });
+    expect(second.el.querySelector('#integrity-truncated')).toBeNull();
+  });
+
+  it('shows the invalid manifest without the build, the totals or the groups', async () => {
+    const invalid = structuredClone(API_EXAMPLES.getModuleResult['200'].invalidManifest.document);
+    const { api, run } = integrityRun(
+      [
+        bi(
+          'build_integrity.manifest_invalid',
+          { manifestProblem: 'syntax', manifestPointer: '' },
+          null,
+        ),
+      ],
+      invalid,
+    );
+    const { el } = await open(run.id, { api });
+    expect(text(el.querySelector('#integrity-state'))).toBe(en.integrity.manifest_state.invalid);
+    expect(text(el.querySelector('#integrity-note'))).toBe(en.integrity.note.invalid);
+    expect(el.querySelector('#integrity-totals-title')).toBeNull();
+    expect(titles(el)).toContain(en.findings.build_integrity.manifest_invalid.title);
+  });
+
+  it('shows the states and codes of the later rules (unverified, hash and reference findings)', async () => {
+    const document = summary();
+    Object.assign(document.statuses, { ok: 4, unverified: 3, hash_mismatch: 0 });
+    const { api, run } = integrityRun(
+      [
+        bi(
+          'build_integrity.broken_reference',
+          { referenceTarget: 'Data/missing.bin' },
+          'Data/a.json',
+        ),
+        bi(
+          'build_integrity.hashing_limited',
+          { limitedBy: 'time', maxHashedBytes: 8589934592, notChecked: 3 },
+          null,
+          'medium',
+        ),
+      ],
+      document,
+    );
+    const { el } = await open(run.id, { api });
+    expect(
+      el.querySelector('#integrity-status-title ~ ul > li[data-status="unverified"]'),
+    ).not.toBeNull();
+    expect(titles(el)).toContain(en.findings.build_integrity.broken_reference.title);
+    expect(titles(el)).toContain(en.findings.build_integrity.hashing_limited.title);
+  });
+
+  it('keeps the page working when the result cannot be read', async () => {
+    const { api, run } = integrityRun();
+    api.forceNext('getModuleResult', '404', 'moduleRunNotFound');
+    const { el } = await open(run.id, { api });
+    expect(text(el.querySelector('#integrity-title'))).toBe(en.integrity.heading);
+    expect(el.querySelector('[role="alert"]')).not.toBeNull();
+    expect(el.querySelector('#findings-title')).not.toBeNull();
+  });
+
+  it('does not show the panels of the previous run on the next one', async () => {
+    const first = integrityRun();
+    const { el, fixture } = await open(first.run.id, { api: first.api });
+    expect(el.querySelector('#integrity-title')).not.toBeNull();
+    const project = first.api.addProject('Other');
+    const next = first.api.addRun(project.id, { findings: [], artifacts: 1 });
+    fixture.componentRef.setInput('runId', next.id);
+    await idle(fixture);
+    expect(el.querySelector('#integrity-title')).toBeNull();
+    expect(el.querySelector('#ai-report-title-build_integrity')).toBeNull();
+  });
+});
+
+describe('RunPage checks of the findings list (F3 review)', () => {
+  const cutQueries = (api: MockApi): string[] =>
+    api.requests
+      .filter(
+        (request) =>
+          request.method === 'GET' && (request.query ?? '').includes('findings_truncated'),
+      )
+      .map((request) => request.path);
+
+  it('does not ask whether the findings were cut for a run without the module Build Integrity', async () => {
+    const { api, run } = withFindings([]);
+    await open(run.id, { api });
+    expect(cutQueries(api)).toEqual([]);
+  });
+
+  it('asks once for a run that has the module', async () => {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('Aurora');
+    const run = api.addRun(project.id, { findings: [], artifacts: 3 });
+    api.setModuleResult(
+      run.id,
+      'build_integrity',
+      API_EXAMPLES.getModuleResult['200'].brokenBuild.document,
+    );
+    await open(run.id, { api });
+    expect(cutQueries(api)).toHaveLength(1);
+  });
+
+  it('says that it is not known whether the list is complete when that question fails, instead of saying nothing', async () => {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('Aurora');
+    const run = api.addRun(project.id, { findings: [], artifacts: 3 });
+    api.setModuleResult(
+      run.id,
+      'build_integrity',
+      API_EXAMPLES.getModuleResult['200'].brokenBuild.document,
+    );
+    const original = api.handle.bind(api);
+    api.handle = (request) =>
+      (request.query ?? '').includes('findings_truncated')
+        ? {
+            status: 500,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(API_EXAMPLES.listFindings['500'].internal),
+          }
+        : original(request);
+    const { el } = await open(run.id, { api });
+    expect(text(el.querySelector('#integrity-truncated-unknown'))).toBe(
+      en.integrity.truncated_unknown,
+    );
+    expect(el.querySelector('#integrity-truncated')).toBeNull();
+  });
+
+  it('"Show these findings" filters by the module even when the catalogue of modules could not be read', async () => {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('Aurora');
+    const run = api.addRun(project.id, {
+      findings: [
+        finding({
+          moduleId: 'build_integrity',
+          code: 'build_integrity.unexpected_file',
+          severity: 'low',
+        }),
+        skipped('weird-name'),
+      ],
+      artifacts: 3,
+    });
+    api.setModuleResult(
+      run.id,
+      'build_integrity',
+      API_EXAMPLES.getModuleResult['200'].brokenBuild.document,
+    );
+    api.forceNext('listModules', '500', 'internal');
+    const { el, fixture } = await open(run.id, { api });
+    (withText(el, 'button', en.integrity.show_findings) as HTMLButtonElement).click();
+    await idle(fixture);
+    expect((el.querySelector('#filter-module') as HTMLSelectElement).value).toBe('build_integrity');
+    expect(titles(el)).toEqual([en.findings.build_integrity.unexpected_file.title]);
   });
 });

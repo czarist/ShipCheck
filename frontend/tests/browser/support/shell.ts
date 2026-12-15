@@ -84,38 +84,53 @@ export async function observe(page: Page): Promise<Observed> {
  * Installs a fake `window.shipcheckDesktop` before the page scripts run (docs/desktop.md 4.1). It reports
  * `ready` once, hands out the connection, records `setLanguage` calls, and lets the test emit a backend
  * status (`window.__emitStatus`) or a menu pick (`window.__requestLanguage`).
+ * With `pickers` it also has `pickFolder` and `pickFile` (docs/desktop.md 4.1, 4.2): they resolve
+ * `window.__pickResult` (a path, or `null` for "cancelled"), or reject with the `Error` of that message when it is
+ * an object `{ error }`, and count their calls in `window.__pickCalls`.
  */
 export async function installFakeDesktop(
   page: Page,
   connection = { baseUrl: BACKEND_BASE_URL, token: SESSION_TOKEN },
+  pickers = false,
 ): Promise<void> {
-  await page.addInitScript((conn) => {
-    const statusListeners = new Set<(status: unknown) => void>();
-    const languageListeners = new Set<(tag: string) => void>();
-    const w = window as unknown as Record<string, unknown>;
-    w['__emitStatus'] = (status: unknown) =>
-      statusListeners.forEach((listener) => listener(status));
-    w['__requestLanguage'] = (tag: string) =>
-      languageListeners.forEach((listener) => listener(tag));
-    w['shipcheckDesktop'] = Object.freeze({
-      apiVersion: 1,
-      onBackendStatus(listener: (status: unknown) => void) {
-        statusListeners.add(listener);
-        setTimeout(() => listener({ state: 'ready' }), 0);
-        return () => statusListeners.delete(listener);
-      },
-      getBackendConnection: () => Promise.resolve(conn),
-      restartBackend: () => Promise.resolve(),
-      setLanguage(tag: string) {
-        void (w['__recordSetLanguage'] as (t: string) => void)(tag);
-        return Promise.resolve();
-      },
-      onLanguageRequested(listener: (tag: string) => void) {
-        languageListeners.add(listener);
-        return () => languageListeners.delete(listener);
-      },
-    });
-  }, connection);
+  await page.addInitScript(
+    ({ conn, withPickers }) => {
+      const statusListeners = new Set<(status: unknown) => void>();
+      const languageListeners = new Set<(tag: string) => void>();
+      const w = window as unknown as Record<string, unknown>;
+      w['__emitStatus'] = (status: unknown) =>
+        statusListeners.forEach((listener) => listener(status));
+      w['__requestLanguage'] = (tag: string) =>
+        languageListeners.forEach((listener) => listener(tag));
+      const pick = (): Promise<string | null> => {
+        w['__pickCalls'] = ((w['__pickCalls'] as number | undefined) ?? 0) + 1;
+        const result = w['__pickResult'] as string | null | { error: string } | undefined;
+        if (result !== null && typeof result === 'object')
+          return Promise.reject(new Error(result.error));
+        return Promise.resolve(result ?? null);
+      };
+      w['shipcheckDesktop'] = Object.freeze({
+        apiVersion: 1,
+        onBackendStatus(listener: (status: unknown) => void) {
+          statusListeners.add(listener);
+          setTimeout(() => listener({ state: 'ready' }), 0);
+          return () => statusListeners.delete(listener);
+        },
+        getBackendConnection: () => Promise.resolve(conn),
+        restartBackend: () => Promise.resolve(),
+        setLanguage(tag: string) {
+          void (w['__recordSetLanguage'] as (t: string) => void)(tag);
+          return Promise.resolve();
+        },
+        onLanguageRequested(listener: (tag: string) => void) {
+          languageListeners.add(listener);
+          return () => languageListeners.delete(listener);
+        },
+        ...(withPickers ? { pickFolder: pick, pickFile: pick } : {}),
+      });
+    },
+    { conn: connection, withPickers: pickers },
+  );
 }
 
 /** Answers the backend origin with the mocked API (CORS headers included, as the real backend sends them). */

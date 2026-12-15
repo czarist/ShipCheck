@@ -286,6 +286,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/{runId}/modules/{moduleId}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`. */
+                runId: components["parameters"]["RunId"];
+                /** @description Id of a module. A value that is not a module id, or a module the run has no row for, is a 404 `module_run.not_found`. */
+                moduleId: components["parameters"]["ModuleIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The result document of one module in a run.
+         * @description The document that the module put for the run, named by `schema` (the schema name is not inside `document`).
+         *     Present when `RunModule.hasResult` is true. A 405 carries `Allow: GET`.
+         */
+        get: operations["getModuleResult"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{runId}/modules/{moduleId}/ai-report/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`. */
+                runId: components["parameters"]["RunId"];
+                /** @description Id of a module. A value that is not a module id, or a module the run has no row for, is a 404 `module_run.not_found`. */
+                moduleId: components["parameters"]["ModuleIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What the next AI report request would send.
+         * @description The system message, the instruction and the facts, as they would be sent, after the cleaning and the cuts of the
+         *     AI service. It works whatever the AI settings are and never contacts a server. `instruction` and `systemMessage`
+         *     are the two members of the API that are not a code or a param (`docs/api.md`, "Conventions"). A 405 carries
+         *     `Allow: GET`.
+         */
+        get: operations["getAiReportPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/runs/{runId}/modules/{moduleId}/ai-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`. */
+                runId: components["parameters"]["RunId"];
+                /** @description Id of a module. A value that is not a module id, or a module the run has no row for, is a 404 `module_run.not_found`. */
+                moduleId: components["parameters"]["ModuleIdPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The AI report of a module in a run.
+         * @description A 405 carries `Allow: GET, POST`.
+         */
+        get: operations["getAiReport"];
+        put?: never;
+        /**
+         * Ask for an AI report (asynchronous).
+         * @description No request body: a body that is present and not empty is 400 `request.malformed`. Answers 202 with the report
+         *     `pending`; poll `GET` on the same path. Replaces a `ready` or `failed` report. The reports are generated one at
+         *     a time, in the order requested.
+         */
+        post: operations["requestAiReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -312,7 +397,7 @@ export interface components {
             version: string;
             /**
              * @description Equals `info.version` of this document.
-             * @example 0.2.3
+             * @example 0.3.0
              */
             apiVersion: string;
         };
@@ -357,6 +442,7 @@ export interface components {
                 max?: components["schemas"]["ParamMaxBytes"];
                 allowed?: components["schemas"]["ParamAllowedMethods"];
                 actualKind?: components["schemas"]["ParamActualKind"];
+                reason?: components["schemas"]["ParamReason"];
             } & {
                 [key: string]: unknown;
             };
@@ -365,7 +451,7 @@ export interface components {
          * @description Stable error code. Response-only enum. New codes are a minor change, not breaking, so clients treat an unknown code as a generic failure.
          * @enum {string}
          */
-        ErrorCode: "auth.token_missing" | "auth.token_invalid" | "request.host_not_allowed" | "request.malformed" | "request.unsupported_media_type" | "request.too_large" | "validation.failed" | "resource.not_found" | "method.not_allowed" | "server.internal" | "project.not_found" | "run.not_found" | "run.in_progress" | "input.not_found" | "input.not_readable" | "input.kind_mismatch" | "input.archive_unreadable";
+        ErrorCode: "auth.token_missing" | "auth.token_invalid" | "request.host_not_allowed" | "request.malformed" | "request.unsupported_media_type" | "request.too_large" | "validation.failed" | "resource.not_found" | "method.not_allowed" | "server.internal" | "project.not_found" | "run.not_found" | "run.in_progress" | "input.not_found" | "input.not_readable" | "input.kind_mismatch" | "input.archive_unreadable" | "module_run.not_found" | "module_run.in_progress" | "ai_report.not_found" | "ai_report.in_progress" | "ai.not_available";
         Violation: {
             /** @description JSON Pointer (RFC 6901) into the request body, e.g. `/ai/baseUrl`. An empty string is the whole body. For `validation.unknown_field` the pointer ends with the submitted member name, the only submitted text ever echoed, truncated to 128 characters. */
             field: string;
@@ -574,6 +660,8 @@ export interface components {
             status: components["schemas"]["ModuleRunStatus"];
             /** @description Findings this module has emitted in the run. */
             findings: number;
+            /** @description The module's row has a stored result document (`GET /runs/{runId}/modules/{moduleId}/result`). Always false for `core` and for `skipped` and `failed` rows. */
+            hasResult: boolean;
         };
         Run: {
             id: components["schemas"]["Id"];
@@ -663,6 +751,20 @@ export interface components {
                 module?: components["schemas"]["FindingParamModule"];
                 findingCode?: components["schemas"]["FindingParamFindingCode"];
                 dropped?: components["schemas"]["FindingParamDropped"];
+                fileGroup?: components["schemas"]["FindingParamFileGroup"];
+                expectedBytes?: components["schemas"]["FindingParamExpectedBytes"];
+                actualBytes?: components["schemas"]["FindingParamActualBytes"];
+                expectedSha256?: components["schemas"]["FindingParamExpectedSha256"];
+                actualSha256?: components["schemas"]["FindingParamActualSha256"];
+                foundPath?: components["schemas"]["FindingParamFoundPath"];
+                referenceTarget?: components["schemas"]["FindingParamReferenceTarget"];
+                manifestProblem?: components["schemas"]["FindingParamManifestProblem"];
+                manifestPointer?: components["schemas"]["FindingParamManifestPointer"];
+                candidates?: components["schemas"]["FindingParamCandidates"];
+                candidatesTotal?: components["schemas"]["FindingParamCandidatesTotal"];
+                maxHashedBytes?: components["schemas"]["FindingParamMaxHashedBytes"];
+                notChecked?: components["schemas"]["FindingParamNotChecked"];
+                limitedBy?: components["schemas"]["FindingParamLimitedBy"];
             } & {
                 [key: string]: unknown;
             };
@@ -686,7 +788,7 @@ export interface components {
          *     catalogue table of `docs/api.md`. The param naming rules are in the description of this document.
          * @enum {string}
          */
-        FindingCode: "core.files_limit_exceeded" | "core.bytes_limit_exceeded" | "core.entry_skipped" | "core.input_empty" | "core.run_failed" | "core.module_failed" | "core.findings_truncated";
+        FindingCode: "core.files_limit_exceeded" | "core.bytes_limit_exceeded" | "core.entry_skipped" | "core.input_empty" | "core.run_failed" | "core.module_failed" | "core.findings_truncated" | "build_integrity.manifest_missing" | "build_integrity.manifest_ambiguous" | "build_integrity.manifest_invalid" | "build_integrity.file_missing" | "build_integrity.file_size_mismatch" | "build_integrity.file_hash_mismatch" | "build_integrity.file_case_mismatch" | "build_integrity.file_skipped" | "build_integrity.unexpected_file" | "build_integrity.broken_reference" | "build_integrity.hash_not_checked" | "build_integrity.hashing_limited" | "build_integrity.skip_list_truncated";
         /**
          * @description `params.maxFiles` of `core.files_limit_exceeded`: the limit on the number of entries of an input (files and skipped entries; directories are not counted) that stopped the ingestion.
          * @example 200000
@@ -703,7 +805,7 @@ export interface components {
          */
         FindingParamKeptPerCode: number;
         /**
-         * @description `params.skipReason` of `core.entry_skipped`: why an entry was not read. `path_too_long`, `too_deep`, `too_large` and `ratio_exceeded` are the per-entry limits (path over 1024 characters, more than 64 directory levels, one entry over 8 GiB, one entry that expands more than 200 times). The rules and the severity of each reason are in `docs/api.md`, section Ingestion. Response-only enum.
+         * @description `params.skipReason` of `core.entry_skipped`: why an entry was not read. `path_too_long`, `too_deep`, `too_large` and `ratio_exceeded` are the per-entry limits (path over 1024 characters, more than 64 directory levels, one entry over 8 GiB, one entry that expands more than 200 times). The rules and the severity of each reason are in `docs/api.md`, section Ingestion. It is also the `skipReason` of `build_integrity.file_skipped`, the reason that the ingestion gave for the entry (or the folder above it) that the expected file was in. Response-only enum.
          * @enum {string}
          */
         FindingParamSkipReason: "path_traversal" | "absolute_path" | "invalid_name" | "duplicate_name" | "symlink" | "special_file" | "encrypted" | "unsupported_compression" | "path_too_long" | "too_deep" | "too_large" | "ratio_exceeded" | "unreadable";
@@ -733,11 +835,193 @@ export interface components {
             state: components["schemas"]["ModuleState"];
             /** @description The finding codes the module declares, ordered by code. */
             findingCodes: components["schemas"]["FindingCode"][];
+            /** @description The module can produce an AI report (`POST .../ai-report`). False for `core` and, until B9, for every module. */
+            aiReport: boolean;
         };
         /** @description The complete list, not paged. */
         ModuleList: {
             items: components["schemas"]["Module"][];
         };
+        /**
+         * @description `manifestState` of `BuildIntegritySummary`. Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11).
+         * @enum {string}
+         */
+        BuildIntegrityManifestState: "ok" | "missing" | "ambiguous" | "invalid";
+        /** @description The eight statuses of an expected file (`docs/manifest.md`, 4.2). They add up to the number of expected files of the set they describe. */
+        BuildIntegrityStatuses: {
+            ok: number;
+            missing: number;
+            optional_missing: number;
+            size_mismatch: number;
+            hash_mismatch: number;
+            case_mismatch: number;
+            skipped: number;
+            unverified: number;
+        };
+        /** @description The document `build_integrity.summary/1` (the schema name is not a member). Untrusted text (names, paths) is shown as plain text in a bidi isolate. Semantics: `docs/manifest.md`, 5.2. */
+        BuildIntegritySummary: {
+            manifestState: components["schemas"]["BuildIntegrityManifestState"];
+            /** @description `null` for `missing` and `ambiguous`. For `invalid`, `formatVersion` and `build` are `null`. */
+            manifest: {
+                path: string;
+                formatVersion: number | null;
+                build: {
+                    name: string | null;
+                    version: string | null;
+                    platform: string | null;
+                } | null;
+            } | null;
+            expected: number;
+            statuses: components["schemas"]["BuildIntegrityStatuses"];
+            /** @description `unexpected.report` of the manifest: false means the unlisted files were not looked at, so `unexpected` is not a zero to show. */
+            unexpectedChecked: boolean;
+            unexpected: number;
+            brokenReferences: number;
+            hashedBytes: number;
+            groups: {
+                id: string;
+                expected: number;
+                statuses: components["schemas"]["BuildIntegrityStatuses"];
+            }[];
+        };
+        BuildIntegrityResult: {
+            runId: components["schemas"]["Id"];
+            moduleId: components["schemas"]["ModuleId"];
+            moduleVersion: components["schemas"]["SemVer"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            schema: "build_integrity.summary/1";
+            document: components["schemas"]["BuildIntegritySummary"];
+        };
+        /** @description The result document of a module, with the schema that names it. One named schema per known document; a client that does not know a `schema` shows nothing for the result. */
+        ModuleResult: components["schemas"]["BuildIntegrityResult"];
+        AiReportFact: {
+            label: string;
+            value: string;
+        };
+        /** @description `instruction` and `systemMessage` are English constants of the program, shown to the user as they are (the exceptions to "no display text" named in `docs/api.md`). */
+        AiReportPreview: {
+            runId: components["schemas"]["Id"];
+            moduleId: components["schemas"]["ModuleId"];
+            /** @example build_integrity.report/1 */
+            instructionId: string;
+            instruction: string;
+            /** @description The fixed system message, with the random data marker shown as `<nonce>`. */
+            systemMessage: string;
+            language: components["schemas"]["LanguageTag"];
+            /** @description The facts that were kept. */
+            facts: components["schemas"]["AiReportFact"][];
+            /** @description True when the caps of the AI service removed some facts. */
+            truncated: boolean;
+        };
+        /**
+         * @description Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11).
+         * @enum {string}
+         */
+        AiReportStatus: "pending" | "ready" | "failed";
+        /**
+         * @description The lower-case `AiResult.Status` of a failed call, or `interrupted` (the backend stopped while the report was pending). Response-only enum, labelled by the frontend.
+         * @enum {string}
+         */
+        AiReportFailureStatus: "disabled" | "not_configured" | "unavailable" | "refused" | "timeout" | "interrupted";
+        /**
+         * @description The lower snake case `AiResult.Cause` (without `NONE`). Response-only enum, labelled by the frontend; a cause this client does not know is shown as a generic failure.
+         * @enum {string}
+         */
+        AiReportFailureCause: "disabled" | "missing_setting" | "url_invalid" | "url_insecure" | "url_unsafe" | "request_too_large" | "redirect" | "http_client_error" | "http_server_error" | "rate_limited" | "network" | "dns" | "bad_content_type" | "bad_encoding" | "response_too_large" | "bad_json" | "empty_answer" | "cancelled" | "busy" | "connect_timeout" | "read_timeout" | "total_timeout" | "internal";
+        /** @description `text` is the plain-text answer of the user's AI server, data and not a message (the exception named in `docs/api.md`, "Conventions"). */
+        AiReport: {
+            runId: components["schemas"]["Id"];
+            moduleId: components["schemas"]["ModuleId"];
+            instructionId: string;
+            status: components["schemas"]["AiReportStatus"];
+            language: components["schemas"]["LanguageTag"];
+            createdAt: components["schemas"]["Timestamp"];
+            finishedAt: components["schemas"]["Timestamp"] | null;
+            text: string | null;
+            failure: {
+                status: components["schemas"]["AiReportFailureStatus"];
+                cause: components["schemas"]["AiReportFailureCause"] | null;
+            } | null;
+            facts: {
+                sent: number;
+                truncated: boolean;
+            };
+        };
+        /**
+         * @description `params.reason` of `ai.not_available`. Response-only enum.
+         * @enum {string}
+         */
+        ParamReason: "disabled" | "not_configured";
+        /**
+         * @description `params.fileGroup` of the `build_integrity` file codes: the group of the manifest entry (`default` when it has none).
+         * @example audio
+         */
+        FindingParamFileGroup: string;
+        /**
+         * @description `params.expectedBytes` of `build_integrity.file_size_mismatch`: the size the manifest declares.
+         * @example 19
+         */
+        FindingParamExpectedBytes: number;
+        /**
+         * @description `params.actualBytes` of `build_integrity.file_size_mismatch`: the size the inventory has.
+         * @example 9
+         */
+        FindingParamActualBytes: number;
+        /**
+         * @description `params.expectedSha256` of `build_integrity.file_hash_mismatch`: the hash the manifest declares.
+         * @example 67d572fff8688ccf444dcbd8fc94a657265cbcab7b2c35bf892a424783013822
+         */
+        FindingParamExpectedSha256: string;
+        /**
+         * @description `params.actualSha256` of `build_integrity.file_hash_mismatch`: the SHA-256 of the file.
+         * @example 2459ed657d35665a521b7ef924704a3fa03c46fb6b960f33a804a382f511ac09
+         */
+        FindingParamActualSha256: string;
+        /**
+         * @description `params.foundPath` of `build_integrity.file_case_mismatch`: the only inventory path that matches the expected path when letter case and Unicode normalisation form are ignored.
+         * @example Starfall_Data/audio/Sfx_Jump.ogg
+         */
+        FindingParamFoundPath: string;
+        /**
+         * @description `params.referenceTarget` of `build_integrity.broken_reference`: the path that the referring file declares and the build does not have, with the wrapper prefix of a zip.
+         * @example Starfall_Data/audio/theme.ogg
+         */
+        FindingParamReferenceTarget: string;
+        /**
+         * @description `params.manifestProblem` of `build_integrity.manifest_invalid`: why the manifest is not valid (`docs/manifest.md`, 3). `more_problems` says that the manifest has more problems than the 20 reported. Response-only enum.
+         * @enum {string}
+         */
+        FindingParamManifestProblem: "syntax" | "encoding" | "too_large" | "too_deep" | "too_many_items" | "too_long" | "duplicate_key" | "unknown_member" | "missing_member" | "wrong_type" | "invalid_value" | "invalid_path" | "duplicate_path" | "unsupported_version" | "unreadable" | "more_problems";
+        /**
+         * @description `params.manifestPointer` of `build_integrity.manifest_invalid`: an RFC 6901 pointer to the wrong member of the manifest, or to the member that should exist; `""` for the whole document. An invented member name is cut.
+         * @example /files/0/size
+         */
+        FindingParamManifestPointer: string;
+        /** @description `params.candidates` of `build_integrity.manifest_ambiguous`: the paths of the manifests found, in ordinal order, as many as fit in 100 items and 6000 UTF-8 bytes. */
+        FindingParamCandidates: string[];
+        /**
+         * @description `params.candidatesTotal` of `build_integrity.manifest_ambiguous`: how many manifests were found, which is at least the length of `candidates`.
+         * @example 200
+         */
+        FindingParamCandidatesTotal: number;
+        /**
+         * @description `params.maxHashedBytes` of `build_integrity.hashing_limited`: the hashing budget in force, in bytes (8 GiB by default).
+         * @example 8589934592
+         */
+        FindingParamMaxHashedBytes: number;
+        /**
+         * @description `params.notChecked` of `build_integrity.hashing_limited`: how many files were not hashed because a limit was reached.
+         * @example 3
+         */
+        FindingParamNotChecked: number;
+        /**
+         * @description `params.limitedBy` of `build_integrity.hashing_limited`: the byte budget or the time bound stopped the hashing. Response-only enum.
+         * @enum {string}
+         */
+        FindingParamLimitedBy: "bytes" | "time";
     };
     responses: {
         /** @description An invalid query parameter (`validation.failed`, every violation at once, `field` is `/query/<name>`). */
@@ -762,6 +1046,56 @@ export interface components {
         };
         /** @description No such run (`run.not_found`), including an id that is not a UUID. Only after the token check and after the request is valid. */
         RunNotFound: {
+            headers: {
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description No such run (`run.not_found`, including an id that is not a UUID), or the run has no usable row for the module (`module_run.not_found`, including a `moduleId` that is not a module id). */
+        RunOrModuleRunNotFound: {
+            headers: {
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description The module is still running in this run (`module_run.in_progress`). Ask again when the run has progressed. */
+        ModuleRunInProgress: {
+            headers: {
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description No such run (`run.not_found`), no row for the module (`module_run.not_found`), or no report was requested (`ai_report.not_found`). */
+        AiReportNotFound: {
+            headers: {
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description The report cannot be started now. `module_run.in_progress`, `ai.not_available` (with `reason`) or `ai_report.in_progress`. */
+        AiReportConflict: {
+            headers: {
+                "Cache-Control": components["headers"]["CacheControl"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
+        /** @description The request has a body and the operation takes none (`request.malformed`). */
+        UnexpectedBody: {
             headers: {
                 "Cache-Control": components["headers"]["CacheControl"];
                 [name: string]: unknown;
@@ -860,6 +1194,8 @@ export interface components {
         ProjectId: components["schemas"]["Id"];
         /** @description Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`. */
         RunId: components["schemas"]["Id"];
+        /** @description Id of a module. A value that is not a module id, or a module the run has no row for, is a 404 `module_run.not_found`. */
+        ModuleIdPath: components["schemas"]["ModuleId"];
         /** @description Page size, 1 to 200. Out of range is `validation.out_of_range`, not an integer is `validation.invalid_type`. */
         Limit: number;
         /** @description Number of items to skip, 0 to 1000000. */
@@ -1424,6 +1760,139 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getModuleResult: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`. */
+                runId: components["parameters"]["RunId"];
+                /** @description Id of a module. A value that is not a module id, or a module the run has no row for, is a 404 `module_run.not_found`. */
+                moduleId: components["parameters"]["ModuleIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result document. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModuleResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["RunOrModuleRunNotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["ModuleRunInProgress"];
+            413: components["responses"]["PayloadTooLarge"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getAiReportPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`. */
+                runId: components["parameters"]["RunId"];
+                /** @description Id of a module. A value that is not a module id, or a module the run has no row for, is a 404 `module_run.not_found`. */
+                moduleId: components["parameters"]["ModuleIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The text that a request would send. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiReportPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["RunOrModuleRunNotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["ModuleRunInProgress"];
+            413: components["responses"]["PayloadTooLarge"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getAiReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`. */
+                runId: components["parameters"]["RunId"];
+                /** @description Id of a module. A value that is not a module id, or a module the run has no row for, is a 404 `module_run.not_found`. */
+                moduleId: components["parameters"]["ModuleIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report, in any status. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiReport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["AiReportNotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            413: components["responses"]["PayloadTooLarge"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    requestAiReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Id of a run. Only the canonical lowercase hyphenated UUID names a run; any other value, a well-formed UUID in capitals included, is a 404 `run.not_found`. */
+                runId: components["parameters"]["RunId"];
+                /** @description Id of a module. A value that is not a module id, or a module the run has no row for, is a 404 `module_run.not_found`. */
+                moduleId: components["parameters"]["ModuleIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report was started. */
+            202: {
+                headers: {
+                    "Cache-Control": components["headers"]["CacheControl"];
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiReport"];
+                };
+            };
+            400: components["responses"]["UnexpectedBody"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["RunOrModuleRunNotFound"];
+            405: components["responses"]["MethodNotAllowed"];
+            409: components["responses"]["AiReportConflict"];
             413: components["responses"]["PayloadTooLarge"];
             500: components["responses"]["InternalError"];
         };

@@ -27,6 +27,15 @@ export interface ShipCheckDesktop {
   restartBackend(): Promise<void>;
   setLanguage(locale: string): Promise<void>;
   onLanguageRequested(listener: (locale: string) => void): () => void;
+  /**
+   * Added in `docs/desktop.md` 0.2.0, so absent in an older shell: detected with `typeof`. Opens the system
+   * folder chooser; resolves with the absolute path the user chose, exactly as the system gave it, or `null`
+   * when the user cancelled. Rejects with `Error('desktop.busy')`, `Error('desktop.not_applicable')`,
+   * `Error('desktop.dialog_failed')` or `Error('desktop.forbidden_sender')`.
+   */
+  pickFolder?(): Promise<string | null>;
+  /** The same for one file (the chooser offers `*.zip`). */
+  pickFile?(): Promise<string | null>;
 }
 
 declare global {

@@ -7,6 +7,7 @@ import ptBR from '../../locales/pt-BR.json';
 import {
   type RenderOptions,
   createFakeDesktop,
+  flush,
   renderComponent,
   settle,
 } from '../../testing/harness';
@@ -551,4 +552,194 @@ describe('ProjectPage regression: label-content-name-mismatch', () => {
       expect(labelsMissingVisibleText(el)).toEqual([]);
     },
   );
+});
+
+describe('ProjectPage system choosers (F3, docs/desktop.md 4.1, 4.2 and 8.5)', () => {
+  async function openDesktop(desktop = createFakeDesktop()) {
+    const rendered = await open(STARFALL, { desktop });
+    desktop.emitStatus({ state: 'ready' });
+    await idle(rendered.fixture);
+    return { ...rendered, desktop };
+  }
+  const chooser = (el: HTMLElement, label: string) =>
+    withText(el, 'button[type="button"]', label) as HTMLButtonElement | undefined;
+
+  it('shows no chooser in a plain browser, and nothing else changes', async () => {
+    const { el } = await open();
+    expect(chooser(el, en.runs.start.choose_folder)).toBeUndefined();
+    expect(chooser(el, en.runs.start.choose_file)).toBeUndefined();
+    expect(el.querySelector('#run-pick-hint')).toBeNull();
+    expect(field(el)).not.toBeNull();
+  });
+
+  it('shows no chooser when the shell is older and has none', async () => {
+    const old = createFakeDesktop();
+    Reflect.deleteProperty(old, 'pickFile');
+    const { el } = await openDesktop(old);
+    expect(chooser(el, en.runs.start.choose_folder)).toBeUndefined();
+  });
+
+  it('shows both choosers with their hint, and opens none before a click', async () => {
+    const { el, desktop } = await openDesktop();
+    expect(chooser(el, en.runs.start.choose_folder)).toBeDefined();
+    expect(chooser(el, en.runs.start.choose_file)).toBeDefined();
+    expect(text(el.querySelector('#run-pick-hint'))).toBe(en.runs.start.picker_hint);
+    expect(desktop.pickFolder).not.toHaveBeenCalled();
+    expect(desktop.pickFile).not.toHaveBeenCalled();
+  });
+
+  it('puts the chosen folder in the field as a folder, focuses it, and leaves it editable and unchecked', async () => {
+    const { el, fixture, desktop, harness } = await openDesktop();
+    pick(el.querySelector('#run-kind') as HTMLSelectElement, 'zip');
+    await settle(fixture);
+    chooser(el, en.runs.start.choose_folder)?.click();
+    await idle(fixture);
+    expect(desktop.pickFolder).toHaveBeenCalledTimes(1);
+    expect((el.querySelector('#run-kind') as HTMLSelectElement).value).toBe('folder');
+    expect(field(el).value).toBe('/home/dev/builds/chosen');
+    expect(document.activeElement).toBe(field(el));
+    expect(el.querySelector('#run-path-error')).toBeNull();
+    // Nothing was asked of the backend about the path: it is judged when the run starts.
+    expect(harness.api.requests.filter((request) => request.method === 'POST')).toHaveLength(0);
+    typeInto(field(el), '/home/dev/builds/other');
+    await idle(fixture);
+    expect(field(el).value).toBe('/home/dev/builds/other');
+  });
+
+  it('puts the chosen zip in the field as a zip and starts the run with it only on submit', async () => {
+    const { el, fixture, desktop, harness } = await openDesktop();
+    chooser(el, en.runs.start.choose_file)?.click();
+    await idle(fixture);
+    expect(desktop.pickFile).toHaveBeenCalledTimes(1);
+    expect((el.querySelector('#run-kind') as HTMLSelectElement).value).toBe('zip');
+    expect(field(el).value).toBe('/home/dev/builds/chosen.zip');
+    submit(form(el));
+    await idle(fixture);
+    expect(JSON.parse(lastPost(harness.api)?.body ?? '{}')).toEqual({
+      input: { kind: 'zip', path: '/home/dev/builds/chosen.zip' },
+    });
+  });
+
+  it('does not change the field when the user cancels, and shows no error', async () => {
+    const { el, fixture, desktop } = await openDesktop();
+    typeInto(field(el), '/home/dev/keep');
+    desktop.pickFolder.mockResolvedValueOnce(null);
+    chooser(el, en.runs.start.choose_folder)?.click();
+    await idle(fixture);
+    expect(field(el).value).toBe('/home/dev/keep');
+    expect(el.querySelector('#run-pick-error')).toBeNull();
+  });
+
+  it.each([
+    ['desktop.busy', en.client_errors.desktop_busy],
+    ['desktop.not_applicable', en.client_errors.desktop_not_applicable],
+    ['desktop.dialog_failed', en.client_errors.desktop_dialog_failed],
+  ])('shows the text of %s as an alert and keeps the field', async (code, expected) => {
+    const { el, fixture, desktop } = await openDesktop();
+    typeInto(field(el), '/home/dev/keep');
+    desktop.pickFile.mockRejectedValueOnce(new Error(code));
+    chooser(el, en.runs.start.choose_file)?.click();
+    await idle(fixture);
+    const alert = el.querySelector('#run-pick-error') as HTMLElement;
+    expect(alert.getAttribute('role')).toBe('alert');
+    expect(text(alert)).toBe(expected);
+    expect(field(el).value).toBe('/home/dev/keep');
+    // The next try clears the old problem.
+    chooser(el, en.runs.start.choose_file)?.click();
+    await idle(fixture);
+    expect(el.querySelector('#run-pick-error')).toBeNull();
+  });
+
+  it('refuses a second chooser while one is open, and disables the buttons meanwhile', async () => {
+    const { el, fixture, desktop } = await openDesktop();
+    let close: (path: string | null) => void = () => undefined;
+    desktop.pickFolder.mockReturnValueOnce(
+      new Promise<string | null>((resolve) => {
+        close = resolve;
+      }),
+    );
+    chooser(el, en.runs.start.choose_folder)?.click();
+    await settle(fixture);
+    expect(chooser(el, en.runs.start.choose_file)?.disabled).toBe(true);
+    chooser(el, en.runs.start.choose_folder)?.click();
+    expect(desktop.pickFolder).toHaveBeenCalledTimes(1);
+    close('/home/dev/builds/late');
+    await idle(fixture);
+    expect(field(el).value).toBe('/home/dev/builds/late');
+    expect(chooser(el, en.runs.start.choose_file)?.disabled).toBe(false);
+  });
+
+  it('ignores the answer of a chooser that closes after the page was left', async () => {
+    const { el, fixture, desktop } = await openDesktop();
+    let close: (path: string | null) => void = () => undefined;
+    desktop.pickFile.mockReturnValueOnce(
+      new Promise<string | null>((resolve) => {
+        close = resolve;
+      }),
+    );
+    chooser(el, en.runs.start.choose_file)?.click();
+    await settle(fixture);
+    fixture.destroy();
+    close('/home/dev/builds/late.zip');
+    await flush();
+    expect(desktop.pickFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes the choosers in Portuguese', async () => {
+    const { el, fixture } = await openDesktop(createFakeDesktop());
+    await TestBed.inject(I18nService).activate('pt-BR', false);
+    await settle(fixture);
+    expect(chooser(el, ptBR.runs.start.choose_folder)).toBeDefined();
+    expect(chooser(el, ptBR.runs.start.choose_file)).toBeDefined();
+  });
+});
+
+describe('ProjectPage choosers in the keyboard order and the descriptions (F3 review)', () => {
+  async function openDesktop() {
+    const desktop = createFakeDesktop();
+    const rendered = await open(STARFALL, { desktop });
+    desktop.emitStatus({ state: 'ready' });
+    await idle(rendered.fixture);
+    return { ...rendered, desktop };
+  }
+
+  it('puts the choosers between the field and the Start button in the tab order', async () => {
+    const { el } = await openDesktop();
+    const order = all(el, 'form input, form button').map((control) => text(control) || control.id);
+    expect(order).toEqual([
+      'run-path',
+      en.runs.start.choose_folder,
+      en.runs.start.choose_file,
+      en.runs.start.submit,
+    ]);
+  });
+
+  it('describes the field with the hint of the choosers, and with the rejection while it is shown', async () => {
+    const { el, fixture, desktop } = await openDesktop();
+    expect(field(el).getAttribute('aria-describedby')).toBe('run-path-hint run-pick-hint');
+    desktop.pickFolder.mockRejectedValueOnce(new Error('desktop.busy'));
+    (withText(el, 'button', en.runs.start.choose_folder) as HTMLButtonElement).click();
+    await idle(fixture);
+    expect(field(el).getAttribute('aria-describedby')).toBe(
+      'run-path-hint run-pick-hint run-pick-error',
+    );
+    expect(el.querySelector('#run-pick-error')).not.toBeNull();
+  });
+
+  it('clears the rejection when the user edits the field', async () => {
+    const { el, fixture, desktop } = await openDesktop();
+    desktop.pickFile.mockRejectedValueOnce(new Error('desktop.dialog_failed'));
+    (withText(el, 'button', en.runs.start.choose_file) as HTMLButtonElement).click();
+    await idle(fixture);
+    expect(el.querySelector('#run-pick-error')).not.toBeNull();
+    typeInto(field(el), '/home/dev/typed');
+    await idle(fixture);
+    expect(el.querySelector('#run-pick-error')).toBeNull();
+    expect(field(el).getAttribute('aria-describedby')).toBe('run-path-hint run-pick-hint');
+  });
+
+  it('describes the field with its hint only in a plain browser', async () => {
+    const { el } = await open();
+    expect(field(el).getAttribute('aria-describedby')).toBe('run-path-hint');
+  });
 });

@@ -134,6 +134,19 @@
         }
       </section>
 
+      @if (integrityRow(); as row) {
+        <app-build-integrity-panel
+          [runId]="runId()"
+          [row]="row"
+          [findingsTruncated]="truncated()"
+          (showFindings)="showModuleFindings('build_integrity')"
+        />
+      }
+
+      @for (moduleId of aiModules(); track moduleId) {
+        <app-ai-report-panel [runId]="runId()" [moduleId]="moduleId" />
+      }
+
       <section class="flex flex-col gap-4" aria-labelledby="findings-title">
         <h2 id="findings-title" class="text-xl font-semibold">
           {{ 'results.findings.heading' | t }}

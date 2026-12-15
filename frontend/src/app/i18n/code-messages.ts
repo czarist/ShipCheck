@@ -80,7 +80,7 @@ export class CodeMessages {
     }
     return this.attempt((): FindingText => {
       // The string params of a finding come from the analyzed input: isolated in the sentence (docs/api.md).
-      const args = this.args(params, true);
+      const args = this.args(this.readable(code, params), true);
       const text: FindingText = {
         title: this.i18n.format(`${base}.title`, args),
         description: this.i18n.format(`${base}.description`, args),
@@ -135,6 +135,20 @@ export class CodeMessages {
     };
   }
 
+  /** A rejected system chooser (`docs/desktop.md` 4.1, 8.5): the keys are literal so that the check can see them. */
+  desktopPickText(
+    code: 'desktop.busy' | 'desktop.not_applicable' | 'desktop.dialog_failed',
+  ): string {
+    switch (code) {
+      case 'desktop.busy':
+        return this.i18n.t('client_errors.desktop_busy');
+      case 'desktop.not_applicable':
+        return this.i18n.t('client_errors.desktop_not_applicable');
+      case 'desktop.dialog_failed':
+        return this.i18n.t('client_errors.desktop_dialog_failed');
+    }
+  }
+
   localeLoadFailedText(name: string): string {
     return this.i18n.t('client_errors.locale_load_failed', { name });
   }
@@ -166,13 +180,31 @@ export class CodeMessages {
     }
   }
 
+  /**
+   * The params of a finding as the sentence needs them: the one position that is empty by definition (the JSON
+   * Pointer `""` is the whole document) gets words, so the sentence never ends in "Position: ".
+   */
+  private readable(code: string, params: Params): Params {
+    return code === 'build_integrity.manifest_invalid' && params['manifestPointer'] === ''
+      ? { ...params, manifestPointer: this.i18n.t('integrity.pointer_root') }
+      : params;
+  }
+
   private args(params: Params, isolateStrings = false): MessageArgs {
+    // A label may use the other params of the same object: the byte limit says its own number
+    // (`values.limited_by.bytes`), the time limit has none, and the sentence does not print a number that
+    // does not apply.
+    const siblings = toMessageArgs(params, {
+      tag: this.i18n.active(),
+      isolateStrings,
+      label: () => undefined,
+    });
     return toMessageArgs(params, {
       tag: this.i18n.active(),
       isolateStrings,
       label: (param, value) => {
         const key = `values.${param}.${value}`;
-        return this.i18n.has(key) ? this.i18n.format(key) : undefined;
+        return this.i18n.has(key) ? this.i18n.format(key, siblings) : undefined;
       },
     });
   }

@@ -1,4 +1,84 @@
 {
+  "ai_report": {
+    "confirm": "Send and write the report",
+    "done": "AI report: {status}.",
+    "failed_load": "The AI report could not be loaded.",
+    "failure": {
+      "cause": "Detail: {cause}",
+      "heading": "The report could not be written",
+      "status": "Reason: {status}"
+    },
+    "failure_cause": {
+      "bad_content_type": "the answer was not JSON",
+      "bad_encoding": "the answer had an unsupported encoding",
+      "bad_json": "the answer could not be read",
+      "busy": "another AI request was running",
+      "cancelled": "the request was cancelled",
+      "connect_timeout": "the connection took too long",
+      "disabled": "AI is turned off",
+      "dns": "the server name could not be found",
+      "empty_answer": "the answer had no text",
+      "http_client_error": "the server refused the request (HTTP 4xx)",
+      "http_server_error": "the server failed (HTTP 5xx)",
+      "internal": "an internal error occurred",
+      "missing_setting": "a setting is missing (address, model or key)",
+      "network": "a network error occurred",
+      "rate_limited": "the server asked to slow down (rate limit)",
+      "read_timeout": "the server took too long to answer",
+      "redirect": "the server tried to redirect, which is not allowed",
+      "request_too_large": "the request was too large",
+      "response_too_large": "the answer was too large",
+      "total_timeout": "the request took too long",
+      "unknown": "an error that this version does not know",
+      "url_insecure": "the address must use https (or http on this computer)",
+      "url_invalid": "the AI address is not valid",
+      "url_unsafe": "the AI address points to a place that is not allowed"
+    },
+    "failure_status": {
+      "disabled": "AI is turned off",
+      "interrupted": "the report was interrupted because the app stopped",
+      "not_configured": "AI is not fully configured",
+      "refused": "the AI server refused the request",
+      "timeout": "the AI server took too long",
+      "unavailable": "the AI server could not be used",
+      "unknown": "an error that this version does not know"
+    },
+    "heading": "AI report",
+    "intro": "An AI server that you set up can write a short report about these results. Nothing is sent until you confirm, and the AI never changes a severity.",
+    "not_available": "AI is not available for this report.",
+    "open_settings": "Open the settings",
+    "pending": "The report is being written. This page checks again by itself.",
+    "preview": {
+      "button": "Preview what will be sent",
+      "changed": "What would be sent changed since you opened the preview, for example the language. Read it again and confirm.",
+      "facts": "Facts ({count, number})",
+      "facts_empty": "No facts.",
+      "facts_truncated": "Some facts were left out because of the size limits.",
+      "failed": "The preview could not be loaded.",
+      "heading": "What would be sent to your AI server",
+      "hide": "Hide the preview",
+      "instruction": "Instruction",
+      "language": "Language of the answer: {language}",
+      "opened": "Preview open. Read what would be sent, then confirm or hide it.",
+      "system_message": "System message"
+    },
+    "request_failed": "The report could not be requested.",
+    "result": {
+      "created": "Requested {when, date, medium} {when, time, short}",
+      "facts_sent": "{sent, plural, one {# fact was} other {# facts were}} sent.",
+      "facts_truncated": "Some facts were left out because of the size limits.",
+      "text_label": "Text of the report"
+    },
+    "retry": "Write the report again",
+    "status": {
+      "failed": "Failed",
+      "pending": "Being written",
+      "ready": "Ready",
+      "unknown": "Unknown"
+    },
+    "still_pending": "The report is taking long. It may still finish.",
+    "still_pending_action": "Check again"
+  },
   "app": {
     "health": {
       "checking": "Checking the local engine...",
@@ -61,6 +141,7 @@
       "description": "The desktop app and its interface come from different versions, so the local engine cannot be used. Install a matching version of ShipCheck.",
       "title": "Incompatible app version"
     },
+    "desktop_not_applicable": "The app is closing, so no chooser can be opened.",
     "locale_load_failed": "The language files for {name} could not be loaded. The language was not changed.",
     "no_response": "The local engine did not answer.",
     "timeout": "The local engine took too long to answer.",
@@ -96,6 +177,13 @@
     }
   },
   "errors": {
+    "ai": {
+      "not_available": "AI is not available: {reason}."
+    },
+    "ai_report": {
+      "in_progress": "An AI report is already being written for this module.",
+      "not_found": "No AI report was requested for this module."
+    },
     "auth": {
       "token_invalid": "The local engine rejected the session token.",
       "token_missing": "The app could not authenticate with the local engine (token missing)."
@@ -108,6 +196,10 @@
     },
     "method": {
       "not_allowed": "This action is not allowed here (allowed methods: {allowed})."
+    },
+    "module_run": {
+      "in_progress": "The module has not finished yet. Try again when the run is done.",
+      "not_found": "This module has no result in this run."
     },
     "project": {
       "not_found": "This project was not found. It may have been deleted."
@@ -145,6 +237,69 @@
     "violation": "This value is not valid (code: {code})."
   },
   "findings": {
+    "build_integrity": {
+      "broken_reference": {
+        "description": "This file refers to {referenceTarget}, which the build does not have.",
+        "remediation": "Add the referenced file or fix the reference.",
+        "title": "Reference to a missing file"
+      },
+      "file_case_mismatch": {
+        "description": "The expected file (group {fileGroup}) is not there, but {foundPath} matches it apart from letter case or Unicode form. This fails on a system that tells letter case apart.",
+        "remediation": "Rename the file to the exact path of the manifest.",
+        "title": "File name differs in letter case"
+      },
+      "file_hash_mismatch": {
+        "description": "The SHA-256 of the file (group {fileGroup}) is {actualSha256}, but the manifest declares {expectedSha256}.",
+        "remediation": "Rebuild the file, or update the hash in the manifest if the change is intended.",
+        "title": "File content differs from the manifest"
+      },
+      "file_missing": {
+        "description": "The manifest requires a file of the group {fileGroup} that the build does not have.",
+        "remediation": "Add the file to the build, or mark it optional in the manifest.",
+        "title": "Required file missing"
+      },
+      "file_size_mismatch": {
+        "description": "The file (group {fileGroup}) has {actualBytes, number} bytes, but the manifest declares {expectedBytes, number} bytes.",
+        "remediation": "Rebuild the file, or update the size in the manifest if the change is intended.",
+        "title": "File has the wrong size"
+      },
+      "file_skipped": {
+        "description": "The file, or a folder above it (group {fileGroup}), was not read: {skipReason}.",
+        "title": "File was not read"
+      },
+      "hash_not_checked": {
+        "description": "The file (group {fileGroup}) declares a hash, but it could not be read to be hashed.",
+        "title": "File hash not checked"
+      },
+      "hashing_limited": {
+        "description": "Hashing stopped at the {limitedBy}; {notChecked, plural, one {# file was} other {# files were}} not hashed.",
+        "title": "Hashing was limited"
+      },
+      "manifest_ambiguous": {
+        "description": "{candidatesTotal, plural, one {# manifest was} other {# manifests were}} found ({candidates}), so none was used.",
+        "remediation": "Keep a single shipcheck.manifest.json in the build.",
+        "title": "More than one build manifest"
+      },
+      "manifest_invalid": {
+        "description": "The manifest cannot be used: {manifestProblem}. Position in the manifest (JSON Pointer): {manifestPointer}",
+        "remediation": "Fix the manifest; nothing was compared until it is valid.",
+        "title": "The build manifest is not valid"
+      },
+      "manifest_missing": {
+        "description": "The input has no shipcheck.manifest.json at its root or one folder down, so nothing could be compared.",
+        "remediation": "Add a manifest that lists the files the build must contain.",
+        "title": "No build manifest"
+      },
+      "skip_list_truncated": {
+        "description": "The list of entries that the ingestion skipped is incomplete, so a missing file reported here could be one of them.",
+        "title": "Skipped-file list is incomplete"
+      },
+      "unexpected_file": {
+        "description": "The build has a file that the manifest does not list.",
+        "remediation": "List the file in the manifest, or remove it from the build.",
+        "title": "File not listed in the manifest"
+      }
+    },
     "core": {
       "bytes_limit_exceeded": {
         "description": "Extracting the archive would write more than {maxBytes, number} bytes, so ShipCheck stopped. The analysis is incomplete.",
@@ -182,6 +337,65 @@
       }
     }
   },
+  "integrity": {
+    "build": {
+      "format_version": "Format version",
+      "heading": "Build",
+      "manifest_path": "Manifest file",
+      "name": "Name",
+      "platform": "Platform",
+      "unknown": "Not available",
+      "version": "Version"
+    },
+    "failed": "The Build Integrity result could not be loaded.",
+    "groups": {
+      "empty": "No files expected in this group.",
+      "files": "{count, plural, one {# expected file} other {# expected files}}",
+      "heading": "Groups"
+    },
+    "heading": "Build Integrity",
+    "limit_note": "This view shows totals, per-group counts and findings. It does not list every expected file with its status.",
+    "manifest_state": {
+      "ambiguous": "More than one manifest",
+      "invalid": "Manifest not valid",
+      "missing": "No manifest",
+      "ok": "Manifest valid",
+      "unknown": "unknown state"
+    },
+    "note": {
+      "ambiguous": "More than one manifest was found, so none was used and nothing was compared.",
+      "invalid": "The manifest could not be used, so nothing was compared. The findings say what is wrong.",
+      "missing": "The build has no manifest, so nothing was compared. The findings say what is needed."
+    },
+    "number": "{value, number}",
+    "pointer_root": "the whole manifest",
+    "scope_note": "Build Integrity checks the files of the build against its own manifest. It is a packaging check, not a check for tampering or malware.",
+    "show_findings": "Show these findings",
+    "state_label": "Manifest",
+    "status": {
+      "case_mismatch": "Wrong letter case",
+      "hash_mismatch": "Wrong hash",
+      "heading": "Expected files by status",
+      "missing": "Missing",
+      "ok": "Matches",
+      "optional_missing": "Optional, missing",
+      "share": "{count, number} of {total, number}",
+      "size_mismatch": "Wrong size",
+      "skipped": "Not read",
+      "unknown": "unknown status",
+      "unverified": "Not verified"
+    },
+    "totals": {
+      "broken_references": "Broken references",
+      "expected": "Expected files",
+      "hashed_bytes": "Data hashed",
+      "heading": "Totals",
+      "unexpected": "Files not listed",
+      "unexpected_not_checked": "Not checked: the manifest does not ask for it"
+    },
+    "truncated": "Some findings were not kept (the limit is 1,000 per code). The totals above are exact; the list of findings is not complete.",
+    "truncated_unknown": "Whether the list of findings is complete could not be checked."
+  },
   "menu": {
     "edit": {
       "copy": "&Copy",
@@ -212,6 +426,7 @@
   },
   "modules": {
     "name": {
+      "build_integrity": "Build Integrity",
       "core": "Core"
     },
     "state": {
@@ -394,6 +609,8 @@
       "failed": "The run could not be removed."
     },
     "start": {
+      "choose_file": "Choose zip",
+      "choose_folder": "Choose folder",
       "description": "A run reads a folder or a zip file on this computer and checks it. The files are only read, never run.",
       "done": "The run was queued.",
       "failed": "The run could not be started.",
@@ -401,6 +618,7 @@
       "kind_label": "Kind of input",
       "path_hint": "Type or paste the full path. Quotes around it are removed.",
       "path_label": "Path on this computer",
+      "picker_hint": "A path chosen here fills the field and can still be edited.",
       "submit": "Start run"
     },
     "status": {
@@ -478,10 +696,36 @@
       "object": "an object",
       "string": "text"
     },
+    "limited_by": {
+      "bytes": "byte limit ({maxHashedBytes, number} bytes)",
+      "time": "time limit"
+    },
+    "manifest_problem": {
+      "duplicate_key": "a name is repeated in an object",
+      "duplicate_path": "the same file is listed twice",
+      "encoding": "the text is not valid UTF-8",
+      "invalid_path": "a path is not valid",
+      "invalid_value": "a value is not allowed",
+      "missing_member": "a required member is missing",
+      "more_problems": "there are more problems than the 20 reported",
+      "syntax": "the JSON is malformed",
+      "too_deep": "the nesting is too deep",
+      "too_large": "the file is too large",
+      "too_long": "a text is too long",
+      "too_many_items": "there are too many items",
+      "unknown_member": "a member is not part of the format",
+      "unreadable": "the file could not be read",
+      "unsupported_version": "the format version is not supported",
+      "wrong_type": "a value has the wrong type"
+    },
     "missing": {
       "api_key": "the API key",
       "base_url": "the base URL",
       "model": "the model"
+    },
+    "reason": {
+      "disabled": "it is turned off in the settings",
+      "not_configured": "it is turned on but the address, model or key is missing"
     },
     "skip_reason": {
       "absolute_path": "its path is absolute instead of relative to the input",
