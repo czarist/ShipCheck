@@ -10,6 +10,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import org.flywaydb.core.api.FlywayException;
 import org.flywaydb.core.api.MigrationInfo;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -157,6 +158,30 @@ class CoreModelMigrationTest {
         assertEquals(List.of("1", "2"), Arrays.stream(applied).map(info -> info.getVersion().getVersion()).toList());
         assertEquals(0, db.flyway().migrate().migrationsExecuted, "a second run applies nothing");
         db.flyway().validate();
+    }
+
+    /**
+     * path_digest is declared IMMUTABLE and left(path, 256) counts characters: both are right only in a UTF8
+     * database, so the migration refuses any other (F3) instead of leaving it to a convention, and creates nothing.
+     */
+    @Test
+    void givenADatabaseThatIsNotUtf8_whenTheCoreModelIsMigrated_thenItStopsNamingTheEncodingAndCreatesNothing() throws SQLException {
+        for (String encoding : List.of("LATIN1", "SQL_ASCII")) {
+            try (ThrowawayDatabase other = ThrowawayDatabase.createEmptyWithEncoding(encoding)) {
+                assertEquals(encoding, other.scalar("SELECT pg_encoding_to_char(encoding) FROM pg_database WHERE datname = current_database()"));
+
+                FlywayException failure = assertThrows(FlywayException.class, () -> other.flyway().migrate(), encoding);
+
+                assertTrue(
+                        failure.getMessage().contains("ShipCheck needs a database with encoding UTF8, this one has " + encoding),
+                        failure.getMessage());
+                assertEquals(0, other.count("SELECT count(*) FROM pg_proc WHERE proname = 'path_digest'"), encoding);
+                assertEquals(
+                        0,
+                        other.count("SELECT count(*) FROM information_schema.tables WHERE table_name IN ('module', 'project', 'artifact')"),
+                        encoding);
+            }
+        }
     }
 
     @Test

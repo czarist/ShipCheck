@@ -93,7 +93,8 @@ Change to an approved contract: the implementer **stops** and tells the coordina
 | X5 | infra | `.gitattributes`: LF in repository and working tree, CRLF only for Windows scripts, binaries marked; working tree converted to LF (`DECISIONS.md` #20) | Phase 0 |
 | X6 | infra | Security scanners: `make security` (dependency audit, secret scan, static analysis) over the lane lockfiles once they exist, run in CI; moves the matching items of `SECURITY.md` "Supply chain" to "What is proved" | Phase 1 |
 | B3 | backend | Base data model (project, analysis run, artifact, finding, module) + module interface with per-engine adapters in `docs/module-interface.md`; findings carry code + parameters; the `FindingCode` enum and its param naming rules are published in `docs/api.openapi.yaml` (contract bump, `docs/i18n.md`) | Phase 1 |
-| B4 | backend | Generic ingestion: plain folders and zip into an analysis run | Phase 1 |
+| B4a | backend | Generic ingestion core: plain folders and zip into an analysis run's inventory (hardened zip reader, extraction, limits, causes, memory bounds); `docs/api.md` 0.2.1 clarifications; no endpoint, no worker | Phase 1 |
+| B4b | backend | Run worker (queued, running, completed or failed), recovery of interrupted runs at start, `POST /projects/{id}/runs` with the `input.*` errors, cancellation, the dev work volume | Phase 1 |
 | B5 | backend | `AiAnalysisService` + RestClient (OpenAI-compatible chat completions: base URL, model, user's key; answer in the UI language), can be disabled, fake client in tests | Phase 1 |
 | B6 | backend | Local settings (AI on/off, base URL, model, key stored locally, never logged; UI language) | Phase 1 |
 | B12 | backend | `desktop` profile: start/stop embedded PostgreSQL (bundled binaries, free port on 127.0.0.1, app-data folder, generated credentials, migrations on start); port and token from environment; stdin EOF as the stop request, exit 69 on database failure, a live orphan PostgreSQL stopped or refused, `SHIPCHECK_DATA_DIR` (`DECISIONS.md` #25 point 7) | Phase 1 |
@@ -125,7 +126,7 @@ Within a cell, tasks run sequentially in the order written. Cells in the same wa
 | 0 (alone) | — | — | — | X0 |
 | 1 | B1 | — | — | X5 |
 | 2 | B2 | F1 | D1 | X1 |
-| 3 | B3, B4, B5, B6, B12 | F2 | D2, D2b | X2, X6 |
+| 3 | B3, B4a, B4b, B5, B6, B12 | F2 | D2, D2b | X2, X6 |
 | 4 | B7, B8, B9 | F3 | D4 | X3 |
 | 5 | B10, B11 | F4 | — | — |
 | 6 | — | F5 | D3 | X4 |

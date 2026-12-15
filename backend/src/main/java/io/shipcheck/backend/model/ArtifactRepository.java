@@ -1,5 +1,6 @@
 package io.shipcheck.backend.model;
 
+import io.shipcheck.backend.core.Ids;
 import io.shipcheck.backend.db.Transactions;
 import io.shipcheck.backend.model.Views.ArtifactView;
 import io.shipcheck.backend.model.Views.Page;
@@ -22,6 +23,34 @@ public class ArtifactRepository {
     @Inject
     public ArtifactRepository(Transactions transactions) {
         this.transactions = transactions;
+    }
+
+    /** One file of the inventory about to be stored: a normalized relative path and its size in bytes. */
+    public record NewArtifact(String path, long sizeBytes) {}
+
+    /**
+     * Stores a batch of artifacts of a run in one transaction (the ingestion stores them in batches, so a client that
+     * polls the run sees the inventory grow). A path is unique within a run: a repeated one is a constraint violation
+     * and nothing of the batch is stored.
+     */
+    public void insertAll(UUID runId, List<NewArtifact> artifacts) {
+        if (artifacts.isEmpty()) {
+            return;
+        }
+        transactions.write(connection -> {
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO artifact (id, run_id, path, size_bytes) VALUES (?, ?, ?, ?)")) {
+                for (NewArtifact artifact : artifacts) {
+                    insert.setObject(1, Ids.next());
+                    insert.setObject(2, runId);
+                    insert.setString(3, artifact.path());
+                    insert.setLong(4, artifact.sizeBytes());
+                    insert.addBatch();
+                }
+                insert.executeBatch();
+            }
+            return null;
+        });
     }
 
     /** The page and the total of the artifacts that match, or empty when the run does not exist. */

@@ -17,7 +17,18 @@
 -- (an incremental sort of the few rows of one group, see the repositories). Both rely on the database
 -- encoding being UTF-8: left() counts characters and path_digest hashes the UTF-8 bytes, so the database
 -- must be created with encoding UTF8 (Flyway runs on a database that exists; the embedded PostgreSQL of B12
--- is initialized with it).
+-- is initialized with it). The block below makes that a rule instead of a convention: on another encoding
+-- the migration stops here, before anything is created, and says which encoding it found.
+DO $guard$
+DECLARE
+    found_encoding text := pg_encoding_to_char((SELECT encoding FROM pg_database WHERE datname = current_database()));
+BEGIN
+    IF found_encoding <> 'UTF8' THEN
+        RAISE EXCEPTION 'ShipCheck needs a database with encoding UTF8, this one has %', found_encoding
+            USING HINT = 'Create the database with ENCODING ''UTF8'' (docs/module-interface.md, Persistence).';
+    END IF;
+END
+$guard$;
 
 -- The digest of a path: the bytes of its UTF-8 form, hashed. It is declared IMMUTABLE (an index expression
 -- must be) although convert_to() is only STABLE in general: the conversion of a UTF-8 text to UTF-8 is the

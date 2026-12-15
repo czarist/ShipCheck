@@ -49,13 +49,14 @@ class ContractExamplesTest {
     // ---- projects ------------------------------------------------------------------------------
 
     @Test
-    void givenTwoProjectsOneWithTwoRuns_whenListed_thenTheBodyIsThePageExample() {
+    void givenTwoProjectsOneWithThreeRuns_whenListed_thenTheBodyIsThePageExample() {
         JsonNode example = Contract.operationExample("/projects", "get", "200", "page");
         JsonNode starfall = example.get("items").get(0);
         JsonNode moonlit = example.get("items").get(1);
         fixtures.project(UUID.fromString(moonlit.get("id").asString()), moonlit.get("name").asString(), moonlit.get("createdAt").asString());
         fixtures.project(UUID.fromString(starfall.get("id").asString()), starfall.get("name").asString(), starfall.get("createdAt").asString());
         fixtures.runLike(starfall.get("lastRun"));
+        fixtures.runLike(runs200("page").get("items").get(0));
         fixtures.runLike(runs200("page").get("items").get(1));
 
         Response response = authed().get("/api/v1/projects");
@@ -197,6 +198,19 @@ class ContractExamplesTest {
     }
 
     @Test
+    void givenAProjectWhoseOnlyRunIsQueued_whenItsRunsAreListed_thenTheBodyIsTheQueuedExample() {
+        JsonNode example = runs200("queued");
+        JsonNode run = example.get("items").get(0);
+        fixtures.project(UUID.fromString(run.get("projectId").asString()), "Moonlit Courier", "2026-12-14T09:12:40.105Z");
+        fixtures.runLike(run);
+
+        Response response = authed().get("/api/v1/projects/" + run.get("projectId").asString() + "/runs");
+
+        assertEquals(200, response.statusCode());
+        Contract.assertIsExample(response, example, "RunList");
+    }
+
+    @Test
     void givenAProjectWithoutRuns_whenItsRunsAreListed_thenTheBodyIsTheEmptyExample() {
         fixtures.project(UUID.fromString(PROJECT_ID), "Starfall", STARFALL_CREATED);
 
@@ -206,7 +220,7 @@ class ContractExamplesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"completed", "running", "failed"})
+    @ValueSource(strings = {"completed", "running", "failed", "queued"})
     void givenARunOfTheExample_whenItIsRead_thenTheBodyIsTheExampleWithItsDerivedCounts(String name) {
         JsonNode example = Contract.operationExample("/runs/{runId}", "get", "200", name);
         fixtures.runLike(example);

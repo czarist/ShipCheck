@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: ShipCheck local API
-  version: 0.2.0
+  version: 0.2.1
   summary: REST contract of the ShipCheck backend, scope 0.2 (health, version, settings, projects, runs, artifacts, findings, modules, errors).
   description: |
     Machine-readable twin of `docs/api.md`; both files carry the same version and must agree.
-    Status: draft 0.2.0 (the approved baseline is 0.1.1; 0.2.0 only adds). Owner: backend lane.
+    Status: approved 0.2.1 (0.2.0 only added to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules: see the changelog of `docs/api.md`). Owner: backend lane.
     Errors carry a stable `code` and `params`, never display text; the frontend translates them.
     404, 405 and 413 apply to every path. A 405 carries an `Allow` header listing the methods the path supports.
     Check order (first failure wins): Host, CORS preflight, token, routing, body required but empty or absent
@@ -14,7 +14,15 @@ info:
     body can return it, no `GET` or `DELETE` declares it), body size, JSON parse, validation of the body and of the query
     parameters (400 `validation.failed`, which never looks at stored state), existence of the resources named in the path
     (404 `project.not_found`, `run.not_found`), checks of the local input (422 `input.*`), conflicts with the state of the
-    resource (409 `run.in_progress`), then the work (see `docs/api.md`).
+    resource (409 `run.in_progress`), then the work (see `docs/api.md`). Before all of it, a request that the HTTP server
+    rejects before the application sees it (an invalid percent-encoding such as `%zz` or a lone `%` in the path or the
+    query, a malformed request line or header) gets the server's own plain 400: an empty body, not an `Error`, and none of
+    the headers the application adds; a client treats a 400 without an `Error` body as a generic failure. The server also
+    resolves the dot segments of the path before routing: `/api/v1/projects/.` is `/api/v1/projects` and a path that
+    climbs above a route (`..`, `%2e%2e`) is a 404 `resource.not_found`. A path that names a resource by its id and
+    contains a dot segment anywhere (`/projects/A/../B`, `/runs/./A`, `/runs/%2e/A`) names no resource, whatever the
+    server made of it: 404 `resource.not_found`, so a request is never answered or deleted for an id other than the one
+    the route was chosen for.
 
     Resources (0.2). Ids are UUIDs (RFC 9562, lowercase, version 7), assigned by the backend, never reused and opaque to
     clients; only the canonical lowercase hyphenated form names a resource, so any other path id is a 404 of its
@@ -42,9 +50,12 @@ info:
     are data supplied by the user or taken from analyzed files. They are shown as plain text, never as HTML, never as a
     file to open, and each one is rendered in its own bidirectional isolate (for example `<bdi>`), so that a bidi control
     such as U+202E inside it cannot reorder the text around it. The backend replaces control characters (Unicode category
-    Cc) in text taken from analyzed files by U+FFFD and truncates it to its limit; it does not remove bidi controls from
-    file-derived text, and only a project name, typed by the user, is rejected when it contains one. The path of an
-    input is not written to the log above DEBUG level.
+    Cc) and lone surrogates in text taken from analyzed files by U+FFFD, and keeps the text to its limit in one of two
+    ways: the findings that the core builds itself (the `core` codes, whose path or params come from an entry name that a
+    hostile input chose) are truncated to the limit, because the core must record that it skipped an entry whatever its
+    name; the findings of a module are never truncated, the sink rejects a value over its limit and the module fails. It
+    does not remove bidi controls from file-derived text, and only a project name, typed by the user, is rejected when
+    it contains one. The path of an input is not written to the log above DEBUG level.
 
     Findings. `FindingCode` is the catalogue of finding codes, published here and extended by a minor version when a
     module is added (`docs/module-interface.md`). A code is `<moduleId>.<name>` (two or three lower snake case parts) and
@@ -187,10 +198,10 @@ paths:
               schema: { $ref: "#/components/schemas/VersionInfo" }
               examples:
                 versions:
-                  summary: Application 0.1.0.0 serving contract 0.2.0.
+                  summary: Application 0.1.0.0 serving contract 0.2.1.
                   value:
                     version: "0.1.0.0"
-                    apiVersion: "0.2.0"
+                    apiVersion: "0.2.1"
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -467,31 +478,31 @@ paths:
               schema: { $ref: "#/components/schemas/ProjectList" }
               examples:
                 page:
-                  summary: Two projects, newest first. The first one has two runs.
+                  summary: Two projects, newest first. The first one is the project of the `getProject` example `withRuns`, with three runs, the last of which failed.
                   value:
                     items:
                       - id: 0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11
                         name: Starfall
                         createdAt: "2026-12-15T14:03:22.418Z"
-                        runCount: 2
+                        runCount: 3
                         lastRun:
-                          id: 0198f3d4-90ab-7b3c-b6e2-4f1a8c0d7e19
+                          id: 0198f3ee-1c58-7d92-b374-5e8a9f0c6b21
                           projectId: 0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11
-                          status: completed
+                          status: failed
                           phase: null
                           input:
                             kind: folder
-                            path: /home/dev/builds/starfall-0.3.2
-                          engine: generic
-                          createdAt: "2026-12-15T14:21:07.332Z"
-                          startedAt: "2026-12-15T14:21:07.410Z"
-                          finishedAt: "2026-12-15T14:21:09.874Z"
+                            path: /home/dev/builds/starfall-0.3.3
+                          engine: null
+                          createdAt: "2026-12-15T14:40:12.018Z"
+                          startedAt: "2026-12-15T14:40:12.077Z"
+                          finishedAt: "2026-12-15T14:44:02.610Z"
                           summary:
-                            artifacts: 842
-                            findings: 0
-                            bySeverity: { critical: 0, high: 0, medium: 0, low: 0, info: 0 }
+                            artifacts: 311
+                            findings: 1
+                            bySeverity: { critical: 1, high: 0, medium: 0, low: 0, info: 0 }
                           modules:
-                            - { moduleId: core, version: "0.1.0", status: completed, findings: 0 }
+                            - { moduleId: core, version: "0.1.0", status: failed, findings: 1 }
                       - id: 0198f3a0-11c4-7e22-a0b3-91d4c7e5f2a6
                         name: Moonlit Courier
                         createdAt: "2026-12-14T09:12:40.105Z"
@@ -750,6 +761,29 @@ paths:
                     total: 2
                     limit: 50
                     offset: 0
+                queued:
+                  summary: The only run of the project waits for the worker.
+                  value:
+                    items:
+                      - id: 0198f3f9-3c71-7a64-8d20-6b1e4f9a0c35
+                        projectId: 0198f3a0-11c4-7e22-a0b3-91d4c7e5f2a6
+                        status: queued
+                        phase: null
+                        input:
+                          kind: folder
+                          path: /home/dev/builds/courier-1.4.0
+                        engine: null
+                        createdAt: "2026-12-15T14:50:31.207Z"
+                        startedAt: null
+                        finishedAt: null
+                        summary:
+                          artifacts: 0
+                          findings: 0
+                          bySeverity: { critical: 0, high: 0, medium: 0, low: 0, info: 0 }
+                        modules: []
+                    total: 1
+                    limit: 50
+                    offset: 0
                 empty:
                   summary: The project was never analyzed.
                   value:
@@ -967,6 +1001,25 @@ paths:
                       bySeverity: { critical: 0, high: 1, medium: 2, low: 0, info: 0 }
                     modules:
                       - { moduleId: core, version: "0.1.0", status: completed, findings: 3 }
+                queued:
+                  summary: A run that waits for the worker, as `startRun` answered it. Nothing of it has started, so `phase`, `startedAt`, `finishedAt` and `engine` are `null`, `modules` is empty and the summary is zeros.
+                  value:
+                    id: 0198f3e6-6a30-7b15-a8d9-0c3e7f1b2d94
+                    projectId: 0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11
+                    status: queued
+                    phase: null
+                    input:
+                      kind: zip
+                      path: /home/dev/builds/starfall-0.3.1.zip
+                    engine: null
+                    createdAt: "2026-12-15T14:30:00.512Z"
+                    startedAt: null
+                    finishedAt: null
+                    summary:
+                      artifacts: 0
+                      findings: 0
+                      bySeverity: { critical: 0, high: 0, medium: 0, low: 0, info: 0 }
+                    modules: []
                 running:
                   summary: A folder that is being read. The engine is not detected yet.
                   value:
@@ -1040,6 +1093,8 @@ paths:
       description: |
         Paged. `sort` is `-severity` (default: critical first, then `code`, `path`, `line` and `id` ascending),
         `severity` (info first), `code`, `-code`, `path` or `-path` (findings without a path sort first in `path`).
+        A `null` path or line sorts before every value in these orders, as in the canonical key of
+        `docs/module-interface.md`, so a finding about a whole file comes before the findings about its lines.
         The filters `severity`, `moduleId` and `code` repeat their parameter and match any value; `pathPrefix` is a
         case-sensitive string prefix of `location.path`. A well-formed `moduleId` or `code` that no finding has matches
         nothing; it is not an error. The findings of a module are stored when the module ends, so the list of a `queued` or
@@ -1692,7 +1747,7 @@ components:
           type: string
           pattern: '^\d+\.\d+\.\d+$'
           description: Equals `info.version` of this document.
-          examples: ["0.2.0"]
+          examples: ["0.2.1"]
     Settings:
       type: object
       required: [language, ai]
@@ -2190,8 +2245,9 @@ components:
             characters) even when it is not a valid inventory path (empty segments, a reserved name, a trailing dot).
             The exception stops there: a name that is absolute or contains `..` is never kept, and for the reasons
             `absolute_path` and `path_traversal` this member is `null`, because the reason already says what the entry
-            was. A module's findings go through the sink of `docs/module-interface.md`, which accepts only a normalized
-            relative path.
+            was. The core's sink cuts a long name instead of rejecting it. A module's findings go through the sink of
+            `docs/module-interface.md`, which accepts only a normalized relative path of at most 1024 characters and
+            rejects anything longer (the module fails).
         line:
           type: [integer, "null"]
           minimum: 1

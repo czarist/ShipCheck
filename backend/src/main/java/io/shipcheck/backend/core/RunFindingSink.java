@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.TreeMap;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 
 /**
@@ -71,60 +72,95 @@ public final class RunFindingSink implements FindingSink {
 
     private final Map<String, FindingCodeSpec> specs = new HashMap<>();
     private final int cap;
+    private final boolean entryNames;
     private final Map<String, PriorityQueue<Entry>> kept = new HashMap<>();
     private final Map<String, Long> dropped = new HashMap<>();
+    /** Guards the sink: a module may emit from several threads, and the pipeline closes and reads it from another. */
+    private final ReentrantLock lock = new ReentrantLock();
     private long sequence;
     private boolean closed;
 
     public RunFindingSink(ModuleDescriptor descriptor) {
-        this(descriptor, KEPT_PER_CODE);
+        this(descriptor, KEPT_PER_CODE, false);
     }
 
     RunFindingSink(ModuleDescriptor descriptor, int cap) {
+        this(descriptor, cap, false);
+    }
+
+    private RunFindingSink(ModuleDescriptor descriptor, int cap, boolean entryNames) {
         this.cap = cap;
+        this.entryNames = entryNames;
         for (FindingCodeSpec spec : descriptor.findingCodes()) {
             specs.put(spec.code(), spec);
         }
     }
 
+    /**
+     * The sink of the built-in module {@code core} for the ingestion (docs/module-interface.md, "The core's own
+     * findings"): the same descriptor check, cap and canonical order as a module's, but the path of a finding is
+     * the name of an entry that is not in the inventory, so it need not be a normalized relative path. It is
+     * cut at 1024 code points and loses its control characters like any file-derived text, and an absolute
+     * name or one with a {@code ..} segment is refused: the ingestion passes {@code null} for those.
+     */
+    public static RunFindingSink forIngestion(ModuleDescriptor core) {
+        return new RunFindingSink(core, KEPT_PER_CODE, true);
+    }
+
     @Override
-    public synchronized void emit(FindingDraft draft) {
-        if (closed) {
-            return;
-        }
-        Stored stored = validate(draft);
-        String paramsJson = canonicalJson(stored.params);
-        if (paramsJson.getBytes(StandardCharsets.UTF_8).length > MAX_PARAMS_BYTES) {
-            throw new InvalidFindingException("the params are longer than 8192 bytes (code " + stored.code + ")");
-        }
-        Entry entry = new Entry(stored, paramsJson, sequence++);
-        PriorityQueue<Entry> queue = kept.computeIfAbsent(stored.code, code -> new PriorityQueue<>(CANONICAL_ORDER.reversed()));
-        if (queue.size() < cap) {
-            queue.add(entry);
-            return;
-        }
-        // Full: the largest key goes, whether it is the new one or one kept so far.
-        dropped.merge(stored.code, 1L, Long::sum);
-        if (CANONICAL_ORDER.compare(entry, queue.peek()) < 0) {
-            queue.poll();
-            queue.add(entry);
+    public void emit(FindingDraft draft) {
+        lock.lock();
+        try {
+            if (closed) {
+                return;
+            }
+            Stored stored = validate(draft);
+            String paramsJson = canonicalJson(stored.params);
+            if (paramsJson.getBytes(StandardCharsets.UTF_8).length > MAX_PARAMS_BYTES) {
+                throw new InvalidFindingException("the params are longer than 8192 bytes (code " + stored.code + ")");
+            }
+            Entry entry = new Entry(stored, paramsJson, sequence++);
+            PriorityQueue<Entry> queue =
+                    kept.computeIfAbsent(stored.code, code -> new PriorityQueue<>(CANONICAL_ORDER.reversed()));
+            if (queue.size() < cap) {
+                queue.add(entry);
+                return;
+            }
+            // Full: the largest key goes, whether it is the new one or one kept so far.
+            dropped.merge(stored.code, 1L, Long::sum);
+            if (CANONICAL_ORDER.compare(entry, queue.peek()) < 0) {
+                queue.poll();
+                queue.add(entry);
+            }
+        } finally {
+            lock.unlock();
         }
     }
 
     /** Later emissions are ignored (the module's time budget ended and the pipeline went on). */
-    public synchronized void close() {
-        closed = true;
+    public void close() {
+        lock.lock();
+        try {
+            closed = true;
+        } finally {
+            lock.unlock();
+        }
     }
 
-    public synchronized Result result() {
-        List<Entry> all = new ArrayList<>();
-        kept.values().forEach(all::addAll);
-        all.sort(CANONICAL_ORDER);
-        List<Overflow> overflows = dropped.entrySet().stream()
-                .map(entry -> new Overflow(entry.getKey(), cap, entry.getValue()))
-                .sorted(Comparator.comparing(Overflow::code, Text::compareCodePoints))
-                .toList();
-        return new Result(all.stream().map(Entry::stored).toList(), overflows);
+    public Result result() {
+        lock.lock();
+        try {
+            List<Entry> all = new ArrayList<>();
+            kept.values().forEach(all::addAll);
+            all.sort(CANONICAL_ORDER);
+            List<Overflow> overflows = dropped.entrySet().stream()
+                    .map(entry -> new Overflow(entry.getKey(), cap, entry.getValue()))
+                    .sorted(Comparator.comparing(Overflow::code, Text::compareCodePoints))
+                    .toList();
+            return new Result(all.stream().map(Entry::stored).toList(), overflows);
+        } finally {
+            lock.unlock();
+        }
     }
 
     // ---- validation ------------------------------------------------------------------------
@@ -139,7 +175,12 @@ public final class RunFindingSink implements FindingSink {
         }
         Map<String, Object> params = validateParams(spec, draft.params());
         String path = draft.path();
-        if (path != null) {
+        if (path != null && entryNames) {
+            if (path.startsWith("/") || java.util.Arrays.asList(path.split("/", -1)).contains("..")) {
+                throw new InvalidFindingException("the path of an entry is absolute or climbs out of the root (code " + spec.code() + ")");
+            }
+            path = Text.replaceControls(Text.truncate(path, MAX_PATH_CHARACTERS));
+        } else if (path != null) {
             if (!isNormalizedRelativePath(path)) {
                 throw new InvalidFindingException("the path is not a normalized relative path (code " + spec.code() + ")");
             }
@@ -270,8 +311,8 @@ public final class RunFindingSink implements FindingSink {
         return comparator.compare(a, b);
     }
 
-    /** The params as JSON with the member names sorted: a string made for comparing, not for sending. */
-    static String canonicalJson(Map<String, Object> params) {
+    /** The params as JSON with the member names sorted: the form that is compared and the form that is stored. */
+    public static String canonicalJson(Map<String, Object> params) {
         StringBuilder out = new StringBuilder("{");
         boolean first = true;
         for (Map.Entry<String, Object> param : new TreeMap<>(params).entrySet()) {

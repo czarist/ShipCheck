@@ -2,17 +2,22 @@ package io.shipcheck.backend.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.shipcheck.backend.db.DatabaseException;
+import io.shipcheck.backend.engine.generic.GenericEngineAdapter;
 import io.shipcheck.backend.module.AnalyzerModule;
 import io.shipcheck.backend.module.EngineAdapter;
 import io.shipcheck.backend.module.ModuleDescriptor;
 import io.shipcheck.backend.module.ModuleHealth;
-import io.shipcheck.backend.engine.generic.GenericEngineAdapter;
+import io.shipcheck.backend.support.LogCapture;
 import io.shipcheck.backend.support.Modules;
 import io.shipcheck.backend.support.ThrowawayDatabase;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 import javax.sql.DataSource;
@@ -98,8 +103,69 @@ class ModuleRecorderIntegrationTest {
             IllegalStateException failure = assertThrows(IllegalStateException.class, () -> recorder(broken.dataSource()).recordModules());
 
             assertEquals("The modules could not be recorded in table module", failure.getMessage());
-            assertTrue(failure.getCause() instanceof SQLException);
+            DatabaseException cause = assertInstanceOf(DatabaseException.class, failure.getCause());
+            assertEquals("42P01", cause.sqlState());
         }
+    }
+
+    /**
+     * The write is one transaction like every other (F7): a failure on the second row rolls the first back, and the
+     * connection that the pool hands out again, which this pool does not reset, is left as it was found.
+     */
+    @Test
+    void givenAWriteThatFailsOnTheSecondRow_whenRecorded_thenTheFirstIsRolledBackAndTheConnectionIsAsFound() throws SQLException {
+        try (ThrowawayDatabase refusing = ThrowawayDatabase.create(); Connection physical = refusing.dataSource().getConnection()) {
+            refusing.execute("""
+                    CREATE FUNCTION refuse_sample() RETURNS trigger LANGUAGE plpgsql AS
+                    $$ BEGIN IF NEW.id = 'sample' THEN RAISE EXCEPTION 'refused'; END IF; RETURN NEW; END $$""");
+            refusing.execute("CREATE TRIGGER refuse_sample BEFORE INSERT ON module FOR EACH ROW EXECUTE FUNCTION refuse_sample()");
+            AnalyzerModule second = Modules.withHealth(Modules.descriptor("sample"), ModuleHealth.READY);
+
+            IllegalStateException failure = assertThrows(
+                    IllegalStateException.class, () -> recorder(handingOut(physical, false), second).recordModules());
+
+            assertEquals("The modules could not be recorded in table module", failure.getMessage());
+            assertEquals(0, refusing.count("SELECT count(*) FROM module"), "the row of core was rolled back with it");
+            assertTrue(physical.getAutoCommit(), "auto-commit is on again");
+            assertFalse(physical.isReadOnly());
+            assertEquals(Connection.TRANSACTION_READ_COMMITTED, physical.getTransactionIsolation());
+        }
+    }
+
+    @Test
+    void givenAConnectionThatCannotBeClosedAfterTheCommit_whenRecorded_thenTheRowsAreThereAndTheResultIsTrue() throws SQLException {
+        try (ThrowawayDatabase own = ThrowawayDatabase.create(); Connection physical = own.dataSource().getConnection();
+                LogCapture log = new LogCapture()) {
+            boolean written = recorder(handingOut(physical, true)).recordModules();
+
+            assertTrue(written, "the rows are committed: a failing close is not a failing start");
+            assertEquals(1, own.count("SELECT count(*) FROM module WHERE id = 'core'"));
+            assertTrue(log.contains("A database connection could not be closed: SQLException"), log.lines().toString());
+        }
+    }
+
+    /** A data source that always hands out the same connection and, when {@code failingClose}, fails to take it back. */
+    private static DataSource handingOut(Connection physical, boolean failingClose) {
+        ClassLoader loader = ModuleRecorderIntegrationTest.class.getClassLoader();
+        Connection shared = (Connection) Proxy.newProxyInstance(loader, new Class<?>[] {Connection.class}, (proxy, method, args) -> {
+            if (method.getName().equals("close")) {
+                if (failingClose) {
+                    throw new SQLException("the pool cannot take the connection back", "08006");
+                }
+                return null;
+            }
+            try {
+                return method.invoke(physical, args);
+            } catch (InvocationTargetException e) {
+                throw e.getCause();
+            }
+        });
+        return (DataSource) Proxy.newProxyInstance(loader, new Class<?>[] {DataSource.class}, (proxy, method, args) -> {
+            if (method.getName().equals("getConnection")) {
+                return shared;
+            }
+            throw new UnsupportedOperationException(method.getName());
+        });
     }
 
     @Test

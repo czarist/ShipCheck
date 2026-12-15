@@ -9,6 +9,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import io.shipcheck.backend.support.Errors;
+import io.shipcheck.backend.support.TestDatabases;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.List;
@@ -38,7 +39,7 @@ class HealthWithoutDatabaseTest {
         @Override
         public Map<String, String> getConfigOverrides() {
             return Map.of(
-                    "quarkus.datasource.jdbc.url", "jdbc:postgresql://127.0.0.1:1/shipcheck_unreachable",
+                    "quarkus.datasource.jdbc.url", TestDatabases.UNREACHABLE_URL,
                     "quarkus.flyway.migrate-at-start", "false");
         }
 
@@ -106,7 +107,7 @@ class HealthWithoutDatabaseTest {
 
     @Test
     void givenADatabaseThatCannotBeReached_whenVersionIsRequested_thenTheBackendStillAnswers() {
-        authed().get("/api/v1/version").then().statusCode(200).body("apiVersion", equalTo("0.2.0"));
+        authed().get("/api/v1/version").then().statusCode(200).body("apiVersion", equalTo("0.2.1"));
     }
 
     @Test

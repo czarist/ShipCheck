@@ -1,6 +1,8 @@
 package io.shipcheck.backend.core;
 
 import io.quarkus.runtime.StartupEvent;
+import io.shipcheck.backend.db.DatabaseException;
+import io.shipcheck.backend.db.Transactions;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
@@ -18,9 +20,13 @@ import org.jboss.logging.Logger;
  * version and state, inserted or updated, so that runs and findings can refer to it.
  *
  * <p>Injecting both registries validates every descriptor (R1 to R9), so a defect in a module stops
- * the application here. A database that cannot be reached at all does not: the application then serves
- * 503 on {@code /health} exactly as B2 documents, and the rows are written by {@link #recordModules()} before
- * the first run needs them. A database that is reachable but refuses the write does stop the start.
+ * the application here. A database that cannot be reached at start does not stop it here, but with the
+ * shipped configuration ({@code quarkus.flyway.migrate-at-start=true}) it never gets this far: Flyway needs the
+ * database first and the start fails before anything is served ({@code it/UnreachableDatabaseIT}). The branch
+ * that logs a warning and continues is reached only when the migrations are off (then the application serves
+ * 503 on {@code /health} as B2 documents, {@code HealthWithoutDatabaseTest}) or when the database is lost
+ * between the migration and this step; the rows are then written by {@link #recordModules()} before the first
+ * run needs them. A database that is reachable but refuses the write does stop the start.
  */
 @ApplicationScoped
 public class ModuleRecorder {
@@ -60,22 +66,26 @@ public class ModuleRecorder {
             LOG.warnf("Modules not recorded yet: the database cannot be reached (%s)", e.getClass().getSimpleName());
             return false;
         }
-        try (connection) {
-            connection.setAutoCommit(false);
-            Timestamp now = Timestamp.from(Instant.now().truncatedTo(ChronoUnit.MILLIS));
-            try (PreparedStatement statement = connection.prepareStatement(UPSERT)) {
-                for (RegisteredModule module : modules.modules()) {
-                    statement.setString(1, module.id());
-                    statement.setString(2, module.descriptor().version());
-                    statement.setString(3, module.state().wire());
-                    statement.setTimestamp(4, now);
-                    statement.executeUpdate();
+        try {
+            // the transaction of every other write: rolled back when it fails, and the connection handed back as found
+            Transactions.inTransaction(connection, false, transaction -> {
+                Timestamp now = Timestamp.from(Instant.now().truncatedTo(ChronoUnit.MILLIS));
+                try (PreparedStatement statement = transaction.prepareStatement(UPSERT)) {
+                    for (RegisteredModule module : modules.modules()) {
+                        statement.setString(1, module.id());
+                        statement.setString(2, module.descriptor().version());
+                        statement.setString(3, module.state().wire());
+                        statement.setTimestamp(4, now);
+                        statement.executeUpdate();
+                    }
                 }
-            }
-            connection.commit();
+                return null;
+            });
             return true;
-        } catch (SQLException e) {
+        } catch (DatabaseException e) {
             throw new IllegalStateException("The modules could not be recorded in table module", e);
+        } finally {
+            Transactions.close(connection);
         }
     }
 }

@@ -112,6 +112,74 @@ class EngineRegistryTest {
         assertEquals("generic", registry(throwing, silent).detect(null).adapter().id());
     }
 
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> void sneak(Throwable failure) throws T {
+        throw (T) failure;
+    }
+
+    private static int recursion(int depth) {
+        return recursion(depth + 1) + 1;
+    }
+
+    @Test
+    void givenAnAdapterThatThrowsAnythingButOutOfMemory_whenDetected_thenItCountsAsZeroAndNeverFailsTheRun() {
+        List<Supplier<Detection>> failures = List.of(
+                () -> {
+                    throw new IllegalStateException("runtime");
+                },
+                () -> {
+                    EngineRegistryTest.<RuntimeException>sneak(new java.io.IOException("a checked exception sneaked through"));
+                    return null;
+                },
+                () -> {
+                    throw new NoClassDefFoundError("a class the adapter needs does not load");
+                },
+                () -> {
+                    throw new UnsatisfiedLinkError("a native library is missing");
+                },
+                () -> {
+                    throw new ExceptionInInitializerError("a static initializer failed");
+                },
+                () -> new Detection(recursion(0), List.of()));
+
+        for (int i = 0; i < failures.size(); i++) {
+            Supplier<Detection> failure = failures.get(i);
+            try (LogCapture log = new LogCapture()) {
+                EngineRegistry registry = registry(new Fake("godot", failure, null), Fake.confident("unity", 60));
+
+                assertEquals("unity", registry.detect(null).adapter().id(), "failure " + i);
+                assertTrue(log.contains("Engine adapter godot failed to detect"), "failure " + i + ": " + log.lines());
+                assertTrue(!log.contains("sneaked") && !log.contains("does not load") && !log.contains("native library"), "no message is logged");
+            }
+        }
+        assertEquals("generic", registry(new Fake("godot", failures.get(2), null)).detect(null).adapter().id());
+    }
+
+    @Test
+    void givenAnAdapterThatFailsWithAnErrorOfTheJvm_whenDetected_thenTheErrorIsNotSwallowed() {
+        for (Error error : List.of(new OutOfMemoryError("the heap"), new AssertionError("an assertion"), new InternalError("the VM"))) {
+            Fake failing = new Fake("godot", () -> {
+                throw error;
+            }, null);
+
+            assertSame(error, assertThrows(error.getClass(), () -> registry(failing, Fake.confident("unity", 60)).detect(null)));
+        }
+    }
+
+    @Test
+    void givenAnAdapterInterruptedWhileDetecting_whenDetected_thenItCountsAsZeroAndTheInterruptFlagIsRestored() {
+        Fake interrupted = new Fake("godot", () -> {
+            EngineRegistryTest.<RuntimeException>sneak(new InterruptedException("sneaked through"));
+            return null;
+        }, null);
+        try {
+            assertEquals("unity", registry(interrupted, Fake.confident("unity", 60)).detect(null).adapter().id());
+            assertTrue(Thread.currentThread().isInterrupted(), "the interruption is not swallowed with the failure");
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
     @Test
     void givenAnAdapterWithAConfidenceOutsideZeroToOneHundred_whenDetected_thenItIsADefectCountsAsZeroAndIsLoggedWithoutTheValue() {
         for (int outOfRange : new int[] {101, 1000, Integer.MAX_VALUE, -1, Integer.MIN_VALUE}) {

@@ -3,6 +3,7 @@ package io.shipcheck.backend.db;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -96,6 +97,51 @@ class TransactionsPoolTest {
         }
     }
 
+    /**
+     * A close() that fails after the commit (a pool that cannot take the connection back) must not turn a committed
+     * write into a failure: the client would repeat a POST that had worked. The row is there and the result is
+     * returned, on a real driver.
+     */
+    @Test
+    void givenACloseThatFailsAfterTheCommit_whenAWriteReturns_thenTheRowIsCommittedAndTheResultIsReturned() throws SQLException {
+        try (Connection physical = db.dataSource().getConnection()) {
+            Transactions failingToClose = new Transactions(handingOut(physical, true));
+
+            int inserted = failingToClose.write(connection -> {
+                try (PreparedStatement statement = connection.prepareStatement(
+                        "INSERT INTO module (id, version, state, updated_at) VALUES ('closed_late', '0.1.0', 'ready', now())")) {
+                    return statement.executeUpdate();
+                }
+            });
+
+            assertEquals(1, inserted);
+            assertEquals(1, db.count("SELECT count(*) FROM module WHERE id = 'closed_late'"));
+            assertEquals("answer", failingToClose.read(connection -> "answer"));
+            assertAsFound(physical);
+        }
+    }
+
+    /** An Error of the work: the insert is rolled back, the Error is the same one, and the connection is as found. */
+    @Test
+    void givenAnErrorFromTheWork_whenItRollsBack_thenNoRowStaysTheErrorIsRethrownAndTheConnectionIsAsFound() throws SQLException {
+        try (Connection physical = db.dataSource().getConnection()) {
+            Transactions shared = new Transactions(handingOut(physical));
+            AssertionError error = new AssertionError("broken invariant");
+
+            AssertionError thrown = assertThrows(AssertionError.class, () -> shared.write(connection -> {
+                try (PreparedStatement statement = connection.prepareStatement(
+                        "INSERT INTO module (id, version, state, updated_at) VALUES ('error_rolled_back', '0.1.0', 'ready', now())")) {
+                    statement.executeUpdate();
+                }
+                throw error;
+            }));
+
+            assertSame(error, thrown);
+            assertEquals(0, db.count("SELECT count(*) FROM module WHERE id = 'error_rolled_back'"));
+            assertAsFound(physical);
+        }
+    }
+
     private static void assertAsFound(Connection connection) throws SQLException {
         assertTrue(connection.getAutoCommit(), "auto-commit is on again");
         assertFalse(connection.isReadOnly(), "the connection is read-write again");
@@ -104,9 +150,17 @@ class TransactionsPoolTest {
 
     /** A data source that always hands out the same connection and ignores close(). */
     private static DataSource handingOut(Connection physical) {
+        return handingOut(physical, false);
+    }
+
+    /** The same, with a close() that throws when {@code failingClose} is set. */
+    private static DataSource handingOut(Connection physical, boolean failingClose) {
         ClassLoader loader = TransactionsPoolTest.class.getClassLoader();
         Connection shared = (Connection) Proxy.newProxyInstance(loader, new Class<?>[] {Connection.class}, (proxy, method, args) -> {
             if (method.getName().equals("close")) {
+                if (failingClose) {
+                    throw new SQLException("the pool cannot take the connection back", "08006");
+                }
                 return null;
             }
             try {

@@ -87,6 +87,8 @@ public class TestSupportResource {
 
     private String insertArtifact(String runExpression, long size) {
         return transactions.write(connection -> {
+            // fail closed: these routes insert, so they run on a test database only
+            TestDatabases.requireTestDatabase(connection);
             try (PreparedStatement statement = connection.prepareStatement(
                     "INSERT INTO artifact (id, run_id, path, size_bytes) VALUES (gen_random_uuid(), " + runExpression + ", ?, ?)")) {
                 statement.setString(1, PATH_MARKER);

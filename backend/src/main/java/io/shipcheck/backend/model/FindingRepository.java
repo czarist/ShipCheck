@@ -1,5 +1,6 @@
 package io.shipcheck.backend.model;
 
+import io.shipcheck.backend.core.Ids;
 import io.shipcheck.backend.db.Transactions;
 import io.shipcheck.backend.model.Views.EvidenceView;
 import io.shipcheck.backend.model.Views.FindingView;
@@ -12,6 +13,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +34,41 @@ public class FindingRepository {
     @Inject
     public FindingRepository(Transactions transactions) {
         this.transactions = transactions;
+    }
+
+    /** A finding about to be stored, already validated and sanitized by a sink; {@code severity} is its wire value. */
+    public record NewFinding(
+            String code, String severity, String paramsJson, String path, Integer line, String excerpt) {}
+
+    /** Stores the findings of one module in one run, in one transaction, in the order given. */
+    public void insertAll(UUID runId, String moduleId, List<NewFinding> findings) {
+        if (findings.isEmpty()) {
+            return;
+        }
+        transactions.write(connection -> {
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO finding (id, run_id, module_id, code, severity, params, path, line, excerpt)"
+                            + " VALUES (?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?)")) {
+                for (NewFinding finding : findings) {
+                    insert.setObject(1, Ids.next());
+                    insert.setObject(2, runId);
+                    insert.setString(3, moduleId);
+                    insert.setString(4, finding.code());
+                    insert.setString(5, finding.severity());
+                    insert.setString(6, finding.paramsJson());
+                    insert.setString(7, finding.path());
+                    if (finding.line() == null) {
+                        insert.setNull(8, Types.INTEGER);
+                    } else {
+                        insert.setInt(8, finding.line());
+                    }
+                    insert.setString(9, finding.excerpt());
+                    insert.addBatch();
+                }
+                insert.executeBatch();
+            }
+            return null;
+        });
     }
 
     /** The page and the total of the findings that match, or empty when the run does not exist. */

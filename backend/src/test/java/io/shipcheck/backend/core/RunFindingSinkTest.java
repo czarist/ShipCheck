@@ -395,6 +395,103 @@ class RunFindingSinkTest {
         assertEquals("{}", RunFindingSink.canonicalJson(Map.of()));
     }
 
+    // ---- lone surrogates (follow-up F11b) ------------------------------------------------------
+
+    @Test
+    void givenALoneSurrogateInAPathExcerptOrStringParam_whenEmitted_thenItIsReplacedLikeAControl() {
+        RunFindingSink sink = sink();
+        String lonely = "a\uD800b\uDC00c";
+
+        sink.emit(new FindingDraft("m.plain", Severity.HIGH, Map.of(), "dir/" + lonely + ".txt", 1, "x" + lonely));
+        Map<String, Object> params = new java.util.HashMap<>(typedParams());
+        params.put("name", lonely);
+        params.put("tags", List.of("a"));
+        sink.emit(new FindingDraft("m.typed", Severity.MEDIUM, params, null, null, null));
+
+        Stored plain = sink.result().findings().stream().filter(f -> f.code().equals("m.plain")).findFirst().orElseThrow();
+        Stored typed = sink.result().findings().stream().filter(f -> f.code().equals("m.typed")).findFirst().orElseThrow();
+        assertEquals("dir/a�b�c.txt", plain.path());
+        assertEquals("xa�b�c", plain.excerpt());
+        assertEquals("a�b�c", typed.params().get("name"));
+    }
+
+    @Test
+    void givenAPairOfSurrogates_whenEmitted_thenTheSupplementaryCharacterIsKept() {
+        RunFindingSink sink = sink();
+
+        sink.emit(new FindingDraft("m.plain", Severity.HIGH, Map.of(), "dir/😀.txt", null, "😀"));
+
+        assertEquals("dir/😀.txt", sink.result().findings().get(0).path());
+        assertEquals("😀", sink.result().findings().get(0).excerpt());
+    }
+
+    @Test
+    void givenTextWithSurrogates_whenCleaned_thenOnlyTheLoneOnesChange() {
+        assertEquals("�", Text.replaceControls("\uD800"));
+        assertEquals("�😀�", Text.replaceControls("\uDC00😀\uD800"));
+        assertEquals("ok", Text.replaceControls("ok"));
+        assertTrue(Text.isWellFormed("😀"));
+        assertTrue(!Text.isWellFormed("\uD83D"));
+        assertEquals("ab", Text.truncate("abcd", 2));
+        assertEquals("😀", Text.truncate("😀😀", 1), "never half of a pair");
+        assertEquals("abc", Text.truncate("abc", 5));
+    }
+
+    // ---- the sink of the core's own findings ---------------------------------------------------
+
+    private static RunFindingSink core() {
+        return RunFindingSink.forIngestion(new CoreModule().descriptor());
+    }
+
+    private static FindingDraft skipped(String path) {
+        return new FindingDraft(
+                CoreModule.ENTRY_SKIPPED, Severity.MEDIUM, Map.of("skipReason", "invalid_name"), path, null, null);
+    }
+
+    @Test
+    void givenTheNameOfAnEntryThatIsNotInTheInventory_whenEmitted_thenItNeedNotBeANormalizedPath() {
+        RunFindingSink sink = core();
+
+        sink.emit(skipped("a//b"));
+        sink.emit(skipped("dir./CON"));
+        sink.emit(skipped("./x"));
+        sink.emit(skipped("a\\b\u0001c"));
+
+        assertEquals(
+                List.of("./x", "a//b", "a\\b�c", "dir./CON"),
+                sink.result().findings().stream().map(Stored::path).toList());
+    }
+
+    @Test
+    void givenAnAbsoluteOrClimbingName_whenEmittedByTheCore_thenItIsRefused() {
+        RunFindingSink sink = core();
+
+        assertThrows(InvalidFindingException.class, () -> sink.emit(skipped("/etc/passwd")));
+        assertThrows(InvalidFindingException.class, () -> sink.emit(skipped("a/../b")));
+        assertThrows(InvalidFindingException.class, () -> sink.emit(skipped("..")));
+        assertDoesNotThrow(() -> sink.emit(skipped(null)));
+        assertDoesNotThrow(() -> sink.emit(skipped("..a/b..")));
+    }
+
+    @Test
+    void givenAVeryLongName_whenEmittedByTheCore_thenItIsCutAt1024CodePointsNotRefused() {
+        RunFindingSink sink = core();
+
+        sink.emit(skipped("x".repeat(1500)));
+        sink.emit(skipped("😀".repeat(1100)));
+
+        List<String> paths = sink.result().findings().stream().map(Stored::path).toList();
+        assertEquals(2, paths.size());
+        assertTrue(paths.stream().allMatch(path -> Text.length(path) == 1024));
+    }
+
+    @Test
+    void givenAModuleSink_whenALongPathIsEmitted_thenItIsStillRefusedNotCut() {
+        RunFindingSink sink = sink();
+
+        assertThrows(InvalidFindingException.class, () -> sink.emit(plain("x".repeat(1025), null)));
+    }
+
     // ---- helpers -------------------------------------------------------------------------------
 
     private static Map<String, Object> with(Map<String, Object> base, String key, Object value) {

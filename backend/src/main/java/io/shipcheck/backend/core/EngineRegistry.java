@@ -113,7 +113,14 @@ public final class EngineRegistry {
                 return Detection.none();
             }
             return detection;
-        } catch (RuntimeException e) {
+        } catch (Exception | LinkageError | StackOverflowError e) {
+            // An adapter that throws an exception (a checked one sneaked through included), whose class does not load
+            // (a LinkageError) or that recurses without end counts as 0: its defect never fails the run. Any other
+            // Error (out of memory, AssertionError, InternalError) is not caught and propagates.
+            if (e instanceof InterruptedException) {
+                // the interruption is not swallowed with the failure: whoever called detect still sees it
+                Thread.currentThread().interrupt();
+            }
             LOG.warnf("Engine adapter %s failed to detect: %s", adapter.id(), e.getClass().getSimpleName());
             return Detection.none();
         }

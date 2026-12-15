@@ -4,7 +4,6 @@ import io.shipcheck.backend.core.Ids;
 import io.shipcheck.backend.module.Severity;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -24,37 +23,39 @@ public final class Fixtures {
 
     private final DataSource dataSource;
 
+    /** Set once the data source has been seen to lead to a test database; every insert and delete asks for it. */
+    private volatile boolean verified;
+
     public Fixtures(DataSource dataSource) {
         this.dataSource = dataSource;
     }
 
     /**
-     * Empties the model (the module rows stay: the application wrote them at start). It refuses to run unless the
-     * database is one that a test created ({@link ThrowawayDatabase#PREFIX}), so it can never empty the data of a
-     * development database that a test was pointed at by mistake.
+     * Empties the model (the module rows stay: the application wrote them at start). Like every other method that
+     * writes, it refuses to run unless the database is one that a test created ({@link ThrowawayDatabase#PREFIX}),
+     * so it can never empty or fill the data of a development database that a test was pointed at by mistake.
      */
     public void reset() {
-        requireTestDatabase(currentDatabase());
+        requireTestDatabase();
         execute("DELETE FROM project");
     }
 
     /** Throws unless {@code name} is the name of a database that a test created. */
     static void requireTestDatabase(String name) {
-        if (name == null || !name.startsWith(ThrowawayDatabase.PREFIX)) {
-            throw new IllegalStateException("refusing to empty database '" + name + "': only databases named "
-                    + ThrowawayDatabase.PREFIX + "* are test databases");
-        }
+        TestDatabases.requireTestDatabase(name);
     }
 
-    private String currentDatabase() {
-        try (Connection connection = dataSource.getConnection();
-                PreparedStatement statement = connection.prepareStatement("SELECT current_database()");
-                ResultSet rows = statement.executeQuery()) {
-            rows.next();
-            return rows.getString(1);
+    /** Asked before the first write of this instance and remembered: the data source always leads to one database. */
+    private void requireTestDatabase() {
+        if (verified) {
+            return;
+        }
+        try (Connection connection = dataSource.getConnection()) {
+            TestDatabases.requireTestDatabase(connection);
         } catch (SQLException e) {
             throw new IllegalStateException("fixture failed: current_database()", e);
         }
+        verified = true;
     }
 
     public void module(String id, String version) {
@@ -148,6 +149,7 @@ public final class Fixtures {
 
     /** {@code count} files {@code file-000000.bin} and so on, sized by their number, in one batch. */
     public void artifacts(UUID run, int count) {
+        requireTestDatabase();
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(
                         "INSERT INTO artifact (id, run_id, path, size_bytes) VALUES (?, ?, ?, ?)")) {
@@ -230,6 +232,7 @@ public final class Fixtures {
     }
 
     public void execute(String sql, Object... parameters) {
+        requireTestDatabase();
         try (Connection connection = dataSource.getConnection();
                 PreparedStatement statement = connection.prepareStatement(sql)) {
             for (int i = 0; i < parameters.length; i++) {

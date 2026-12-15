@@ -31,13 +31,17 @@ public final class Text {
         return text.codePointCount(0, text.length());
     }
 
-    /** Replaces every control character (Unicode category Cc) by U+FFFD. Bidi controls are left alone. */
+    /**
+     * Replaces every control character (Unicode category Cc) and every unpaired surrogate (Cs, which UTF-8 cannot
+     * encode and the database would refuse) by U+FFFD. Bidi controls are left alone.
+     */
     public static String replaceControls(String text) {
         StringBuilder out = null;
         for (int i = 0; i < text.length(); ) {
             int codePoint = text.codePointAt(i);
             int width = Character.charCount(codePoint);
-            if (Character.getType(codePoint) == Character.CONTROL) {
+            int type = Character.getType(codePoint);
+            if (type == Character.CONTROL || type == Character.SURROGATE) {
                 if (out == null) {
                     out = new StringBuilder(text.length()).append(text, 0, i);
                 }
@@ -48,6 +52,26 @@ public final class Text {
             i += width;
         }
         return out == null ? text : out.toString();
+    }
+
+    /** The first {@code maxCodePoints} code points of the text (never a surrogate pair cut in two). */
+    public static String truncate(String text, int maxCodePoints) {
+        if (text.codePointCount(0, text.length()) <= maxCodePoints) {
+            return text;
+        }
+        return text.substring(0, text.offsetByCodePoints(0, maxCodePoints));
+    }
+
+    /** True when every surrogate of the text is half of a pair, so it can be written as UTF-8. */
+    public static boolean isWellFormed(String text) {
+        for (int i = 0; i < text.length(); ) {
+            int codePoint = text.codePointAt(i);
+            if (Character.getType(codePoint) == Character.SURROGATE) {
+                return false;
+            }
+            i += Character.charCount(codePoint);
+        }
+        return true;
     }
 
     public static boolean hasControls(String text) {

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import io.shipcheck.backend.support.LogCapture;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
@@ -189,6 +190,143 @@ class TransactionsTest {
 
         assertThrows(DatabaseException.class, () -> new Transactions(recording.dataSource).read(connection -> "done"));
 
+        assertEquals("close", recording.calls.get(recording.calls.size() - 1));
+    }
+
+    @Test
+    void givenAConnectionThatCannotBeClosed_whenAWriteHasCommitted_thenTheResultIsReturnedAndTheClassIsLoggedWithoutTheMessage() {
+        Recording recording = new Recording("close");
+
+        try (LogCapture log = new LogCapture()) {
+            String result = new Transactions(recording.dataSource).write(connection -> "created");
+
+            assertEquals("created", result, "the write committed: a 500 here would make the client repeat it");
+            assertTrue(recording.calls.contains("commit"));
+            assertTrue(log.contains("A database connection could not be closed: SQLException"), log.lines().toString());
+            assertFalse(log.contains("boom close"), "the message of the failure is not logged");
+        }
+    }
+
+    @Test
+    void givenAConnectionThatCannotBeClosed_whenTheWorkFails_thenTheFailureOfTheWorkIsTheOneThatIsThrown() {
+        Recording recording = new Recording("close");
+        IllegalStateException failure = new IllegalStateException("bug");
+
+        try (LogCapture log = new LogCapture()) {
+            IllegalStateException thrown = assertThrows(
+                    IllegalStateException.class, () -> new Transactions(recording.dataSource).write(connection -> {
+                        throw failure;
+                    }));
+
+            assertSame(failure, thrown);
+            assertEquals(0, thrown.getSuppressed().length, "the close failure is logged, not attached");
+            assertTrue(recording.calls.contains("rollback"));
+            assertTrue(log.contains("A database connection could not be closed: SQLException"), log.lines().toString());
+        }
+    }
+
+    @Test
+    void givenAConnectionThatCannotBeClosedWithARuntimeException_whenAReadEnds_thenTheResultIsReturned() {
+        Connection connection = (Connection) Proxy.newProxyInstance(
+                Recording.class.getClassLoader(), new Class<?>[] {Connection.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("close")) {
+                        throw new IllegalStateException("pool is gone");
+                    }
+                    return method.getReturnType() == boolean.class ? Boolean.FALSE : method.getReturnType() == int.class ? 0 : null;
+                });
+        DataSource dataSource = (DataSource) Proxy.newProxyInstance(
+                Recording.class.getClassLoader(), new Class<?>[] {DataSource.class}, (proxy, method, args) -> connection);
+
+        try (LogCapture log = new LogCapture()) {
+            assertEquals("answer", new Transactions(dataSource).read(work -> "answer"));
+
+            assertTrue(log.contains("A database connection could not be closed: IllegalStateException"), log.lines().toString());
+        }
+    }
+
+    @Test
+    void givenAutoCommitThatCannotBeSwitchedOff_whenAWorkStarts_thenTheOtherSettingsAreStillRestoredAndNothingIsRolledBack() {
+        Recording recording = new Recording("setAutoCommit");
+        boolean[] ran = {false};
+
+        DatabaseException thrown = assertThrows(DatabaseException.class, () -> new Transactions(recording.dataSource).read(connection -> {
+            ran[0] = true;
+            return null;
+        }));
+
+        assertEquals("08006", thrown.sqlState());
+        assertFalse(ran[0]);
+        assertFalse(recording.calls.contains("rollback"), "no transaction had started");
+        assertTrue(recording.calls.contains("setReadOnly(false)"), recording.calls.toString());
+        assertTrue(recording.calls.contains("setTransactionIsolation(2)"), recording.calls.toString());
+        assertEquals("close", recording.calls.get(recording.calls.size() - 1));
+    }
+
+    @Test
+    void givenReadOnlyThatCannotBeSet_whenAWorkStarts_thenItRollsBackAndRestoresTheRest() {
+        Recording recording = new Recording("setReadOnly");
+
+        DatabaseException thrown = assertThrows(DatabaseException.class, () -> new Transactions(recording.dataSource).read(connection -> "never"));
+
+        assertEquals("08006", thrown.sqlState());
+        assertTrue(recording.calls.contains("rollback"));
+        assertTrue(recording.calls.contains("setAutoCommit(true)"), "the rollback ended the transaction");
+        assertTrue(recording.calls.contains("setTransactionIsolation(2)"), recording.calls.toString());
+        assertEquals("close", recording.calls.get(recording.calls.size() - 1));
+    }
+
+    @Test
+    void givenIsolationThatCannotBeSet_whenAReadStarts_thenItRollsBackAndRestoresTheRest() {
+        Recording recording = new Recording("setTransactionIsolation");
+
+        assertThrows(DatabaseException.class, () -> new Transactions(recording.dataSource).read(connection -> "never"));
+
+        assertTrue(recording.calls.contains("rollback"));
+        assertTrue(recording.calls.contains("setAutoCommit(true)"));
+        assertTrue(recording.calls.contains("setReadOnly(false)"));
+        assertEquals("close", recording.calls.get(recording.calls.size() - 1));
+    }
+
+    @Test
+    void givenAnErrorFromTheWork_whenItRuns_thenItRollsBackRestoresAndRethrowsTheSameError() {
+        for (Error error : new Error[] {new AssertionError("broken invariant"), new LinkageError("class gone"), new StackOverflowError()}) {
+            Recording recording = new Recording();
+
+            Error thrown = assertThrows(Error.class, () -> new Transactions(recording.dataSource).write(connection -> {
+                throw error;
+            }));
+
+            assertSame(error, thrown);
+            assertTrue(recording.calls.contains("rollback"), error.getClass().getSimpleName());
+            assertFalse(recording.calls.contains("commit"), error.getClass().getSimpleName());
+            assertTrue(recording.calls.contains("setAutoCommit(true)"), error.getClass().getSimpleName());
+            assertTrue(recording.calls.contains("setTransactionIsolation(2)"), error.getClass().getSimpleName());
+            assertEquals("close", recording.calls.get(recording.calls.size() - 1));
+        }
+    }
+
+    @Test
+    void givenAnErrorAndARollbackThatFails_whenItRuns_thenTheErrorIsThrownWithTheFailureSuppressedAndAutoCommitStaysOff() {
+        Recording recording = new Recording("rollback");
+        AssertionError error = new AssertionError("broken invariant");
+
+        AssertionError thrown = assertThrows(AssertionError.class, () -> new Transactions(recording.dataSource).write(connection -> {
+            throw error;
+        }));
+
+        assertSame(error, thrown);
+        assertEquals(1, thrown.getSuppressed().length);
+        assertFalse(recording.calls.contains("setAutoCommit(true)"));
+    }
+
+    @Test
+    void givenAConnectionOwnedByTheCaller_whenTheTransactionEnds_thenItIsNotClosedByTheTransaction() {
+        Recording recording = new Recording();
+
+        assertEquals("kept", Transactions.inTransaction(recording.connection, false, connection -> "kept"));
+
+        assertFalse(recording.calls.contains("close"), "closing is the caller's: Transactions.close");
+        Transactions.close(recording.connection);
         assertEquals("close", recording.calls.get(recording.calls.size() - 1));
     }
 
