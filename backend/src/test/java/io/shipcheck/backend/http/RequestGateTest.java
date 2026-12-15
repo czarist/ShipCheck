@@ -283,15 +283,18 @@ class RequestGateTest {
     class RoutingRule {
 
         @ParameterizedTest
-        @ValueSource(strings = {"/", "/nothing", "/api", "/api/v1", "/api/v1/", "/api/v2/health", "/api/v1/nothing", "/api/v1/settings", "/api/v1/settings/x", "/health", "/index.html", "/favicon.ico"})
+        @ValueSource(strings = {"/", "/nothing", "/api", "/api/v1", "/api/v1/", "/api/v2/health", "/api/v1/nothing", "/api/v1/settings/x", "/health", "/index.html", "/favicon.ico"})
         void givenAnUnknownPath_whenAuthenticated_thenItIs404ResourceNotFound(String path) {
             Errors.assertError(authed().get(path), 404, "resource.not_found", Map.of());
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"GET", "PATCH"})
-        void givenTheSettingsPathOfALaterTask_whenAuthenticated_thenItIs404UntilItExists(String method) {
-            Errors.assertError(authed().request(method, "/api/v1/settings"), 404, "resource.not_found");
+        @ValueSource(strings = {"POST", "PUT", "DELETE"})
+        void givenAnotherMethodOnTheSettingsPath_whenAuthenticated_thenItIs405WithAllowGetAndPatch(String method) {
+            Response response = authed().request(method, "/api/v1/settings");
+
+            assertEquals(405, response.statusCode());
+            assertEquals("GET, PATCH", response.header("Allow"));
         }
 
         @ParameterizedTest

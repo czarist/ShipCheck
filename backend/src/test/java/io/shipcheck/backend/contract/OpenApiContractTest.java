@@ -55,13 +55,12 @@ class OpenApiContractTest {
     private static final String API_PREFIX = "/api/v1";
     private static final String TEST_ONLY_PREFIX = API_PREFIX + "/_test";
 
-    /** Operations in the contract that a later task implements (B6: settings). */
-    private static final Set<String> NOT_YET_IMPLEMENTED = Set.of("GET /settings", "PATCH /settings");
-
-    /** The operations B3 and B4b implement, besides health and version. */
+    /** Every operation of the contract: the application implements all of them (B6 added the settings). */
     private static final Set<String> IMPLEMENTED = Set.of(
             "GET /health",
             "GET /version",
+            "GET /settings",
+            "PATCH /settings",
             "GET /projects",
             "POST /projects",
             "GET /projects/{projectId}",
@@ -139,7 +138,7 @@ class OpenApiContractTest {
                 .forEach(route -> implemented.add(route.method() + " " + route.template().substring(API_PREFIX.length())));
 
         assertTrue(documented.containsAll(implemented), "undocumented operations: " + difference(implemented, documented));
-        assertEquals(NOT_YET_IMPLEMENTED, difference(documented, implemented));
+        assertEquals(Set.of(), difference(documented, implemented), "documented operations that nothing implements");
         assertEquals(IMPLEMENTED, implemented);
     }
 

@@ -3,32 +3,28 @@ package io.shipcheck.backend.ai;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.junit.QuarkusTestProfile;
-import io.quarkus.test.junit.TestProfile;
 import io.shipcheck.backend.ai.AiResult.Cause;
 import io.shipcheck.backend.ai.AiResult.Status;
+import io.shipcheck.backend.settings.StoredAiConfigProvider;
+import io.shipcheck.backend.support.Fixtures;
 import jakarta.inject.Inject;
 import java.time.Duration;
-import java.util.Map;
 import java.util.UUID;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-/** The beans as the application wires them: AI is off until the settings of the user (B6) say otherwise. */
+/**
+ * The beans as the application wires them: the stored settings of the user (B6) are what the AI service reads, and a
+ * fresh install has AI off.
+ */
 @QuarkusTest
-@TestProfile(AiWiringTest.WithoutTheOverride.class)
 @Tag("functional")
 class AiWiringTest {
-
-    /** The test alternative of {@link AiProviderOverrideTest} is left out, so that what the application ships is seen. */
-    public static class WithoutTheOverride implements QuarkusTestProfile {
-        @Override
-        public Map<String, String> getConfigOverrides() {
-            return Map.of("quarkus.arc.exclude-types", OverridingAiConfigProvider.class.getName());
-        }
-    }
 
     @Inject
     AiAnalysisService service;
@@ -39,11 +35,25 @@ class AiWiringTest {
     @Inject
     AiSettings settings;
 
+    @Inject
+    DataSource dataSource;
+
+    @BeforeEach
+    void freshInstall() {
+        new Fixtures(dataSource).resetSettings();
+    }
+
     @Test
-    void aiIsDisabledByDefaultAndNothingIsCalled() {
+    void theStoredSettingsReplaceTheDisabledDefault() {
+        assertTrue(provider instanceof StoredAiConfigProvider, "the alternative of B6 wins over the default bean");
+    }
+
+    @Test
+    void aiIsDisabledOnAFreshInstallAndNothingIsCalled() {
         AiConfig config = provider.current();
         assertFalse(config.enabled());
         assertNull(config.apiKey());
+        assertEquals("en", config.language());
         AiResult result = service.complete(UUID.randomUUID(), AiPrompt.of("Explain."), () -> false);
         assertEquals(Status.DISABLED, result.status());
         assertEquals(Cause.DISABLED, result.cause());

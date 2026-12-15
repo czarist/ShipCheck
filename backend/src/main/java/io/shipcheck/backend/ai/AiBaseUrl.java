@@ -92,11 +92,13 @@ public final class AiBaseUrl {
             return invalid();
         }
         String lowerHost = host.toLowerCase(Locale.ROOT);
-        if (scheme.equals("http") && !LOOPBACK.contains(lowerHost)) {
-            return new Check(Problem.INSECURE, null);
-        }
+        // a host that is never a model server is refused whatever the scheme: docs/api.md puts the plain-http policy
+        // last among the checks of a field, so http://169.254.169.254/ is invalid_url, not insecure_url
         if (isUnsafeName(lowerHost)) {
             return new Check(Problem.UNSAFE, null);
+        }
+        if (scheme.equals("http") && !LOOPBACK.contains(lowerHost)) {
+            return new Check(Problem.INSECURE, null);
         }
         return new Check(Problem.NONE, normalise(uri));
     }

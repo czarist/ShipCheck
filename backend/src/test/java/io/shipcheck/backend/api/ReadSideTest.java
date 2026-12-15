@@ -374,9 +374,11 @@ class ReadSideTest {
         assertEquals(List.of("file-000006.bin", "file-000005.bin", "file-000004.bin"), files.get("items").findValuesAsString("path"));
     }
 
+    /** Was "the routes of a later task are not there yet" until B6 implemented the settings. */
     @Test
-    void givenTheRoutesOfALaterTask_whenCalled_thenTheyAreNotThereYet() {
-        Errors.assertError(authed().get("/api/v1/settings"), 404, "resource.not_found", Map.of());
-        Errors.assertError(authed().patch("/api/v1/settings"), 404, "resource.not_found", Map.of());
+    void givenTheSettingsRoutes_whenCalled_thenTheyAreThereAndOnlyTheSubPathIsUnknown() {
+        assertEquals(200, authed().get("/api/v1/settings").statusCode());
+        Errors.assertError(authed().patch("/api/v1/settings"), 400, "request.malformed", Map.of());
+        Errors.assertError(authed().get("/api/v1/settings/x"), 404, "resource.not_found", Map.of());
     }
 }

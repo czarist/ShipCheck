@@ -16,7 +16,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] Base data model and module interface (B3)
 - [x] Generic ingestion (B4)
 - [x] AiAnalysisService + RestClient (B5)
-- [ ] Local settings (B6)
+- [x] Local settings (B6)
 - [x] Base Angular UI (F2)
 - [ ] Embedded PostgreSQL for the packaged app (B12)
 - [x] Electron starts and stops the backend (D2)

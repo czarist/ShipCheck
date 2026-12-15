@@ -51,6 +51,20 @@ class AiBaseUrlTest {
         assertNotEquals(Problem.NONE, AiBaseUrl.check("http://127/v1").problem());
     }
 
+    /**
+     * B6: docs/api.md puts the plain-http policy last among the checks of a field, so a host that is never a model server
+     * is the unsafe verdict (invalid_url on the wire) also over plain http, not the insecure one.
+     */
+    @Test
+    void anUnsafeHostIsUnsafeOverPlainHttpToo() {
+        assertProblem(Problem.UNSAFE, "http://169.254.169.254/latest/meta-data");
+        assertProblem(Problem.UNSAFE, "http://metadata.google.internal/v1");
+        assertProblem(Problem.UNSAFE, "http://100.100.100.200/v1");
+        assertProblem(Problem.UNSAFE, "http://[fe80::1]/v1");
+        assertProblem(Problem.UNSAFE, "http://0.0.0.0/v1");
+        assertProblem(Problem.INSECURE, "http://example.com/v1");
+    }
+
     @Test
     void otherSchemesAreNotAccepted() {
         for (String url : new String[] {

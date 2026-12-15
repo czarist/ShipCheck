@@ -40,6 +40,14 @@ public final class Fixtures {
         execute("DELETE FROM project");
     }
 
+    /** Puts the one settings row back to a fresh install (English, AI off, nothing configured), under the same guard. */
+    public void resetSettings() {
+        requireTestDatabase();
+        execute(
+                "UPDATE settings SET language = 'en', ai_enabled = false, ai_base_url = NULL, ai_model = NULL,"
+                        + " ai_api_key_configured = false, updated_at = now() WHERE id = 1");
+    }
+
     /** Throws unless {@code name} is the name of a database that a test created. */
     static void requireTestDatabase(String name) {
         TestDatabases.requireTestDatabase(name);

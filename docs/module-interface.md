@@ -6,7 +6,7 @@
 | Status | **approved** (2026-12-15, `DECISIONS.md` Approvals) |
 | Owner | backend lane (B3) |
 | Consumers | backend modules (B7 Build Integrity, B10 Input Sequence and every later module), engine adapters, the test harness of B3 |
-| Related | `docs/api.md` 0.2.2 ("Findings", `FindingCode`, param naming rules) and `docs/api.openapi.yaml`, `docs/i18n.md` (finding codes become text in the frontend), `SECURITY.md` ("Analyzed inputs", "AI"), `DECISIONS.md` #8 (codes, never text), #9 (AI), #10 (engines and inputs) |
+| Related | `docs/api.md` 0.2.3 ("Findings", `FindingCode`, param naming rules) and `docs/api.openapi.yaml`, `docs/i18n.md` (finding codes become text in the frontend), `SECURITY.md` ("Analyzed inputs", "AI"), `DECISIONS.md` #8 (codes, never text), #9 (AI), #10 (engines and inputs) |
 
 "Must", "never" and "may" are normative. Only the backend lane edits this file. A change after approval bumps the version, and the coordinator opens follow-up tasks for the modules.
 

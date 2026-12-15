@@ -3,8 +3,9 @@ package io.shipcheck.backend.ai;
 import jakarta.enterprise.context.ApplicationScoped;
 
 /**
- * AI is off until B6 provides the stored settings. B6 replaces this bean with a CDI alternative
- * ({@code @Alternative @Priority(1)} on its provider), the standard way, so no Quarkus-specific annotation is needed.
+ * The default bean: AI is off. The application replaces it with the stored settings of the user
+ * ({@code StoredAiConfigProvider}, {@code @Alternative @Priority(1)}), the standard CDI way, so no Quarkus-specific
+ * annotation is needed; this one stays as what a build without that alternative would have.
  */
 @ApplicationScoped
 public class DisabledAiConfigProvider implements AiConfigProvider {

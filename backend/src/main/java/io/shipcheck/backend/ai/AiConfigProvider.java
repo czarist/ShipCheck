@@ -1,8 +1,9 @@
 package io.shipcheck.backend.ai;
 
 /**
- * Where the AI service gets the settings of the user. B6 binds it to the stored settings; until then the default bean
- * ({@link DisabledAiConfigProvider}) says that AI is off, and tests use a fixed one. It is read at every call, so a
+ * Where the AI service gets the settings of the user. The application binds it to the stored settings
+ * ({@code io.shipcheck.backend.settings.StoredAiConfigProvider}, a CDI alternative); the default bean
+ * ({@link DisabledAiConfigProvider}) says that AI is off, and unit tests use a fixed one. It is read at every call, so a
  * change of the settings applies to the next call and never to one in flight.
  */
 public interface AiConfigProvider {

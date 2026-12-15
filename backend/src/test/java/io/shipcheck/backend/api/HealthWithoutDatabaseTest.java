@@ -107,7 +107,7 @@ class HealthWithoutDatabaseTest {
 
     @Test
     void givenADatabaseThatCannotBeReached_whenVersionIsRequested_thenTheBackendStillAnswers() {
-        authed().get("/api/v1/version").then().statusCode(200).body("apiVersion", equalTo("0.2.2"));
+        authed().get("/api/v1/version").then().statusCode(200).body("apiVersion", equalTo("0.2.3"));
     }
 
     @Test

@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: ShipCheck local API
-  version: 0.2.2
+  version: 0.2.3
   summary: REST contract of the ShipCheck backend, scope 0.2 (health, version, settings, projects, runs, artifacts, findings, modules, errors).
   description: |
     Machine-readable twin of `docs/api.md`; both files carry the same version and must agree.
-    Status: approved 0.2.2 (0.2.0 only added to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules; 0.2.2 changes no wire shape and states what the first implementation of the `POST` and the worker settled: see the changelog and "Settled by the first implementation" of `docs/api.md`). Owner: backend lane.
+    Status: approved 0.2.3 (0.2.0 only added to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules; 0.2.2 changes no wire shape and states what the first implementation of the `POST` and the worker settled: see the changelog and "Settled by the first implementation" of `docs/api.md`; 0.2.3 changes no response shape and no endpoint, member, code or status, but tightens what `PATCH /settings` accepts: which base URLs and which keys are `validation.invalid_url` and `validation.invalid_characters`, and at most 20 `validation.unknown_field` violations per request; see the changelog). Owner: backend lane.
     Errors carry a stable `code` and `params`, never display text; the frontend translates them.
     404, 405 and 413 apply to every path. A 405 carries an `Allow` header listing the methods the path supports.
     Check order (first failure wins): Host, CORS preflight, token, routing, body required but empty or absent
@@ -198,10 +198,10 @@ paths:
               schema: { $ref: "#/components/schemas/VersionInfo" }
               examples:
                 versions:
-                  summary: Application 0.1.0.0 serving contract 0.2.2.
+                  summary: Application 0.1.0.0 serving contract 0.2.3.
                   value:
                     version: "0.1.0.0"
-                    apiVersion: "0.2.2"
+                    apiVersion: "0.2.3"
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -261,8 +261,14 @@ paths:
         `ai.enabled` or `ai` (and any non-object `ai`) is `validation.invalid_type`, for `ai` with `field` `/ai`
         and `expected` `object`. An empty string for `ai.baseUrl`, `ai.model` or `ai.apiKey` is `validation.empty`
         (use `null` to clear). `ai.baseUrl` must not contain userinfo (`user:pass@`), a query string or a
-        fragment (`validation.invalid_url`). The rule exists so credentials and keys are not accidentally placed in
+        fragment (`validation.invalid_url`); the same code covers (0.2.3) a link-local, unspecified, multicast or
+        metadata host (`docs/api.md`, changelog 0.2.3, has the exact list) and the stricter parse: ASCII only, no
+        backslash, `@`, `?` or `#`, no underscore in the host, a port from 1 to 65535, a numeric host only as a
+        plain dotted quad. Private-network addresses are accepted on purpose. The stored value is the string as
+        sent. The rule exists so credentials and keys are not accidentally placed in
         the URL; it does not make the other free-text settings safe for secrets.
+        An `ai.apiKey` with a character outside printable ASCII (`0x21` to `0x7E`) is `validation.invalid_characters`
+        (0.2.3). At most 20 `validation.unknown_field` violations are reported for one body (0.2.3).
         An empty JSON object `{}` or `"ai": {}` is a no-op that returns 200 with the current settings.
         `ai.apiKey` is write-only. Changing `ai.baseUrl` to a value different from the stored one (compared as
         strings, `null` included) clears the stored key and `apiKeyConfigured` becomes `false`, unless the same request
@@ -1749,7 +1755,7 @@ components:
           type: string
           pattern: '^\d+\.\d+\.\d+$'
           description: Equals `info.version` of this document.
-          examples: ["0.2.2"]
+          examples: ["0.2.3"]
     Settings:
       type: object
       required: [language, ai]
@@ -1789,7 +1795,7 @@ components:
               type: [string, "null"]
               minLength: 1
               maxLength: 2048
-              description: Absolute URL; `https`, or `http` only for loopback hosts (`127.0.0.1`, `localhost`, `[::1]`). No userinfo, query string or fragment. An empty string is `validation.empty`; use `null` to clear.
+              description: Absolute URL; `https`, or `http` only for loopback hosts (`127.0.0.1`, `localhost`, `[::1]`). No userinfo, query string or fragment; not a link-local, unspecified, multicast or metadata host; ASCII only (0.2.3, `validation.invalid_url`). An empty string is `validation.empty`; use `null` to clear.
             model:
               type: [string, "null"]
               minLength: 1
@@ -1799,8 +1805,9 @@ components:
               type: [string, "null"]
               minLength: 1
               maxLength: 4096
+              pattern: '^[!-~]+$'
               writeOnly: true
-              description: Write-only. Never returned, never logged, never echoed in an error. An empty string is `validation.empty`; use `null` to clear.
+              description: Write-only. Never returned, never logged, never echoed in an error. Printable ASCII only (`0x21` to `0x7E`), else `validation.invalid_characters` (0.2.3). An empty string is `validation.empty`; use `null` to clear.
     LanguageTag:
       type: string
       maxLength: 35
