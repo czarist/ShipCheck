@@ -97,7 +97,7 @@ export const API_EXAMPLES = {
     "200": {
       "versions": {
         "version": "0.1.0.0",
-        "apiVersion": "0.2.0"
+        "apiVersion": "0.2.1"
       }
     },
     "401": {
@@ -533,25 +533,25 @@ export const API_EXAMPLES = {
             "id": "0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11",
             "name": "Starfall",
             "createdAt": "2026-12-15T14:03:22.418Z",
-            "runCount": 2,
+            "runCount": 3,
             "lastRun": {
-              "id": "0198f3d4-90ab-7b3c-b6e2-4f1a8c0d7e19",
+              "id": "0198f3ee-1c58-7d92-b374-5e8a9f0c6b21",
               "projectId": "0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11",
-              "status": "completed",
+              "status": "failed",
               "phase": null,
               "input": {
                 "kind": "folder",
-                "path": "/home/dev/builds/starfall-0.3.2"
+                "path": "/home/dev/builds/starfall-0.3.3"
               },
-              "engine": "generic",
-              "createdAt": "2026-12-15T14:21:07.332Z",
-              "startedAt": "2026-12-15T14:21:07.410Z",
-              "finishedAt": "2026-12-15T14:21:09.874Z",
+              "engine": null,
+              "createdAt": "2026-12-15T14:40:12.018Z",
+              "startedAt": "2026-12-15T14:40:12.077Z",
+              "finishedAt": "2026-12-15T14:44:02.610Z",
               "summary": {
-                "artifacts": 842,
-                "findings": 0,
+                "artifacts": 311,
+                "findings": 1,
                 "bySeverity": {
-                  "critical": 0,
+                  "critical": 1,
                   "high": 0,
                   "medium": 0,
                   "low": 0,
@@ -562,8 +562,8 @@ export const API_EXAMPLES = {
                 {
                   "moduleId": "core",
                   "version": "0.1.0",
-                  "status": "completed",
-                  "findings": 0
+                  "status": "failed",
+                  "findings": 1
                 }
               ]
             }
@@ -1181,6 +1181,39 @@ export const API_EXAMPLES = {
         "limit": 50,
         "offset": 0
       },
+      "queued": {
+        "items": [
+          {
+            "id": "0198f3f9-3c71-7a64-8d20-6b1e4f9a0c35",
+            "projectId": "0198f3a0-11c4-7e22-a0b3-91d4c7e5f2a6",
+            "status": "queued",
+            "phase": null,
+            "input": {
+              "kind": "folder",
+              "path": "/home/dev/builds/courier-1.4.0"
+            },
+            "engine": null,
+            "createdAt": "2026-12-15T14:50:31.207Z",
+            "startedAt": null,
+            "finishedAt": null,
+            "summary": {
+              "artifacts": 0,
+              "findings": 0,
+              "bySeverity": {
+                "critical": 0,
+                "high": 0,
+                "medium": 0,
+                "low": 0,
+                "info": 0
+              }
+            },
+            "modules": []
+          }
+        ],
+        "total": 1,
+        "limit": 50,
+        "offset": 0
+      },
       "empty": {
         "items": [],
         "total": 0,
@@ -1596,6 +1629,32 @@ export const API_EXAMPLES = {
             "findings": 3
           }
         ]
+      },
+      "queued": {
+        "id": "0198f3e6-6a30-7b15-a8d9-0c3e7f1b2d94",
+        "projectId": "0198f3c2-7b1e-7c3a-9d41-5a6f0e2b8c11",
+        "status": "queued",
+        "phase": null,
+        "input": {
+          "kind": "zip",
+          "path": "/home/dev/builds/starfall-0.3.1.zip"
+        },
+        "engine": null,
+        "createdAt": "2026-12-15T14:30:00.512Z",
+        "startedAt": null,
+        "finishedAt": null,
+        "summary": {
+          "artifacts": 0,
+          "findings": 0,
+          "bySeverity": {
+            "critical": 0,
+            "high": 0,
+            "medium": 0,
+            "low": 0,
+            "info": 0
+          }
+        },
+        "modules": []
       },
       "running": {
         "id": "0198f3e1-2f6d-7e48-91c3-7a0b5d4e8f62",

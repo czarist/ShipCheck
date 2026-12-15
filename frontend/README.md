@@ -17,7 +17,7 @@ The Angular UI of ShipCheck. It is built here, served by the Electron shell as `
 
 ## What exists (task F2)
 
-The base UI, against the mocked API generated from the examples of `docs/api.openapi.yaml` 0.2.0 (the real backend for
+The base UI, against the mocked API generated from the examples of `docs/api.openapi.yaml` 0.2.1 (the real backend for
 these endpoints is B3 to B6).
 
 | Area | Status |

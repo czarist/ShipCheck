@@ -171,6 +171,16 @@ describe('ApiClient with unexpected answers', () => {
     ).toEqual(unreadable);
   });
 
+  it('treats a 400 without an Error body (an invalid percent-encoding, API 0.2.1) as a generic failure', async () => {
+    const unreadable = { ok: false, failure: { source: 'client', code: 'unreadable_response' } };
+    expect(
+      await clientWith(async () => new Response(null, { status: 400 })).getProject('%zz'),
+    ).toEqual(unreadable);
+    expect(
+      await clientWith(async () => new Response('', { status: 400 })).listProjects({}),
+    ).toEqual(unreadable);
+  });
+
   it('reports no response when the network fails', async () => {
     const api = clientWith(() => Promise.reject(new TypeError('Failed to fetch')));
     expect(await api.getHealth()).toEqual({
@@ -231,7 +241,7 @@ describe('api-result helpers', () => {
   });
 });
 
-describe('ApiClient projects, runs, findings, artifacts and modules (API 0.2.0)', () => {
+describe('ApiClient projects, runs, findings, artifacts and modules (API 0.2.1)', () => {
   const sent = (h: ReturnType<typeof configureHarness>, index = 0): URL =>
     new URL(h.seen[index]?.url ?? '');
 

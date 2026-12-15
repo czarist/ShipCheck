@@ -1,5 +1,6 @@
 // The mocked API is what every other test relies on, so it is tested against the contract examples too.
 import { describe, expect, it } from 'vitest';
+import { API_CONTRACT_VERSION } from '../app/api/generated/api-meta';
 import { API_EXAMPLES } from './generated/api-examples';
 import { MockApi, type MockRequest, createMockFetch, exampleFindings } from './mock-api';
 
@@ -554,6 +555,51 @@ describe('MockApi findings, artifacts and modules', () => {
     expect(get(api, '/modules').data.items.map((m: { id: string }) => m.id)).toEqual(['core']);
     expect(exampleFindings('page').length).toBeGreaterThan(0);
     expect(() => exampleFindings('nope')).toThrow('The contract has no example');
+  });
+});
+
+describe('MockApi and the examples of API 0.2.1', () => {
+  it('lists the projects exactly as the listProjects example does (three runs, the latest one failed)', () => {
+    const example = API_EXAMPLES.listProjects['200'].page;
+    const listed = get(new MockApi(), '/projects');
+    expect(listed.data).toEqual(example);
+    const starfall = example.items.find((project) => project.name === 'Starfall');
+    expect(starfall?.runCount).toBe(3);
+    expect(starfall?.lastRun?.status).toBe('failed');
+  });
+
+  it('answers the queued run examples of getRun and listRuns, and starts a run with the same shape', () => {
+    const api = new MockApi();
+    const [project] = api.allProjects();
+    const queued = API_EXAMPLES.getRun['200'].queued;
+    expect(queued).toMatchObject({ status: 'queued', phase: null, engine: null, startedAt: null });
+
+    api.forceNext('getRun', '200', 'queued');
+    expect(get(api, `/runs/${queued.id}`).data).toEqual(queued);
+    api.forceNext('listRuns', '200', 'queued');
+    expect(get(api, `/projects/${project?.id}/runs`).data).toEqual(
+      API_EXAMPLES.listRuns['200'].queued,
+    );
+
+    const started = body(
+      api.handle(json('POST', `/projects/${project?.id}/runs`, { input: queued.input })),
+    ) as Record<string, unknown>;
+    expect(Object.keys(started).sort()).toEqual(Object.keys(queued).sort());
+    expect(started).toMatchObject({
+      status: queued.status,
+      phase: queued.phase,
+      engine: queued.engine,
+      startedAt: queued.startedAt,
+      finishedAt: queued.finishedAt,
+      summary: queued.summary,
+      modules: queued.modules,
+    });
+  });
+
+  it('serves the version example with the contract version of the generated client', () => {
+    const version = get(new MockApi(), '/version').data;
+    expect(version.apiVersion).toBe(API_CONTRACT_VERSION);
+    expect(API_CONTRACT_VERSION).toBe('0.2.1');
   });
 });
 

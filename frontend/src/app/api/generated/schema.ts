@@ -217,6 +217,8 @@ export interface paths {
          * List the findings of a run.
          * @description Paged. `sort` is `-severity` (default: critical first, then `code`, `path`, `line` and `id` ascending),
          *     `severity` (info first), `code`, `-code`, `path` or `-path` (findings without a path sort first in `path`).
+         *     A `null` path or line sorts before every value in these orders, as in the canonical key of
+         *     `docs/module-interface.md`, so a finding about a whole file comes before the findings about its lines.
          *     The filters `severity`, `moduleId` and `code` repeat their parameter and match any value; `pathPrefix` is a
          *     case-sensitive string prefix of `location.path`. A well-formed `moduleId` or `code` that no finding has matches
          *     nothing; it is not an error. The findings of a module are stored when the module ends, so the list of a `queued` or
@@ -302,7 +304,7 @@ export interface components {
             version: string;
             /**
              * @description Equals `info.version` of this document.
-             * @example 0.2.0
+             * @example 0.2.1
              */
             apiVersion: string;
         };
@@ -623,8 +625,9 @@ export interface components {
              *     characters) even when it is not a valid inventory path (empty segments, a reserved name, a trailing dot).
              *     The exception stops there: a name that is absolute or contains `..` is never kept, and for the reasons
              *     `absolute_path` and `path_traversal` this member is `null`, because the reason already says what the entry
-             *     was. A module's findings go through the sink of `docs/module-interface.md`, which accepts only a normalized
-             *     relative path.
+             *     was. The core's sink cuts a long name instead of rejecting it. A module's findings go through the sink of
+             *     `docs/module-interface.md`, which accepts only a normalized relative path of at most 1024 characters and
+             *     rejects anything longer (the module fails).
              */
             path: string | null;
             /** @description Line number, counted from 1, when the finding is about a line of a text file. */
