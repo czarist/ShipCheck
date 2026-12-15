@@ -27,6 +27,21 @@ Decisions made by the project owner on conflicts and gaps in `AGENTS.md`, `docs/
 
 | 18 | UI libraries | **Tailwind CSS** (latest stable) for all styling, theme tokens taken from `logos/cores.css` (dark background, neon cyan/emerald accents); **Font Awesome Free** icons with the `fas fa-*` classes (solid style; `fab` only for brand logos); **AOS** (Animate On Scroll) for entrance animations. All bundled from npm, no CDN (the app works offline and the CSP allows only local files). AOS is disabled under `prefers-reduced-motion` and is refreshed on route changes; animations never delay content or interaction. Icons are decorative (`aria-hidden="true"`) unless they carry meaning, then they get a translated label. Licenses approved: Font Awesome Free (icons CC BY 4.0, fonts SIL OFL 1.1, code MIT), credited in `THIRD_PARTY_NOTICES.md`; Tailwind and AOS are MIT. | F1, F2–F5 |
 
+## 2026-12-15 — end of wave 0
+
+The owner approved wave 0 and asked the coordinator to choose these points.
+
+| # | Topic | Decision | Tasks |
+| --- | --- | --- | --- |
+| 19 | Branches | Work happens on branch `dev`, created from `main` at the X0 commit. Coordinator commits go to `dev`; `main` receives a merge only when the owner asks. No push. | all |
+| 20 | Line endings | `.gitattributes` keeps LF in the repository and the working tree (`* text=auto eol=lf`), CRLF only for Windows scripts (`*.bat`, `*.cmd`, `*.ps1`), binaries marked `binary`. Reason: this host has `core.autocrlf=true`, which checks files out as CRLF, and CRLF files break inside Linux containers through bind mounts. New task X5. | X5, all |
+| 21 | Lane Makefiles (from X0) | A lane plugs into the root `Makefile` by creating `<lane>/Makefile` with at least `test` and `version` (`version` receives `SHIPCHECK_VERSION`). Lanes never edit the root `Makefile`; `make test-<lane>` skips while the lane Makefile is absent. A lane's first task removes its `.gitkeep`. | B2, F1, D1 |
+| 22 | PostgreSQL major | Development is pinned to PostgreSQL 19.0 (X0). B2 and B12 check that Quarkus, the JDBC driver and the embedded binaries support 19; if any does not, they stop and the coordinator brings the fallback to the latest 18.x to the owner. | B2, B12 |
+
+### Approvals
+
+- Wave 0 (X0, commit `a3ef3c0`): approved by the owner on 2026-12-15.
+
 ## Open questions (answer before the wave that needs them)
 
 None.

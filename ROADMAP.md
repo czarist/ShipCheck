@@ -10,6 +10,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [ ] Basic Angular setup with i18n (English, Portuguese) (F1)
 - [ ] Basic Electron shell (D1)
 - [ ] CI per lane (X1)
+- [ ] Line endings normalized with `.gitattributes` (X5)
 
 ## Phase 1 – Core (1–2 weeks)
 - [ ] Base data model and module interface (B3)

@@ -62,7 +62,7 @@ Root files (`README.md`, `CHANGELOG.md`, `ROADMAP.md`, `SECURITY.md`, `AGENTS.md
 
 - Subagents in `.claude/agents/` load directly from this folder: one implementer per lane (Sonnet, preloaded with the lane's skills), `explorer` (find code), `test-runner` (run tests, summarize failures), `reviewer` (review the diff). The coordinator delegates a task with the "Delegation template" to the implementer of that lane, never to a generic agent.
 - No `git worktree`: lanes share one working tree and one Compose project. Lanes never touch each other's folders, so parallel work does not conflict.
-- Commits are made by the coordinator, one per task, after review, so parallel lanes never race on the index. Implementers do not run `git add` or `git commit`.
+- Commits are made by the coordinator, one per task, after review, on branch `dev` (`DECISIONS.md` #19), so parallel lanes never race on the index. Implementers do not run `git add` or `git commit`.
 
 ## Contracts
 
@@ -90,6 +90,7 @@ Change to an approved contract: the implementer **stops** and tells the coordina
 | F1 | frontend | Angular base in Docker, Tailwind CSS with the theme from `logos/cores.css`, Font Awesome Free (`fas fa-*`) and AOS bundled locally, i18n foundation (`docs/i18n.md`, `en` and `pt-BR`, runtime switch, missing-key check), API client typed from `docs/api.md`, mocked API, `make test-frontend` | Phase 0 |
 | D1 | desktop | Electron shell loading the Angular build, `docs/desktop.md`, menus from the i18n locale files, headless tests (xvfb) in Docker, `make test-desktop` | Phase 0 |
 | X1 | infra | CI workflow per lane (path filters), validated with `actionlint`; license check (no GPL/AGPL) and `make notices` → `THIRD_PARTY_NOTICES.md` | Phase 0 |
+| X5 | infra | `.gitattributes`: LF in repository and working tree, CRLF only for Windows scripts, binaries marked; working tree converted to LF (`DECISIONS.md` #20) | Phase 0 |
 | B3 | backend | Base data model (project, analysis run, artifact, finding, module) + module interface with per-engine adapters in `docs/module-interface.md`; findings carry code + parameters | Phase 1 |
 | B4 | backend | Generic ingestion: plain folders and zip into an analysis run | Phase 1 |
 | B5 | backend | `AiAnalysisService` + RestClient (OpenAI-compatible chat completions: base URL, model, user's key; answer in the UI language), can be disabled, fake client in tests | Phase 1 |
@@ -119,7 +120,7 @@ Within a cell, tasks run sequentially in the order written. Cells in the same wa
 | Wave | backend | frontend | desktop | infra |
 | --- | --- | --- | --- | --- |
 | 0 (alone) | — | — | — | X0 |
-| 1 (alone) | B1 | — | — | — |
+| 1 | B1 | — | — | X5 |
 | 2 | B2 | F1 | D1 | X1 |
 | 3 | B3, B4, B5, B6, B12 | F2 | D2 | X2 |
 | 4 | B7, B8, B9 | F3 | — | X3 |
@@ -160,7 +161,7 @@ A blocked task does not stop the other lanes. The wave closes only with everythi
 ## Docker (everything runs in Docker)
 
 - Nothing is installed or run on the host besides Docker, Docker Compose, git and Claude Code: no JDK, Maven, Node, npm or Electron on the machine.
-- One Compose project, name `shipcheck`; each lane has its own services and Make targets (`make test-backend`, `make test-frontend`, `make test-desktop`).
+- One Compose project, name `shipcheck`; each lane has its own services and Make targets (`make test-backend`, `make test-frontend`, `make test-desktop`). A lane plugs in through its own `<lane>/Makefile` (targets `test` and `version`), never by editing the root `Makefile` (`DECISIONS.md` #21).
 - Electron is tested headless (xvfb) inside a container. Running the real desktop app is done from a packaged build (D3), not from source on the host.
 - Never touch containers, volumes or images of other projects (including QuantoFica). Never use `docker system prune`, `docker volume prune`, or `docker stop` on containers the task did not create.
 - PostgreSQL is not published on the host (port 5432 is taken on this machine). Published ports: backend 8080, frontend dev server 4200; override in the local `.env` (not versioned) if needed, without changing repository defaults.
