@@ -70,4 +70,8 @@ Nothing is excluded except tests, generated code (API client generated from `doc
 
 | What | Tool | Version |
 | --- | --- | --- |
-| (filled in by the task that introduces each tool) | | |
+| Container runtime | Docker Engine / Compose (host, not pinned) | 29.10.1 / v5.8.1 (used in X0) |
+| GNU make (host) | make | 4.4.1 (needs 4.2+ for `$(file <)`) |
+| Database (dev, tests) | `postgres` image | `19.0-alpine3.25` |
+| Workflow lint | `rhysd/actionlint` image | `1.7.12` |
+| (further rows added by the task that introduces each tool) | | |

@@ -1,0 +1,35 @@
+# Compose project "shipcheck". Lanes add their services in later tasks.
+# PostgreSQL is reachable only inside the Compose network: no host port is published.
+name: shipcheck
+
+services:
+  postgres:
+    image: postgres:19.0-alpine3.25
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: "no"
+
+  # Workflow linter, run through `make lint-workflows` (only when .github exists).
+  actionlint:
+    image: rhysd/actionlint:1.7.12
+    profiles: ["tools"]
+    working_dir: /repo
+    volumes:
+      - type: bind
+        source: ./.github
+        target: /repo/.github
+        read_only: true
+        bind:
+          create_host_path: false
+
+volumes:
+  pgdata:

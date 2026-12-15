@@ -13,6 +13,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 - Project-level Claude Code skills (Quarkus, Angular, Electron, PostgreSQL, Playwright) in `.claude/skills/`, pinned in `skills-lock.json`.
 - `CONTRIBUTING.md` and `.gitignore`.
 - `README.md` rewritten and `README.pt-BR.md` added, with badges, features, stack, AI setup and architecture.
+- X0: folder skeleton (`backend/`, `frontend/`, `desktop/`, `infra/`), root `Makefile` (`test`, `test-all`, `ci-test`, `config`, `lint-workflows`, `version`, `up`, `down`, lane targets that delegate to `<lane>/Makefile`), Compose project `shipcheck` with internal-only PostgreSQL 19.0, `actionlint` through Docker, `.env.example` and `VERSION` (`0.1.0.0`).
 
 ### Changed
 - `ROADMAP.md` items mapped to task IDs.
