@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| Version | **0.1.3** |
-| Status | **approved** (2026-12-15, `DECISIONS.md` Approvals) |
+| Version | **0.1.3** approved; **0.1.4 is a DRAFT patch** (B7 stage 1), marked "(0.1.4 draft)" where it adds text, and not in force until the owner approves it |
+| Status | **approved** (0.1.3: 2026-12-15, `DECISIONS.md` Approvals); 0.1.4: **draft, awaiting approval** |
 | Owner | backend lane (B3) |
 | Consumers | backend modules (B7 Build Integrity, B10 Input Sequence and every later module), engine adapters, the test harness of B3 |
 | Related | `docs/api.md` 0.2.3 ("Findings", `FindingCode`, param naming rules) and `docs/api.openapi.yaml`, `docs/i18n.md` (finding codes become text in the frontend), `SECURITY.md` ("Analyzed inputs", "AI"), `DECISIONS.md` #8 (codes, never text), #9 (AI), #10 (engines and inputs) |
@@ -18,6 +18,7 @@
 | 0.1.1 | 2026-12-15 | Additive, found by the review of B3 (R2 accepts it: no module re-declares). Start-up step 4: an unreachable database is a warning and the start continues, `recordModules()` is idempotent and runs again before the first run; a reachable database that refuses the write stops the start. The sink bounds a list param to 100 items and the params of a finding to 8192 bytes of canonical JSON, and a violation fails the module like any invalid finding. A `Detection` confidence outside 0 to 100 is a defect of the adapter and counts as 0. The sandbox also forbids `java.sql`, `javax.sql`, Agroal, Flyway, Vert.x, `javax.net`, `FileChannel`, `ZipFile` and `JarFile`. R10 is stated for every registered module and every param type. The schema needs a UTF8 database. |
 | 0.1.2 | 2026-12-15 | Corrections and clarifications found by the reviews of B3 and B4a (R2 accepts it: a patch, no module re-declares, and no module's behaviour changes). **Start-up step 4 corrected:** the 0.1.1 row said that an unreachable database is a warning and the start continues; with the shipped configuration (`quarkus.flyway.migrate-at-start=true`) it is not: the migration fails first and the start stops before anything is served (exit 1, proved on the packaged jar by `UnreachableDatabaseIT`), and the warning branch is reached only with the migrations off or a database lost between the migration and this step. **The sink replaces lone surrogates** (half of a surrogate pair, which UTF-8 and the database cannot hold) by U+FFFD like control characters, in `path`, `excerpt` and every string param. **The core's own findings** go through a sink of their own, `RunFindingSink.forIngestion` (the same descriptor check, cap per code and canonical order; the `path` of `core.entry_skipped` is the name of an entry, which need not be a valid inventory path, and is cut at 1024 characters instead of being refused), not around the sink. The packages table has `io.shipcheck.backend.ingest`. Migration V2 enforces the UTF8 database (an error that names the encoding found) instead of assuming it. |
 | 0.1.3 | 2026-12-15 | Clarification found by B5 (R2 accepts it: a patch, no rule and no module changes). The "AI" section names what B5 delivered: `io.shipcheck.backend.ai.AiAnalysisService` exists and `ai/AiPackageTest` ties the name that the sandbox bans to it; its entry point, `complete(runId, AiPrompt, cancelled)`, gives an `AiResult` for every failure (a `RuntimeException` of the wire or of the settings is caught; an `Error` is not), and B9's enrichment step is the only caller. The prompt is an `AiPrompt`: an instruction that is a constant of the module and facts (label chosen by the module, value that may be file text), never file text in the instruction. No module-facing type changes. |
+| 0.1.4 | 2026-12-15 | **DRAFT (B7 stage 1), additive, R2 accepts it: a patch, no module re-declares.** Four additions that `docs/manifest.md` needs, all announced by earlier versions: (1) `InputFiles.skippedEntries()` and `skippedEntriesComplete()` (the read-only list that 0.1.0 said B7 may add, "What a module receives"); (2) the second output channel, `AnalysisContext.results()` with a `ResultSink` and one bounded JSON document per module and run ("Output channels", decision M13), stored when the module ends `completed`; (3) the enrichment SPI of B9 in `io.shipcheck.backend.module` (`ReportEnricher`, `ReportPrompt`, `ReportFact`, `EnrichmentInput`: it does not use `io.shipcheck.backend.ai`, which the sandbox bans for modules; the core maps it to an `AiPrompt`), decision M10; (4) `ModuleDescriptor` is unchanged: a module that has an AI report is one whose bean also implements `ReportEnricher` (the registry reads that, `GET /modules` reports it as `aiReport`, `docs/api-0.3.0-draft.md`). (5) Test note, not a rule of the interface: a module that is delivered over several tasks (Build Integrity: B7, B8, B9) is `0.1.0` in its release; the descriptor of an intermediate commit declares the codes and params that commit implements, and the contract tests keep a temporary `PENDING` set for the rest, checked as `declared ∪ pending = FindingCode enum` and `declared ∩ pending = ∅` (`docs/api-0.3.0-draft.md`, 2). Decisions M18 to M20 below. |
 
 ## Principles
 
@@ -87,7 +88,7 @@ The pipeline runs on one worker, one run at a time. Each step has a status in `R
 | 2 | `analyzing` | The engine adapters are asked to detect (see "Engine adapters"); the chosen id is stored in `Run.engine`. |
 | 3 | `analyzing` | For each module in `ready` state, ordered by id and excluding `core`, one row is added. It is `skipped` when the module is `unavailable`, when the input is incomplete, when the module's `inputKinds` do not include the run's kind, or when `appliesTo` returns false. Otherwise it is `running`: `analyze` is called and, when it returns, the module's findings are stored (step 5) and the row is `completed`. |
 | 4 | `analyzing` | If `analyze` throws anything but the cooperative stop, or does not return within its time budget, the row is `failed`, the findings emitted before are kept, and the core adds one `core.module_failed` (`cause` `internal` or `timeout`). The next module runs. |
-| 5 | | **Storing findings.** The sink of a module keeps, for each code, the 1000 findings with the smallest canonical key and counts the rest. When the module ends the core stores them in canonical order and, for each code that overflowed, one `core.findings_truncated`. |
+| 5 | | **Storing findings.** The sink of a module keeps, for each code, the 1000 findings with the smallest canonical key and counts the rest. When the module ends the core stores them in canonical order and, for each code that overflowed, one `core.findings_truncated`. **(0.1.4 draft)** When the row ends `completed`, the core also stores the module's result document, if it put one (see "Output channels"); a `failed` or `skipped` row has none. |
 | 6 | | The core deletes the extracted folder, writes the final counts, sets `completed` and `finishedAt`. An unexpected error of the pipeline itself sets `failed` with one `core.run_failed` (`internal`); an input that vanished, changed kind or became unreadable, at pickup or during ingestion, is `input_unavailable`; an ingestion over its time budget is `timeout`; a disk without room for the extraction is `no_space`; a stop of the backend is `interrupted`. |
 
 **Canonical key** of a finding, compared in this order and ordinally (by code point): `location.path` (missing sorts first), `location.line` (missing sorts first), `code`, the params serialized as JSON with the member names sorted. Equal keys keep emission order. It orders storage and the cap; the API sorts differently (`docs/api.md`, "Lists").
@@ -134,6 +135,7 @@ public interface AnalysisContext {
     FindingSink findings();        // where results go
     Clock clock();                 // metadata only, never a result
     Cancellation cancellation();   // cooperative stop; throwIfCancelled()
+    ResultSink results();          // (0.1.4 draft) the optional second output, see "Output channels"
 }
 
 public interface InputFiles {
@@ -141,9 +143,19 @@ public interface InputFiles {
     Optional<FileEntry> find(String path);
     InputStream open(FileEntry entry) throws IOException;              // read-only, bounded
     byte[] readUpTo(FileEntry entry, int maxBytes) throws IOException; // the first maxBytes bytes
+    List<SkippedEntry> skippedEntries();                               // (0.1.4 draft) what the core did not read
+    boolean skippedEntriesComplete();                                  // (0.1.4 draft) false when the list had to be cut
 }
 
 public record FileEntry(String path, long sizeBytes) {}                // path relative to the root, "/" separators
+
+/** (0.1.4 draft) An entry that core.entry_skipped recorded: its name as found, and the skipReason of docs/api.md. */
+public record SkippedEntry(String path, String reason) {}
+
+/** (0.1.4 draft) The second output: one document per module and run. */
+public interface ResultSink {
+    void put(String schema, Map<String, Object> document);   // validated; throws InvalidResultException; a second call replaces the first
+}
 
 public interface FindingSink {
     void emit(FindingDraft draft);  // validated; throws InvalidFindingException on a violation of the descriptor
@@ -157,9 +169,9 @@ public record FindingDraft(String code, Severity severity, Map<String, Object> p
 
 - `InputFiles` is the only way to the input. A `FileEntry` comes only from `entries()` or `find`, so a module cannot name a file that is not in the inventory, escape the root or reach a symbolic link (there are none in the inventory). There is no `Path`, no `File`, and nothing to write with. The implementation of `open` refuses a link at open time as well: it opens the last component without following links and checks that the resolved real path is still inside the root, so an entry that became a link after the walk (a folder is read in place and can change during a run) is not read; that failure is an `IOException`.
 - `open` and `readUpTo` read the bytes of the file as it is; `open` is bounded by the size limit of `docs/api.md`. A read that fails with an `IOException` is for the module to handle: report it with a code the module declares, or let it propagate, which fails the module (`core.module_failed`).
-- `entries()` is sorted ordinally by path and does not change during the run. Entries the core skipped (`core.entry_skipped`) are not in it, and a module cannot tell them from files that were never there; a module whose rules report missing files (B7) must say in its format document how it avoids a false positive, which may add a read-only `skippedEntries()` to `InputFiles` as an additive patch of this document.
+- `entries()` is sorted ordinally by path and does not change during the run. Entries the core skipped (`core.entry_skipped`) are not in it, and a module cannot tell them from files that were never there; a module whose rules report missing files (B7) must say in its format document how it avoids a false positive. **(0.1.4 draft)** `docs/manifest.md` does so with `skippedEntries()`: the names that `core.entry_skipped` recorded (path as found, sanitized, cut at 1024 characters, with the `skipReason` value of `docs/api.md`; the entries whose name the core does not keep, `absolute_path` and `path_traversal`, are not listed), sorted by path and then reason, at most 1000; an entry may be the name of a folder (a symbolic link to a folder is skipped as `symlink`), so a module that asks "was this file skipped" must also look at the entries that are an **ancestor** of its path on a segment boundary (`docs/manifest.md`, 4.2, rule 5). `skippedEntriesComplete()` is false when the core had to drop some (it stored `core.findings_truncated` for `core.entry_skipped`), so a module knows that a file it cannot find may be one of the entries that are not listed. Both are computed by the core from what the ingestion recorded and do not change during the run (D1).
 - A zip's paths are as in the zip: the core does not strip a wrapper folder, so a build packed as `Game-1.2/...` keeps that prefix in every path. Engine adapters handle it (see "Engine adapters"), and an engine-independent rule must not assume that the root of the inventory is the root of the build.
-- Parsers: XML and JSON are read only through the safe factories of `io.shipcheck.backend.module.parse` (`SafeXml`: DTDs and external entities off, secure processing on, size and depth limits; `SafeJson`: depth and size limits), which the first module that parses (B7) adds with its tests. A module never builds its own parser; the sandbox test enforces it (`SECURITY.md`, "Analyzed inputs").
+- Parsers: XML and JSON are read only through the safe factories of `io.shipcheck.backend.module.parse` (`SafeXml`: DTDs and external entities off, secure processing on, size and depth limits; `SafeJson`: depth and size limits), which the first module that parses (B7) adds with its tests. **(0.1.4 draft)** `SafeJson` is a thin layer over the streaming parser of Jackson (no data binding, no default typing) with duplicate-name detection on, numbers delivered as text, and the limits (nesting, string length in code points, document length) given by the caller, so a second module can use it with its own limits; the manifest profile is in `docs/manifest.md`, 3.1 and 3.8. A module never builds its own parser; the sandbox test enforces it (`SECURITY.md`, "Analyzed inputs").
 - Untrusted content: text read from a file is data. It goes into a finding only as `evidence.excerpt` (at most 500 characters) or as a documented param (a path or an identifier), never as a sentence of the module.
 
 ### What a module emits
@@ -176,6 +188,14 @@ public record FindingDraft(String code, Severity severity, Map<String, Object> p
 **The core's own findings.** The sink above is for modules. The core builds the findings of `core` itself through a sink of its own (`RunFindingSink.forIngestion`): the same descriptor check, cap per code and canonical order, with two differences. `core.entry_skipped` has a `location.path` that is the name of an entry that is not in the inventory, so it may be a name that is not a valid inventory path (an empty segment, a reserved name, a trailing dot); and a name that is over-long is cut at 1024 characters instead of being rejected, because a hostile archive can bring any name and the core must record that it skipped it (`docs/api.md`, "Untrusted text"). The rule that matters most is kept: an absolute or `..` name is never stored, and for `absolute_path` and `path_traversal` the path is `null` (`docs/api.md`, "Ingestion"). A module cannot emit such a path, or an over-long one, under any code: it fails with `InvalidFindingException`. Both sinks replace control characters and lone surrogates by U+FFFD.
 
 **Output channels.** A module's only output today is findings. B7 (the expected-versus-actual diff of F3) and B10 (the timeline and curve data of F4) need to present more than findings. This document chooses the additive route: the second channel is an optional member added to `AnalysisContext` (a result sink beside the finding sink) in an additive patch of this document, before the code of the first module that needs it, with its shape defined in that module's format document (`docs/manifest.md`, `docs/input-sequence.md`) and its REST member added as a minor of `docs/api.md`. A module that does not use it is unaffected and does not re-declare. The alternative, a pre-1.0 minor of this document that changes `analyze` and makes every module re-declare, is rejected (decision M13).
+
+**The result document (0.1.4 draft).** `context.results().put(schema, document)` gives the core one JSON document for the run. The sink is the same kind of door as the finding sink and throws `InvalidResultException` (a defect of the module, so the module fails) when:
+
+- `schema` does not match `^<moduleId>\.[a-z][a-z0-9_]*/[1-9][0-9]*$` (`build_integrity.summary/1`: the module's own name, a name and a schema version), or the module already put a document with a different schema;
+- the document is not a tree of `Map<String, Object>` with member names of at most 40 characters, `List`, `String`, `Long` or `Integer`, `Boolean` and `null`: no `Double` or `Float` (D5), no other class, no cycle, a nesting deeper than 8, more than 10000 values in all, a string longer than 1024 characters;
+- the document written as canonical JSON (member names sorted) is longer than 64 KiB in UTF-8.
+
+The sink replaces control characters and lone surrogates in every string as the finding sink does. A second `put` of the same schema replaces the first. The core stores the document when the module's row ends `completed`, with the module version, and never when it ends `failed` or `skipped`, because a document written before a failure describes a part of the work as if it were all of it (a finding, which is true on its own, is kept). It is read through `GET /runs/{runId}/modules/{moduleId}/result` (`docs/api-0.3.0-draft.md`). The document, like a finding, is part of the module's deterministic output (D1) and carries no display text; its members and their meaning are the module's format document's, and the contract test of that task checks the schema named in the YAML against the golden documents.
 
 ## Severity
 
@@ -246,9 +266,31 @@ B3 ships only the `generic` adapter, with no capability. B7 adds the first capab
 ## AI
 
 - AI is never an input of `analyze`: the context has no AI handle, and the sandbox test forbids references to `io.shipcheck.backend.ai` from module and adapter classes. That prefix is the package name B5 must use for the AI service and its client (`AiAnalysisService` lives in `io.shipcheck.backend.ai`), and B5 adds a test that asserts it, so the rule cannot rot into a check of a package that does not exist.
-- An explanation is a separate, optional step after the findings are stored: a module may later implement an enrichment interface (shape defined by B9, the first task that sends anything, as an additive patch of this document, a version after 0.1.2; a module written for `moduleApi` 0.1 keeps running and does not re-declare, R2). It receives findings (code, params, severity, path) and excerpts, never whole files, builds the prompt with file-derived text in a delimited data block, and the result is stored apart from the findings and shown as plain text in the user's language (`SECURITY.md`, "AI").
+- An explanation is a separate, optional step after the findings are stored: a module may implement an enrichment interface (**0.1.4 draft: defined below, "The enrichment SPI", for B9, the first task that sends anything**; it was announced as an additive patch after 0.1.2; a module written for `moduleApi` 0.1 keeps running and does not re-declare, R2). It receives findings (code, params, severity, path) and excerpts, never whole files, builds the prompt with file-derived text in a delimited data block, and the result is stored apart from the findings and shown as plain text in the user's language (`SECURITY.md`, "AI").
 - The service (B5, 0.1.3): `AiAnalysisService.complete(runId, AiPrompt, cancelled)` returns an `AiResult` whose status is `OK`, `DISABLED`, `NOT_CONFIGURED`, `UNAVAILABLE`, `REFUSED` or `TIMEOUT` with a stable cause code; it turns every `RuntimeException` into `UNAVAILABLE` (an `Error` propagates), never carries text that the remote said, and only an `OK` has text. An `AiPrompt` is an instruction that the enrichment's own code wrote as a constant and a list of facts (a label chosen by the code, a value that may be text of a file); file text is never part of the instruction. The enrichment treats the answer as untrusted plain text. What B5 sends and how it limits it is in `backend/README.md` ("AI (B5)") and `SECURITY.md`.
 - If AI is off, unconfigured, slow or failing, the run, its findings and its status are identical; only the explanation is absent.
+- **The enrichment SPI (0.1.4 draft, B9).** B9 adds, in `io.shipcheck.backend.module` (not in `ai`, which modules may not reference), an optional interface that a module bean implements besides `AnalyzerModule`; a module written for `moduleApi` 0.1 that does not implement it is unaffected and does not re-declare (R2):
+
+  ```java
+  public interface ReportEnricher {
+      ReportPrompt prompt(EnrichmentInput input);   // pure: same input, same prompt
+  }
+
+  /** What a module wants to ask: an instruction written as a constant by the module, and facts. */
+  public record ReportPrompt(String instructionId, String instruction, List<ReportFact> facts) {}
+  public record ReportFact(String label, String value) {}   // label [a-z][A-Za-z0-9_.]{0,39}; the value may be file-derived text
+
+  /** What the core hands over, read from the stored run: never an InputFiles, never a file. */
+  public record EnrichmentInput(String runId, String moduleId, String moduleVersion,
+                                Map<String, Object> result,          // the stored result document, or empty
+                                List<StoredFinding> findings) {}     // in canonical order, at most the stored 1000 per code
+
+  /** A finding as it was stored: no id, no run, no evidence beyond the excerpt (which Build Integrity never has). */
+  public record StoredFinding(String code, Severity severity, String path, Integer line,
+                              Map<String, Object> params, String excerpt) {}   // path, line and excerpt may be null
+  ```
+
+  The core, not the module, builds the `AiPrompt` from a `ReportPrompt` (field by field), calls `AiAnalysisService.complete` and stores the outcome (an `ai_report` row, `docs/api-0.3.0-draft.md`). The module sees no AI type, no key, no answer and no setting; its `prompt` runs after the module's rows are stored, on the stored data, so what is sent is what the user can read in the run. The instruction is a constant of the module and its `instructionId` (`build_integrity.report/1`) changes whenever the text does. A fact value is never part of the instruction (`SECURITY.md`, "AI"). The facts of `build_integrity` are in `docs/manifest.md`, section 6. A module is listed with `aiReport: true` in `GET /modules` when its bean implements `ReportEnricher`.
 
 ## Registration and validation
 
@@ -349,3 +391,6 @@ Choices the documents did not fix; the recommended default is what this draft sa
 | M15 | The core does not unwrap a wrapper folder in a zip; adapters handle the prefix. | The core strips a single top-level folder (changes every path and breaks the link between a finding and the user's zip). |
 | M16 | The sink replaces Cc controls in path, excerpt and every string param, and leaves bidi controls alone; the UI isolates bidi text. | Strip or reject bidi controls in file-derived text. |
 | M17 | The sandbox test forbids the classes that open a connection, not all of `java.net`, and tests itself with a bad fixture class. | Forbid all of `java.net` (blocks `URI` parsing, which a manifest reader may need); no self-test. |
+| M18 (0.1.4 draft) | `InputFiles` gains read-only `skippedEntries()` and `skippedEntriesComplete()`, computed by the core from what `core.entry_skipped` recorded; a module that reports missing files uses them so that a file the core skipped is not reported as missing. | Each module recomputes it (it cannot: it has no access to the ingestion record); the module reports "missing" and accepts the false positives. |
+| M19 (0.1.4 draft) | The second output channel (M13) is `context.results().put(schema, document)`: one JSON document per module and run, at most 64 KiB, no floating point, sanitized like findings, stored only when the module ends `completed`. | A list of rows per module (a second table to keep in step with the findings); the module writes its own table (breaks D1 and the sandbox); a document that is also stored when the module fails. |
+| M20 (0.1.4 draft) | The enrichment SPI (M10) lives in `module` with its own types (`ReportEnricher`, `ReportPrompt`, `ReportFact`, `EnrichmentInput`, `StoredFinding`); the core maps it to `AiPrompt`, builds the preview and the request with the same function of the `ai` package, queues the reports one at a time and stores the answer apart from the findings. | The module receives `AiAnalysisService` (breaks the rule that AI is never an input of a module and the sandbox ban on `ai`); one enrichment class per module inside `ai`. |
