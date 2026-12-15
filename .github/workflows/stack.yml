@@ -1,0 +1,70 @@
+# The integrated environment (task X2): the Compose stack (PostgreSQL, the dev backend, the Angular dev server)
+# started with docker-compose.external.yml, the smoke checks against the real backend (every configured origin,
+# the Host rules, the token, no secret in the logs, only loopback ports) and, last, the real Electron app
+# (headless, `external` mode) against that backend, with the flags of its container checked while it runs.
+# Everything is a `make` target (infra/external.mk, Makefile); this file only orders them.
+# `make -k` runs the smoke and the Electron run even when the other failed, so one run shows every problem; the
+# stack is removed in a last step that runs whatever happened (`make down` removes only what `make up` started).
+# Path filters are not evaluated for tag pushes: a tag runs every workflow (full gate).
+# Keep the push and pull_request path lists identical (checked by `make test-infra`).
+name: Stack
+
+on:
+  push:
+    branches: [main, dev]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+.[0-9]+']
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'desktop/**'
+      - 'docs/**'
+      - 'infra/**'
+      - '.github/**'
+      - 'VERSION'
+      - 'Makefile'
+      - 'docker-compose*.yml'
+      - '.env.example'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'desktop/**'
+      - 'docs/**'
+      - 'infra/**'
+      - '.github/**'
+      - 'VERSION'
+      - 'Makefile'
+      - 'docker-compose*.yml'
+      - '.env.example'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  stack:
+    name: make up smoke smoke-external
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tool versions
+        run: make info
+      - name: Local environment with a generated session token
+        run: make env
+      - name: Frontend production build, which the Electron run loads
+        run: make frontend-build
+      - name: Desktop test image, which the Electron run uses
+        run: make desktop-image
+      - name: Start the stack, smoke it, then run the Electron external check
+        run: make -k up smoke smoke-external EXTERNAL=1
+      - name: Remove what the stack run started
+        if: always()
+        run: make down EXTERNAL=1

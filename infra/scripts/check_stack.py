@@ -20,6 +20,10 @@ ALLOWED_PUBLISHED = {
     "infra-portprobe-frontend": {4200},
 }
 LOOPBACK = "127.0.0.1"
+# docker-compose.external.yml (the Electron `external` run): the origins and Host names it sets, literally.
+PACKAGED_ORIGIN = "app://shipcheck"
+EXTERNAL_ORIGINS = ["http://localhost:4200", PACKAGED_ORIGIN]
+EXTERNAL_HOSTS = ["backend"]
 # Images built by the repository itself carry this prefix and a `build:` section; everything else must be pinned.
 LOCAL_IMAGE = re.compile(r"shipcheck-[a-z0-9-]+:[A-Za-z0-9._-]+")
 # Namespaces a service may not share with the host or with another container.
@@ -67,7 +71,11 @@ def image_problem(name, image, built=False):
     return f"{name}: image {image} has no tag; pin a version"
 
 
-def problems(config):
+def split_list(value):
+    return [item.strip() for item in (value or "").split(",") if item.strip()]
+
+
+def problems(config, external=False):
     found = []
     if config.get("name") != "shipcheck":
         found.append(f"project name is {config.get('name')!r}, expected 'shipcheck'")
@@ -123,16 +131,28 @@ def problems(config):
 
     backend = services.get("backend") or {}
     environment = backend.get("environment") or {}
-    origins = [o.strip() for o in (environment.get("SHIPCHECK_ALLOWED_ORIGINS") or "").split(",") if o.strip()]
+    origins = split_list(environment.get("SHIPCHECK_ALLOWED_ORIGINS"))
     if not origins:
         found.append("backend: SHIPCHECK_ALLOWED_ORIGINS is empty")
     for origin in origins:
         if origin in ("*", "null") or "*" in origin:
             found.append(f"backend: SHIPCHECK_ALLOWED_ORIGINS contains {origin!r}, which is never allowed")
-    hosts = [h.strip() for h in (environment.get("SHIPCHECK_ALLOWED_HOSTS") or "").split(",") if h.strip()]
+    hosts = split_list(environment.get("SHIPCHECK_ALLOWED_HOSTS"))
     for host in hosts:
         if not re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?", host):
             found.append(f"backend: SHIPCHECK_ALLOWED_HOSTS entry {host!r} must be a host name without port")
+    if external:
+        # docker-compose.external.yml: exactly these literals, for the backend and for the smoke container that
+        # checks every origin the backend lists. Nothing else is added by that override.
+        for name, service in (("backend", backend), ("infra-smoke", services.get("infra-smoke") or {})):
+            values = service.get("environment") or {}
+            if sorted(split_list(values.get("SHIPCHECK_ALLOWED_ORIGINS"))) != sorted(EXTERNAL_ORIGINS):
+                found.append(f"{name}: with docker-compose.external.yml SHIPCHECK_ALLOWED_ORIGINS must be exactly {','.join(EXTERNAL_ORIGINS)}")
+            if split_list(values.get("SHIPCHECK_ALLOWED_HOSTS")) != EXTERNAL_HOSTS:
+                found.append(f"{name}: with docker-compose.external.yml SHIPCHECK_ALLOWED_HOSTS must be exactly {','.join(EXTERNAL_HOSTS)}")
+    elif PACKAGED_ORIGIN in origins:
+        found.append(f"backend: SHIPCHECK_ALLOWED_ORIGINS allows {PACKAGED_ORIGIN} without docker-compose.external.yml; "
+                     f"that origin is only for the Electron external run (`make up EXTERNAL=1`)")
     if environment.get("QUARKUS_PROFILE") != "dev":
         found.append("backend: the integrated stack runs the dev profile")
     if "backend" in services and not backend.get("healthcheck"):
@@ -140,21 +160,26 @@ def problems(config):
     return found
 
 
-def main(stdin, out, err):
+def main(stdin, out, err, argv=()):
+    if list(argv) not in ([], ["--external"]):
+        print("usage: check_stack.py [--external]   (the JSON of `docker compose config --format json` on stdin)", file=err)
+        return 2
+    external = bool(argv)
     try:
         config = json.load(stdin)
     except ValueError:
         print("check-stack: input is not the JSON of `docker compose config --format json`", file=err)
         return 2
-    found = problems(config)
+    found = problems(config, external)
     if found:
         for text in found:
             print(f"check-stack: {text}", file=err)
         return 1
     count = len(config.get("services") or {})
-    print(f"check-stack: ok, {count} services, ports only on {LOOPBACK}, postgres internal", file=out)
+    extra = f", origins {','.join(EXTERNAL_ORIGINS)} and Host {','.join(EXTERNAL_HOSTS)} only (external override)" if external else ""
+    print(f"check-stack: ok, {count} services, ports only on {LOOPBACK}, postgres internal{extra}", file=out)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.stdin, sys.stdout, sys.stderr))
+    sys.exit(main(sys.stdin, sys.stdout, sys.stderr, sys.argv[1:]))

@@ -35,12 +35,13 @@ WORKFLOWS := $(wildcard .github/workflows/*.yml .github/workflows/*.yaml)
 .PHONY: help info config lint-workflows check-compose check-stack check-infra test-infra \
         test test-all ci-test $(addprefix test-,$(LANES)) version check-version up down smoke \
         preflight port-check-backend port-check-frontend up-run up-failed \
-        smoke-checks smoke-ports smoke-logs env \
+        smoke-checks smoke-ports smoke-logs env check-stack-external \
         test-infra-python test-infra-probe test-infra-stack test-infra-security license-check notices notices-check
 
 help:
 	@echo Targets: test test-all ci-test check-infra test-infra config lint-workflows version info
 	@echo Integrated environment: env up smoke down - the dev server is included, FRONTEND=0 for the backend only
+	@echo Electron external run: frontend-build desktop-image, then make up smoke smoke-external EXTERNAL=1
 	@echo Licenses: license-check notices notices-check inventory
 	@echo Security scanners: security security-selftest - LANES=frontend narrows the run, SECURITY_FAIL_ON=high|medium|low|critical sets the threshold
 	@echo Lane targets: test-backend test-frontend test-desktop delegate to the lane Makefile
@@ -87,7 +88,7 @@ else
 endif
 
 # Everything the infra lane owns: VERSION, Compose rules, actionlint, tooling tests.
-check-infra: check-version check-compose check-stack lint-workflows test-infra
+check-infra: check-version check-compose check-stack check-stack-external lint-workflows test-infra
 
 test: check-infra $(addprefix test-,$(LANES))
 test-all: test license-check notices-check security
@@ -159,12 +160,20 @@ version: check-version
 #              the volumes stay, never `-v`, never `--remove-orphans`. Lanes share this Compose project and its
 #              postgres (`make test-backend` uses it), so do not run it while another lane's test runs.
 # `make env`   writes a local .env: a full copy of .env.example with a generated session token.
+# `make up EXTERNAL=1` (and smoke, down) adds docker-compose.external.yml for the Electron `external` run, see
+#              infra/external.mk (`make smoke-external`).
 # The stack is the root file, the lane files and docker-compose.integrated.yml; nothing here edits a lane.
 FRONTEND ?= 1
 FRONTEND_ON := $(filter-out 0 no false,$(strip $(FRONTEND)))
 STACK_FILES := -f docker-compose.yml -f backend/docker-compose.backend.yml -f frontend/docker-compose.yml -f docker-compose.integrated.yml -f docker-compose.security.yml
+# EXTERNAL=1 (or yes, true; the default is off) merges docker-compose.external.yml last: the backend then allows the
+# origin app://shipcheck and the Host name backend too, which the Electron `external` run needs (make smoke-external,
+# infra/external.mk). It is an override, not the default, so the dev stack accepts nothing it does not need.
+EXTERNAL ?= 0
+EXTERNAL_ON := $(filter 1 yes true,$(strip $(EXTERNAL)))
+EXTERNAL_FILE := $(if $(EXTERNAL_ON), -f docker-compose.external.yml)
 # Both profiles, so ps, logs and rm also see the dev server and the tool containers.
-STACK := $(COMPOSE) --profile dev --profile tools $(STACK_FILES)
+STACK := $(COMPOSE) --profile dev --profile tools $(STACK_FILES)$(EXTERNAL_FILE)
 UP_SERVICES := postgres backend$(if $(FRONTEND_ON), frontend-dev)
 # The first start of the dev server installs its npm dependencies and builds (minutes, network needed once).
 UP_TIMEOUT := $(if $(FRONTEND_ON),600,120)
@@ -227,7 +236,7 @@ smoke: up
 	@$(MAKE) -k --no-print-directory smoke-checks smoke-ports smoke-logs
 
 smoke-checks:
-	@$(SMOKE) checks$(if $(FRONTEND_UP), --frontend)
+	@$(SMOKE) checks$(if $(FRONTEND_UP), --frontend)$(if $(EXTERNAL_ON), --external)
 
 smoke-ports:
 	@$(STACK) ps --all --format json | $(SMOKE) ports
@@ -254,7 +263,14 @@ env:
 # The merged configuration of the stack, parsed (infra/scripts/check_stack.py): every published port on
 # 127.0.0.1, PostgreSQL unpublished, no host networking, pinned images, no wildcard origin.
 check-stack:
-	@$(STACK) config --format json | $(TOOLS) /repo/infra/scripts/check_stack.py
+	@$(STACK) config --format json | $(TOOLS) /repo/infra/scripts/check_stack.py$(if $(EXTERNAL_ON), --external)
+
+# The same rules for the stack with docker-compose.external.yml merged (EXTERNAL=1), which has stricter ones of its own.
+check-stack-external:
+	@$(MAKE) --no-print-directory check-stack EXTERNAL=1
+
+# --- X2 stage 2: the Electron `external` run against the integrated stack (make smoke-external) -----------------
+include infra/external.mk
 
 # --- X6: security scanners (make security, make security-selftest) ------------------------------------------
 include infra/security.mk

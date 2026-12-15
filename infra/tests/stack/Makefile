@@ -50,6 +50,21 @@ $(eval $(call RUN_CASE,dry_up_false,-n up FRONTEND=false SHIPCHECK_SESSION_TOKEN
 $(eval $(call RUN_CASE,dry_smoke,-n smoke SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
 $(eval $(call RUN_CASE,dry_smoke_backend_only,-n smoke FRONTEND=0 SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
 $(eval $(call RUN_CASE,dry_up_failed,-n up-failed $(NOT_A_STACK)))
+# The Electron `external` run (stage 2): the override is merged only with EXTERNAL=1, the smoke asks for its rules then,
+# and `make smoke-external` refuses (exit 3, before anything is run) when its preconditions do not hold.
+$(eval $(call RUN_CASE,dry_up_external,-n up EXTERNAL=1 SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
+$(eval $(call RUN_CASE,dry_smoke_external,-n smoke EXTERNAL=1 SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
+$(eval $(call RUN_CASE,dry_smoke_external_run,-n smoke-external SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
+# EXTERNAL is an allow-list (1, yes, true): every other spelling is off, as is the default (no override merged).
+$(eval $(call RUN_CASE,dry_up_external_off,-n up EXTERNAL=off SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
+$(eval $(call RUN_CASE,dry_up_external_OFF,-n up EXTERNAL=OFF SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
+$(eval $(call RUN_CASE,dry_up_external_False,-n up EXTERNAL=False SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
+$(eval $(call RUN_CASE,dry_up_external_n,-n up EXTERNAL=n SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
+$(eval $(call RUN_CASE,dry_up_external_No,-n up EXTERNAL=No SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
+$(eval $(call RUN_CASE,dry_up_external_yes,-n up EXTERNAL=yes SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
+$(eval $(call RUN_CASE,dry_up_external_true,-n up EXTERNAL=true SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
+$(eval $(call RUN_CASE,smoke_external_no_token,smoke-external SHIPCHECK_SESSION_TOKEN= $(NOT_A_STACK)))
+$(eval $(call RUN_CASE,smoke_external_refused,smoke-external SHIPCHECK_SESSION_TOKEN=$(GOOD) $(NOT_A_STACK)))
 $(eval $(call RUN_CASE,dry_down,-n down $(NOT_A_STACK)))
 $(eval $(call RUN_CASE,dry_down_orphans_ignored,-n down ORPHANS=1 $(NOT_A_STACK)))
 # `up-failed` for real, against a project that holds nothing: it prints what Compose sees (nothing here) and
@@ -117,12 +132,24 @@ test:
 	$(call CHECK,ports_equal,nonzero,must~differ,$(STARTED))
 	$(call CHECK,smoke_unset,nonzero,SHIPCHECK_SESSION_TOKEN~is~not~set,$(STARTED) backend.ready)
 	$(call CHECK,preflight_ok,zero,preflight:~ok,$(GOOD))
-	$(call CHECK,dry_up,zero,infra-preflight~--frontend infra-portprobe-backend --busy~BACKEND_PORT infra-portprobe-frontend --busy~FRONTEND_PORT up~-d~--build~--wait~--wait-timeout~600~postgres~backend~frontend-dev port~backend~8080 port~frontend-dev~4200,$(GOOD))
+	$(call CHECK,dry_up,zero,infra-preflight~--frontend infra-portprobe-backend --busy~BACKEND_PORT infra-portprobe-frontend --busy~FRONTEND_PORT up~-d~--build~--wait~--wait-timeout~600~postgres~backend~frontend-dev port~backend~8080 port~frontend-dev~4200,$(GOOD) docker-compose.external.yml)
+	$(call CHECK,dry_up_external,zero,-f~docker-compose.security.yml~-f~docker-compose.external.yml up~-d~--build~--wait~--wait-timeout~600~postgres~backend~frontend-dev,$(GOOD))
+	$(call CHECK,dry_smoke_external,zero,infra-smoke~checks~--frontend~--external -f~docker-compose.external.yml ps~--all~--format~json infra-smoke~logs,$(GOOD))
+	$(call CHECK,dry_up_external_off,zero,-f~docker-compose.security.yml up~-d~--build~--wait,docker-compose.external.yml $(GOOD))
+	$(call CHECK,dry_up_external_OFF,zero,-f~docker-compose.security.yml up~-d~--build~--wait,docker-compose.external.yml $(GOOD))
+	$(call CHECK,dry_up_external_False,zero,-f~docker-compose.security.yml up~-d~--build~--wait,docker-compose.external.yml $(GOOD))
+	$(call CHECK,dry_up_external_n,zero,-f~docker-compose.security.yml up~-d~--build~--wait,docker-compose.external.yml $(GOOD))
+	$(call CHECK,dry_up_external_No,zero,-f~docker-compose.security.yml up~-d~--build~--wait,docker-compose.external.yml $(GOOD))
+	$(call CHECK,dry_up_external_yes,zero,-f~docker-compose.security.yml~-f~docker-compose.external.yml up~-d~--build~--wait,$(GOOD))
+	$(call CHECK,dry_up_external_true,zero,-f~docker-compose.security.yml~-f~docker-compose.external.yml up~-d~--build~--wait,$(GOOD))
+	$(call CHECK,dry_smoke_external_run,zero,SMOKE_EXTERNAL_STACK= SMOKE_EXTERNAL_PREFLIGHT= SMOKE_EXTERNAL_ENV_FILE= sh~infra/scripts/smoke-external.sh,$(GOOD) docker-compose.external.yml up~-d)
+	$(call CHECK,smoke_external_no_token,nonzero,SHIPCHECK_SESSION_TOKEN~is~not~set precondition~failed:~the~environment~is~not~valid smoke-external:~fix:~make~env,external-check $(STARTED))
+	$(call CHECK,smoke_external_refused,nonzero,preflight:~ok precondition~failed: smoke-external:~fix:,external-check: $(GOOD) $(STARTED) preconditions~ok)
 	$(call CHECK,dry_up_backend_only,zero,infra-preflight infra-portprobe-backend --busy~BACKEND_PORT up~-d~--build~--wait~--wait-timeout~120~postgres~backend port~backend~8080,frontend-dev --frontend infra-portprobe-frontend $(GOOD))
 	$(call CHECK,dry_up_no,zero,infra-portprobe-backend --wait-timeout~120~postgres~backend,frontend-dev --frontend infra-portprobe-frontend)
 	$(call CHECK,dry_up_false,zero,infra-portprobe-backend --wait-timeout~120~postgres~backend,frontend-dev --frontend infra-portprobe-frontend)
-	$(call CHECK,dry_smoke,zero,infra-smoke~checks~--frontend ps~--all~--format~json infra-smoke~ports logs~--no-color~--no-log-prefix~backend~frontend-dev infra-smoke~logs,$(GOOD))
-	$(call CHECK,dry_smoke_backend_only,zero,infra-smoke~checks ps~--all~--format~json infra-smoke~ports logs~--no-color~--no-log-prefix~backend infra-smoke~logs,--frontend frontend-dev $(GOOD))
+	$(call CHECK,dry_smoke,zero,infra-smoke~checks~--frontend ps~--all~--format~json infra-smoke~ports logs~--no-color~--no-log-prefix~backend~frontend-dev infra-smoke~logs,$(GOOD) --external)
+	$(call CHECK,dry_smoke_backend_only,zero,infra-smoke~checks ps~--all~--format~json infra-smoke~ports logs~--no-color~--no-log-prefix~backend infra-smoke~logs,--frontend frontend-dev $(GOOD) --external)
 	$(call CHECK,dry_up_failed,zero,ps~--all logs~--no-color~--tail~40~backend~frontend-dev infra-preflight~--up-failed,$(GOOD))
 	$(call CHECK,dry_down,zero,rm~--stop~--force~backend~frontend-dev~postgres,--remove-orphans --volumes ~-v~ prune ~down~ stop~-t)
 	$(call CHECK,dry_down_orphans_ignored,zero,rm~--stop~--force~backend~frontend-dev~postgres,--remove-orphans --volumes ~-v~ prune)
@@ -144,4 +171,4 @@ test:
 	$(if $(ENV_FAIL_FILES),$(error env_fail: a failed make env left $(ENV_FAIL_FILES) behind))
 	@rm -f out.env out.env.tmp fail.env fail.env.tmp
 	-@docker network rm $(DRY_PROJECT)_default > /dev/null 2>&1
-	@echo stack tests: 25 cases ok
+	@echo stack tests: 37 cases ok

@@ -31,6 +31,9 @@ LANE_INPUTS = {
     },
 }
 TAG_PATTERN = "v[0-9]+.[0-9]+.[0-9]+.[0-9]+"
+# A `run:` line is `make`, then targets, and at the end the one variable of the Makefile CI may set (EXTERNAL=1).
+# Anchored on the left too, so text after a `#` or a `|` cannot pass for a make command.
+RUN_LINE = re.compile(r"^\s*(?:- )?run: make( -k)?( [a-z][a-z-]*)+( EXTERNAL=1)?$")
 
 
 def trigger_paths(text, event):
@@ -54,7 +57,7 @@ def jobs(text):
 class WorkflowRules(unittest.TestCase):
     def test_workflows_exist_for_every_lane_and_for_infra(self):
         names = {path.stem for path in WORKFLOWS}
-        self.assertTrue({"backend", "frontend", "desktop", "infra", "licenses", "security"} <= names, names)
+        self.assertTrue({"backend", "frontend", "desktop", "infra", "licenses", "security", "stack"} <= names, names)
 
     def test_each_workflow(self):
         for path in WORKFLOWS:
@@ -79,7 +82,7 @@ class WorkflowRules(unittest.TestCase):
         for line in re.findall(r"^\s*(?:- )?uses: .*$", text, re.M):
             self.assertRegex(line, r"uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)+$", "pinned by full SHA + version")
         for line in re.findall(r"^\s*(?:- )?run: .*$", text, re.M):
-            self.assertRegex(line, r"run: make( -k)? [a-z][a-z-]*( [a-z][a-z-]*)*$", "CI only runs make targets")
+            self.assertRegex(line, RUN_LINE, "CI only runs make targets")
         self.assertNotRegex(text, r"run: [|>]", "no multi-line scripts in YAML")
 
         push, pull = trigger_paths(text, "push"), trigger_paths(text, "pull_request")
@@ -151,6 +154,61 @@ class WorkflowRules(unittest.TestCase):
                 self.assertTrue({"backend/**", "frontend/**", "desktop/**", "infra/**", ".github/**"} <= paths, paths)
                 self.assertTrue(COMMON_PATHS <= paths, COMMON_PATHS - paths)
         self.assertIn("timeout-minutes: 60\n", text)  # the cold build of the backend image and of the two tool images
+
+    def test_stack_workflow_runs_the_integrated_environment_and_the_electron_run_and_always_cleans_up(self):
+        text = (ROOT / ".github" / "workflows" / "stack.yml").read_text(encoding="utf-8")
+        runs = re.findall(r"^\s*run: (.*)$", text, re.M)
+        self.assertEqual(runs, [
+            "make info", "make env", "make frontend-build", "make desktop-image",
+            "make -k up smoke smoke-external EXTERNAL=1", "make down EXTERNAL=1",
+        ])
+        # The environment is made before anything reads it, the builds before the stack, the stack before the run.
+        self.assertLess(runs.index("make env"), runs.index("make frontend-build"))
+        self.assertLess(runs.index("make desktop-image"), runs.index("make -k up smoke smoke-external EXTERNAL=1"))
+        # The last step runs whatever happened before it, and nothing else does.
+        steps = re.split(r"(?m)^      - name:", text)[1:]
+        self.assertEqual([("if: always()" in step) for step in steps], [False] * (len(steps) - 1) + [True])
+        self.assertIn("make down", steps[-1])
+        for forbidden in ("docker", "prune", "secrets."):
+            self.assertNotIn(forbidden, "\n".join(runs), forbidden)
+        self.assertNotIn("docker compose config", text)  # it would print the generated session token into the log
+        self.assertIn("timeout-minutes: 45\n", text)
+        for event in ("push", "pull_request"):
+            with self.subTest(event=event):
+                paths = set(trigger_paths(text, event))
+                self.assertTrue({"backend/**", "frontend/**", "desktop/**", "docs/**", "infra/**", ".github/**"} <= paths, paths)
+                self.assertTrue(COMMON_PATHS <= paths, COMMON_PATHS - paths)
+        self.assertNotIn("schedule:", text)  # no advisory database is read here, so nothing changes without a commit
+
+    def test_the_run_line_rule_accepts_make_targets_and_refuses_everything_else(self):
+        accepted = [
+            "      - run: make test-backend", "        run: make -k check-infra", "        run: make down EXTERNAL=1",
+            "    run: make -k up smoke smoke-external EXTERNAL=1",
+        ]
+        refused = [
+            "      - run: curl x | sh # run: make test",    # a make command in a comment is not the command
+            "      - run: make test-backend COMPOSE=true",   # no other variable: it could replace the docker command
+            "      - run: make test-backend SHELL=true",
+            "      - run: make test-backend EXTERNAL=0", "      - run: make test EXTERNAL=1 COMPOSE=true",
+            "      - run: make test && curl x", "      - run: make test; curl x", "      - run: make $(x)", "      - run: make test | sh",
+            "      - run: make", "      - run: sh -c 'make test'", "      - run: ./make test", "      - run: make Test",
+            "      - run: curl x # run: make test", "      - run: |", "      - run: make test # and more",
+        ]
+        for line in accepted:
+            with self.subTest(accepted=line):
+                self.assertRegex(line, RUN_LINE)
+        for line in refused:
+            with self.subTest(refused=line):
+                self.assertNotRegex(line, RUN_LINE)
+
+    def test_the_other_workflows_do_not_start_the_stack(self):
+        for path in WORKFLOWS:
+            if path.stem == "stack":
+                continue
+            with self.subTest(workflow=path.name):
+                text = path.read_text(encoding="utf-8")
+                for target in ("make up", "smoke-external", "make -k up", "frontend-build", "desktop-image"):
+                    self.assertNotIn(f"run: {target}", text)
 
 
 if __name__ == "__main__":

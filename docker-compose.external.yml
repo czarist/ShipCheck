@@ -1,0 +1,29 @@
+# The integrated environment as the Electron `external` run needs it (X2 stage 2): `make up EXTERNAL=1`,
+# `make smoke EXTERNAL=1`, `make smoke-external` (infra/external.mk).
+# Merged by the root Makefile after docker-compose.integrated.yml, only when EXTERNAL is on:
+#   docker-compose.yml, backend/docker-compose.backend.yml, frontend/docker-compose.yml,
+#   docker-compose.integrated.yml, docker-compose.security.yml, this file
+#
+# Why an override and not the default of `make up`: the dev stack allows the dev server's origin and nothing
+# else. The packaged app's page is served as `app://shipcheck` (docs/desktop.md), so the headless
+# Electron run (`make -C desktop external`, desktop/README.md) can only reach the backend when that origin is
+# configured too, and it reaches it as `backend:8080`, so the Host name `backend` must be accepted. Both are
+# widenings of what the backend accepts; they are made only for the run that needs them, in one visible place,
+# and `make check-stack` fails when `app://shipcheck` shows up anywhere else.
+#
+# The two values are literals, never interpolated: a stray SHIPCHECK_ALLOWED_ORIGINS or SHIPCHECK_ALLOWED_HOSTS
+# in the shell or in .env cannot weaken or widen the external stack, and the smoke container (which checks
+# every origin listed here, docs/api.md "CORS") is given exactly the same lists as the backend. Nothing else
+# changes: no new port, no wildcard, no `null`, the session token still comes from the environment only, and the
+# desktop container is not part of this stack (it is a one-off run in the stack's network, `make smoke-external`).
+
+services:
+  backend:
+    environment:
+      SHIPCHECK_ALLOWED_ORIGINS: http://localhost:4200,app://shipcheck
+      SHIPCHECK_ALLOWED_HOSTS: backend
+
+  infra-smoke:
+    environment:
+      SHIPCHECK_ALLOWED_ORIGINS: http://localhost:4200,app://shipcheck
+      SHIPCHECK_ALLOWED_HOSTS: backend

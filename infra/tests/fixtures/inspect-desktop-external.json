@@ -1,0 +1,141 @@
+[
+  {
+    "Config": {
+      "Cmd": [
+        "external"
+      ],
+      "Entrypoint": [
+        "sh",
+        "/src/scripts/container-run.sh"
+      ],
+      "Env": [
+        "HOME=<redacted>",
+        "SHIPCHECK_DESKTOP_BACKEND_URL=<redacted>",
+        "SHIPCHECK_DESKTOP_LOG_LEVEL=<redacted>",
+        "SHIPCHECK_EXTERNAL_LAUNCH_MS=<redacted>",
+        "SHIPCHECK_EXTERNAL_PAGE_MS=<redacted>",
+        "SHIPCHECK_EXTERNAL_READY_MS=<redacted>",
+        "SHIPCHECK_SESSION_TOKEN=<redacted>",
+        "PATH=<redacted>",
+        "NODE_VERSION=<redacted>",
+        "PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=<redacted>",
+        "NPM_CONFIG_UPDATE_NOTIFIER=<redacted>",
+        "NPM_CONFIG_FUND=<redacted>",
+        "NPM_CONFIG_AUDIT=<redacted>",
+        "SHIPCHECK_REPO_ROOT=<redacted>"
+      ],
+      "ExposedPorts": null,
+      "User": "1000:1000"
+    },
+    "HostConfig": {
+      "AutoRemove": true,
+      "BlkioDeviceReadBps": null,
+      "BlkioDeviceReadIOps": null,
+      "BlkioDeviceWriteBps": null,
+      "BlkioDeviceWriteIOps": null,
+      "BlkioWeight": 0,
+      "BlkioWeightDevice": null,
+      "CapAdd": null,
+      "CapDrop": [
+        "ALL"
+      ],
+      "Cgroup": "",
+      "CgroupParent": "",
+      "CgroupnsMode": "host",
+      "ContainerIDFile": "",
+      "CpuCount": 0,
+      "CpuPercent": 0,
+      "CpuPeriod": 0,
+      "CpuQuota": 0,
+      "CpuRealtimePeriod": 0,
+      "CpuRealtimeRuntime": 0,
+      "CpuShares": 0,
+      "CpusetCpus": "",
+      "CpusetMems": "",
+      "DeviceCgroupRules": null,
+      "DeviceRequests": null,
+      "Devices": null,
+      "Dns": null,
+      "DnsOptions": null,
+      "DnsSearch": null,
+      "ExtraHosts": [],
+      "GroupAdd": null,
+      "IOMaximumBandwidth": 0,
+      "IOMaximumIOps": 0,
+      "Init": true,
+      "IpcMode": "private",
+      "Links": null,
+      "Memory": 0,
+      "MemoryReservation": 0,
+      "MemorySwap": 0,
+      "MemorySwappiness": null,
+      "NanoCpus": 0,
+      "NetworkMode": "shipcheck_default",
+      "OomKillDisable": false,
+      "OomScoreAdj": 0,
+      "PidMode": "",
+      "PidsLimit": null,
+      "PortBindings": {},
+      "Privileged": false,
+      "PublishAllPorts": false,
+      "ReadonlyRootfs": true,
+      "RestartPolicy": {
+        "MaximumRetryCount": 0,
+        "Name": "no"
+      },
+      "Runtime": "runc",
+      "SecurityOpt": [
+        "no-new-privileges:true"
+      ],
+      "ShmSize": 1073741824,
+      "Tmpfs": {
+        "/tmp": "mode=1777",
+        "/work": "mode=1777,size=512m"
+      },
+      "UTSMode": "",
+      "Ulimits": null,
+      "UsernsMode": "",
+      "VolumeDriver": "",
+      "VolumesFrom": null
+    },
+    "Id": "0123456789abcdef",
+    "Mounts": [
+      {
+        "Destination": "/frontend-build",
+        "Mode": "",
+        "Propagation": "rprivate",
+        "RW": false,
+        "Source": "/host/shipcheck/frontend/dist/shipcheck/browser",
+        "Type": "bind"
+      },
+      {
+        "Destination": "/src",
+        "Mode": "",
+        "Propagation": "rprivate",
+        "RW": false,
+        "Source": "/host/shipcheck/desktop",
+        "Type": "bind"
+      }
+    ],
+    "Name": "/shipcheck-desktop-external-smoke-1",
+    "NetworkSettings": {
+      "Networks": {
+        "shipcheck_default": {
+          "Aliases": [
+            "shipcheck-desktop-external-smoke-1"
+          ],
+          "NetworkID": "<id>"
+        }
+      },
+      "Ports": {}
+    },
+    "State": {
+      "Dead": false,
+      "OOMKilled": false,
+      "Paused": false,
+      "Restarting": false,
+      "Running": true,
+      "Status": "running"
+    }
+  }
+]

@@ -1,15 +1,21 @@
 """Smoke checks of the integrated Docker environment (task X2): `make smoke`.
 
-Three commands, all standard library only, all run in the `infra-smoke` container (unprivileged,
+Five commands, all standard library only, all run in the `infra-smoke` container (unprivileged,
 read-only, on the project network only; no Docker socket):
 
-  checks [--frontend]   HTTP checks against the real backend (and, with --frontend, the dev server)
+  checks [--frontend] [--external]
+                        HTTP checks against the real backend (and, with --frontend, the dev server); --external
+                        also requires the origins and Host name of docker-compose.external.yml
   ports                 reads `docker compose ps --format json` on stdin: what is published, and where
   logs                  reads `docker compose logs` on stdin: no secret in the output (CP13)
+  container             reads `docker inspect` of the running Electron `external` container on stdin: the flags
+                        it really runs with (user, read-only root, capabilities, no-new-privileges, ports, network)
+  output                reads the output of the Electron `external` run on stdin: no secret in it (CP13)
 
 The checks follow docs/api.md and the X2 column of docs/desktop.md section 10.1 (CP5 to CP8, CP13).
 They never read a log line to decide readiness. The session token is only ever sent to the backend;
-every message is passed through `redact`, so a token echoed by a faulty service is not printed either.
+every message is passed through `redact`, so a token echoed by a faulty service is not printed either
+(`docker inspect` output holds the token in the container's environment; it is read here and never printed).
 Exit status: 0 when every check passed, 1 when one failed, 2 on a usage or configuration error.
 """
 import http.client
@@ -29,6 +35,9 @@ SETTINGS = "/api/v1/settings"
 LOOPBACK = "127.0.0.1"
 HOSTILE_HOSTS = ("evil.example", "127.0.0.1.evil.example", "backend.evil.example", "localhost.evil.example")
 HOSTILE_ORIGIN = "http://evil.example"
+# docker-compose.external.yml (the Electron `external` run): exactly what the backend and this container are given.
+EXTERNAL_ORIGINS = ["http://localhost:4200", "app://shipcheck"]
+EXTERNAL_HOSTS = ["backend"]
 # What the published ports of each service of `docker compose ps` must look like (X2).
 EXPECTED_PORTS = {"backend": 8080, "frontend-dev": 4200}
 # docs/api.md "CORS": the preflight of an allowed origin. The methods are a floor, not an exact set: contract
@@ -157,6 +166,7 @@ class Config:
         self.origins = [o.strip() for o in env.get("SHIPCHECK_ALLOWED_ORIGINS", "").split(",") if o.strip()]
         self.hosts = [h.strip() for h in env.get("SHIPCHECK_ALLOWED_HOSTS", "").split(",") if h.strip()]
         self.version_file = env.get("SMOKE_VERSION_FILE", "/repo/VERSION")
+        self.external_network = env.get("SMOKE_EXTERNAL_NETWORK", "")
         self.start_timeout = float(env.get("SMOKE_START_TIMEOUT_S", START_TIMEOUT_S))
         self.secrets = [self.token]
         password = env.get("POSTGRES_PASSWORD", "")
@@ -192,9 +202,18 @@ def wait_until_ready(client, config, report, sleep=time.sleep, clock=time.monoto
         sleep(1)
 
 
-def backend_checks(config, report, client):
+def backend_checks(config, report, client, external=False):
     host = f"{LOOPBACK}:{config.backend_port}"
     bearer = config.bearer()
+
+    def external_configuration():
+        # docker-compose.external.yml gives the backend and this container the same two literals. If the run was
+        # started without it, the loop below would cover one origin only and look fine: say so instead.
+        report.check(
+            f"external.configured: the origins are exactly {','.join(EXTERNAL_ORIGINS)} and the Host name {','.join(EXTERNAL_HOSTS)} (docker-compose.external.yml)",
+            sorted(config.origins) == sorted(EXTERNAL_ORIGINS) and config.hosts == EXTERNAL_HOSTS,
+            f"origins {config.origins}, hosts {config.hosts}; start the stack with `make up EXTERNAL=1`",
+        )
 
     def token_gate():
         missing = client.request("GET", HEALTH, host=host)
@@ -284,18 +303,48 @@ def backend_checks(config, report, client):
             if leaked or response.status != 403 or response.body:
                 problems.append(f"Origin {hostile}: HTTP {response.status}, CORS headers {leaked}, {len(response.body)} body bytes")
         report.check("cors.preflight_refused: another origin and null get an empty 403 without CORS headers", not problems, "; ".join(problems))
-        from_hostile = client.request("GET", HEALTH, host=host, headers={**bearer, "Origin": HOSTILE_ORIGIN})
         for origin in config.origins:
             from_origin = client.request("GET", HEALTH, host=host, headers={**bearer, "Origin": origin})
             report.check(
-                f"cors.exact_origin: {origin} gets its own Access-Control-Allow-Origin (never *) and Vary: Origin",
+                f"cors.exact_origin: {origin} gets its own Access-Control-Allow-Origin (never *) and Vary: Origin on a GET with the token",
                 from_origin.headers.get("access-control-allow-origin") == origin and "origin" in header_values(from_origin, "vary"),
                 f"Access-Control-Allow-Origin {from_origin.headers.get('access-control-allow-origin')!r}, Vary {from_origin.headers.get('vary')!r}",
             )
+        granted = []
+        for hostile in (HOSTILE_ORIGIN, "null"):
+            response = client.request("GET", HEALTH, host=host, headers={**bearer, "Origin": hostile})
+            if "access-control-allow-origin" in response.headers:
+                granted.append(f"Origin {hostile}: Access-Control-Allow-Origin {response.headers['access-control-allow-origin']!r}")
         report.check(
-            "cors.no_origin_for_others: a response to another origin carries no Access-Control-Allow-Origin",
-            "access-control-allow-origin" not in from_hostile.headers,
-            f"got {from_hostile.headers.get('access-control-allow-origin')!r}",
+            "cors.no_origin_for_others: a response to another origin or to null carries no Access-Control-Allow-Origin",
+            not granted, "; ".join(granted),
+        )
+        # The match is exact: a name that only starts like an allowed origin gets nothing.
+        near = []
+        for origin in config.origins:
+            lookalike = f"{origin}.evil.example"
+            for what, response in (
+                ("preflight", client.request("OPTIONS", SETTINGS, host=host, headers={"Origin": lookalike, **asked})),
+                ("GET", client.request("GET", HEALTH, host=host, headers={**bearer, "Origin": lookalike})),
+            ):
+                leaked = [k for k in response.headers if k.startswith("access-control-")]
+                if leaked:
+                    near.append(f"{lookalike} {what}: HTTP {response.status}, {leaked}")
+        report.check("cors.exact_not_prefix: an origin that only starts like an allowed one gets no CORS header", not near, "; ".join(near))
+        # docs/api.md "Check order": the Host comes before the CORS preflight, so a foreign Host never gets the 204 of
+        # an allowed origin. (The 403 is a response to a request from an allowed origin, so it may carry the origin
+        # header like any other: the contract does not say otherwise. It is then exactly that origin, never `*` or
+        # another one, and it never answers the preflight itself: no Allow-Methods, Allow-Headers or Max-Age.)
+        wrong = []
+        for origin in config.origins:
+            refused = client.request("OPTIONS", SETTINGS, host=HOSTILE_HOSTS[0], headers={"Origin": origin, **asked})
+            echoed = refused.headers.get("access-control-allow-origin")
+            answered = [k for k in ("access-control-allow-methods", "access-control-allow-headers", "access-control-max-age") if k in refused.headers]
+            if refused.status != 403 or refused.code() != "request.host_not_allowed" or echoed not in (None, origin) or answered:
+                wrong.append(f"{origin} to Host {HOSTILE_HOSTS[0]}: HTTP {refused.status} {refused.code()}, Allow-Origin {echoed!r}, preflight answers {answered}")
+        report.check(
+            "cors.host_first: a preflight from an allowed origin to a foreign Host is 403 request.host_not_allowed, not the 204 of the origin",
+            not wrong, "; ".join(wrong),
         )
 
     def unknown_route():
@@ -310,6 +359,8 @@ def backend_checks(config, report, client):
             anonymous.status == 401 and anonymous.code() == "auth.token_missing", f"HTTP {anonymous.status} {anonymous.code()}",
         )
 
+    if external:
+        external_configuration()
     attempt(report, "token", token_gate)
     attempt(report, "health", health_and_version)
     attempt(report, "host", hosts)
@@ -417,21 +468,114 @@ def scan_logs(text, report, secrets):
     report.check(f"logs.secrets: none of the {len([s for s in secrets if s])} secrets is in the output of the services (CP13)", leaked == 0, f"{leaked} secret(s) found in the log")
 
 
+def scan_output(text, report, secrets):
+    """The output of the Electron `external` run (CP13): there is some, and no secret is in it."""
+    report.check("external.output: the run printed something to scan", bool(text.strip()), "no output was read")
+    leaked = sum(1 for secret in secrets if secret and secret in text)
+    report.check(f"external.secrets: none of the {len([s for s in secrets if s])} secrets is in the output of the Electron run (CP13)",
+                 leaked == 0, f"{leaked} secret(s) found in the output")
+
+
+def numeric_id(value):
+    return value.isdigit() and int(value) > 0
+
+
+def is_engine_endpoint(source):
+    """A bind mount source that is a socket or a Windows named pipe (the Docker engine)."""
+    path = source.replace("\\", "/").lower()
+    return path.startswith(("//./pipe", "//?/pipe")) or path.endswith(".sock") or "docker.sock" in path
+
+
+def container_problems(item, network):
+    """What `docker inspect` of the running `desktop-external` container shows against what the run promises.
+    Returns (check name, ok, detail) for each aspect; the name carries what was observed."""
+    state, host, settings = item.get("State") or {}, item.get("HostConfig") or {}, item.get("NetworkSettings") or {}
+    user = str((item.get("Config") or {}).get("User") or "")
+    uid, _, gid = user.partition(":")
+    drops = [str(c).upper() for c in host.get("CapDrop") or []]
+    adds = [str(c).upper() for c in host.get("CapAdd") or []]
+    options = [str(o).lower().replace("=", ":") for o in host.get("SecurityOpt") or []]
+    unconfined = any("unconfined" in o or o in ("label:disable", "no-new-privileges:false") for o in options)
+    bound = sorted({
+        f"{port}->{b.get('HostIp', '')}:{b.get('HostPort', '')}"
+        for source in (host.get("PortBindings") or {}, settings.get("Ports") or {})
+        for port, bindings in source.items() for b in bindings or []
+    })
+    networks = sorted((settings.get("Networks") or {}).keys())
+    namespaces = {key: str(host.get(key) or "") for key in ("PidMode", "IpcMode", "UTSMode", "UsernsMode")}
+    shared = [f"{k}={v}" for k, v in namespaces.items() if v == "host" or v.startswith(("container:", "service:"))]
+    # Every mount is a read-only bind or a tmpfs: a writable bind, a volume (it outlives the container) or any other
+    # type fails, and so does a bind whose source is the Docker engine's socket or pipe.
+    mounts = [m for m in item.get("Mounts") or [] if isinstance(m, dict)]
+    socket = [m.get("Source") for m in mounts if is_engine_endpoint(str(m.get("Source", "")))]
+    writable = [
+        f"{m.get('Type')} {m.get('Destination')}" for m in mounts
+        if not (m.get("Type") == "tmpfs" or (m.get("Type") == "bind" and m.get("RW") is False))
+    ]
+    return [
+        ("container.running: the container was running when it was inspected", state.get("Running") is True, f"state {state.get('Status')!r}"),
+        (f"container.user: runs as {user or 'root (no user set)'}, a numeric non-root uid:gid",
+         numeric_id(uid) and numeric_id(gid), f"User {user!r}"),
+        ("container.read_only: the root filesystem is read-only", host.get("ReadonlyRootfs") is True, f"ReadonlyRootfs {host.get('ReadonlyRootfs')!r}"),
+        (f"container.capabilities: every capability dropped ({','.join(drops) or 'none'}), none added", "ALL" in drops and not adds,
+         f"CapDrop {drops}, CapAdd {adds}"),
+        ("container.no_new_privileges: no-new-privileges is on and no confinement is removed",
+         ("no-new-privileges:true" in options or "no-new-privileges" in options) and not unconfined,
+         f"SecurityOpt {host.get('SecurityOpt')!r}"),
+        ("container.unprivileged: not privileged, no device, no namespace shared with the host or another container",
+         host.get("Privileged") is False and not host.get("Devices") and not host.get("DeviceRequests") and not shared,
+         f"Privileged {host.get('Privileged')!r}, Devices {host.get('Devices')!r}, shared {shared}"),
+        ("container.no_published_ports: no port is published", not bound and host.get("PublishAllPorts") is False, f"published {bound}, PublishAllPorts {host.get('PublishAllPorts')!r}"),
+        (f"container.network: only the network of the stack ({network or '?'})",
+         bool(network) and networks == [network] and str(host.get("NetworkMode") or "") == network,
+         f"networks {networks}, NetworkMode {host.get('NetworkMode')!r}, wanted {network!r}"),
+        ("container.mounts: every mount is a read-only bind or a tmpfs, and none is a Docker socket or pipe", not writable and not socket,
+         f"writable or other mounts {writable}, sockets {socket}"),
+    ]
+
+
+def check_container(text, report, network):
+    """`docker inspect <container>` on stdin: a JSON array with the one container."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return report.check("container.input: the output of `docker inspect` is readable", False, "not JSON")
+    if not isinstance(data, list) or len(data) != 1 or not isinstance(data[0], dict):
+        return report.check("container.input: `docker inspect` described exactly one container", False,
+                            f"got {len(data) if isinstance(data, list) else type(data).__name__}")
+    for name, ok, detail in container_problems(data[0], network):
+        report.check(name, ok, detail)
+    return None
+
+
 def main(argv, env, stdin, out, err, sleep=time.sleep, clock=time.monotonic):
     config = Config(env)
     command = argv[0] if argv else ""
     flags = argv[1:]
     report = Report(config.secrets, out)
-    if command == "checks" and set(flags) <= {"--frontend"}:
+    if command == "checks" and set(flags) <= {"--frontend", "--external"}:
         if not config.token:
             print("smoke: SHIPCHECK_SESSION_TOKEN is not set in the smoke container", file=err)
             return 2
         client = Client(config.backend_url)
         if wait_until_ready(client, config, report, sleep, clock):
             client.seen.clear()
-            backend_checks(config, report, client)
+            backend_checks(config, report, client, external="--external" in flags)
             if "--frontend" in flags:
                 frontend_checks(config, report)
+        return report.finish()
+    if command == "container" and not flags:
+        if not config.external_network:
+            print("smoke: SMOKE_EXTERNAL_NETWORK is not set in the smoke container", file=err)
+            return 2
+        check_container(stdin.read(), report, config.external_network)
+        return report.finish()
+    if command in ("output", "logs") and not flags and not report.secrets:
+        # Fail closed: a scan with nothing to look for would pass every output, so it is not run.
+        print("smoke: no secret is set in the smoke container (SHIPCHECK_SESSION_TOKEN), so there is nothing to look for in the output", file=err)
+        return 2
+    if command == "output" and not flags:
+        scan_output(stdin.read(), report, config.secrets)
         return report.finish()
     if command == "ports" and not flags:
         published = {"backend": config.backend_port, "frontend-dev": config.frontend_port}
@@ -440,7 +584,7 @@ def main(argv, env, stdin, out, err, sleep=time.sleep, clock=time.monotonic):
     if command == "logs" and not flags:
         scan_logs(stdin.read(), report, config.secrets)
         return report.finish()
-    print("usage: smoke.py checks [--frontend] | ports | logs", file=err)
+    print("usage: smoke.py checks [--frontend] [--external] | ports | logs | container | output", file=err)
     return 2
 
 

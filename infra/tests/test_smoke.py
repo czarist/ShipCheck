@@ -43,6 +43,8 @@ class Server:
 
 
 def fake_backend(faults=frozenset(), origins=(ORIGIN,), methods="GET, PATCH, OPTIONS", api_version="0.1.1"):
+    hosts = ("127.0.0.1", "localhost") if "backend_host_refused" in faults else ("127.0.0.1", "localhost", "backend")
+
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.0"
 
@@ -63,9 +65,22 @@ def fake_backend(faults=frozenset(), origins=(ORIGIN,), methods="GET, PATCH, OPT
         def do_OPTIONS(self):
             host = self.headers.get("Host", "")
             origin = self.headers.get("Origin", "")
-            if host.split(":")[0] not in ("127.0.0.1", "localhost", "backend") and "foreign_host_accepted" not in faults:
-                return self.send(403, {"code": "request.host_not_allowed", "params": {}})
-            if origin in origins or "hostile_origin_allowed" in faults:
+            if host.split(":")[0] not in hosts and "foreign_host_accepted" not in faults:
+                refusal = {}
+                if "cors_on_host_refusal" in faults and origin in origins:
+                    refusal = {"Access-Control-Allow-Origin": origin, "Vary": "Origin"}
+                if "host_refusal_wildcard" in faults:
+                    refusal = {"Access-Control-Allow-Origin": "*"}
+                if "host_refusal_other_origin" in faults:
+                    refusal = {"Access-Control-Allow-Origin": "https://evil.example"}
+                for fault, header in (("host_refusal_methods", "Access-Control-Allow-Methods"), ("host_refusal_headers", "Access-Control-Allow-Headers"),
+                                      ("host_refusal_max_age", "Access-Control-Max-Age")):
+                    if fault in faults:
+                        refusal[header] = "600"
+                return self.send(403, {"code": "request.host_not_allowed", "params": {}}, refusal or None)
+            prefix_allowed = bool({"prefix_origin_allowed", "prefix_preflight_allowed"} & faults) and any(origin.startswith(o) for o in origins)
+            null_allowed = origin == "null" and "null_preflight_allowed" in faults
+            if origin in origins or "hostile_origin_allowed" in faults or prefix_allowed or null_allowed:
                 allow = "*" if "preflight_wildcard" in faults else origin
                 answer = {
                     "Access-Control-Allow-Origin": allow,
@@ -82,11 +97,13 @@ def fake_backend(faults=frozenset(), origins=(ORIGIN,), methods="GET, PATCH, OPT
 
         def do_GET(self):
             host = self.headers.get("Host", "")
-            if host.split(":")[0] not in ("127.0.0.1", "localhost", "backend") and "foreign_host_accepted" not in faults:
+            if host.split(":")[0] not in hosts and "foreign_host_accepted" not in faults:
                 return self.send(403, {"code": "request.host_not_allowed", "params": {}})
             cors = {}
             origin = self.headers.get("Origin")
-            if origin in origins or (origin and "hostile_origin_allowed" in faults):
+            prefix_allowed = bool({"prefix_origin_allowed", "prefix_get_allowed"} & faults) and origin and any(origin.startswith(o) for o in origins)
+            null_allowed = origin == "null" and "null_get_allowed" in faults
+            if origin in origins or (origin and "hostile_origin_allowed" in faults) or prefix_allowed or null_allowed:
                 cors = {"Access-Control-Allow-Origin": origin}
                 if "response_no_vary" not in faults:
                     cors["Vary"] = "Origin"
@@ -200,10 +217,11 @@ class BackendChecks(unittest.TestCase):
         code, out, err = self.smoke()
         self.assertEqual((code, err), (0, ""), out)
         self.assertEqual(failed_names(out), [])
-        self.assertIn("smoke: 14 of 14 checks passed", out)
+        self.assertIn("smoke: 16 of 16 checks passed", out)
         for name in ("backend.ready", "token.missing", "token.wrong", "health.up", "version.matches", "host.foreign",
                      "host.allowed", "cors.preflight_allowed", "cors.preflight_refused", "cors.exact_origin",
-                     "cors.no_origin_for_others", "routing.not_found", "routing.unauthenticated_first", "no_store"):
+                     "cors.no_origin_for_others", "cors.exact_not_prefix", "cors.host_first",
+                     "routing.not_found", "routing.unauthenticated_first", "no_store"):
             self.assertIn(f"ok   {name}", out)
 
     def test_the_methods_of_contract_0_2_0_and_its_version_pass_too(self):
@@ -217,7 +235,7 @@ class BackendChecks(unittest.TestCase):
         with Server(fake_backend(origins=(ORIGIN, SECOND_ORIGIN))) as backend:
             code, out, err = run_smoke(["checks"], backend_url=backend.url, env_extra=env)
         self.assertEqual((code, err), (0, ""), out)
-        self.assertIn("smoke: 16 of 16 checks passed", out)
+        self.assertIn("smoke: 18 of 18 checks passed", out)
         for origin in (ORIGIN, SECOND_ORIGIN):
             self.assertIn(f"ok   cors.preflight_allowed: {origin} ", out)
             self.assertIn(f"ok   cors.exact_origin: {origin} ", out)
@@ -254,7 +272,60 @@ class BackendChecks(unittest.TestCase):
         self.assertIn("token.wrong", out)
 
     def test_a_foreign_host_that_is_served_is_caught(self):
-        self.expect_failure("foreign_host_accepted", "host.foreign")
+        # The preflight to a foreign Host is the second place it shows: the Host is checked before CORS.
+        self.expect_failure("foreign_host_accepted", "host.foreign", "cors.host_first")
+
+    def test_the_403_of_a_foreign_host_may_carry_the_origin_headers_like_any_response_to_an_allowed_origin(self):
+        # docs/api.md: "every other response to a request from an allowed origin carries Access-Control-Allow-Origin";
+        # the real backend does so on its 403 request.host_not_allowed too. The check wants the 403, not the 204.
+        code, out, err = self.smoke("cors_on_host_refusal")
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertIn("ok   cors.host_first", out)
+
+    def test_a_preflight_to_a_foreign_host_answered_204_is_caught(self):
+        self.expect_failure("foreign_host_accepted", "cors.host_first")
+
+    def test_the_403_of_a_foreign_host_may_not_answer_the_preflight_or_name_another_origin(self):
+        for fault in ("host_refusal_wildcard", "host_refusal_other_origin", "host_refusal_methods", "host_refusal_headers", "host_refusal_max_age"):
+            with self.subTest(fault=fault):
+                out = self.expect_failure(fault, "cors.host_first")
+                self.assertEqual(failed_names(out), ["cors.host_first"], out)
+
+    def test_each_leg_of_the_rules_for_foreign_origins_is_checked_on_its_own(self):
+        expected = {
+            "null_preflight_allowed": ["cors.preflight_refused"],       # the preflight of `null` alone
+            "null_get_allowed": ["cors.no_origin_for_others"],          # the GET of `null` alone
+            "prefix_preflight_allowed": ["cors.exact_not_prefix"],      # the preflight of a lookalike alone
+            "prefix_get_allowed": ["cors.exact_not_prefix"],            # the GET of a lookalike alone
+        }
+        for origins in ((ORIGIN,), (ORIGIN, SECOND_ORIGIN)):
+            for fault, names in expected.items():
+                with self.subTest(fault=fault, origins=origins):
+                    env = {"SHIPCHECK_ALLOWED_ORIGINS": ",".join(origins)}
+                    with Server(fake_backend(frozenset({fault}), origins=origins)) as backend:
+                        code, out, err = run_smoke(["checks"], backend_url=backend.url, env_extra=env)
+                    self.assertEqual(code, 1, out)
+                    self.assertEqual(failed_names(out), names, out)
+                    self.assertNotIn(TOKEN, out + err)
+
+    def test_the_lookalike_of_the_second_origin_is_checked_too(self):
+        # With two origins, a backend that matches the prefix of the second one only must still fail.
+        env = {"SHIPCHECK_ALLOWED_ORIGINS": f"{ORIGIN},{SECOND_ORIGIN}"}
+        with Server(fake_backend(frozenset({"prefix_origin_allowed"}), origins=(SECOND_ORIGIN,))) as backend:
+            code, out, _ = run_smoke(["checks"], backend_url=backend.url, env_extra=env)
+        self.assertIn("cors.exact_not_prefix", failed_names(out))
+        self.assertIn(f"{SECOND_ORIGIN}.evil.example", out)
+
+    def test_an_origin_that_only_starts_like_an_allowed_one_must_get_nothing(self):
+        for origins in ((ORIGIN,), (ORIGIN, SECOND_ORIGIN)):
+            with self.subTest(origins=origins):
+                env = {"SHIPCHECK_ALLOWED_ORIGINS": ",".join(origins)}
+                with Server(fake_backend(frozenset({"prefix_origin_allowed"}), origins=origins)) as backend:
+                    code, out, err = run_smoke(["checks"], backend_url=backend.url, env_extra=env)
+                self.assertEqual(code, 1, out)
+                self.assertIn("cors.exact_not_prefix", failed_names(out))
+                self.assertIn(".evil.example", out)
+                self.assertNotIn(TOKEN, out + err)
 
     def test_a_version_that_differs_from_the_version_file_is_caught(self):
         out = self.expect_failure("version_mismatch", "version.matches")
@@ -338,7 +409,7 @@ class FrontendChecks(unittest.TestCase):
         for name in ("frontend.page", "frontend.proxy_adds_token", "frontend.proxy_replaces_authorization",
                      "frontend.proxy_no_store", "frontend.host_foreign", "frontend.token_not_exposed"):
             self.assertIn(f"ok   {name}", out)
-        self.assertIn("smoke: 20 of 20 checks passed", out)
+        self.assertIn("smoke: 22 of 22 checks passed", out)
 
     def test_a_dev_server_that_answers_another_host_is_caught(self):
         self.expect_failure("foreign_host_served", "frontend.host_foreign")
@@ -556,9 +627,305 @@ class Logs(unittest.TestCase):
                 self.assertIn("FAIL logs.input", out)
 
 
+EXTERNAL_ENV = {"SHIPCHECK_ALLOWED_ORIGINS": f"{ORIGIN},{SECOND_ORIGIN}", "SHIPCHECK_ALLOWED_HOSTS": "backend"}
+
+
+class ExternalChecks(unittest.TestCase):
+    """`checks --external`: the smoke of the stack started with docker-compose.external.yml."""
+
+    def smoke(self, env=None, faults=(), origins=(ORIGIN, SECOND_ORIGIN), flags=("--external",)):
+        with Server(fake_backend(frozenset(faults), origins=origins)) as backend:
+            return run_smoke(["checks", *flags], backend_url=backend.url, env_extra={**EXTERNAL_ENV, **(env or {})})
+
+    def test_both_origins_and_the_host_name_of_the_override_pass_and_both_origins_are_looped_over(self):
+        code, out, err = self.smoke()
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertIn("ok   external.configured", out)
+        for origin in (ORIGIN, SECOND_ORIGIN):
+            for name in ("cors.preflight_allowed", "cors.exact_origin"):
+                self.assertIn(f"ok   {name}: {origin} ", out)
+        self.assertIn("ok   host.allowed", out)  # Host: backend:<port>, what the Electron run sends
+        self.assertIn("smoke: 19 of 19 checks passed", out)
+
+    def test_a_stack_started_without_the_override_is_refused_though_its_one_origin_works(self):
+        code, out, _ = self.smoke(env={"SHIPCHECK_ALLOWED_ORIGINS": ORIGIN}, origins=(ORIGIN,))
+        self.assertEqual(code, 1, out)
+        self.assertEqual(failed_names(out), ["external.configured"])
+        self.assertIn("make up EXTERNAL=1", out)
+
+    def test_anything_but_exactly_the_two_origins_and_the_one_host_name_is_refused(self):
+        variants = {
+            "an extra origin": {"SHIPCHECK_ALLOWED_ORIGINS": f"{ORIGIN},{SECOND_ORIGIN},http://other.example"},
+            "the dev origin missing": {"SHIPCHECK_ALLOWED_ORIGINS": SECOND_ORIGIN},
+            "the packaged origin misspelled": {"SHIPCHECK_ALLOWED_ORIGINS": f"{ORIGIN},app://shipcheck.app"},
+            "no host name": {"SHIPCHECK_ALLOWED_HOSTS": ""},
+            "an extra host name": {"SHIPCHECK_ALLOWED_HOSTS": "backend,other"},
+        }
+        for label, env in variants.items():
+            with self.subTest(variant=label):
+                code, out, _ = self.smoke(env=env, origins=(ORIGIN, SECOND_ORIGIN, "app://shipcheck.app", "http://other.example"))
+                self.assertEqual(code, 1, out)
+                self.assertIn("external.configured", failed_names(out))
+
+    def test_a_backend_that_does_not_know_the_packaged_origin_is_caught_by_the_loop(self):
+        code, out, _ = self.smoke(origins=(ORIGIN,))
+        self.assertEqual(code, 1, out)
+        failing = failed_names(out)
+        self.assertIn("cors.preflight_allowed", failing)
+        self.assertIn(f"FAIL cors.preflight_allowed: {SECOND_ORIGIN} ", out)
+        self.assertIn(f"FAIL cors.exact_origin: {SECOND_ORIGIN} ", out)
+        self.assertIn(f"ok   cors.preflight_allowed: {ORIGIN} ", out)
+
+    def test_a_host_name_the_backend_refuses_is_caught(self):
+        # The Electron run sends Host: backend:8080; a backend without SHIPCHECK_ALLOWED_HOSTS=backend answers 403.
+        code, out, _ = self.smoke(faults=("backend_host_refused",))
+        self.assertEqual(code, 1, out)
+        self.assertIn("host.allowed", failed_names(out))
+        self.assertIn("backend:", out)
+
+    def test_without_the_flag_the_override_is_not_required(self):
+        code, out, err = self.smoke(env={"SHIPCHECK_ALLOWED_ORIGINS": ORIGIN}, origins=(ORIGIN,), flags=())
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertNotIn("external.configured", out)
+
+    def test_the_flag_combines_with_the_dev_server_flag(self):
+        code, out, _ = self.smoke(flags=("--frontend", "--external"))
+        self.assertIn("external.configured", out)
+        self.assertIn("frontend.page", out)  # the dev server is not running here: its checks fail, they were still asked for
+        self.assertEqual(code, 1)
+
+
+NETWORK = "shipcheck_default"
+
+
+def inspect_of_the_container():
+    """What `docker inspect` of the running desktop-external container looks like (keys as Docker 29 prints them)."""
+    return {
+        "Id": "0123456789abcdef", "Name": "/shipcheck-desktop-external-smoke-1",
+        "State": {"Status": "running", "Running": True},
+        "Config": {"User": "1000:1000", "Env": [f"SHIPCHECK_SESSION_TOKEN={TOKEN}", "HOME=/work/home"], "ExposedPorts": {"3000/tcp": {}}},
+        "HostConfig": {
+            "NetworkMode": NETWORK, "PortBindings": {}, "PublishAllPorts": False, "ReadonlyRootfs": True,
+            "CapDrop": ["ALL"], "CapAdd": None, "SecurityOpt": ["no-new-privileges:true"], "Privileged": False,
+            "PidMode": "", "IpcMode": "private", "UTSMode": "", "UsernsMode": "", "Devices": [], "DeviceRequests": None,
+        },
+        "Mounts": [
+            {"Type": "bind", "Source": "/host/shipcheck/desktop", "Destination": "/src", "Mode": "ro", "RW": False},
+            {"Type": "bind", "Source": "/host/shipcheck/frontend/dist/shipcheck/browser", "Destination": "/frontend-build", "Mode": "ro", "RW": False},
+        ],
+        "NetworkSettings": {"Ports": {"3000/tcp": None}, "Networks": {NETWORK: {"NetworkID": "abc"}}},
+    }
+
+
+class ContainerFlags(unittest.TestCase):
+    """`container`: the flags of the container that is running, not those of the Compose file."""
+
+    def check(self, change=None, network=NETWORK, text=None):
+        item = inspect_of_the_container()
+        if change:
+            change(item)
+        stdin = text if text is not None else json.dumps([item])
+        return run_smoke(["container"], stdin=stdin, env_extra={"SMOKE_EXTERNAL_NETWORK": network})
+
+    def test_the_container_as_run_passes_and_the_token_in_its_environment_is_not_printed(self):
+        code, out, err = self.check()
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertIn("smoke: 9 of 9 checks passed", out)
+        self.assertNotIn(TOKEN, out)
+        self.assertIn("runs as 1000:1000", out)
+
+    def test_each_flag_is_checked_and_a_failure_never_prints_the_token(self):
+        def host(**values):
+            return lambda item: item["HostConfig"].update(values)
+
+        mutations = {
+            "container.running": [lambda item: item["State"].update(Running=False, Status="exited")],
+            "container.user": [lambda item: item["Config"].update(User=user) for user in ("", "0", "root", "0:0", "1000", "1000:0", "nobody")],
+            "container.read_only": [host(ReadonlyRootfs=False), host(ReadonlyRootfs=None)],
+            "container.capabilities": [host(CapDrop=[]), host(CapDrop=None), host(CapDrop=["NET_RAW"]), host(CapAdd=["SYS_ADMIN"])],
+            "container.no_new_privileges": [
+                host(SecurityOpt=[]), host(SecurityOpt=None), host(SecurityOpt=["no-new-privileges:false"]),
+                host(SecurityOpt=["no-new-privileges:true", "seccomp=unconfined"]), host(SecurityOpt=["no-new-privileges", "label=disable"]),
+            ],
+            "container.unprivileged": [
+                host(Privileged=True), host(Devices=[{"PathOnHost": "/dev/kvm"}]), host(PidMode="host"), host(IpcMode="host"),
+                host(IpcMode="container:abc"), host(UsernsMode="host"), host(UTSMode="host"), host(DeviceRequests=[{"Driver": "nvidia"}]),
+                host(PidMode="service:backend"), host(IpcMode="service:backend"), host(UTSMode="container:abc"), host(UsernsMode="container:abc"),
+                host(Privileged=None), lambda item: item["HostConfig"].pop("Privileged"),  # a missing key is not "not privileged"
+            ],
+            "container.no_published_ports": [
+                host(PortBindings={"8080/tcp": [{"HostIp": "127.0.0.1", "HostPort": "8080"}]}),
+                lambda item: item["NetworkSettings"].update(Ports={"8080/tcp": [{"HostIp": "0.0.0.0", "HostPort": "32768"}]}),
+                host(PublishAllPorts=True), host(PublishAllPorts=None), lambda item: item["HostConfig"].pop("PublishAllPorts"),
+            ],
+            "container.network": [
+                lambda item: item["NetworkSettings"]["Networks"].update(bridge={}),
+                host(NetworkMode="bridge"),
+                lambda item: item["NetworkSettings"].update(Networks={}),
+                lambda item: item["NetworkSettings"].update(Networks={"other_default": {}}),
+            ],
+            "container.mounts": [
+                lambda item: item["Mounts"][0].update(RW=True, Mode="rw"),
+                lambda item: item["Mounts"].append({"Type": "bind", "Source": "/var/run/docker.sock", "Destination": "/s", "RW": False}),
+                lambda item: item["Mounts"].append({"Type": "bind", "Source": "//./pipe/docker_engine", "Destination": "/p", "RW": False}),
+                # a volume outlives the container, even a read-only one is not a bind of the checkout
+                lambda item: item["Mounts"].append({"Type": "volume", "Name": "data", "Source": "/var/lib/docker/volumes/data/_data", "Destination": "/data", "RW": True}),
+                lambda item: item["Mounts"].append({"Type": "volume", "Name": "data", "Source": "/var/lib/docker/volumes/data/_data", "Destination": "/data", "RW": False}),
+                lambda item: item["Mounts"].append({"Type": "npipe", "Source": "", "Destination": "/p", "RW": False}),
+                lambda item: item["Mounts"].append({"Type": "bind", "Source": "/host/shipcheck/x", "Destination": "/x"}),  # no RW key
+                lambda item: item["Mounts"].append({"Destination": "/untyped", "RW": False}),
+            ],
+        }
+        for expected, changes in mutations.items():
+            for number, change in enumerate(changes):
+                with self.subTest(check=expected, variant=number):
+                    code, out, err = self.check(change)
+                    self.assertEqual(code, 1, out)
+                    self.assertIn(expected, failed_names(out))
+                    self.assertEqual(len(failed_names(out)), 1, out)  # only the flag that was bent
+                    self.assertNotIn(TOKEN, out + err)
+
+    def test_a_tmpfs_mount_is_allowed(self):
+        code, out, _ = self.check(lambda item: item["Mounts"].append({"Type": "tmpfs", "Source": "", "Destination": "/tmp", "RW": True}))
+        self.assertEqual(code, 0, out)
+
+    def test_the_failure_of_a_volume_names_the_mount_and_not_the_token(self):
+        code, out, err = self.check(lambda item: item["Mounts"].append({"Type": "volume", "Name": "data", "Destination": "/data", "RW": True}))
+        self.assertEqual(code, 1)
+        self.assertIn("volume /data", out)
+        self.assertNotIn(TOKEN, out + err)
+
+    def test_both_spellings_of_the_security_option_are_accepted(self):
+        for option in ("no-new-privileges:true", "no-new-privileges=true", "no-new-privileges"):
+            with self.subTest(option=option):
+                self.assertEqual(self.check(lambda item: item["HostConfig"].update(SecurityOpt=[option]))[0], 0)
+
+    def test_a_checkout_whose_path_merely_contains_pipe_is_not_a_named_pipe(self):
+        code, out, _ = self.check(lambda item: item["Mounts"][0].update(Source="/home/runner/work/pipeline/shipcheck/desktop"))
+        self.assertEqual(code, 0, out)
+
+    def test_lower_case_capability_names_are_read_as_the_same_capability(self):
+        self.assertEqual(self.check(lambda item: item["HostConfig"].update(CapDrop=["all"]))[0], 0)
+
+    def test_the_network_must_be_the_one_it_was_asked_for(self):
+        code, out, _ = self.check(network="other_default")
+        self.assertEqual(code, 1)
+        self.assertIn("container.network", failed_names(out))
+
+    def test_unreadable_or_unexpected_input_fails_without_a_crash(self):
+        for text in ("", "not json", "{}", "[]", json.dumps([inspect_of_the_container(), inspect_of_the_container()]), "[1]"):
+            with self.subTest(text=text[:20]):
+                code, out, err = self.check(text=text)
+                self.assertEqual((code, err), (1, ""), out)
+                self.assertIn("FAIL container.input", out)
+
+    def test_a_missing_network_name_is_a_configuration_error(self):
+        code, out, err = run_smoke(["container"], stdin=json.dumps([inspect_of_the_container()]))
+        self.assertEqual((code, out), (2, ""))
+        self.assertIn("SMOKE_EXTERNAL_NETWORK", err)
+
+
+class RealInspectCapture(unittest.TestCase):
+    """The checks against `docker inspect` of the running desktop-external container as Docker printed it.
+
+    infra/tests/fixtures/inspect-desktop-external.json is derived from `docker inspect` of the running container on
+    2026-12-15 (real stack, `make up EXTERNAL=1`, the desktop service run as `make smoke-external` runs it; Docker
+    Engine 29.10.1, Compose v5.8.1 on Docker Desktop for Windows). It is not a full capture: it is reduced to the keys
+    the checks read plus their neighbours (`State`, `Config` with `User`, `Env`, `Cmd`, `Entrypoint` and
+    `ExposedPorts`, the whole `HostConfig`, `Mounts`, `NetworkSettings` with `Networks` and `Ports`); the shape of
+    every value is the one Docker printed. What names the host or the run was replaced: the values of the
+    environment (it held the session token), the id, the names, the host paths of the two bind mounts, the network
+    id and the network name (`shipcheck_default`).
+    """
+
+    TEXT = (Path(__file__).resolve().parent / "fixtures" / "inspect-desktop-external.json").read_text(encoding="utf-8")
+
+    def run_check(self, change=None, network="shipcheck_default"):
+        data = json.loads(self.TEXT)
+        if change:
+            change(data[0])
+        return run_smoke(["container"], stdin=json.dumps(data), env_extra={"SMOKE_EXTERNAL_NETWORK": network})
+
+    def test_the_capture_has_the_keys_the_checks_rely_on(self):
+        item = json.loads(self.TEXT)[0]
+        self.assertEqual(item["Config"]["User"], "1000:1000")
+        host = item["HostConfig"]
+        self.assertEqual((host["ReadonlyRootfs"], host["CapDrop"], host["SecurityOpt"], host["PortBindings"], host["Privileged"]),
+                         (True, ["ALL"], ["no-new-privileges:true"], {}, False))
+        self.assertEqual(item["NetworkSettings"]["Ports"], {})
+        self.assertEqual(list(item["NetworkSettings"]["Networks"]), ["shipcheck_default"])
+        self.assertTrue(all(m["Type"] == "bind" and m["RW"] is False for m in item["Mounts"]))
+        self.assertTrue(all(value.endswith("=<redacted>") for value in item["Config"]["Env"]))
+
+    def test_the_capture_passes_with_its_network(self):
+        code, out, err = self.run_check()
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertIn("smoke: 9 of 9 checks passed", out)
+
+    def test_another_network_fails_against_the_capture(self):
+        self.assertIn("container.network", failed_names(self.run_check(network="shipcheck_other")[1]))
+
+    def test_each_mutation_of_the_capture_fails_the_matching_check(self):
+        def host(**values):
+            return lambda item: item["HostConfig"].update(values)
+
+        mutations = {
+            "container.read_only": host(ReadonlyRootfs=False),
+            "container.capabilities": host(CapDrop=None),
+            "container.no_new_privileges": host(SecurityOpt=None),
+            "container.user": lambda item: item["Config"].update(User="0:0"),
+            "container.unprivileged": host(Privileged=True),
+            "container.no_published_ports": host(PortBindings={"8080/tcp": [{"HostIp": "0.0.0.0", "HostPort": "8080"}]}),
+            "container.network": lambda item: item["NetworkSettings"]["Networks"].update(bridge={}),
+            "container.mounts": lambda item: item["Mounts"][0].update(RW=True),
+            "container.running": lambda item: item["State"].update(Running=False),
+        }
+        for name, mutate in mutations.items():
+            with self.subTest(check=name):
+                code, out, _ = self.run_check(mutate)
+                self.assertEqual(code, 1, out)
+                self.assertEqual(failed_names(out), [name], out)
+
+
+class ElectronOutput(unittest.TestCase):
+    def test_a_clean_output_passes(self):
+        code, out, err = run_smoke(["output"], stdin="external-check: ok\n")
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertIn("smoke: 2 of 2 checks passed", out)
+
+    def test_the_token_or_the_password_in_the_output_fails_and_is_not_printed(self):
+        for secret in (TOKEN, PASSWORD):
+            with self.subTest(secret=secret[:6]):
+                code, out, err = run_smoke(["output"], stdin=f"external-check: backend said {secret}\n")
+                self.assertEqual(code, 1)
+                self.assertIn("FAIL external.secrets", out)
+                self.assertNotIn(secret, out + err)
+
+    def test_a_scan_with_no_secret_to_look_for_is_a_configuration_error_not_a_pass(self):
+        # Fail closed: with SHIPCHECK_SESSION_TOKEN unset the scan could not find anything, so it is not run.
+        for command in ("output", "logs"):
+            with self.subTest(command=command):
+                code, out, err = run_smoke([command], stdin="anything at all\n", env_extra={"SHIPCHECK_SESSION_TOKEN": "", "POSTGRES_PASSWORD": ""})
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("nothing to look for", err)
+
+    def test_one_secret_is_enough_to_scan(self):
+        for command in ("output", "logs"):
+            with self.subTest(command=command):
+                code, out, _ = run_smoke([command], stdin="clean\n", env_extra={"SHIPCHECK_SESSION_TOKEN": "", "POSTGRES_PASSWORD": PASSWORD})
+                self.assertEqual(code, 0, out)
+
+    def test_no_output_is_not_a_pass(self):
+        for text in ("", "\n \n"):
+            with self.subTest(text=repr(text)):
+                code, out, _ = run_smoke(["output"], stdin=text)
+                self.assertEqual(code, 1)
+                self.assertIn("FAIL external.output", out)
+
+
 class Command(unittest.TestCase):
     def test_usage_errors_are_status_2(self):
-        for argv in ([], ["nope"], ["checks", "--nope"], ["ports", "extra"], ["logs", "extra"]):
+        for argv in ([], ["nope"], ["checks", "--nope"], ["ports", "extra"], ["logs", "extra"], ["container", "extra"], ["output", "extra"]):
             with self.subTest(argv=argv):
                 code, out, err = run_smoke(argv)
                 self.assertEqual((code, out), (2, ""))

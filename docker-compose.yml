@@ -86,6 +86,19 @@ services:
         bind:
           create_host_path: false
       - type: bind
+        source: ./docker-compose.external.yml
+        target: /repo/docker-compose.external.yml
+        read_only: true
+        bind:
+          create_host_path: false
+      # The exit-code table of the desktop lane, read (never changed) by the test of smoke-external.sh.
+      - type: bind
+        source: ./desktop/README.md
+        target: /repo/desktop/README.md
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
         source: ./Makefile
         target: /repo/Makefile
         read_only: true

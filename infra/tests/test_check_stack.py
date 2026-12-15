@@ -169,10 +169,81 @@ class Rules(unittest.TestCase):
         self.assert_problem({**GOOD, "name": "other"}, "project name")
 
 
+EXTERNAL_ORIGINS = "http://localhost:4200,app://shipcheck"
+
+
+def with_override(change=None):
+    """GOOD with docker-compose.external.yml merged: the literals on the backend and on the smoke container."""
+    def apply(services):
+        for name in ("backend", "infra-smoke"):
+            services[name].setdefault("environment", {}).update(SHIPCHECK_ALLOWED_ORIGINS=EXTERNAL_ORIGINS, SHIPCHECK_ALLOWED_HOSTS="backend")
+        if change:
+            change(services)
+    return bent(apply)
+
+
+class ExternalOverride(unittest.TestCase):
+    def assert_problem(self, config, text, external=True):
+        found = check_stack.problems(config, external)
+        self.assertTrue(any(text in line for line in found), f"{text!r} not in {found}")
+
+    def test_the_override_as_merged_has_no_problem(self):
+        self.assertEqual(check_stack.problems(with_override(), True), [])
+
+    def test_the_packaged_origin_is_refused_everywhere_but_in_the_override(self):
+        # The override is the one place that allows app://shipcheck; the dev stack must not.
+        found = check_stack.problems(with_override(), False)
+        self.assertTrue(any("app://shipcheck without docker-compose.external.yml" in line and "EXTERNAL=1" in line for line in found), found)
+        self.assertEqual(check_stack.problems(GOOD, False), [])
+
+    def test_a_stack_without_the_override_fails_the_rules_of_the_external_one(self):
+        self.assert_problem(GOOD, "must be exactly http://localhost:4200,app://shipcheck")
+
+    def test_the_backend_gets_exactly_the_two_origins_and_the_one_host_name(self):
+        variants = {
+            "an extra origin": {"SHIPCHECK_ALLOWED_ORIGINS": EXTERNAL_ORIGINS + ",http://other.example"},
+            "the dev origin missing": {"SHIPCHECK_ALLOWED_ORIGINS": "app://shipcheck"},
+            "the packaged origin missing": {"SHIPCHECK_ALLOWED_ORIGINS": "http://localhost:4200"},
+            "a misspelled packaged origin": {"SHIPCHECK_ALLOWED_ORIGINS": "http://localhost:4200,app://shipcheck.app"},
+            "an extra host": {"SHIPCHECK_ALLOWED_HOSTS": "backend,frontend-dev"},
+            "no host": {"SHIPCHECK_ALLOWED_HOSTS": ""},
+            "another host": {"SHIPCHECK_ALLOWED_HOSTS": "frontend-dev"},
+        }
+        for label, values in variants.items():
+            for service in ("backend", "infra-smoke"):
+                with self.subTest(variant=label, service=service):
+                    config = with_override(lambda s: s[service]["environment"].update(values))
+                    self.assert_problem(config, f"{service}: with docker-compose.external.yml")
+
+    def test_the_smoke_container_needs_the_same_lists_as_the_backend(self):
+        self.assert_problem(with_override(lambda s: s.pop("infra-smoke")), "infra-smoke: with docker-compose.external.yml")
+
+    def test_the_wildcard_and_null_stay_refused_in_the_override_too(self):
+        self.assert_problem(with_override(lambda s: s["backend"]["environment"].update(SHIPCHECK_ALLOWED_ORIGINS=EXTERNAL_ORIGINS + ",null")), "never allowed")
+
+    def test_the_other_rules_still_apply_in_the_override(self):
+        self.assert_problem(with_override(lambda s: s["backend"].update(ports=[port(8080, 8080, "0.0.0.0")])), "only 127.0.0.1 is allowed")
+        self.assert_problem(with_override(lambda s: s["postgres"].update(ports=[port(5432, 5432)])), "postgres publishes a port")
+
+
 class Command(unittest.TestCase):
-    def run_main(self, text):
+    def run_main(self, text, argv=()):
         out, err = io.StringIO(), io.StringIO()
-        return check_stack.main(io.StringIO(text), out, err), out.getvalue(), err.getvalue()
+        return check_stack.main(io.StringIO(text), out, err, argv), out.getvalue(), err.getvalue()
+
+    def test_the_external_flag_selects_the_override_rules(self):
+        code, out, err = self.run_main(json.dumps(with_override()), ["--external"])
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("external override", out)
+        self.assertEqual(self.run_main(json.dumps(with_override()))[0], 1)  # the same config without the flag: the packaged origin is refused
+        self.assertEqual(self.run_main(json.dumps(GOOD), ["--external"])[0], 1)
+
+    def test_an_unknown_argument_is_a_usage_error(self):
+        for argv in (["--nope"], ["--external", "--external"], ["external"]):
+            with self.subTest(argv=argv):
+                code, out, err = self.run_main(json.dumps(GOOD), argv)
+                self.assertEqual((code, out), (2, ""))
+                self.assertIn("usage:", err)
 
     def test_a_good_configuration_exits_0_and_never_prints_a_value(self):
         code, out, err = self.run_main(json.dumps(GOOD))

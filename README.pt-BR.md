@@ -100,10 +100,11 @@ make env     # uma vez: um .env local com um token de sessão gerado (nunca impr
 make up      # banco, backend e servidor de desenvolvimento do frontend no Docker (FRONTEND=0: só o backend)
 make smoke   # verificações de HTTP, portas publicadas e logs do ambiente em execução
 make test    # testes rápidos de todas as partes
+make smoke-external EXTERNAL=1   # o app Electron real contra o ambiente (depois de `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make down    # remove os contêineres do banco, do backend e do servidor de desenvolvimento (não durante `make test-backend`)
 ```
 
-O ambiente integrado (`make env`, `make up`, `make smoke`, `make down`) é a primeira etapa da tarefa X2 e está descrito em `infra/README.md`; a execução do Electron contra ele ainda está planejada.
+O ambiente integrado (`make env`, `make up`, `make smoke`, `make down`) é a tarefa X2 e está descrito em `infra/README.md`, junto com a execução do Electron sem tela contra ele (`make smoke-external`); a primeira execução do seu workflow no GitHub ainda não aconteceu.
 
 ## Configurar a IA
 

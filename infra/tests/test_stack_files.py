@@ -92,7 +92,7 @@ class Services(unittest.TestCase):
 
     def test_infra_tools_can_read_the_files_the_x2_tests_need(self):
         block = self.blocks["infra-tools"]
-        for source in ("./docker-compose.integrated.yml", "./Makefile", "./.env.example"):
+        for source in ("./docker-compose.integrated.yml", "./docker-compose.external.yml", "./Makefile", "./.env.example", "./desktop/README.md"):
             self.assertIn(f"        source: {source}\n", block)
 
     def test_infra_tools_has_no_network_and_mounts_the_environment_example_read_only(self):
@@ -270,6 +270,112 @@ class Makefile(unittest.TestCase):
         for line in self.text.splitlines():
             if line.startswith("\t"):
                 self.assertNotIn("SESSION_TOKEN", line, line)
+
+
+def code_of(text):
+    """The text without its comment lines (the comments explain the files and may name what the files must not hold)."""
+    return "".join(line + "\n" for line in text.splitlines() if not line.lstrip().startswith("#"))
+
+
+class ExternalOverrideFile(unittest.TestCase):
+    """docker-compose.external.yml: the override that the Electron `external` run needs (stage 2 of X2)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.text = (ROOT / "docker-compose.external.yml").read_text(encoding="utf-8")
+        cls.code = code_of(cls.text)
+
+    def test_it_sets_two_literals_on_the_backend_and_the_smoke_container_and_nothing_else(self):
+        self.assertEqual(re.findall(r"(?m)^  ([a-z][a-z0-9-]*):$", self.code), ["backend", "infra-smoke"])
+        for name in ("backend", "infra-smoke"):
+            block = service_block(self.code, name)
+            with self.subTest(service=name):
+                self.assertEqual(
+                    re.findall(r"(?m)^      ([A-Z_]+): (.*)$", block),
+                    [("SHIPCHECK_ALLOWED_ORIGINS", "http://localhost:4200,app://shipcheck"), ("SHIPCHECK_ALLOWED_HOSTS", "backend")],
+                )
+                self.assertEqual(block.strip().splitlines()[0].strip(), "environment:")
+                self.assertEqual(len(block.strip().splitlines()), 3)
+        top_level = re.findall(r"(?m)^([a-z]\w*):", self.code)
+        self.assertEqual(top_level, ["services"])
+
+    def test_the_values_are_literals_so_a_stray_variable_cannot_weaken_or_widen_them(self):
+        self.assertNotIn("${", self.code)
+        self.assertNotIn("SESSION_TOKEN", self.code)
+        for forbidden in ("ports:", "image:", "build:", "volumes:", "network_mode", "privileged", "cap_add", "devices:", "profiles:", "*", "null"):
+            self.assertNotIn(forbidden, self.code, forbidden)
+
+    def test_it_says_why_it_is_an_override_and_not_the_default(self):
+        self.assertIn("Why an override and not the default", self.text)
+        self.assertIn("make smoke-external", self.text)
+
+    def test_the_packaged_origin_is_in_no_other_compose_file_nor_in_the_environment_example(self):
+        for name in ("docker-compose.yml", "docker-compose.integrated.yml", "docker-compose.security.yml", ".env.example"):
+            with self.subTest(file=name):
+                self.assertNotIn("app://", code_of((ROOT / name).read_text(encoding="utf-8")))
+        self.assertEqual(self.code.count("app://shipcheck"), 2)  # backend and smoke container, nowhere else
+
+    def test_the_default_origin_of_the_stack_is_still_the_dev_server_only(self):
+        self.assertRegex((ROOT / ".env.example").read_text(encoding="utf-8"), r"(?m)^SHIPCHECK_ALLOWED_ORIGINS=http://localhost:4200$")
+        compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertIn("SHIPCHECK_ALLOWED_ORIGINS: ${SHIPCHECK_ALLOWED_ORIGINS:-http://localhost:4200}", compose)
+
+
+class ExternalWiring(unittest.TestCase):
+    """The root Makefile and infra/external.mk: `EXTERNAL=1`, `make smoke-external`."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.root = (ROOT / "Makefile").read_text(encoding="utf-8")
+        cls.mk = (ROOT / "infra" / "external.mk").read_text(encoding="utf-8")
+
+    def test_the_override_is_off_by_default_and_is_the_last_stack_file_only_when_on(self):
+        self.assertRegex(self.root, r"(?m)^EXTERNAL \?= 0$")
+        self.assertIn("EXTERNAL_ON := $(filter 1 yes true,$(strip $(EXTERNAL)))", self.root)  # an allow-list: anything else is off
+        self.assertIn("EXTERNAL_FILE := $(if $(EXTERNAL_ON), -f docker-compose.external.yml)", self.root)
+        self.assertIn("STACK := $(COMPOSE) --profile dev --profile tools $(STACK_FILES)$(EXTERNAL_FILE)", self.root)
+        stack_files = re.search(r"(?m)^STACK_FILES := (.*)$", self.root).group(1)
+        self.assertNotIn("external", stack_files)
+        uses = [line for line in self.root.splitlines() if "$(EXTERNAL)" in line and not line.startswith("#")]
+        self.assertEqual(uses, ["EXTERNAL_ON := $(filter 1 yes true,$(strip $(EXTERNAL)))"])  # everything else asks EXTERNAL_ON
+        code = [line for line in code_of(self.root).splitlines() if "docker-compose.external.yml" in line]
+        self.assertEqual(code, ["EXTERNAL_FILE := $(if $(EXTERNAL_ON), -f docker-compose.external.yml)"])  # named nowhere else
+
+    def test_the_checks_know_which_stack_they_look_at(self):
+        self.assertIn("check_stack.py$(if $(EXTERNAL_ON), --external)", recipe(self.root, "check-stack"))
+        self.assertIn("checks$(if $(FRONTEND_UP), --frontend)$(if $(EXTERNAL_ON), --external)", recipe(self.root, "smoke-checks"))
+        self.assertEqual(recipe(self.root, "check-stack-external").strip(), "@$(MAKE) --no-print-directory check-stack EXTERNAL=1")
+        self.assertRegex(self.root, r"(?m)^check-infra: .*\bcheck-stack-external\b")
+        phony = re.search(r"(?ms)^\.PHONY:(.*?)\n\n", self.root).group(1).replace("\\\n", " ").split()
+        self.assertIn("check-stack-external", phony)
+
+    def test_the_external_targets_are_included_and_declared(self):
+        self.assertRegex(self.root, r"(?m)^include infra/external\.mk$")
+        self.assertRegex(self.mk, r"(?m)^\.PHONY: frontend-build desktop-image smoke-external$")
+        for target in ("frontend-build", "desktop-image", "smoke-external"):
+            self.assertRegex(self.mk, rf"(?m)^{target}:$")  # no prerequisite: none of them starts or builds anything else
+
+    def test_the_two_preparation_targets_are_lone_sub_makes_of_the_lanes(self):
+        self.assertEqual(recipe(self.mk, "frontend-build"), "\t@$(MAKE) -C frontend build\n")
+        self.assertEqual(recipe(self.mk, "desktop-image"), "\t@$(MAKE) -C desktop image\n")
+
+    def test_smoke_external_runs_the_script_with_the_compose_commands_and_no_secret(self):
+        body = recipe(self.mk, "smoke-external")
+        self.assertEqual(
+            body.strip(),
+            '@SMOKE_EXTERNAL_STACK="$(STACK)" SMOKE_EXTERNAL_PREFLIGHT="$(PREFLIGHT)" SMOKE_EXTERNAL_ENV_FILE="$(ENV_FILE)" sh infra/scripts/smoke-external.sh',
+        )
+        for line in code_of(self.mk).splitlines():
+            if line.startswith("\t"):
+                self.assertNotIn("SESSION_TOKEN", line)
+        # Not through the desktop lane's own target, which reports every failure as status 2.
+        self.assertNotIn("make -C desktop external", code_of(self.mk))
+        self.assertNotIn("$(MAKE) -C desktop external", code_of(self.mk))
+
+    def test_nothing_in_the_external_targets_stops_removes_or_prunes(self):
+        code = code_of(self.mk)
+        for forbidden in ("docker stop", "docker rm", "docker kill", "prune", " down", " rm ", "--remove-orphans", " -v "):
+            self.assertNotIn(forbidden, code)
 
 
 class StackTests(unittest.TestCase):
