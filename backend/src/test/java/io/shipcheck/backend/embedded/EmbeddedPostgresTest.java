@@ -870,6 +870,43 @@ class EmbeddedPostgresTest {
         assertTrue(server.servers().isEmpty());
     }
 
+    /** Regression: a stop that ended pg_ctl before its server wrote the pid file left a live server (CI of 7ab6af4). */
+    @Test
+    void stopDuringPgCtlStart_serverWritesItsPidFileLate_isStillStopped_orphanServerRegression() throws Exception {
+        Path cluster = settings.clusterDir();
+        java.util.concurrent.CountDownLatch lateServerCame = new java.util.concurrent.CountDownLatch(1);
+        server.override = command -> {
+            if (command.size() > 1 && command.get(1).equals("start")) {
+                Thread late = new Thread(() -> {
+                    try {
+                        Thread.sleep(400);
+                        long pid = server.process("/usr/lib/postgresql/19/bin/postgres", List.of("-D", cluster.toString()),
+                                java.util.Optional.of(java.time.Instant.ofEpochSecond(FakeServer.STARTED_AT)),
+                                java.util.Optional.of(cluster));
+                        FakeServer.writePid(settings.pidFile(), pid, cluster.toString(), 41001);
+                    } catch (Exception e) {
+                        throw new IllegalStateException(e);
+                    } finally {
+                        lateServerCame.countDown();
+                    }
+                });
+                late.setDaemon(true);
+                late.start();
+                return server.blockUntilCancelled();
+            }
+            return null;
+        };
+        EmbeddedPostgres database = database();
+        java.util.concurrent.Future<DatabaseConnection> start = startInAThread(database);
+        awaitCommand("pg_ctl", "start");
+
+        database.stop();
+
+        assertThrows(java.util.concurrent.ExecutionException.class, () -> start.get(10, java.util.concurrent.TimeUnit.SECONDS));
+        assertTrue(lateServerCame.await(10, java.util.concurrent.TimeUnit.SECONDS), "the late server was simulated");
+        assertTrue(server.servers().isEmpty(), "the server that came up after the stop request was stopped: " + server.servers());
+    }
+
     @Test
     void givenAStopRequestBeforeTheStart_whenStarted_thenNothingRuns() {
         EmbeddedPostgres database = database();

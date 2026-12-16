@@ -104,6 +104,12 @@ public final class EmbeddedPostgres implements EmbeddedDatabase {
     private volatile PostmasterPid ours;
     private boolean stopped;
 
+    /** Set when a stop request ended {@code pg_ctl start}: a server it forked may still be writing its pid file. */
+    private final java.util.concurrent.atomic.AtomicBoolean startInterrupted = new java.util.concurrent.atomic.AtomicBoolean();
+
+    /** How long the clean-up of such a start waits for the pid file of a server that may be coming. */
+    private static final Duration LATE_SERVER_WINDOW = Duration.ofMillis(1500);
+
     /** Where a free port comes from (a seam: tests choose one). */
     interface PortSource {
         int free() throws IOException;
@@ -320,9 +326,33 @@ public final class EmbeddedPostgres implements EmbeddedDatabase {
 
     /** A start that did not finish (cancelled, or refused after the server came up): what it left, if provably ours. */
     private void stopWhatTheFolderHolds() throws IOException {
-        Optional<PostmasterPid> file = PostmasterPid.read(settings.pidFile());
-        if (file.isPresent() && processes.isAlive(file.get().pid()) && judge(file.get()) == Verdict.OURS) {
-            stopServer(file.get());
+        // When pg_ctl was ended while it started the server, the server may be forked but not yet written its pid
+        // file (or not yet show its program and folder): wait a little for it instead of concluding there is none.
+        long deadline = System.nanoTime() + (startInterrupted.getAndSet(false) ? LATE_SERVER_WINDOW.toNanos() : 0);
+        while (true) {
+            Optional<PostmasterPid> file = PostmasterPid.read(settings.pidFile());
+            if (file.isPresent()) {
+                if (!processes.isAlive(file.get().pid())) {
+                    return;
+                }
+                Verdict verdict = judge(file.get());
+                if (verdict == Verdict.OURS) {
+                    stopServer(file.get());
+                    return;
+                }
+                if (verdict == Verdict.NOT_OURS) {
+                    return;
+                }
+            }
+            if (System.nanoTime() >= deadline) {
+                return;
+            }
+            try {
+                Thread.sleep(25);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
         }
     }
 
@@ -521,6 +551,7 @@ public final class EmbeddedPostgres implements EmbeddedDatabase {
                             "-l", settings.logFile().toString()),
                     START_TIMEOUT);
             if (last.cancelled() || cancelled) {
+                startInterrupted.set(true);
                 throw new StartCancelledException();
             }
             if (last.ok()) {

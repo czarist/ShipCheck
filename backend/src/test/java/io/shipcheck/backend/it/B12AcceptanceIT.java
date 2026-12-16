@@ -357,7 +357,8 @@ class B12AcceptanceIT {
         }
     }
 
-    @Test
+    /** Repeated: the window is a race between the stop and the fork of the server (regression: orphan server, CI of 7ab6af4). */
+    @org.junit.jupiter.api.RepeatedTest(10)
     void stdinEndOfFileWhilePgCtlWaitsForTheServer_exitsWithinTheGrace_andNoServerSurvives() throws Exception {
         Map<String, String> env = BackendProcess.validEnvironment("desktop");
         try (BackendProcess backend = BackendProcess.start(env)) {

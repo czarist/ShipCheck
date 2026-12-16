@@ -94,15 +94,29 @@ final class ProcessToolRunner implements ToolRunner {
         }
         if (running != null) {
             // the thread that runs the tool sees it end and returns; nothing waits here
-            running.descendants().forEach(ProcessHandle::destroyForcibly);
-            running.destroyForcibly();
+            killTree(running);
         }
+    }
+
+    /**
+     * The descendants first, again until none is left (a {@code pg_ctl} that is forking the server while it is being
+     * killed would otherwise leave it behind, out of the snapshot), then the tool itself. A server that still escapes
+     * this is found by {@link EmbeddedPostgres}, through the pid file and the identity proof.
+     */
+    private static void killTree(Process process) {
+        for (int round = 0; round < 3; round++) {
+            List<ProcessHandle> children = process.descendants().toList();
+            if (children.isEmpty()) {
+                break;
+            }
+            children.forEach(ProcessHandle::destroyForcibly);
+        }
+        process.destroyForcibly();
     }
 
     /** The tool and everything it started (the server that {@code pg_ctl start} is waiting for, the backends of {@code initdb}). */
     private static void kill(Process process) {
-        process.descendants().forEach(ProcessHandle::destroyForcibly);
-        process.destroyForcibly();
+        killTree(process);
         try {
             process.waitFor(5, TimeUnit.SECONDS);
         } catch (InterruptedException e) {

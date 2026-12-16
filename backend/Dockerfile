@@ -14,11 +14,73 @@ ARG MAVEN_VERSION=3.10.3
 ARG MAVEN_SHA512=7d3df2acfb4fd2a6e0e2bd19509e336484cc7c205e6c26bdba4cf5656a6513ee64d97e8de0350eb484b8e905c9b4b0058b9a14086293fed788599b593a3c16ff
 ARG MAVEN_SHA256=b1700e1b386c37af31b844749c33b478b7074646af6bd7f399eede47538176a1
 
-# The base image has no curl or wget: BuildKit downloads the archive (ADD verifies SHA-256 only;
-# the RUN below verifies SHA-512 as well).
-ADD --checksum=sha256:${MAVEN_SHA256} \
-    https://repo1.maven.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.tar.gz \
-    /tmp/maven.tar.gz
+# The base image has no curl or wget, and a single mirror sometimes serves other bytes on CI: the JDK itself
+# downloads (java single-file source, with retries) over a list of mirrors of the same file, keeps the first
+# download whose SHA-256 matches, and fails only when every try on every mirror fails. The checksum is never
+# weakened; the RUN below verifies SHA-512 as well.
+RUN <<'DOWNLOAD'
+set -eux
+cat > /tmp/Fetch.java <<'JAVA'
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.util.HexFormat;
+
+public class Fetch {
+    public static void main(String[] args) throws Exception {
+        String expected = args[0];
+        Path target = Path.of(args[1]);
+        HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
+                .connectTimeout(Duration.ofSeconds(20)).build();
+        for (int round = 1; round <= 3; round++) {
+            for (int i = 2; i < args.length; i++) {
+                try {
+                    HttpRequest request = HttpRequest.newBuilder(URI.create(args[i])).timeout(Duration.ofMinutes(3))
+                            .header("Cache-Control", "no-cache").build();
+                    HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+                    MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                    try (InputStream in = response.body()) {
+                        byte[] buffer = new byte[65536];
+                        Files.deleteIfExists(target);
+                        try (var out = Files.newOutputStream(target)) {
+                            int n;
+                            while ((n = in.read(buffer)) > 0) {
+                                digest.update(buffer, 0, n);
+                                out.write(buffer, 0, n);
+                            }
+                        }
+                    }
+                    String actual = HexFormat.of().formatHex(digest.digest());
+                    if (response.statusCode() == 200 && actual.equals(expected)) {
+                        System.out.println("downloaded from " + args[i]);
+                        return;
+                    }
+                    System.err.println(args[i] + ": HTTP " + response.statusCode() + ", sha256 " + actual);
+                } catch (Exception e) {
+                    System.err.println(args[i] + ": " + e);
+                }
+            }
+            Thread.sleep(round * 3000L);
+        }
+        System.err.println("no mirror served the expected file");
+        System.exit(1);
+    }
+}
+JAVA
+V="${MAVEN_VERSION}"
+java /tmp/Fetch.java "${MAVEN_SHA256}" /tmp/maven.tar.gz \
+    "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/${V}/apache-maven-${V}-bin.tar.gz" \
+    "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${V}/apache-maven-${V}-bin.tar.gz" \
+    "https://dlcdn.apache.org/maven/maven-3/${V}/binaries/apache-maven-${V}-bin.tar.gz" \
+    "https://archive.apache.org/dist/maven/maven-3/${V}/binaries/apache-maven-${V}-bin.tar.gz" \
+    "https://downloads.apache.org/maven/maven-3/${V}/binaries/apache-maven-${V}-bin.tar.gz"
+DOWNLOAD
 
 RUN set -eux; \
     echo "${MAVEN_SHA512}  /tmp/maven.tar.gz" | sha512sum -c -; \
@@ -46,11 +108,12 @@ FROM build-tools AS test-tools
 ARG PGDG_KEY_SHA256=0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76
 ARG PG_PACKAGE_VERSION=19.0-2.pgdg26.04+1
 
-ADD --checksum=sha256:${PGDG_KEY_SHA256} --chmod=0644 \
-    https://www.postgresql.org/media/keys/ACCC4CF8.asc \
-    /usr/share/keyrings/pgdg.asc
-
 USER root
+# Same downloader as Maven (retries with backoff, SHA-256 kept); the key has a single source.
+RUN set -eux; \
+    java /tmp/Fetch.java "${PGDG_KEY_SHA256}" /usr/share/keyrings/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc; \
+    chmod 0644 /usr/share/keyrings/pgdg.asc; \
+    rm /tmp/Fetch.java
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates; \

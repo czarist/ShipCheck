@@ -642,7 +642,7 @@ class RunPipelineIntegrationTest {
         alpha.applies = context -> {
             began.set(System.nanoTime());
             try {
-                Thread.sleep(500);
+                Thread.sleep(2000);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
@@ -659,13 +659,15 @@ class RunPipelineIntegrationTest {
             }
         };
 
-        UUID id = runFolder(pipeline(realIngestion(), null, Duration.ofMillis(900), Duration.ofSeconds(5), lifecycle, alpha));
+        UUID id = runFolder(pipeline(realIngestion(), null, Duration.ofMillis(3000), Duration.ofSeconds(5), lifecycle, alpha));
         long millis = TimeUnit.NANOSECONDS.toMillis(asked.get() - began.get());
 
         assertEquals("completed", view(id).status());
         assertEquals(List.of("0|core|completed", "1|alpha|failed"), modules(id));
         assertTrue(findings(id).contains("core|core.module_failed|high|{\"cause\": \"timeout\", \"module\": \"alpha\"}"), findings(id).toString());
-        assertTrue(millis >= 850 && millis < 1250, "the module was asked to stop 900 ms after appliesTo began (500 ms of it spent there), not 1400: " + millis);
+        // one budget of 3000 ms for the run (2000 ms of it spent in appliesTo); a budget per call would be 5000 ms.
+        // The upper bound leaves 1.5 s for a loaded machine and still tells the two apart.
+        assertTrue(millis >= 2900 && millis < 4500, "the module was asked to stop 3000 ms after appliesTo began, not 5000: " + millis);
     }
 
     @Test
@@ -1162,7 +1164,9 @@ class RunPipelineIntegrationTest {
     @Test
     void givenTheBackendStopsInsideAppliesTo_whenTheRunIsProcessed_thenItEndsInterruptedWithoutARowForThatModule() throws Exception {
         Probe alpha = new Probe("alpha");
+        java.util.concurrent.CountDownLatch inAppliesTo = new java.util.concurrent.CountDownLatch(1);
         alpha.applies = context -> {
+            inAppliesTo.countDown();
             try {
                 Thread.sleep(60_000);
             } catch (InterruptedException e) {
@@ -1170,7 +1174,18 @@ class RunPipelineIntegrationTest {
             }
             return true;
         };
-        after(Duration.ofMillis(300), () -> stopping.set(true));
+        // the stop request comes when appliesTo is running (state, not a delay that a loaded machine can overtake)
+        Thread stopper = new Thread(() -> {
+            try {
+                if (inAppliesTo.await(60, TimeUnit.SECONDS)) {
+                    stopping.set(true);
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+        stopper.setDaemon(true);
+        stopper.start();
 
         UUID id = runFolder(pipeline(realIngestion(), alpha));
 
