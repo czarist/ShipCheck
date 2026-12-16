@@ -43,6 +43,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] Windows smoke on a GitHub runner (X7)
 - [x] End-to-end UI test against the integrated stack, with real sample builds and recordings (X8)
 - [x] Test-only MCP to drive the screens, scenario file and a Haiku UI tester (X9)
+- [x] End-to-end UI test on GitHub CI (X10)
 
 ## Phase 5 – Expansion
 - New modules from `docs/modules.md` (performance budget, audio cues, UI contrast, layout stress, long-session stability)

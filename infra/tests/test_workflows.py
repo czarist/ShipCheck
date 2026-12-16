@@ -40,9 +40,10 @@ LANE_INPUTS = {
     },
 }
 TAG_PATTERN = "v[0-9]+.[0-9]+.[0-9]+.[0-9]+"
-# A `run:` line is `make`, then targets, and at the end the one variable of the Makefile CI may set (EXTERNAL=1).
+# A `run:` line is `make`, then targets, and at the end the variables of the Makefile CI may set, each with the one value
+# CI uses (EXTERNAL=1; X10: FRONTEND=0 E2E_DB=1 E2E_SLOWMO=0 E2E_VIDEO=0). None of them can replace a command.
 # Anchored on the left too, so text after a `#` or a `|` cannot pass for a make command.
-RUN_LINE = re.compile(r"^\s*(?:- )?run: make( -k)?( [a-z][a-z-]*)+( EXTERNAL=1)?$")
+RUN_LINE = re.compile(r"^\s*(?:- )?run: make( -k)?( [a-z][a-z0-9-]*)+( (?:EXTERNAL=1|FRONTEND=0|E2E_DB=1|E2E_SLOWMO=0|E2E_VIDEO=0))*$")
 
 
 def trigger_paths(text, event):
@@ -66,7 +67,7 @@ def jobs(text):
 class WorkflowRules(unittest.TestCase):
     def test_workflows_exist_for_every_lane_and_for_infra(self):
         names = {path.stem for path in WORKFLOWS}
-        self.assertTrue({"backend", "frontend", "desktop", "infra", "licenses", "security", "stack"} <= names, names)
+        self.assertTrue({"backend", "frontend", "desktop", "infra", "licenses", "security", "stack", "e2e"} <= names, names)
 
     def test_each_workflow(self):
         for path in WORKFLOWS:
@@ -195,6 +196,66 @@ class WorkflowRules(unittest.TestCase):
                 self.assertTrue(COMMON_PATHS <= paths, COMMON_PATHS - paths)
         self.assertNotIn("schedule:", text)  # no advisory database is read here, so nothing changes without a commit
 
+    def test_the_e2e_workflow_builds_then_runs_the_ui_without_pauses_and_keeps_the_evidence_of_a_failure(self):
+        # X10: `make e2e` against the stack with the throwaway database, on every push to dev and main, pull request and on demand.
+        text = (ROOT / ".github" / "workflows" / "e2e.yml").read_text(encoding="utf-8")
+        up = "make up FRONTEND=0 EXTERNAL=1 E2E_DB=1"
+        run = "make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1 E2E_SLOWMO=0 E2E_VIDEO=0"
+        runs = re.findall(r"^\s*run: (.*)$", text, re.M)
+        self.assertEqual(runs, [
+            "make info", "make env", "make frontend-build", "make desktop-image", "make samples", "make cache-buildkit-seed",
+            up, run, "make cache-buildkit-save", "make down EXTERNAL=1 E2E_DB=1",
+        ])
+        self.assertLess(runs.index("make env"), runs.index("make frontend-build"))
+        self.assertLess(runs.index("make desktop-image"), runs.index(up))
+        self.assertLess(runs.index("make samples"), runs.index(up))  # the run opens the samples through the backend
+        self.assertLess(runs.index("make cache-buildkit-seed"), runs.index(up))  # the Maven cache is loaded before the backend image builds
+        self.assertLess(runs.index(up), runs.index(run))
+        # The run is for CI: no pause (nobody watches) and no recording; no flag that weakens the Chromium or Electron sandbox.
+        self.assertIn("E2E_SLOWMO=0", run)
+        self.assertIn("E2E_VIDEO=0", run)
+        for flag in ("no-sandbox", "disable-gpu-sandbox", "disable-setuid-sandbox", "disable-web-security", "--privileged", "--user root"):
+            self.assertNotIn(flag, text, flag)
+        for forbidden in ("docker", "prune", "secrets.", "E2E_UID", "E2E_GID"):  # uid and gid come from `id` inside infra/scripts/e2e.sh
+            self.assertNotIn(forbidden, "\n".join(runs), forbidden)
+        self.assertNotIn("secrets.", text)
+        self.assertNotIn("docker compose config", text)  # it would print the generated session token into the log
+        # Triggers: pushes to dev and main, pull requests, on demand; the path filters of the inputs of the run, identical for both events.
+        self.assertIn("    branches: [main, dev]\n", text)
+        self.assertIn("\n  workflow_dispatch:\n", text)
+        self.assertNotIn("schedule:", text)
+        for event in ("push", "pull_request"):
+            with self.subTest(event=event):
+                paths = set(trigger_paths(text, event))
+                self.assertTrue({"backend/**", "frontend/**", "desktop/**", "infra/**", "docs/input-sequence.md", "docs/manifest.md",
+                                 ".github/workflows/e2e.yml"} <= paths, paths)
+                self.assertTrue(COMMON_PATHS <= paths, COMMON_PATHS - paths)
+        # The cache restore comes after the builds and the samples, and the clean-up is the one step that always runs last.
+        steps = re.split(r"(?m)^      - name:", text)[1:]
+        self.assertIn("actions/cache/restore@", steps[6])
+        self.assertEqual([bool(re.search(r"^        if: always\(\)$", st, re.M)) for st in steps].count(True), 1)
+        self.assertRegex(steps[-1], r"(?m)^        if: always\(\)\n        run: make down EXTERNAL=1 E2E_DB=1\n$")
+        # The evidence of a failure: one upload, only on failure, of the screenshots and the report, short retention.
+        upload = [st for st in steps if "actions/upload-artifact@" in st]
+        self.assertEqual(len(upload), 1)
+        self.assertIn("        if: failure()\n", upload[0])
+        self.assertIn("          path: infra/reports/e2e/\n", upload[0])
+        self.assertRegex(upload[0], r"retention-days: \d+")
+        self.assertLess(text.index("actions/upload-artifact@"), text.index("make down"))
+        self.assertIn("timeout-minutes: 45\n", text)  # a cold runner builds four images and the frontend (stack.yml has the same)
+        # The pinned actions are the very ones of the other workflows.
+        pins = {}
+        for other in (*WORKFLOWS, RELEASE, SMOKE):
+            if other.stem == "e2e":
+                continue
+            for action, sha, version in re.findall(r"uses: ([\w./-]+)@([0-9a-f]{40}) # (v\S+)", other.read_text(encoding="utf-8")):
+                pins.setdefault(action, set()).add((sha, version))
+        found = re.findall(r"uses: ([\w./-]+)@([0-9a-f]{40}) # (v\S+)", text)
+        self.assertEqual([a for a, _, _ in found], ["actions/checkout", "actions/cache/restore", "actions/cache/save", "actions/upload-artifact"])
+        for action, sha, version in found:
+            with self.subTest(action=action):
+                self.assertEqual(pins.get(action), {(sha, version)}, "the same pin as every other workflow")
+
     def test_the_release_workflow_runs_on_version_tags_only_and_only_the_publish_job_can_write(self):
         text = RELEASE.read_text(encoding="utf-8")
         self.assertNotIn("\r", text)
@@ -312,9 +373,13 @@ class WorkflowRules(unittest.TestCase):
         accepted = [
             "      - run: make test-backend", "        run: make -k check-infra", "        run: make down EXTERNAL=1",
             "    run: make -k up smoke smoke-external EXTERNAL=1",
+            "        run: make up FRONTEND=0 EXTERNAL=1 E2E_DB=1",
+            "        run: make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1 E2E_SLOWMO=0 E2E_VIDEO=0",
         ]
         refused = [
             "      - run: curl x | sh # run: make test",    # a make command in a comment is not the command
+            "      - run: make e2e EXTERNAL=1 E2E_SLOWMO=1", "      - run: make e2e E2E_VIDEO=1", "      - run: make up FRONTEND=1",
+            "      - run: make e2e E2E_DB=1 COMPOSE=true", "      - run: make e2e SLOWMO=0",
             "      - run: make test-backend COMPOSE=true",   # no other variable: it could replace the docker command
             "      - run: make test-backend SHELL=true",
             "      - run: make test-backend EXTERNAL=0", "      - run: make test EXTERNAL=1 COMPOSE=true",
@@ -358,8 +423,9 @@ class WorkflowRules(unittest.TestCase):
         # X1d: `docker build` of backend/Dockerfile resolves Maven into a BuildKit cache mount, which the volume cache
         # of X1c never reaches. Seed it before the build, dump it after (also after a failure), save it to actions/cache.
         # X4b: the release build job is the third one (its packaging stage builds the backend `package` stage, run 49859899663).
+        # X10: the e2e workflow is the fourth one (its `make up` builds the backend image).
         for name, build in (("stack", r"^make -k up smoke"), ("security", r"^make -k security"),
-                            ("release", r"^make release-build$")):
+                            ("release", r"^make release-build$"), ("e2e", r"^make up FRONTEND=0 EXTERNAL=1 E2E_DB=1$")):
             text = (ROOT / ".github" / "workflows" / f"{name}.yml").read_text(encoding="utf-8")
             with self.subTest(workflow=name):
                 steps = re.split(r"(?m)^      - name:", text)[1:]
@@ -416,7 +482,7 @@ class WorkflowRules(unittest.TestCase):
 
     def test_the_other_workflows_do_not_start_the_stack(self):
         for path in WORKFLOWS:
-            if path.stem == "stack":
+            if path.stem in ("stack", "e2e"):
                 continue
             with self.subTest(workflow=path.name):
                 text = path.read_text(encoding="utf-8")

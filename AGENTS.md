@@ -115,10 +115,12 @@ Change to an approved contract: the implementer **stops** and tells the coordina
 | X4 | infra | Release workflow (tag → installers) | Phase 4 |
 | F5 | frontend | UX polish and accessibility pass | Phase 4 |
 | F6 | frontend | Byte sizes below 1 KB read "119 bytes", not "119 byte", in `en` and `pt-BR` (seen in the X8 run) | Phase 4 |
+| F7 | frontend | A page status message (for example "Preview open…" of the AI report preview) no longer survives navigation to another page (found by the X9 ui-tester) | Phase 4 |
 | D5 | desktop | Windows smoke of the NSIS installer: `desktop/scripts/smoke-windows.ps1` (Windows PowerShell 5.1) installs per-user into its own work folder, checks the layout, runs the bundled backend and the real `ShipCheck.exe` against the API, checks loopback-only listening and a clean stop and uninstall; refuses to run beside an existing install | Phase 4 |
 | X7 | infra | A `windows-2025` job that runs the D5 smoke against the NSIS installer of the Linux packaging job (release and on demand), logs uploaded on failure | Phase 4 |
 | X8 | infra | End-to-end UI test against the integrated stack: `make samples` also writes Input Sequence recordings (valid and broken, by script from `docs/input-sequence.md`); `make e2e` drives the real Electron UI (Playwright, Xvfb, `app://shipcheck`) against the real backend through every screen (projects, new run on each sample with each module, Build Integrity and Input Sequence results, settings with AI off, language switch), checks the findings shown against the expected codes, saves screenshots under `infra/reports/e2e/` | Phase 4 |
 | X9 | infra | Test-only MCP for driving the screens: `make e2e-mcp` starts the real Electron UI under Xvfb in a test container of the integrated stack with Chromium remote debugging reachable only inside the Compose network, and the pinned official Playwright MCP server (stdio, in Docker, `--cdp-endpoint`) attached to it; `infra/e2e/mcp.json` loads it only on request (`claude --mcp-config infra/e2e/mcp.json`), never in the packaged app, the release or a default config; a scenario file `infra/e2e/scenarios/full-flow.md` lists every step with the expected result taken from the sample expectations of X8, generated from the same expectations as X8 (`e2e_plan()`) and checked for freshness by a test; a `ui-tester` subagent (`.claude/agents/ui-tester.md`, model Haiku, only the MCP tools and Read) runs that scenario through the MCP and reports pass or fail per step with screenshots; the tester works as a user: it reads the screen (screenshots and the accessibility tree), clicks visible labels and fills the forms, never calls the API; a view-only live view of the app page (own MJPEG viewer over the Chromium screencast, no VNC server: every VNC server for X is GPL) on `127.0.0.1:6080` lets the owner watch the run in a browser | Phase 4 |
+| X10 | infra | CI job for `make e2e`: a workflow (pushes to `dev` and `main`, pull requests, on demand) that builds the frontend and the desktop image, generates the samples, starts the stack with `E2E_DB=1 EXTERNAL=1 FRONTEND=0`, runs `make e2e` without pauses or video, uploads the screenshots and the report on failure, and takes the stack down; validated with `actionlint` and pinned by the workflow tests | Phase 4 |
 
 New tasks get the next free ID in their lane and are added here by the coordinator.
 
@@ -136,7 +138,7 @@ Within a cell, tasks run sequentially in the order written. Cells in the same wa
 | 5 | B10, B11 | F4 | — | — |
 | 6 | — | F5 | D3 | X4 |
 | 7 | — | — | D5 | X7 (after D5) |
-| 8 | — | F6 | — | X8, X9 |
+| 8 | — | F6, F7 | — | X8, X9, X10 |
 
 Dependencies not visible in the table:
 

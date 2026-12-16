@@ -232,6 +232,15 @@ class Scenario(Files):
         text, _ = scenario.render(scenario.LABELS)
         self.assertEqual(read(E2E / "scenarios" / "full-flow.md"), text, "stale: run `make e2e-scenario`")
 
+    def test_a_run_level_finding_location_is_the_locale_label_with_nothing_appended(self):
+        # Regression (X10): the scenario said "The whole run (the whole run)" while the app shows "The whole run".
+        label = json.loads(read(E2E / "scenarios" / "labels.json"))["en"]["results.finding.location_run"]
+        text = read(E2E / "scenarios" / "full-flow.md")
+        locations = re.findall(r"\| `([^`]*)`(?: \[x\d+\])?$", text, re.M)
+        self.assertIn(label, locations)
+        self.assertNotIn(f"{label} (", text)
+        self.assertEqual([where for where in locations if where.startswith(label)], [label] * locations.count(label))
+
     def test_the_labels_are_the_texts_of_the_frontend_when_it_is_mounted(self):
         locales = ROOT / "frontend" / "src" / "locales"
         if not (locales / "en.json").exists():

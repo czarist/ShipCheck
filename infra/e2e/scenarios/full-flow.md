@@ -202,7 +202,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Build Integrity: Completed
      - Input Sequence: Skipped
    - The **Findings** list has exactly 1 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
-     - `build_integrity.manifest_missing` | High | `The whole run (the whole run)`
+     - `build_integrity.manifest_missing` | High | `The whole run`
    - The bar of findings by severity reads: Critical 0, High 1, Medium 0, Low 0, Info 0.
    - The **Build Integrity** panel shows **Manifest**: "No manifest".
    - It shows a note saying nothing was compared, and no totals or groups.
@@ -223,7 +223,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Build Integrity: Completed
      - Input Sequence: Completed
    - The **Findings** list has exactly 9 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
-     - `build_integrity.manifest_missing` | High | `The whole run (the whole run)`
+     - `build_integrity.manifest_missing` | High | `The whole run`
      - `input_sequence.axes_dead_zone_mismatch` | Medium | `session-a.input-sequence.json`
      - `input_sequence.axes_range_mismatch` | Low | `session-a.input-sequence.json`
      - `input_sequence.axis_asymmetric` | Low | `session-a.input-sequence.json`

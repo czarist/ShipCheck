@@ -115,7 +115,7 @@ def findings_lines(w, run):
         w.add(f"- The {w.label('results.findings.heading')} list has exactly {len(run['findings'])} finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):")
         for (code, severity, path), count in sorted(found.items(), key=lambda item: (item[0][0], item[0][1], item[0][2] or "")):
             times = f" [x{count}]" if count > 1 else ""
-            where = path if path is not None else f"{L.get('results.finding.location_run')} (the whole run)"
+            where = path if path is not None else L.get('results.finding.location_run')
             w.add(f"  - `{code}` | {L.get('results.severity.' + severity)} | `{where}`{times}")
     counts = [sum(1 for item in run["findings"] if item["severity"] == severity) for severity in SEVERITIES]
     shown = ", ".join(f"{L.get('results.severity.' + severity)} {count}" for severity, count in zip(SEVERITIES, counts))

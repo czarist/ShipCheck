@@ -1,0 +1,111 @@
+# The end-to-end run of the UI (task X10): the real Electron app drives every screen against the real backend
+# (`make e2e`, X8). A workflow of its own, not a job of stack.yml: stack.yml starts the stack with the developer
+# PostgreSQL and the dev server and smokes it, this one needs the throwaway database (E2E_DB=1) and no dev server
+# (FRONTEND=0), and a separate file gives it its own runner, its own timeout and its own red or green.
+# Everything is a `make` target (infra/e2e.mk, Makefile); this file only orders them. The run has no pauses and no video
+# (E2E_SLOWMO=0, E2E_VIDEO=0: those are for a person watching). On a failure the screenshots and the JSON report of
+# infra/reports/e2e/ are uploaded. The stack is removed in a last step that runs whatever happened.
+# The e2e container runs as the user of the runner (uid 1001 on GitHub: `id -u` and `id -g`, taken by infra/scripts/e2e.sh).
+# Path filters are not evaluated for tag pushes: a tag runs every workflow (full gate).
+# Keep the push and pull_request path lists identical (checked by `make test-infra`).
+name: E2E
+
+on:
+  push:
+    branches: [main, dev]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+.[0-9]+']
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'desktop/**'
+      - 'infra/**'
+      - 'docs/input-sequence.md'
+      - 'docs/manifest.md'
+      - 'docs/api.md'
+      - 'docs/api.openapi.yaml'
+      - '.github/workflows/e2e.yml'
+      - 'VERSION'
+      - 'Makefile'
+      - 'docker-compose*.yml'
+      - '.env.example'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'desktop/**'
+      - 'infra/**'
+      - 'docs/input-sequence.md'
+      - 'docs/manifest.md'
+      - 'docs/api.md'
+      - 'docs/api.openapi.yaml'
+      - '.github/workflows/e2e.yml'
+      - 'VERSION'
+      - 'Makefile'
+      - 'docker-compose*.yml'
+      - '.env.example'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: make e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tool versions
+        run: make info
+      - name: Local environment with a generated session token
+        run: make env
+      - name: Frontend production build, which the Electron app loads
+        run: make frontend-build
+      - name: Desktop test image, which the e2e image is built on
+        run: make desktop-image
+      - name: Sample builds and Input Sequence recordings, which the run opens through the backend (read-only volume)
+        run: make samples
+      - name: BuildKit Maven mount from the cache (Maven Central rate-limits the runners; docker build does not see the volume cache)
+        id: bk
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: infra/reports/m2-buildkit-cache
+          key: m2-buildkit-e2e-${{ hashFiles('backend/pom.xml', 'backend/**/pom.xml') }}
+          restore-keys: |
+            m2-buildkit-e2e-
+            m2-buildkit-stack-
+            m2-buildkit-security-
+            m2-buildkit-
+      - name: Load the cached Maven repository into the BuildKit cache mount of backend/Dockerfile
+        run: make cache-buildkit-seed
+      - name: Start the backend and the throwaway PostgreSQL (no dev server)
+        run: make up FRONTEND=0 EXTERNAL=1 E2E_DB=1
+      - name: Drive every screen of the real app, without pauses or video
+        run: make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1 E2E_SLOWMO=0 E2E_VIDEO=0
+      - name: Dump the BuildKit Maven mount, also after a failed run, so a retry resumes from what was downloaded
+        if: always() && steps.bk.outputs.cache-hit != 'true'
+        run: make cache-buildkit-save
+      - name: Save the BuildKit Maven mount to the cache
+        if: always() && steps.bk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: infra/reports/m2-buildkit-cache
+          key: ${{ steps.bk.outputs.cache-primary-key }}
+      - name: Keep the screenshots and the report of a failed run
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-reports
+          path: infra/reports/e2e/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Remove what the e2e run started
+        if: always()
+        run: make down EXTERNAL=1 E2E_DB=1
