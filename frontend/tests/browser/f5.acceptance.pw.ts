@@ -308,11 +308,12 @@ for (const tag of tags) {
         await page.goto(`${server.origin}/settings`);
         await expect(page.locator('#ai-base-url')).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('lang', tag);
-        await page.waitForLoadState('networkidle');
-        await page.waitForTimeout(500);
         await page.locator('#ai-enabled').check();
         await page.locator('#ai-model').fill('glm');
         await page.locator('#ai-model').fill('');
+        // Enter submits the form only while the save button is enabled; the button follows the change after the
+        // next render, so wait for that (a disabled submit button blocks implicit submission).
+        await expect(page.locator('form button[type="submit"]')).toBeEnabled();
         await page.locator('#ai-model').press('Enter');
         await expect(page.locator('#ai-enabled-error')).toBeVisible();
         await settle(page);
