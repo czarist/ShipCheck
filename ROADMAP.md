@@ -36,7 +36,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] Timeline and curve UI (F4)
 
 ## Phase 4 – Polish and Packaging
-- [ ] Installers for Linux and Windows with electron-builder (D3)
+- [x] Installers for Linux and Windows with electron-builder (D3)
 - [x] Release workflow (X4)
 - [x] UX and accessibility polish (F5)
 

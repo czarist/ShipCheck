@@ -1,0 +1,47 @@
+# syntax=docker/dockerfile:1
+#
+# Packaging image of the desktop lane (task D3): electron-builder 26.18.0 (from package-lock.json) with
+# what it needs to make the Linux installers (AppImage, deb) and the Windows installer (NSIS) on a
+# Linux host: Wine for rcedit (the icon and the file version of the .exe) and for the NSIS uninstaller, unzip and xz for the
+# PostgreSQL archives, binutils (objdump) for the DLL check of the Windows PostgreSQL, librsvg for the
+# app icon. Built once (`make -C desktop package-image`); the lane folder is mounted at run time.
+# Versions are recorded in docs/testing.md "Tools" (DECISIONS.md #6).
+FROM node:26.15.0-trixie-slim
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+# Wine with its 32-bit half: rcedit-x64.exe is 64-bit, but electron-builder builds the NSIS uninstaller by
+# running the 32-bit stub installer under Wine (without wine32 it stops with "failed to load
+# syswow64\\ntdll.dll"). fonts-wine and the GUI recommendations stay out. The packages come from
+# Debian 13 (trixie); their versions are in the image (`wine --version`) and not pinned any further,
+# because nothing of Wine ships.
+RUN dpkg --add-architecture i386 \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends \
+      ca-certificates wine wine32 wine64 unzip xz-utils binutils librsvg2-bin \
+ && rm -rf /var/lib/apt/lists/*
+
+ENV NPM_CONFIG_UPDATE_NOTIFIER=false \
+    NPM_CONFIG_FUND=false \
+    NPM_CONFIG_AUDIT=false \
+    ELECTRON_SKIP_BINARY_DOWNLOAD=1 \
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+    WINEDEBUG=-all \
+    WINEARCH=win64
+
+RUN mkdir -p /opt/desktop && chown node:node /opt/desktop
+USER node
+WORKDIR /opt/desktop
+
+# Dependencies only: this layer is rebuilt when package.json or package-lock.json change.
+COPY --chown=node:node package.json package-lock.json ./
+RUN npm ci
+
+# The Linux Electron the installers are made from (electronDist): fetched and verified against the
+# SHA-256 sums of node_modules/electron/checksums.json, as in Dockerfile. The Windows Electron is
+# fetched by electron-builder at packaging time (@electron/get verifies it against SHASUMS256.txt).
+RUN ELECTRON_SKIP_BINARY_DOWNLOAD= node node_modules/electron/install.js && test -x node_modules/electron/dist/electron
+
+ENV HOME=/tmp \
+    SHIPCHECK_REPO_ROOT=/repo
+

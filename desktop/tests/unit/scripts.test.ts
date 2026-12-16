@@ -93,6 +93,16 @@ describe('licenses.mjs (infra/README.md, lane contract: licenses)', () => {
     ]);
   });
 
+  it('appends the packaged components after the npm packages and rejects an unusable row', () => {
+    const component = { name: 'jre', version: '27', license: 'MIT', url: 'https://example.org/' };
+    const rows = buildInventory({}, lock, [component])
+      .split('\n')
+      .filter((line) => line !== '' && !line.startsWith('#'));
+    expect(rows.at(-1)).toBe('jre\t27\tMIT\thttps://example.org/');
+    expect(() => buildInventory({}, lock, [{ ...component, license: '' }])).toThrow(/no usable license/);
+    expect(() => buildInventory({}, lock, [{ ...component, name: 'a\tb' }])).toThrow(/no usable name/);
+  });
+
   it('never lists a development tool', () => {
     expect(buildInventory({}, lock)).not.toContain('vitest');
   });
@@ -113,7 +123,7 @@ describe('licenses.mjs (infra/README.md, lane contract: licenses)', () => {
     const lines = buildInventory({}, lock).split('\n');
     expect(lines[0]).toBe('# shipcheck-inventory v1');
     expect(lines[1]).toMatch(/^# .*Chromium/);
-    for (const row of lines.slice(2).filter((line) => line !== '')) {
+    for (const row of lines.slice(2).filter((line) => line !== '' && !line.startsWith('#'))) {
       expect(row.split('\t')).toHaveLength(4);
     }
   });

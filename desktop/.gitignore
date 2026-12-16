@@ -12,3 +12,6 @@ release/
 coverage/
 test-results/
 playwright-report/
+
+# Packaging (task D3): the staged inputs, the tool caches and the installers
+/build/

@@ -7,8 +7,9 @@
 // Scope: what ships. That is the Electron runtime (a devDependency by electron-builder
 // convention, but the product contains it) and the runtime `dependencies` of the app with their
 // transitive dependencies, read from package-lock.json. The app bundles its own code with
-// esbuild, so build and test tools (vitest, playwright, typescript, esbuild) are out of scope.
-// D3 adds the JRE and the PostgreSQL binaries.
+// esbuild, so build and test tools (vitest, playwright, typescript, esbuild, electron-builder) are out
+// of scope. The components of the installers that are not npm packages (the Java runtime, the
+// PostgreSQL programs and their libraries, Chromium) come from packaging/components.json (task D3).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -32,7 +33,7 @@ function licenseOf(entry) {
   return 'UNKNOWN';
 }
 
-export function buildInventory(packageJson, lock) {
+export function buildInventory(packageJson, lock, components = []) {
   const packages = lock.packages ?? {};
   const rows = new Map();
   const add = (path) => {
@@ -68,9 +69,18 @@ export function buildInventory(packageJson, lock) {
   const lines = [
     HEADER,
     '# Electron bundles Chromium and Node.js; their third-party notices (LICENSES.chromium.html) ship with the app (D3).',
+    '# The rows after the npm packages are the components of the installers that are not npm packages (packaging/components.json).',
   ];
   for (const row of [...rows.values()].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version))) {
     lines.push([row.name, row.version, row.license, row.url].join('\t'));
+  }
+  for (const component of components) {
+    for (const field of ['name', 'version', 'license', 'url']) {
+      if (typeof component[field] !== 'string' || component[field].trim() === '' || /[\t\r\n]/.test(component[field])) {
+        throw new Error(`packaging/components.json: ${JSON.stringify(component.name)} has no usable ${field}`);
+      }
+    }
+    lines.push([component.name, component.version, component.license, component.url].join('\t'));
   }
   return `${lines.join('\n')}\n`;
 }
@@ -79,7 +89,8 @@ function main(argv) {
   const root = argv[2] ?? '.';
   const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
-  process.stdout.write(buildInventory(packageJson, lock));
+  const components = JSON.parse(readFileSync(join(root, 'packaging', 'components.json'), 'utf8')).components;
+  process.stdout.write(buildInventory(packageJson, lock, components));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

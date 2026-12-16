@@ -89,7 +89,7 @@ Versions are pinned when each part is introduced: JDK 27.0.1.1, and the latest s
 
 ### Use the app
 
-Installers for Windows and Linux will be published on the releases page with SHA-256 checksums. They are free and unsigned, so Windows may show a SmartScreen warning; there is no auto-update, download new versions by hand.
+Installers for Windows (NSIS) and Linux (AppImage, deb) are built in Docker by `make -C desktop package` and, from a `v<version>` tag, by the release workflow as a draft release; they will be published on the releases page with SHA-256 checksums (no release has been published yet). They are free and unsigned, so Windows may show a SmartScreen warning; there is no auto-update, download new versions by hand.
 
 ### Run from source (planned)
 

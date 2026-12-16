@@ -60,6 +60,7 @@ The owner approved wave 0 and asked the coordinator to choose these points.
 | 43 | Basic replay is deferred | `docs/SPEC.md` lists "basic replay" under the Input Sequence analyzer; B10 to B11 and F4 deliver the analysis and the charts, not a replay of the recording in a game. It is a possible later task (IS-13). |
 | 44 | Bundled Java runtime is Azul Zulu (amends #16) | Temurin 27 ships no jmods and jlink refuses jmods of another vendor build, so both packaged runtimes (Linux and Windows) are jlink'd from the Azul Zulu Community JDK 27.0.1.1 (same OpenJDK update and build as Temurin 27.0.1.1+4), pinned by SHA-256; Temurin stays the backend's development and test JDK. The runtime is unmodified and its `legal/` texts ship with it. |
 | 45 | Java runtime under the Classpath exception | The bundled JRE is `GPL-2.0-only WITH Classpath-exception-2.0`, the standard terms for shipping Java with an application; it is allowed for the listed JRE packages only (rows in "License approvals"), never plain GPL or AGPL, and `make license-check` enforces exactly that (X6c). Old libraries inside the zonky Linux PostgreSQL archive (OpenSSL 1.1.1, zlib 1.2.11, xz 5.2.2, ICU 60.2) are accepted because the server listens only on 127.0.0.1 without TLS; recorded in `SECURITY.md`, re-checked at the next zonky release. |
+| 46 | Libraries bundled inside Electron and PostgreSQL (D3) | Approved as shipped, unmodified and dynamically loaded (replaceable files): Electron's `ffmpeg` and the Windows PostgreSQL `libiconv` and `gettext-libintl` DLLs under LGPL-2.1-or-later; the Linux PostgreSQL archive's OpenSSL 1.1.1 (OpenSSL license) and ICU 60.2 (ICU license); the Microsoft Visual C++ runtime DLLs beside `postgres.exe` under Microsoft's redistributable terms (referenced in `resources/legal/README.txt`). Rows in "License approvals". |
 
 ### Approvals
 
@@ -108,6 +109,12 @@ Read by `make license-check` (decision #24): approval is per package (`*` allowe
 | `lightningcss` | MPL-2.0 | #28 |
 | azul-zulu-jre-linux | GPL-2.0-only WITH Classpath-exception-2.0 | #45 |
 | azul-zulu-jre-windows | GPL-2.0-only WITH Classpath-exception-2.0 | #45 |
+| ffmpeg (Electron) | LGPL-2.1-or-later | #46 |
+| gettext-libintl (PostgreSQL Windows) | LGPL-2.1-or-later | #46 |
+| libiconv (PostgreSQL Windows) | LGPL-2.1-or-later | #46 |
+| icu4c (PostgreSQL Linux) | ICU | #46 |
+| openssl (PostgreSQL Linux) | OpenSSL | #46 |
+| microsoft-vc-runtime | LicenseRef-Microsoft-VC-Redistributable | #46 |
 
 ## Open questions (answer before the wave that needs them)
 

@@ -5,6 +5,7 @@
 #   version   propagate SHIPCHECK_VERSION (the root `make version` passes it)
 #   licenses  the shipped dependency inventory on stdout (infra/README.md)
 #   external  the headless `external` entry for the integrated stack (docs/desktop.md, desktop/README.md)
+#   package*  the installers: AppImage, deb and NSIS (task D3, docs/desktop.md section 14; targets below)
 #
 # Recipes are plain commands so they run under sh and cmd.exe alike.
 
@@ -124,3 +125,59 @@ endif
 # stdout is the inventory and nothing else (progress and Docker output go to stderr).
 licenses:
 	@$(BASE) $(RUN) --no-deps desktop-tools
+
+# --- the installers (task D3) ----------------------------------------------------------------
+#
+#   package-image    build the packaging image (electron-builder, Wine, xz, objdump) and the backend image
+#   package-linux    AppImage and deb into release/ (with the SHA-256 sums)
+#   package-windows  the NSIS installer into release/ (unsigned; built with Wine's rcedit, never run)
+#   package          both, and release/SHA256SUMS.txt for every installer
+#   package-check    content checks of release/ (layout, asar, fuses, versions, licenses, checksums)
+#   package-smoke    starts the Linux packages under Xvfb with the real backend and PostgreSQL
+#   package-test     package-check and package-smoke
+#   package-clean    remove build/ and release/ (the tool downloads in build/cache go too)
+#
+# The staged inputs (the backend's fast-jar, the two jlink'd runtimes, the PostgreSQL binaries, the
+# frontend build, the legal files, the icon) are made once and reused; their versions and SHA-256 sums
+# are in packaging/versions.json. Everything runs in Docker as the host user; the frontend production
+# build comes from `make -C frontend build`. docs/desktop.md section 14 describes the whole chain.
+PKG := docker compose -p shipcheck --profile package -f docker-compose.yml -f docker-compose.package.yml
+PKGRUN := $(PKG) run --rm -T --quiet-pull
+
+.PHONY: package-image package-init package-stage package-linux package-windows package package-check package-smoke package-test package-clean
+
+package-image:
+	@$(PKG) build pkg-stage pkg-backend
+
+package-init:
+	@$(PKGRUN) pkg-stage init
+
+package-stage: renderer package-init
+	@$(PKGRUN) pkg-stage fetch
+	@$(PKGRUN) pkg-backend
+	@$(PKGRUN) pkg-jre
+	@$(PKGRUN) pkg-stage postgres
+	@$(PKGRUN) pkg-stage renderer
+	@$(PKGRUN) pkg-stage legal
+	@$(PKGRUN) pkg-stage icon
+
+package-linux: package-stage
+	@$(PKGRUN) pkg-build linux
+
+package-windows: package-stage
+	@$(PKGRUN) pkg-build windows
+
+package: package-linux package-windows
+
+package-check:
+	@$(PKGRUN) pkg-test check
+
+package-smoke:
+	@$(PKGRUN) pkg-test smoke unpacked
+	@$(PKGRUN) pkg-test smoke appimage
+	@$(PKGRUN) pkg-test smoke deb
+
+package-test: package-check package-smoke
+
+package-clean:
+	@$(PKGRUN) --entrypoint node pkg-stage -e "for (const d of ['build','release']) require('fs').rmSync(d, {recursive:true, force:true})"

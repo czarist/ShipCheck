@@ -1,0 +1,142 @@
+# Packaging services of the desktop lane (task D3). Merged with docker-compose.yml by desktop/Makefile:
+#   docker compose -p shipcheck -f docker-compose.yml -f docker-compose.package.yml ...
+# Nothing here is part of `make test-desktop`. Every service that writes runs as the host user
+# (DESKTOP_UID and DESKTOP_GID, set by desktop/Makefile) so the folders it writes (build/, renderer/,
+# release/) are never left owned by root; HOME is /tmp because any uid has to work.
+name: shipcheck
+
+services:
+  # The packaging image: electron-builder, Wine (rcedit), unzip, xz, objdump, librsvg. The staging
+  # steps that need the network (the pinned downloads) run in it.
+  pkg-stage:
+    build:
+      context: .
+      dockerfile: Dockerfile.package
+    image: shipcheck-desktop-package
+    profiles: ["package"]
+    entrypoint: ["node", "packaging/stage.mjs"]
+    working_dir: /work
+    user: "${DESKTOP_UID:-1000}:${DESKTOP_GID:-1000}"
+    network_mode: bridge
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      HOME: /tmp
+      SHIPCHECK_REPO_ROOT: /repo
+      SHIPCHECK_FRONTEND_BUILD: /frontend-build
+    volumes:
+      - type: bind
+        source: .
+        target: /work
+      - type: bind
+        source: ..
+        target: /repo
+        read_only: true
+      - type: bind
+        source: ../frontend/dist/shipcheck/browser
+        target: /frontend-build
+        read_only: true
+
+  # The backend's fast-jar, built by the backend lane's own Dockerfile (stage `package`: JDK
+  # 27.0.1.1, Maven, `mvn package`), then copied to build/stage/backend-app.
+  pkg-backend:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+      target: package
+    image: shipcheck-backend-package:d3
+    profiles: ["package"]
+    entrypoint: ["sh", "-c", "rm -rf /out/* && cp -R /work/target/quarkus-app/. /out/ && ls /out"]
+    user: "${DESKTOP_UID:-1000}:${DESKTOP_GID:-1000}"
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - type: bind
+        source: ./build/stage/backend-app
+        target: /out
+
+  # The jlink'd runtimes of both platforms, from the JDK image of the backend lane (no network).
+  pkg-jre:
+    image: eclipse-temurin:27.0.1.1_4-jdk-resolute
+    profiles: ["package"]
+    entrypoint: ["sh", "/packaging/make-runtime.sh"]
+    user: "${DESKTOP_UID:-1000}:${DESKTOP_GID:-1000}"
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      HOME: /tmp
+    volumes:
+      - type: bind
+        source: ./packaging
+        target: /packaging
+        read_only: true
+      - type: bind
+        source: ./build
+        target: /build
+
+  # electron-builder for one platform (`container-package.sh linux|windows`); the tool downloads (Electron
+  # for Windows, NSIS, AppImage and deb tooling, winCodeSign) go to build/cache.
+  pkg-build:
+    image: shipcheck-desktop-package
+    entrypoint: ["sh", "/src/packaging/container-package.sh"]
+    profiles: ["package"]
+    user: "${DESKTOP_UID:-1000}:${DESKTOP_GID:-1000}"
+    network_mode: bridge
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # /work is the private, memory-backed working copy of the lane (owned by the running user, whatever
+    # its uid: the image's own folders belong to uid 1000), Wine's home and prefix included.
+    tmpfs:
+      - /work:exec,mode=0755,size=6g,uid=${DESKTOP_UID:-1000},gid=${DESKTOP_GID:-1000}
+    environment:
+      HOME: /work/home
+      WINEPREFIX: /work/wine
+      ELECTRON_BUILDER_CACHE: /cache/builder
+      ELECTRON_CACHE: /cache/electron
+    volumes:
+      - type: bind
+        source: .
+        target: /src
+        read_only: true
+      - type: bind
+        source: ./build/stage
+        target: /stage
+        read_only: true
+      - type: bind
+        source: ./release
+        target: /release
+      - type: bind
+        source: ./build/cache
+        target: /cache
+
+  # The checks and the smoke run of the installers (packaging/check.mjs, packaging/smoke.mjs): the
+  # test image (Xvfb and Chromium's libraries), no network, the installers read-only, a memory-backed
+  # /tmp where the run's data folder lives (initdb fsyncs: a disk made it take minutes in B12).
+  pkg-test:
+    image: shipcheck-desktop-test
+    profiles: ["package"]
+    entrypoint: ["sh", "/packaging/smoke-entry.sh"]
+    init: true
+    network_mode: none
+    shm_size: "1gb"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:exec,mode=1777,size=3g
+    environment:
+      HOME: /tmp/home
+    volumes:
+      - type: bind
+        source: ./packaging
+        target: /packaging
+        read_only: true
+      - type: bind
+        source: ./release
+        target: /release
+        read_only: true
+      - type: bind
+        source: ./build-info.json
+        target: /build-info.json
+        read_only: true

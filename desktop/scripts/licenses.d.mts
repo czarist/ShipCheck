@@ -10,7 +10,15 @@ export interface PackageLock {
 }
 
 export const HEADER: string;
+export interface PackagedComponent {
+  name: string;
+  version: string;
+  license: string;
+  url: string;
+}
+
 export function buildInventory(
   packageJson: { dependencies?: Record<string, string> },
   lock: PackageLock,
+  components?: PackagedComponent[],
 ): string;

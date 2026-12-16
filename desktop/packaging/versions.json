@@ -1,0 +1,39 @@
+{
+  "comment": "The pinned inputs of the packages (task D3, docs/desktop.md 2.6 and 14). Every download is verified against its SHA-256 before it is used; a mismatch stops the build. electron-builder and Electron are pinned by package-lock.json. The Java runtimes of both platforms are linked with the Azul Zulu Community JDK 27.0.1.1 (build 4) because Temurin 27 ships no jmods and jlink links a runtime for another operating system only from the jmods of a JDK built by the same vendor as the jlink that runs (DECISIONS.md #16). The Temurin image (container.reference) is the container in which the backend is analysed and the runtimes are linked; its own JDK is not shipped.",
+  "zulu": {
+    "version": "27.0.1.1",
+    "windows": {
+      "url": "https://cdn.azul.com/zulu/bin/zulu27.30.201-ca-jdk27.0.1.1-win_x64.zip",
+      "file": "zulu27.30.201-ca-jdk27.0.1.1-win_x64.zip",
+      "sha256": "f5424ea36f832aa28a0441a57ffb1dfe2cd3d903802c0a36d22576b1acc430ec",
+      "size": 231997128,
+      "root": "zulu27.30.201-ca-jdk27.0.1.1-win_x64"
+    },
+    "linux": {
+      "url": "https://cdn.azul.com/zulu/bin/zulu27.30.201-ca-jdk27.0.1.1-linux_x64.tar.gz",
+      "file": "zulu27.30.201-ca-jdk27.0.1.1-linux_x64.tar.gz",
+      "sha256": "c4d7bf4c80a21e935187ecdcb111e4b2f14e1fdd18364974fe7f7da54b12bea0",
+      "root": "zulu27.30.201-ca-jdk27.0.1.1-linux_x64"
+    }
+  },
+  "postgres": {
+    "version": "19.0.0",
+    "linux": {
+      "url": "https://repo1.maven.org/maven2/io/zonky/test/postgres/embedded-postgres-binaries-linux-amd64/19.0.0/embedded-postgres-binaries-linux-amd64-19.0.0.jar",
+      "file": "embedded-postgres-binaries-linux-amd64-19.0.0.jar",
+      "sha256": "61dda90676c519d27ad2e0fa080e1ff94b16b01871337cbaf5eb446e16bda147",
+      "size": 15225416,
+      "archive": "postgres-linux-x86_64.txz"
+    },
+    "windows": {
+      "url": "https://repo1.maven.org/maven2/io/zonky/test/postgres/embedded-postgres-binaries-windows-amd64/19.0.0/embedded-postgres-binaries-windows-amd64-19.0.0.jar",
+      "file": "embedded-postgres-binaries-windows-amd64-19.0.0.jar",
+      "sha256": "538f61803fb19e959f57831af9e81102ba0e41f782387cfc60a8e55e2fec1bb1",
+      "size": 26199197,
+      "archive": "postgres-windows-x86_64.txz"
+    }
+  },
+  "container": {
+    "reference": "eclipse-temurin:27.0.1.1_4-jdk-resolute"
+  }
+}

@@ -6,7 +6,7 @@ frontend's locale files, and supervises the backend (token, port, spawn, health 
 [`docs/desktop.md`](../docs/desktop.md); this file only says how to build, test and configure the
 lane. Everything runs in Docker: no Node, npm or Electron on the host.
 
-## What exists (tasks D1, D2 and D2b)
+## What exists (tasks D1, D2, D2b, D4 and D3)
 
 | Area | Status |
 | --- | --- |
@@ -17,7 +17,7 @@ lane. Everything runs in Docker: no Node, npm or Electron on the host.
 | Logging to `<userData>/logs/desktop.log` with redaction and rotation | done, tested |
 | Backend lifecycle: token, free port, spawn (`packaged`, `spawn-dev`), two-phase health wait, early-exit retry, crash restart, `external` mode, stdin lifeline and stop ladder, `backend.log` | done (D2), tested against a **fake backend**: the embedded PostgreSQL (B12) and the real backend are not started by any test of this lane |
 | Headless `external` entry for the integrated stack: the real Electron, under Xvfb, against the Compose backend (`make -C desktop external`, [below](#the-headless-external-entry-for-the-integrated-stack-d2b)) | done (D2b), proved against the fake backend; the run against the real backend is X2's |
-| Packaging with electron-builder (AppImage, deb, NSIS), fuses | **D3** |
+| Packaging with electron-builder (AppImage, deb, NSIS), fuses, `SHA256SUMS.txt` ([`docs/desktop.md`](../docs/desktop.md) 14, [below](#the-installers-d3)) | done (D3). The three Linux products start under Xvfb with the real backend and the embedded PostgreSQL 19 (`make package-smoke`); the Windows installer is built and inspected, **never started** |
 
 ## Targets
 
@@ -35,6 +35,7 @@ Run from this folder (`make -C desktop <target>`) or, for `test`, from the repos
 | `make version` | rewrites `package.json` (first three parts) and `build-info.json` (all four) from `SHIPCHECK_VERSION`; the root `make version` calls it |
 | `make licenses` | prints the shipped dependency inventory (`infra/README.md`) |
 | `make external` | the headless `external` entry for the integrated stack (needs `SHIPCHECK_SESSION_TOKEN`, the frontend build and the stack's Docker network; see the section below) |
+| `make package`, `package-stage`, `package-linux`, `package-windows`, `package-check`, `package-smoke`, `package-test`, `package-clean` | the installers, [below](#the-installers-d3) (not part of `make test`) |
 | `make down` | stops what the lane started |
 
 The test container has no network (`network_mode: none`), mounts this folder read-only and works on
@@ -135,6 +136,28 @@ in memory). `/src` (this folder) and `/frontend-build` are mounted read-only. Th
 (containers cannot create the OS sandbox); the window keeps the production `webPreferences`, and this entry proves
 the API contract points CP1, CP5 to CP8 and CP13 with the real UI, not the OS sandbox, process listings, orphans
 or the data folder (`docs/desktop.md` 10.1: those are D2 and D3).
+
+## The installers (D3)
+
+`make package` builds, in Docker, `release/ShipCheck-<version>-linux-x64.AppImage`, `...-linux-x64.deb`,
+`...-win-x64-setup.exe` (NSIS) and `release/SHA256SUMS.txt`, from the root `VERSION` (`<version>` has four
+parts; the npm version of the deb is the first three). Unsigned, no auto-update. Contract:
+[`docs/desktop.md`](../docs/desktop.md) 14.
+
+| Step | Target | Notes |
+| --- | --- | --- |
+| Images | `make package-image` | the packaging image (`Dockerfile.package`: electron-builder, Wine with wine32, objdump, unzip, librsvg) and the backend `package` image; built once |
+| Stage | `make package-stage` | needs the network the first time: downloads the pinned JDK archives and PostgreSQL jars (`packaging/versions.json`, SHA-256 checked), builds the frontend (`make -C frontend build`) and the backend fast-jar, links the two Java runtimes (`packaging/make-runtime.sh`, no network), unpacks PostgreSQL, copies the legal files and the icon. Output: `build/stage` (git-ignored; `build/cache` keeps the downloads) |
+| Build | `make package-linux`, `make package-windows` | electron-builder on a private copy of this folder in a tmpfs; output `release/` (git-ignored) |
+| Check | `make package-check` | content of the built files (`packaging/check.mjs`) |
+| Smoke | `make package-smoke` | starts the unpacked tree, the AppImage and the deb under Xvfb with the real backend and the embedded PostgreSQL, then one `SIGTERM` (`packaging/smoke.mjs`); Chromium runs with `--no-sandbox` there |
+| Clean | `make package-clean` | removes `build/` and `release/` |
+
+`packaging/`: `versions.json` (the pins), `components.json` (what the installers carry that is not an npm
+package, read by `make licenses`), `stage.mjs`, `make-runtime.sh`, `build.mjs`, `check.mjs`, `smoke.mjs`,
+`smoke-entry.sh`, `container-package.sh`, `lib.mjs` (the helpers that `tests/unit/packaging.test.ts` runs),
+`legal/` (the PostgreSQL license and the notice shipped in `resources/legal`). The Windows runtime and PostgreSQL
+are unproved until someone runs the installer on Windows.
 
 ## Environment variables
 

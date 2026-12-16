@@ -30,7 +30,7 @@ prepare() {
   mkdir -p "$WORK" || return 2
   (cd /src && tar cf - --exclude=./node_modules --exclude=./dist --exclude=./dist-test \
     --exclude=./coverage --exclude=./test-results --exclude=./playwright-report \
-    --exclude=./renderer .) | (cd "$WORK" && tar xf -) || return 2
+    --exclude=./renderer --exclude=./build --exclude=./release .) | (cd "$WORK" && tar xf -) || return 2
   if [ "$WORK" != "$IMAGE" ]; then ln -sfn "$IMAGE/node_modules" "$WORK/node_modules" || return 2; fi
   if [ -f /frontend-build/index.html ]; then
     mkdir -p "$WORK/renderer" && cp -R /frontend-build/. "$WORK/renderer/" || return 2
