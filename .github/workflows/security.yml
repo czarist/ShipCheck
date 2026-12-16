@@ -61,5 +61,25 @@ jobs:
           fetch-depth: 0
       - name: Tool versions
         run: make info
+      - name: Maven repository from the cache (Maven Central rate-limits the runners)
+        id: m2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: infra/reports/m2-cache
+          key: m2-security-${{ hashFiles('backend/pom.xml', 'backend/**/pom.xml') }}
+          restore-keys: |
+            m2-security-
+            m2-
+      - name: Load the cached Maven repository into its Docker volume
+        run: make cache-maven-restore
       - name: Dependencies, secrets, static analysis and the proof that they refuse what is planted
         run: make -k security security-selftest
+      - name: Dump the Maven repository, also after a failed run, so a retry resumes from what was downloaded
+        if: always() && steps.m2.outputs.cache-hit != 'true'
+        run: make cache-maven-save
+      - name: Save the Maven repository to the cache
+        if: always() && steps.m2.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: infra/reports/m2-cache
+          key: ${{ steps.m2.outputs.cache-primary-key }}

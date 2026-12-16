@@ -273,6 +273,39 @@ class WorkflowRules(unittest.TestCase):
             with self.subTest(refused=line):
                 self.assertNotRegex(line, RUN_LINE)
 
+    def test_the_workflows_that_resolve_maven_carry_its_repository_between_runs(self):
+        # X1c: Maven Central answered HTTP 429 to a cold runner. The repository (the volume of the backend build
+        # container) is restored before the first Maven step and saved after it, also after a failed run.
+        for name in ("backend", "licenses", "security"):
+            text = (ROOT / ".github" / "workflows" / f"{name}.yml").read_text(encoding="utf-8")
+            with self.subTest(workflow=name):
+                steps = re.split(r"(?m)^      - name:", text)[1:]
+                uses = [re.search(r"uses: (actions/[\w/]+)@", st) for st in steps]
+                uses = [m.group(1) if m else None for m in uses]
+                runs = [(re.search(r"run: (.*)", st) or [None, None])[1] for st in steps]
+                restore = uses.index("actions/cache/restore")
+                # restore, load into the volume, the Maven step, dump the volume, save: in this order and adjacent
+                self.assertEqual(runs[restore + 1], "make cache-maven-restore")
+                self.assertRegex(runs[restore + 2], r"^make (-k )?(test-backend|license-check|security)")
+                self.assertEqual(runs[restore + 3], "make cache-maven-save")
+                self.assertEqual(uses[restore + 4], "actions/cache/save")
+                self.assertEqual(len(steps), restore + 5)
+                self.assertRegex(text, r"uses: actions/cache/restore@[0-9a-f]{40} # v\d+\.\d+\.\d+\n")
+                self.assertRegex(text, r"uses: actions/cache/save@[0-9a-f]{40} # v\d+\.\d+\.\d+\n")
+                self.assertIn(f"key: m2-{name}-${{{{ hashFiles('backend/pom.xml', 'backend/**/pom.xml') }}}}\n", text)
+                self.assertEqual(text.count("if: always() && steps.m2.outputs.cache-hit != 'true'\n"), 2)
+                self.assertEqual(text.count("path: infra/reports/m2-cache\n"), 2)
+                self.assertRegex(text, r"(?m)^permissions:\n  contents: read\n")  # the cache needs no other permission
+
+    def test_the_cache_restore_is_read_only_and_refuses_links_and_escaping_paths(self):
+        mk = (ROOT / "infra" / "cache.mk").read_text(encoding="utf-8")
+        sh = (ROOT / "infra" / "scripts" / "m2-restore.sh").read_text(encoding="utf-8")
+        self.assertIn(':/cache:ro"', mk)
+        self.assertIn("--no-same-owner", sh)
+        self.assertIn("isreg() or m.isdir()", sh)
+        self.assertIn('".." in parts', sh)
+        self.assertLess(sh.index("sys.exit(1)"), sh.index("tar -xf"), "the members are checked before anything is extracted")
+
     def test_the_other_workflows_do_not_start_the_stack(self):
         for path in WORKFLOWS:
             if path.stem == "stack":

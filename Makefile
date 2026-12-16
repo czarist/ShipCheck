@@ -46,6 +46,7 @@ help:
 	@echo Release: release-check release-build release-notes - what .github/workflows/release.yml runs for a v-tag, never run it to publish
 	@echo Licenses: license-check notices notices-check inventory
 	@echo Security scanners: security security-selftest - LANES=frontend narrows the run, SECURITY_FAIL_ON=high|medium|low|critical sets the threshold
+	@echo CI cache: cache-maven-restore cache-maven-save - the backend Maven volume as infra/reports/m2-cache/m2.tar, for actions/cache
 	@echo Lane targets: test-backend test-frontend test-desktop delegate to the lane Makefile
 
 # Versions of the host tools; CI prints them first so a runner change is visible in the log.
@@ -283,6 +284,7 @@ include infra/external.mk
 # --- X3 stage 1: the sample builds of docs/manifest.md (make samples) ---------------------------------------------
 include infra/samples.mk
 include infra/release.mk
+include infra/cache.mk
 
 # --- X6: security scanners (make security, make security-selftest) ------------------------------------------
 include infra/security.mk

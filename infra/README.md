@@ -27,6 +27,7 @@ Docker Compose, the root `Makefile`, CI workflows and the license tooling. Every
 | `make samples` | The sample builds of `docs/manifest.md` section 8 (X3 stage 1), generated into the Docker volume `samples` and read back (section "Sample builds" below); `make samples-verify` only compares, `make samples-clean` removes the volume |
 | `make security` | Dependency audit, secret scan and static analysis over the lanes that exist (below); every part runs to the end, the status is non-zero when any failed; `LANES=frontend` narrows it to one lane |
 | `make security-selftest` | Plants a vulnerable lockfile, a secret, a vulnerable class and a vulnerable TypeScript file and proves that each scanner refuses them |
+| `make cache-maven-restore` / `make cache-maven-save` | X1c, `infra/cache.mk`: the backend Maven repository (volume `shipcheck_backend-m2`) to and from `infra/reports/m2-cache/m2.tar` (ignored by git), so `actions/cache` can carry it between CI runs; see "CI Maven cache" below |
 
 `make test` runs `check-infra` and every lane's `test-<lane>`; `make test-all` adds `license-check`, `notices-check` and `security`.
 
@@ -245,3 +246,12 @@ To bump an action: read the new tag's commit SHA from the action's repository (`
 ## Release (X4)
 
 `.github/workflows/release.yml` runs on a pushed tag `v<version>` (nothing else triggers it, and nothing in this repository creates a tag). Job `build` (read-only token): `make release-check` (the tag, passed through `env:`, must be `v<MAJOR.MINOR.PATCH.BUILD>`, equal the root `VERSION`, and `CHANGELOG.md` must have a non-empty `## [<version>] - <date>` section), `make release-build` (`make -C desktop package package-test`: AppImage, deb, NSIS installer, `SHA256SUMS.txt`, the content checks and the smoke of the Linux packages, all in Docker) and `make release-notes` (`desktop/release/RELEASE_NOTES.md`, the CHANGELOG section); the files go to one artifact. Job `publish` (the only one with `contents: write`, no checkout, no command) creates a **draft** GitHub Release from that artifact with `softprops/action-gh-release`. It uses no secret but the job's `GITHUB_TOKEN`. A tag also starts every other workflow and the release does not wait for them: publish the draft only when they are green on the tag. The installers are unsigned (`docs/desktop.md` section 14).
+
+## CI Maven cache (X1c)
+
+Maven Central answered HTTP 429 to cold runners, so the Backend, Licenses and Security workflows restore the Maven repository before the first Maven step and save it after the job (also after a failure, so a retry resumes from what was downloaded). Each workflow does: `actions/cache/restore` (pinned by SHA), `make cache-maven-restore`, the Maven step, `make cache-maven-save`, `actions/cache/save`.
+
+- Location: `infra/reports/m2-cache/m2.tar`. The save leaves out `*.lastUpdated` and `resolver-status.properties`, so a rate-limited download is never replayed.
+- Key: `m2-<workflow>-<hash of backend/pom.xml and backend/**/pom.xml>`; restore fallbacks `m2-<workflow>-`, then `m2-`. The save is skipped when the exact key was hit (caches are immutable).
+- The Stack workflow and the `security-sast-java` image build resolve Maven inside `docker build` (a BuildKit cache mount), so this cache does not reach them.
+- Trust boundary: GitHub scopes a cache to the ref that saved it. Pushes to the repository's own branches and tags write the caches that other branch and tag runs read; a pull request run (a fork's too, which has a read-only token) writes only into its own pull-request scope, which no branch or tag run restores, and it can read the base branch's caches. Maven does not re-verify the jars already in `~/.m2`, so whoever can write a cache decides what the next build links against; that is why writing is limited to pushes. The restore also treats the tar as untrusted: `/cache` is mounted read-only, the members are listed first and the tar is refused (nothing is extracted) when one is a link, a device, or has an absolute or `..` path (`infra/scripts/m2-restore.sh`), and the owner is never taken from the tar (`--no-same-owner`, then `chown` to 10001:10001, the build user).
