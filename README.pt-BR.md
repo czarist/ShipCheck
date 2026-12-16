@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="Testes do backend" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="Testes do frontend" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="Testes do desktop" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Versão 0.2.1.0" src="https://img.shields.io/badge/vers%C3%A3o-0.2.1.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Versão 0.2.1.1" src="https://img.shields.io/badge/vers%C3%A3o-0.2.1.1-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="Smoke (Linux e Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Status: início do desenvolvimento.** A versão 0.2.1.0 foi publicada com instaladores para Windows e Linux, e os módulos Build Integrity e Input Sequence funcionam. Espere mudanças antes da 1.0; o `ROADMAP.md` mostra o que já está pronto.
+> **Status: início do desenvolvimento.** A versão 0.2.1.1 foi publicada com instaladores para Windows e Linux, e os módulos Build Integrity e Input Sequence funcionam. Espere mudanças antes da 1.0; o `ROADMAP.md` mostra o que já está pronto.
 
 ## Funcionalidades
 
@@ -108,7 +108,7 @@ As versões são fixadas quando cada parte entra: JDK 27.0.1.1 e a última vers�
 
 ### Usar o app
 
-Os instaladores para Windows (NSIS) e Linux (AppImage, deb) são gerados no Docker por `make -C desktop package` e, a partir de uma tag `v<versão>`, pelo workflow de release como um rascunho de release; eles são publicados na [página de releases](https://github.com/czarist/ShipCheck/releases), com checksums SHA-256 (primeira release publicada: 0.2.1.0). São gratuitos e sem assinatura digital, então o Windows pode mostrar um aviso do SmartScreen; não há atualização automática, baixe as novas versões manualmente.
+Os instaladores para Windows (NSIS) e Linux (AppImage, deb) são gerados no Docker por `make -C desktop package` e, a partir de uma tag `v<versão>`, pelo workflow de release como um rascunho de release; eles são publicados na [página de releases](https://github.com/czarist/ShipCheck/releases), com checksums SHA-256 (primeira release publicada: 0.2.1.1). São gratuitos e sem assinatura digital, então o Windows pode mostrar um aviso do SmartScreen; não há atualização automática, baixe as novas versões manualmente.
 
 ### Rodar pelo código-fonte (planejado)
 

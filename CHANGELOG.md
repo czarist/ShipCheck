@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.2.1.1] - 2026-12-16
+
+Fix release of the v0.2.1.0 tag, whose build failed and which was never published: it also ships everything listed under 0.2.1.0.
+
 ### Fixed
 
 - X4b: the release build of v0.2.1.0 failed (run 49859899663) because the backend fast-jar build inside the packaging stage resolved Maven cold and got HTTP 429 from Maven Central for nine minutes. The release `build` job now restores the BuildKit Maven mount from the cache before packaging (`actions/cache/restore`, key `m2-buildkit-release-<hash of the poms>`, falling back to the Stack and Security caches of the default branch; `make cache-buildkit-seed`) and dumps and saves it afterwards, also after a failed run, so a re-run of the tag resumes from what was downloaded. The job keeps its read-only token; `infra/tests/test_workflows.py` requires the cache steps and their order.
