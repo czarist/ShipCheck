@@ -609,6 +609,16 @@
     "projects": "Projects",
     "settings": "Settings"
   },
+  "page_title": {
+    "failed": "The backend did not start",
+    "project": "Project",
+    "projects": "Projects",
+    "restarting": "Restarting the backend",
+    "run": "Run",
+    "settings": "Settings",
+    "starting": "Starting",
+    "template": "{page} - ShipCheck"
+  },
   "projects": {
     "back": "All projects",
     "create": {

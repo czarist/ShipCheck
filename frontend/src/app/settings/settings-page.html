@@ -57,7 +57,7 @@
             @if (problems().get('/ai/enabled'); as problem) {
               <p
                 id="ai-enabled-error"
-                class="flex items-start gap-2 text-sm font-semibold text-accent"
+                class="flex items-start gap-2 text-sm font-semibold text-danger"
               >
                 <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
                 <span>{{ problem }}</span>
@@ -89,7 +89,7 @@
             @if (problems().get('/ai/baseUrl'); as problem) {
               <p
                 id="ai-base-url-error"
-                class="flex items-start gap-2 text-sm font-semibold text-accent"
+                class="flex items-start gap-2 text-sm font-semibold text-danger"
               >
                 <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
                 <span>{{ problem }}</span>
@@ -97,7 +97,7 @@
             }
             @if (keyWillBeRemoved()) {
               <p class="flex items-start gap-2 text-sm font-semibold" role="status">
-                <i class="fas fa-triangle-exclamation mt-0.5 text-accent" aria-hidden="true"></i>
+                <i class="fas fa-triangle-exclamation mt-0.5 text-warning" aria-hidden="true"></i>
                 <span>{{ 'settings.ai.base_url_clears_key' | t }}</span>
               </p>
             }
@@ -119,7 +119,7 @@
             @if (problems().get('/ai/model'); as problem) {
               <p
                 id="ai-model-error"
-                class="flex items-start gap-2 text-sm font-semibold text-accent"
+                class="flex items-start gap-2 text-sm font-semibold text-danger"
               >
                 <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
                 <span>{{ problem }}</span>
@@ -156,7 +156,7 @@
             @if (problems().get('/ai/apiKey'); as problem) {
               <p
                 id="ai-api-key-error"
-                class="flex items-start gap-2 text-sm font-semibold text-accent"
+                class="flex items-start gap-2 text-sm font-semibold text-danger"
               >
                 <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
                 <span>{{ problem }}</span>

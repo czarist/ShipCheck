@@ -107,7 +107,7 @@
             @if (moduleProblemTexts().length > 0) {
               <div id="run-modules-error" class="flex flex-col gap-1" role="alert">
                 @for (problem of moduleProblemTexts(); track $index) {
-                  <p class="flex items-start gap-2 text-sm font-semibold text-accent">
+                  <p class="flex items-start gap-2 text-sm font-semibold text-danger">
                     <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
                     <span>{{ problem }}</span>
                   </p>
@@ -161,7 +161,7 @@
             @if (pickProblem(); as problem) {
               <p
                 id="run-pick-error"
-                class="flex items-start gap-2 text-sm font-semibold text-accent"
+                class="flex items-start gap-2 text-sm font-semibold text-danger"
                 role="alert"
               >
                 <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
@@ -173,7 +173,7 @@
           @if (pathProblemText(); as problem) {
             <p
               id="run-path-error"
-              class="flex items-start gap-2 text-sm font-semibold text-accent"
+              class="flex items-start gap-2 text-sm font-semibold text-danger"
               role="alert"
             >
               <i class="fas fa-circle-exclamation" aria-hidden="true"></i>

@@ -78,7 +78,7 @@ describe('BuildIntegrityPanel with a manifest that was read', () => {
     expect(Number.parseFloat(okBar.style.width)).toBeCloseTo((2 * 100) / 7, 3);
     expect(okBar.className).toContain('bg-accent');
     expect((status(el, 'missing').querySelector('[style]') as HTMLElement).className).toContain(
-      'bg-fg',
+      'bg-danger',
     );
     // The bars are decoration: the counts in the text say the same.
     expect(all(el, '#integrity-status-title ~ ul [aria-hidden="true"]').length).toBe(

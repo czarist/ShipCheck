@@ -51,7 +51,7 @@ export class RunStatusBadge {
       case 'completed':
         return `${BASE} bg-accent text-on-accent`;
       case 'failed':
-        return `${BASE} bg-fg text-bg`;
+        return `${BASE} bg-danger text-bg`;
       default:
         return `${BASE} border border-muted text-fg`;
     }

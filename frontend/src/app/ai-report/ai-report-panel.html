@@ -71,7 +71,7 @@
                 role="alert"
               >
                 <p class="font-semibold">
-                  <i class="fas fa-triangle-exclamation text-accent" aria-hidden="true"></i>
+                  <i class="fas fa-triangle-exclamation text-warning" aria-hidden="true"></i>
                   {{ 'ai_report.failure.heading' | t }}
                 </p>
                 @if (entry.failure; as failure) {
@@ -214,7 +214,7 @@
             }
             @if (shown.data.truncated) {
               <p class="text-sm">
-                <i class="fas fa-triangle-exclamation text-accent" aria-hidden="true"></i>
+                <i class="fas fa-triangle-exclamation text-warning" aria-hidden="true"></i>
                 {{ 'ai_report.preview.facts_truncated' | t }}
               </p>
             }

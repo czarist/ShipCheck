@@ -28,7 +28,10 @@
               <span class="text-muted">{{ 'integrity.state_label' | t }}</span>
               <span
                 id="integrity-state"
-                class="inline-flex items-center gap-1.5 rounded-full border-2 border-accent px-2.5 py-0.5 text-sm font-semibold"
+                class="inline-flex items-center gap-1.5 rounded-full border-2 px-2.5 py-0.5 text-sm font-semibold"
+                [class.border-accent]="summary.manifestState === 'ok'"
+                [class.border-warning]="summary.manifestState !== 'ok'"
+                [class.text-warning]="summary.manifestState !== 'ok'"
               >
                 @switch (summary.manifestState) {
                   @case ('ok') {
@@ -165,7 +168,7 @@
                         <div
                           class="h-full"
                           [class.bg-accent]="status === 'ok'"
-                          [class.bg-fg]="status !== 'ok'"
+                          [class.bg-danger]="status !== 'ok'"
                           [style.width.%]="
                             percent(count(summary.statuses, status), summary.expected)
                           "
@@ -221,7 +224,7 @@
                                   <div
                                     class="h-full"
                                     [class.bg-accent]="status === 'ok'"
-                                    [class.bg-fg]="status !== 'ok'"
+                                    [class.bg-danger]="status !== 'ok'"
                                     [style.width.%]="
                                       percent(count(group.statuses, status), group.expected)
                                     "
@@ -240,12 +243,12 @@
 
             @if (findingsTruncated() === true) {
               <div class="flex items-start gap-3 border-l-4 border-l-accent pl-3" role="note">
-                <i class="fas fa-triangle-exclamation mt-1 text-accent" aria-hidden="true"></i>
+                <i class="fas fa-triangle-exclamation mt-1 text-warning" aria-hidden="true"></i>
                 <p id="integrity-truncated">{{ 'integrity.truncated' | t }}</p>
               </div>
             } @else if (findingsTruncated() === 'unknown') {
               <div class="flex items-start gap-3 border-l-4 border-l-accent pl-3" role="note">
-                <i class="fas fa-triangle-exclamation mt-1 text-accent" aria-hidden="true"></i>
+                <i class="fas fa-triangle-exclamation mt-1 text-warning" aria-hidden="true"></i>
                 <p id="integrity-truncated-unknown">{{ 'integrity.truncated_unknown' | t }}</p>
               </div>
             }

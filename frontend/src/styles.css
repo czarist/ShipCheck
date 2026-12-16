@@ -13,6 +13,9 @@
   --color-muted: var(--brand-text-muted);
   --color-accent: var(--brand-accent);
   --color-on-accent: var(--brand-on-accent);
+  --color-danger: var(--semantic-danger);
+  --color-warning: var(--semantic-warning);
+  --color-info: var(--semantic-info);
 }
 
 @layer base {
@@ -88,4 +91,18 @@
   .fa-spin {
     animation: none !important;
   }
+}
+
+/* Semantic colours (F5). logos/cores.css has one accent only; these are derived from its palette so that a
+   problem, a warning and a note are told apart by hue as well as by icon and words (never by hue alone).
+   Each has at least 4.5:1 against --brand-bg and --brand-surface in both themes (tools/semantic-colors.test.ts). */
+:root {
+  --semantic-danger: #ff9b9b;
+  --semantic-warning: #ffd166;
+  --semantic-info: #8ec5ff;
+}
+[data-theme='light'] {
+  --semantic-danger: #b42318;
+  --semantic-warning: #8a5a00;
+  --semantic-info: #1d5fa8;
 }

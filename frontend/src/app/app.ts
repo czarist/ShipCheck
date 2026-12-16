@@ -12,6 +12,7 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { Announcer } from './core/announcer';
 import { AosService } from './core/aos.service';
 import { PageFocus } from './core/page-focus';
+import { PageTitle } from './core/page-title';
 import { BackendStatusPanel } from './desktop/backend-status';
 import { DesktopBridge } from './desktop/desktop-bridge';
 import { LanguageService } from './i18n/language.service';
@@ -34,6 +35,7 @@ export class App {
     const aos = inject(AosService);
     const injector = inject(Injector);
     const focus = inject(PageFocus);
+    inject(PageTitle);
 
     // The backend's language wins over the hint: read it once the backend can answer (and again after a restart).
     effect(() => {

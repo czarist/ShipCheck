@@ -38,7 +38,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 ## Phase 4 – Polish and Packaging
 - [ ] Installers for Linux and Windows with electron-builder (D3)
 - [ ] Release workflow (X4)
-- [ ] UX and accessibility polish (F5)
+- [x] UX and accessibility polish (F5)
 
 ## Phase 5 – Expansion
 - New modules from `docs/modules.md` (performance budget, audio cues, UI contrast, layout stress, long-session stability)

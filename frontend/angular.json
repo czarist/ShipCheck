@@ -34,7 +34,7 @@
             ],
             "styles": [
               "src/styles.css",
-              "node_modules/@fortawesome/fontawesome-free/css/fontawesome.css",
+              "src/fa-subset.css",
               "node_modules/@fortawesome/fontawesome-free/css/solid.css",
               "node_modules/aos/dist/aos.css"
             ]
@@ -44,8 +44,8 @@
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "450kB",
-                  "maximumError": "600kB"
+                  "maximumWarning": "420kB",
+                  "maximumError": "500kB"
                 },
                 {
                   "type": "anyComponentStyle",

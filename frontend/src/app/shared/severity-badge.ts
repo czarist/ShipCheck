@@ -40,13 +40,13 @@ export class SeverityBadge {
   protected readonly classes = computed(() => {
     switch (this.severity()) {
       case 'critical':
-        return `${BASE} bg-fg text-bg`;
+        return `${BASE} bg-danger text-bg`;
       case 'high':
-        return `${BASE} bg-accent text-on-accent`;
+        return `${BASE} bg-warning text-bg`;
       case 'medium':
-        return `${BASE} border-2 border-accent text-accent`;
+        return `${BASE} border-2 border-warning text-warning`;
       case 'low':
-        return `${BASE} border border-muted text-fg`;
+        return `${BASE} border border-info text-info`;
       default:
         return `${BASE} border border-line text-muted`;
     }

@@ -18,8 +18,13 @@ interface Manifest {
 const manifest = JSON.parse(
   readFileSync(join(BUILD_ROOT, 'locales/index.json'), 'utf8'),
 ) as Manifest;
-const catalog = (tag: string): { app: { title: string }; projects: { title: string } } =>
-  JSON.parse(readFileSync(join(BUILD_ROOT, `locales/${tag}.json`), 'utf8')) as never;
+const catalog = (
+  tag: string,
+): {
+  app: { title: string };
+  page_title: { projects: string };
+  projects: { title: string };
+} => JSON.parse(readFileSync(join(BUILD_ROOT, `locales/${tag}.json`), 'utf8')) as never;
 
 test.describe('runtime language switch', () => {
   for (const { tag, name } of manifest.locales) {
@@ -40,7 +45,7 @@ test.describe('runtime language switch', () => {
       await page.getByLabel('Language').selectOption(tag);
 
       await expect(page.locator('html')).toHaveAttribute('lang', tag);
-      await expect(page).toHaveTitle(catalog(tag).app.title);
+      await expect(page).toHaveTitle(`${catalog(tag).page_title.projects} - ShipCheck`);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(catalog(tag).projects.title);
       expect(await page.evaluate(() => (window as unknown as { __marker: string }).__marker)).toBe(
         'same document',
