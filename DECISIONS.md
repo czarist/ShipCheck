@@ -76,6 +76,9 @@ The owner approved wave 0 and asked the coordinator to choose these points.
 
 - `docs/module-interface.md` 0.1.3 (B5: patch, names `AiAnalysisService.complete` and `AiResult`, no rule changed), acknowledged on 2026-12-15 by the coordinator under the same standing instruction after one review pass of B5; for the owner to ratify at the end of wave 3.
 
+- Wave 3 (tag `v0.1.0.0`): approved by the owner on 2026-12-15 ("aprova e abre a onda 4").
+- Wave 4 (B7 `d1d48c4`, B8 `3de43f7`, B9 `0e05403`, F3 `147772f` + F3e `8f49eb4`, D4 `471524c` + F3a `12c190b`, X3 `8554a71` + `64a2e68`): approved by the owner on 2026-12-15 ("aprova a onda 4, sobe tudo e abre a onda 5") after one review pass per task and `make test` (all lanes), `make security` and `make notices` run by the coordinator. The summary the owner answered listed, for ratification, the contracts acknowledged in waves 3 and 4 (`docs/i18n.md` 0.2.0, 0.3.0, 0.3.1; `docs/module-interface.md` 0.1.1 to 0.1.5; `docs/api.md` + `docs/api.openapi.yaml` 0.2.1 to 0.3.0; `docs/desktop.md` 0.2.0; `docs/manifest.md` 0.1.0 to 0.1.4), decisions #31 to #40 and the scanner exceptions (`infra/security/accepted.tsv`, `gitleaks.toml`); they are recorded as ratified by that approval. Still open and not answered by it: the OS keystore through JNA (Apache-2.0 option) and the license row for the PostgreSQL 19 bundle of D3 (EDB or zonky); both stay in "Open questions". Not proved in wave 4 and carried forward: Windows for everything embedded, the real file dialogs, the GitHub runner behaviour (the `samples` volume owner, the stack job duration), and a real model's answers.
+
 ### License approvals
 
 Read by `make license-check` (decision #24): approval is per package (`*` allowed) and per SPDX id. A GPL or AGPL row is an error.
@@ -97,4 +100,5 @@ Read by `make license-check` (decision #24): approval is per package (`*` allowe
 
 ## Open questions (answer before the wave that needs them)
 
-None.
+- OS keystore for the AI key: `net.java.dev.jna` under its Apache-2.0 option and the license of its jnr/jffi chain (until approved the key stays in the owner-only file of B6). Needed before any keystore work.
+- D3 (wave 6): the PostgreSQL 19 binaries bundle, EDB or zonky, and its license row in "License approvals".
