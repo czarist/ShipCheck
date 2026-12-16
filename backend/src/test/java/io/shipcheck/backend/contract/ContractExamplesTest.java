@@ -401,13 +401,13 @@ class ContractExamplesTest {
 
         assertEquals(200, response.statusCode());
         // the example shows the contract whole: the codes that no module declares yet are not in the running list,
-        // and no module has an AI report while the AI report operations are pending (`aiReport` is false)
+        // and a module whose AI report is pending (B11 for Input Sequence) shows `aiReport` false
         JsonNode example = Contract.operationExample("/modules", "get", "200", "builtIn");
-        boolean aiReportPending = PendingContract.aiReportPending();
         for (JsonNode item : Contract.json(response.asString()).get("items")) {
-            if (aiReportPending && item.get("aiReport").asBoolean()) {
-                fail("module " + item.get("id").asString() + " reports aiReport=true while PendingContract.OPERATIONS still lists the"
-                        + " AI report operations: B9 removes them from there, and then this test compares the example as it is");
+            String id = item.get("id").asString();
+            if (PendingContract.aiReportPending(id) && item.get("aiReport").asBoolean()) {
+                fail("module " + id + " reports aiReport=true while PendingContract still lists its AI report as pending:"
+                        + " the task that implements it removes it from there, and then this test compares the example as it is");
             }
         }
         ArrayNode items = Contract.YAML.createArrayNode();
@@ -416,7 +416,7 @@ class ContractExamplesTest {
                 continue;
             }
             ObjectNode copy = (ObjectNode) item.deepCopy();
-            if (aiReportPending) {
+            if (PendingContract.aiReportPending(item.get("id").asString())) {
                 copy.put("aiReport", false);
             }
             ArrayNode kept = Contract.YAML.createArrayNode();
@@ -434,7 +434,7 @@ class ContractExamplesTest {
         assertEquals(
                 expected,
                 Contract.json(response.asString()),
-                "aiReportPending=" + aiReportPending + " (PendingContract.OPERATIONS), pending codes " + PendingContract.FINDING_CODES
+                "aiReportPending=" + PendingContract.AI_REPORT_MODULES + ", pending codes " + PendingContract.FINDING_CODES
                         + "; running list: " + response.asString());
     }
 

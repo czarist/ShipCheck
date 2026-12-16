@@ -1,5 +1,6 @@
 package io.shipcheck.backend.api;
 
+import io.shipcheck.backend.core.ModuleRegistry;
 import io.shipcheck.backend.core.Text;
 import io.shipcheck.backend.ingest.InputPath;
 import io.shipcheck.backend.module.InputKind;
@@ -7,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -20,13 +22,33 @@ final class StartRun {
     /** Longest {@code input.path}, in Unicode code points. */
     static final int MAX_PATH_CODE_POINTS = 4096;
 
-    /** A valid request: the kind and the path normalized by the grammar of docs/api.md ("Ingestion"). */
-    record Input(InputKind kind, String path) {}
+    /** Most modules a request may name (docs/api.md 0.4.0, {@code moduleIds}). */
+    static final int MAX_MODULE_IDS = 32;
+
+    /**
+     * A valid request: the kind and the path normalized by the grammar of docs/api.md ("Ingestion"), and the modules
+     * that the run is for ({@code null}: every module).
+     */
+    record Input(InputKind kind, String path, List<String> moduleIds) {
+
+        Input(InputKind kind, String path) {
+            this(kind, path, null);
+        }
+    }
 
     private StartRun() {}
 
-    /** The input of a valid body; otherwise {@code validation.failed} with every violation. */
+    /** The input of a valid body; otherwise {@code validation.failed} with every violation. Any module id is accepted. */
     static Input parse(JsonNode body, InputPath.Platform platform) {
+        return parse(body, platform, id -> true);
+    }
+
+    /**
+     * The input of a valid body; otherwise {@code validation.failed} with every violation.
+     *
+     * @param knownModule true for the id of a module that is compiled in and is not {@code core}
+     */
+    static Input parse(JsonNode body, InputPath.Platform platform, Predicate<String> knownModule) {
         if (body == null || !body.isObject()) {
             throw Violation.failed(List.of(Violation.expected("", "object")));
         }
@@ -40,15 +62,54 @@ final class StartRun {
         } else {
             input = parseInput(submitted, platform, violations);
         }
+        List<String> moduleIds = null;
+        if (body.has("moduleIds")) {
+            moduleIds = parseModuleIds(body.get("moduleIds"), knownModule, violations);
+        }
         for (Map.Entry<String, JsonNode> member : body.properties()) {
-            if (!member.getKey().equals("input")) {
+            if (!member.getKey().equals("input") && !member.getKey().equals("moduleIds")) {
                 violations.add(Violation.unknownField("", member.getKey()));
             }
         }
         if (!violations.isEmpty()) {
             throw Violation.failed(violations);
         }
-        return input;
+        return new Input(input.kind(), input.path(), moduleIds);
+    }
+
+    /**
+     * The modules the run is for (docs/api.md 0.4.0): an array of 1 to 32 distinct ids of modules that are compiled in,
+     * never {@code core}. A violation per item; a repeated id is reported at its second occurrence.
+     */
+    private static List<String> parseModuleIds(JsonNode submitted, Predicate<String> knownModule, List<Violation> violations) {
+        if (!submitted.isArray()) {
+            violations.add(Violation.expected("/moduleIds", "array"));
+            return null;
+        }
+        if (submitted.isEmpty()) {
+            violations.add(Violation.of("/moduleIds", ViolationCode.EMPTY));
+            return null;
+        }
+        if (submitted.size() > MAX_MODULE_IDS) {
+            violations.add(Violation.tooLong("/moduleIds", MAX_MODULE_IDS));
+            return null;
+        }
+        List<String> ids = new ArrayList<>();
+        int before = violations.size();
+        for (int i = 0; i < submitted.size(); i++) {
+            JsonNode item = submitted.get(i);
+            String field = "/moduleIds/" + i;
+            if (!item.isString()) {
+                violations.add(Violation.expected(field, "string"));
+            } else if (!ModuleRegistry.MODULE_ID.matcher(item.asString()).matches()
+                    || !knownModule.test(item.asString())
+                    || ids.contains(item.asString())) {
+                violations.add(Violation.of(field, ViolationCode.INVALID_VALUE));
+            } else {
+                ids.add(item.asString());
+            }
+        }
+        return violations.size() > before ? null : List.copyOf(ids);
     }
 
     private static Input parseInput(JsonNode submitted, InputPath.Platform platform, List<Violation> violations) {

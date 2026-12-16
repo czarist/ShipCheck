@@ -1,5 +1,7 @@
 package io.shipcheck.backend.api;
 
+import io.shipcheck.backend.core.CoreModule;
+import io.shipcheck.backend.core.ModuleRegistry;
 import io.shipcheck.backend.core.RunWorker;
 import io.shipcheck.backend.ingest.InputChecks;
 import io.shipcheck.backend.ingest.InputPath;
@@ -54,6 +56,9 @@ public class ProjectResource {
     @Inject
     InputPath.Platform platform;
 
+    @Inject
+    ModuleRegistry modules;
+
     @GET
     public Page<ProjectView> list(@Context UriInfo uri) {
         ListQuery query = QueryValidator.validate(uri.getQueryParameters(), QueryValidator.PROJECTS);
@@ -105,7 +110,8 @@ public class ProjectResource {
     @Path("/{projectId}/runs")
     @Consumes(MediaType.APPLICATION_JSON)
     public Response startRun(@Context HttpServerRequest request, JsonNode body) {
-        StartRun.Input input = StartRun.parse(body, platform);
+        StartRun.Input input = StartRun.parse(
+                body, platform, id -> !CoreModule.ID.equals(id) && modules.find(id).isPresent());
         UUID projectId = projectId(request);
         if (!projects.exists(projectId)) {
             throw notFound();
@@ -114,7 +120,7 @@ public class ProjectResource {
             throw rejected(problem);
         });
         worker.awaitRecovery();
-        RunView run = lifecycle.create(projectId, input.kind(), input.path(), Timestamps.now())
+        RunView run = lifecycle.create(projectId, input.kind(), input.path(), input.moduleIds(), Timestamps.now())
                 .orElseThrow(ProjectResource::notFound);
         worker.wake();
         return Response.status(202)

@@ -1,0 +1,49 @@
+{
+  "sequencesTotal": 2,
+  "sequencesAnalyzed": 2,
+  "thresholds": null,
+  "sequences": [
+    {
+      "path": "session-a.input-sequence.json",
+      "state": "ok",
+      "recording": { "name": "Racer calibration", "profile": "aggressive dead zone" },
+      "devices": [ { "id": "pad", "kind": "gamepad", "controls": 4 } ],
+      "events": 196,
+      "applied": 140,
+      "durationMs": 58132,
+      "activity": [8,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,5,4,4,4,4,4,4,4,4,4,4,4,4,3,4,4,4,3,5,4,4],
+      "controls": [
+        { "device": "pad", "control": "left_x", "type": "axis", "samples": 91, "appliedSamples": 59,
+          "reachPositivePermille": null, "reachNegativePermille": null, "steadySamples": null, "deadZonePermille": null, "response": null, "curve": null },
+        { "device": "pad", "control": "left_y", "type": "axis", "samples": 75, "appliedSamples": 51,
+          "reachPositivePermille": null, "reachNegativePermille": null, "steadySamples": null, "deadZonePermille": null, "response": null, "curve": null },
+        { "device": "pad", "control": "trigger_r", "type": "trigger", "samples": 13, "appliedSamples": 13,
+          "reachPositivePermille": null, "reachNegativePermille": null, "steadySamples": null, "deadZonePermille": null, "response": null, "curve": null },
+        { "device": "pad", "control": "button_a", "type": "button", "samples": 17, "appliedSamples": 17,
+          "reachPositivePermille": null, "reachNegativePermille": null, "steadySamples": null, "deadZonePermille": null, "response": null, "curve": null }
+      ],
+      "controlsOmitted": 0
+    },
+    {
+      "path": "session-b.input-sequence.json",
+      "state": "ok",
+      "recording": { "name": "Racer calibration", "profile": "zero dead zone, laggy button" },
+      "devices": [ { "id": "pad", "kind": "gamepad", "controls": 4 } ],
+      "events": 228,
+      "applied": 224,
+      "durationMs": 67830,
+      "activity": [8,5,5,4,5,5,4,5,5,5,4,5,5,4,5,5,5,4,5,5,4,5,5,5,4,5,5,4,5,5,5,4,5,5,4,5,5,4,5,5,5,3,5,5,4,4,5,5],
+      "controls": [
+        { "device": "pad", "control": "left_x", "type": "axis", "samples": 99, "appliedSamples": 99,
+          "reachPositivePermille": null, "reachNegativePermille": null, "steadySamples": null, "deadZonePermille": null, "response": null, "curve": null },
+        { "device": "pad", "control": "left_y", "type": "axis", "samples": 99, "appliedSamples": 99,
+          "reachPositivePermille": null, "reachNegativePermille": null, "steadySamples": null, "deadZonePermille": null, "response": null, "curve": null },
+        { "device": "pad", "control": "trigger_r", "type": "trigger", "samples": 13, "appliedSamples": 13,
+          "reachPositivePermille": null, "reachNegativePermille": null, "steadySamples": null, "deadZonePermille": null, "response": null, "curve": null },
+        { "device": "pad", "control": "button_a", "type": "button", "samples": 17, "appliedSamples": 13,
+          "reachPositivePermille": null, "reachNegativePermille": null, "steadySamples": null, "deadZonePermille": null, "response": null, "curve": null }
+      ],
+      "controlsOmitted": 0
+    }
+  ]
+}

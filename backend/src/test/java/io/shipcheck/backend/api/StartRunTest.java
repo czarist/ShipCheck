@@ -187,6 +187,103 @@ class StartRunTest {
                 violations("{\"input\":{\"kind\":\"folder\",\"path\":\"/a\",\"a/b~c\":1},\"x\\u0001y\":2}"));
     }
 
+    // ---- moduleIds (0.4.0) -----------------------------------------------------------------------------
+
+    private static final String INPUT = "\"input\":{\"kind\":\"folder\",\"path\":\"/a\"}";
+
+    private static StartRun.Input parse(String moduleIds) {
+        return StartRun.parse(json("{" + INPUT + ",\"moduleIds\":" + moduleIds + "}"), Platform.LINUX, id -> id.equals("build_integrity") || id.equals("input_sequence"));
+    }
+
+    private static List<Violation> moduleViolations(String moduleIds) {
+        ApiException e = assertThrows(
+                ApiException.class,
+                () -> StartRun.parse(
+                        json("{" + INPUT + ",\"moduleIds\":" + moduleIds + "}"),
+                        Platform.LINUX,
+                        id -> id.equals("build_integrity") || id.equals("input_sequence")));
+        assertEquals(ErrorCode.VALIDATION_FAILED, e.code());
+        @SuppressWarnings("unchecked")
+        List<Violation> violations = (List<Violation>) e.body().params().get("violations");
+        return violations;
+    }
+
+    @Test
+    void givenNoModuleIds_whenParsed_thenEveryModuleRunsAndTheListIsNull() {
+        assertEquals(null, StartRun.parse(json("{" + INPUT + "}"), Platform.LINUX).moduleIds());
+    }
+
+    @Test
+    void givenModuleIdsOfKnownModules_whenParsed_thenTheListIsKeptInTheOrderGiven() {
+        assertEquals(List.of("input_sequence"), parse("[\"input_sequence\"]").moduleIds());
+        assertEquals(List.of("input_sequence", "build_integrity"), parse("[\"input_sequence\",\"build_integrity\"]").moduleIds());
+    }
+
+    @Test
+    void givenModuleIdsThatAreNotAnArray_whenParsed_thenTheViolationIsInvalidTypeWithExpectedArray() {
+        Violation expected = new Violation("/moduleIds", "validation.invalid_type", Map.of("expected", "array"));
+
+        for (String value : List.of("null", "\"input_sequence\"", "{}", "3", "true")) {
+            assertEquals(List.of(expected), moduleViolations(value), value);
+        }
+    }
+
+    @Test
+    void givenAnEmptyList_whenParsed_thenItIsEmptyAndTheMemberHasToBeLeftOut() {
+        assertEquals(List.of(of("/moduleIds", "validation.empty")), moduleViolations("[]"));
+    }
+
+    @Test
+    void givenThirtyTwoAndThirtyThreeItems_whenParsed_thenOnlyTheSecondIsTooLong() {
+        StringBuilder thirtyTwo = new StringBuilder("[");
+        for (int i = 0; i < 32; i++) {
+            thirtyTwo.append(i == 0 ? "" : ",").append("\"input_sequence\"");
+        }
+        StringBuilder thirtyThree = new StringBuilder(thirtyTwo).append(",\"input_sequence\"]");
+        thirtyTwo.append(']');
+
+        // thirty-one repeats are violations of their own, so the size is checked by a list of distinct ids
+        assertEquals(31, moduleViolations(thirtyTwo.toString()).size());
+        assertEquals(
+                List.of(new Violation("/moduleIds", "validation.too_long", Map.of("max", 32))),
+                moduleViolations(thirtyThree.toString()));
+    }
+
+    @Test
+    void givenItemsThatAreNotStrings_whenParsed_thenEachIsInvalidTypeWithExpectedString() {
+        Violation at1 = new Violation("/moduleIds/1", "validation.invalid_type", Map.of("expected", "string"));
+        Violation at2 = new Violation("/moduleIds/2", "validation.invalid_type", Map.of("expected", "string"));
+
+        assertEquals(List.of(at1, at2), moduleViolations("[\"input_sequence\",1,null]"));
+    }
+
+    @Test
+    void givenItemsThatAreMalformedCoreUnknownOrRepeated_whenParsed_thenEachIsAnInvalidValueAtItsIndex() {
+        assertEquals(
+                List.of(
+                        of("/moduleIds/0", "validation.invalid_value"),
+                        of("/moduleIds/1", "validation.invalid_value"),
+                        of("/moduleIds/2", "validation.invalid_value"),
+                        of("/moduleIds/3", "validation.invalid_value"),
+                        of("/moduleIds/5", "validation.invalid_value")),
+                moduleViolations("[\"Input_Sequence\",\"core\",\"nobody\",\"\",\"build_integrity\",\"build_integrity\"]"));
+    }
+
+    @Test
+    void givenModuleIdsAndOtherProblems_whenParsed_thenTheViolationsFollowTheOrderOfTheMembers() {
+        ApiException e = assertThrows(
+                ApiException.class,
+                () -> StartRun.parse(json("{\"input\":{},\"moduleIds\":[],\"extra\":1}"), Platform.LINUX, id -> true));
+
+        assertEquals(
+                List.of(
+                        of("/input/kind", "validation.required"),
+                        of("/input/path", "validation.required"),
+                        of("/moduleIds", "validation.empty"),
+                        of("/extra", "validation.unknown_field")),
+                e.body().params().get("violations"));
+    }
+
     @Test
     void givenSeveralProblems_whenParsed_thenEveryOneIsReportedOncePerField() {
         assertEquals(

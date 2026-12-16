@@ -39,8 +39,22 @@ public class RunLifecycle {
     /** SQLState of a foreign key violation: the project of a new run is gone. */
     private static final String FOREIGN_KEY_VIOLATION = "23503";
 
-    /** The run the worker took: what the pipeline needs to process it. */
-    public record Claimed(UUID id, UUID projectId, InputKind kind, String path) {}
+    /**
+     * The run the worker took: what the pipeline needs to process it. {@code moduleIds} are the modules that the request
+     * named (docs/api.md 0.4.0), or {@code null} for every module: the column is read here, so a run that was queued
+     * before a restart keeps the list it was asked with.
+     */
+    public record Claimed(UUID id, UUID projectId, InputKind kind, String path, List<String> moduleIds) {
+
+        public Claimed {
+            moduleIds = moduleIds == null ? null : List.copyOf(moduleIds);
+        }
+
+        /** A run for every module. */
+        public Claimed(UUID id, UUID projectId, InputKind kind, String path) {
+            this(id, projectId, kind, path, null);
+        }
+    }
 
     private final Transactions transactions;
 
@@ -56,17 +70,30 @@ public class RunLifecycle {
      *     between the request's check and this insert)
      */
     public Optional<RunView> create(UUID projectId, InputKind kind, String path, Instant now) {
+        return create(projectId, kind, path, null, now);
+    }
+
+    /**
+     * Creates the run {@code queued}, for the modules named in {@code moduleIds} (1 to 32 ids, already validated by the
+     * API), or for every module when it is {@code null}.
+     */
+    public Optional<RunView> create(UUID projectId, InputKind kind, String path, List<String> moduleIds, Instant now) {
         UUID id = Ids.next();
         try {
             return transactions.write(connection -> {
                 try (PreparedStatement insert = connection.prepareStatement("""
-                        INSERT INTO analysis_run (id, project_id, status, input_kind, input_path, created_at)
-                        VALUES (?, ?, 'queued', ?, ?, ?)""")) {
+                        INSERT INTO analysis_run (id, project_id, status, input_kind, input_path, created_at, module_ids)
+                        VALUES (?, ?, 'queued', ?, ?, ?, ?)""")) {
                     insert.setObject(1, id);
                     insert.setObject(2, projectId);
                     insert.setString(3, kind.wire());
                     insert.setString(4, path);
                     insert.setObject(5, Timestamps.toDatabase(now));
+                    if (moduleIds == null) {
+                        insert.setNull(6, java.sql.Types.ARRAY);
+                    } else {
+                        insert.setArray(6, connection.createArrayOf("text", moduleIds.toArray()));
+                    }
                     insert.executeUpdate();
                 }
                 return Optional.of(RunQueries.load(connection, List.of(id)).get(id));
@@ -91,17 +118,19 @@ public class RunLifecycle {
                     UPDATE analysis_run SET status = 'running', phase = 'ingesting', started_at = ?
                     WHERE id = (SELECT id FROM analysis_run WHERE status = 'queued'
                                 ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED)
-                    RETURNING id, project_id, input_kind, input_path""")) {
+                    RETURNING id, project_id, input_kind, input_path, module_ids""")) {
                 claim.setObject(1, Timestamps.toDatabase(now));
                 try (ResultSet rows = claim.executeQuery()) {
                     if (!rows.next()) {
                         return Optional.empty();
                     }
+                    java.sql.Array named = rows.getArray(5);
                     claimed = new Claimed(
                             rows.getObject(1, UUID.class),
                             rows.getObject(2, UUID.class),
                             InputKind.fromWire(rows.getString(3)).orElseThrow(),
-                            rows.getString(4));
+                            rows.getString(4),
+                            named == null ? null : List.of((String[]) named.getArray()));
                 }
             }
             addModule(connection, claimed.id(), 0, "core", coreVersion, "running");

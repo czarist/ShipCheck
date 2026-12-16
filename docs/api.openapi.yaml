@@ -1,14 +1,17 @@
 openapi: 3.1.0
 info:
   title: ShipCheck local API
-  version: 0.3.0
-  summary: REST contract of the ShipCheck backend, scope 0.3 (health, version, settings, projects, runs, artifacts, findings, modules, module results, AI reports, errors).
+  version: 0.4.0
+  summary: REST contract of the ShipCheck backend, scope 0.4 (health, version, settings, projects, runs, artifacts, findings, modules, module results, AI reports, errors).
   description: |
     Machine-readable twin of `docs/api.md`; both files carry the same version and must agree.
-    0.3.0 (B7 stage 2) adds the result document of a module (`GET /runs/{runId}/modules/{moduleId}/result`), the AI
-    report operations, five error codes, `RunModule.hasResult`, `Module.aiReport` and the finding codes of the module
-    `build_integrity`; nothing that exists changes. The three AI operations are implemented by B9.
-    Status: approved 0.3.0 (0.3.0 is a minor, additive release, see above; 0.2.0 only added to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules; 0.2.2 changes no wire shape and states what the first implementation of the `POST` and the worker settled: see the changelog and "Settled by the first implementation" of `docs/api.md`; 0.2.3 changes no response shape and no endpoint, member, code or status, but tightens what `PATCH /settings` accepts: which base URLs and which keys are `validation.invalid_url` and `validation.invalid_characters`, and at most 20 `validation.unknown_field` violations per request; see the changelog). Owner: backend lane.
+    0.4.0 (B10 stage 2) adds the optional `moduleIds` member of the run request, the result document of the module
+    `input_sequence` (`input_sequence.summary/1`, behind the operation that 0.3.0 added), ten `input_sequence.*` finding
+    codes and `ParamExpectedType` `array`; nothing that exists changes. 0.3.0 (B7 stage 2) added the result document of a
+    module (`GET /runs/{runId}/modules/{moduleId}/result`), the AI report operations, five error codes,
+    `RunModule.hasResult`, `Module.aiReport` and the finding codes of the module `build_integrity`.
+    Status: approved 0.4.0 (0.4.0 is a minor, additive release, published whole by B10, which implements part of it,
+    and B11 the rest; 0.3.0 is a minor, additive release, see above; 0.2.0 only added to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules; 0.2.2 changes no wire shape and states what the first implementation of the `POST` and the worker settled: see the changelog and "Settled by the first implementation" of `docs/api.md`; 0.2.3 changes no response shape and no endpoint, member, code or status, but tightens what `PATCH /settings` accepts: which base URLs and which keys are `validation.invalid_url` and `validation.invalid_characters`, and at most 20 `validation.unknown_field` violations per request; see the changelog). Owner: backend lane.
     Errors carry a stable `code` and `params`, never display text; the frontend translates them.
     404, 405 and 413 apply to every path. A 405 carries an `Allow` header listing the methods the path supports.
     Check order (first failure wins): Host, CORS preflight, token, routing, body required but empty or absent
@@ -201,10 +204,10 @@ paths:
               schema: { $ref: "#/components/schemas/VersionInfo" }
               examples:
                 versions:
-                  summary: Application 0.1.0.0 serving contract 0.3.0.
+                  summary: Application 0.1.0.0 serving contract 0.4.0.
                   value:
                     version: "0.1.0.0"
-                    apiVersion: "0.3.0"
+                    apiVersion: "0.4.0"
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -853,6 +856,13 @@ paths:
                   input:
                     kind: zip
                     path: "C:\\Builds\\starfall-0.3.1.zip"
+              onlyInputSequence:
+                summary: Analyze a folder of recordings and nothing else (no manifest is expected, so Build Integrity is left out).
+                value:
+                  input:
+                    kind: folder
+                    path: /home/dev/recordings/racer
+                  moduleIds: [input_sequence]
       responses:
         "202":
           description: The run was accepted and is `queued`. `Location` is the URL of the new run.
@@ -1432,7 +1442,7 @@ paths:
               schema: { $ref: "#/components/schemas/ModuleList" }
               examples:
                 builtIn:
-                  summary: The built-in module and Build Integrity, the contract whole (the thirteen codes and the AI report, which the running backend lists since B9).
+                  summary: The built-in module, Build Integrity and Input Sequence, the contract whole (the thirteen codes of Build Integrity and the ten of Input Sequence, and the AI report of both, which the running backend lists once B11 lands).
                   value:
                     items:
                       - id: build_integrity
@@ -1465,6 +1475,21 @@ paths:
                           - core.input_empty
                           - core.module_failed
                           - core.run_failed
+                      - id: input_sequence
+                        version: "0.1.0"
+                        state: ready
+                        aiReport: true
+                        findingCodes:
+                          - input_sequence.axes_dead_zone_mismatch
+                          - input_sequence.axes_range_mismatch
+                          - input_sequence.axis_asymmetric
+                          - input_sequence.dead_zone_large
+                          - input_sequence.dead_zone_small
+                          - input_sequence.input_ignored
+                          - input_sequence.response_slow
+                          - input_sequence.sequence_empty
+                          - input_sequence.sequence_invalid
+                          - input_sequence.sequences_not_analyzed
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1529,6 +1554,40 @@ paths:
                       brokenReferences: 0
                       hashedBytes: 0
                       groups: []
+                recordedSession:
+                  summary: One recording judged, with one declared control, so that `controls` and `controlsOmitted` agree with the device (B10 and B11; the complete documents of the samples are in `docs/input-sequence.md` 8.3 and 8.4).
+                  value:
+                    runId: 019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f
+                    moduleId: input_sequence
+                    moduleVersion: "0.1.0"
+                    schema: input_sequence.summary/1
+                    document:
+                      sequencesTotal: 1
+                      sequencesAnalyzed: 1
+                      thresholds: { maxDeadZonePermille: 150, severeDeadZonePermille: 250, restNoisePermille: 50, maxAsymmetryPermille: 100, maxAxisGapPermille: 150, maxDeadZoneGapPermille: 50, maxResponseMs: 100, maxUnansweredPermille: 200 }
+                      sequences:
+                        - path: session-a.input-sequence.json
+                          state: ok
+                          recording: { name: Racer calibration, profile: aggressive dead zone }
+                          devices:
+                            - { id: pad, kind: gamepad, controls: 1 }
+                          events: 91
+                          applied: 59
+                          durationMs: 58132
+                          activity: [1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+                          controls:
+                            - device: pad
+                              control: left_x
+                              type: axis
+                              samples: 91
+                              appliedSamples: 59
+                              reachPositivePermille: 1000
+                              reachNegativePermille: 800
+                              steadySamples: 130
+                              deadZonePermille: 200
+                              response: null
+                              curve: [0, 0, 0, 15, 93, 171, 249, 327, 406, 484, 562, 640, 718, 796, 874, 968]
+                          controlsOmitted: 0
                 noManifest:
                   summary: The build has no manifest.
                   value:
@@ -2088,7 +2147,7 @@ components:
           type: string
           pattern: '^\d+\.\d+\.\d+$'
           description: Equals `info.version` of this document.
-          examples: ["0.3.0"]
+          examples: ["0.4.0"]
     Settings:
       type: object
       required: [language, ai]
@@ -2272,12 +2331,12 @@ components:
       examples: [["GET", "PATCH"]]
     ParamExpectedType:
       type: string
-      enum: [string, boolean, object, integer]
+      enum: [string, boolean, object, integer, array]
       description: "Violation `params.expected` of `validation.invalid_type`: the JSON type the field must have, or `integer` for a query parameter that must be a whole number. Response-only enum; a new value is a minor change and clients tolerate unknown values."
     ParamMaxLength:
       type: integer
       minimum: 1
-      description: "Violation `params.max`, the upper limit. For `validation.too_long` it is the limit of the field in characters (code points for the project name); for `validation.out_of_range` it is the largest accepted value, inclusive."
+      description: "Violation `params.max`, the upper limit. For `validation.too_long` it is the limit of the field in characters (code points for the project name), or of the items of an array (`moduleIds`, 32); for `validation.out_of_range` it is the largest accepted value, inclusive."
       examples: [200]
     ParamMinValue:
       type: integer
@@ -2440,6 +2499,14 @@ components:
               $ref: "#/components/schemas/InputKind"
             path:
               $ref: "#/components/schemas/InputPath"
+        moduleIds:
+          type: array
+          minItems: 1
+          maxItems: 32
+          uniqueItems: true
+          description: "Optional. The modules the run is for; absent means every module that applies, as in 0.3.0. A module that is not named gets a row `skipped`; a module that is named and does not apply gets a row `skipped` too. `core` always runs and is never named. `null` or a non-array is `validation.invalid_type` at `/moduleIds` with `expected` `array`; `[]` is `validation.empty`; more than 32 items is `validation.too_long` (`max` 32); an item that is not a string is `validation.invalid_type` at `/moduleIds/<i>`; a malformed id, `core`, a module that is not compiled in, or a repeated id (reported at the second occurrence) is `validation.invalid_value` at `/moduleIds/<i>`."
+          items: { $ref: "#/components/schemas/ModuleId" }
+          examples: [[input_sequence]]
     RunInput:
       type: object
       required: [kind, path]
@@ -2677,6 +2744,56 @@ components:
               $ref: "#/components/schemas/FindingParamNotChecked"
             limitedBy:
               $ref: "#/components/schemas/FindingParamLimitedBy"
+            sequenceProblem:
+              $ref: "#/components/schemas/FindingParamSequenceProblem"
+            sequencePointer:
+              $ref: "#/components/schemas/FindingParamSequencePointer"
+            maxSequences:
+              $ref: "#/components/schemas/FindingParamMaxSequences"
+            sequencesTotal:
+              $ref: "#/components/schemas/FindingParamSequencesTotal"
+            deviceId:
+              $ref: "#/components/schemas/FindingParamDeviceId"
+            controlName:
+              $ref: "#/components/schemas/FindingParamControlName"
+            stickName:
+              $ref: "#/components/schemas/FindingParamStickName"
+            deadZonePermille:
+              $ref: "#/components/schemas/FindingParamDeadZonePermille"
+            maxDeadZonePermille:
+              $ref: "#/components/schemas/FindingParamMaxDeadZonePermille"
+            leakPermille:
+              $ref: "#/components/schemas/FindingParamLeakPermille"
+            restNoisePermille:
+              $ref: "#/components/schemas/FindingParamRestNoisePermille"
+            reachPositivePermille:
+              $ref: "#/components/schemas/FindingParamReachPositivePermille"
+            reachNegativePermille:
+              $ref: "#/components/schemas/FindingParamReachNegativePermille"
+            maxAsymmetryPermille:
+              $ref: "#/components/schemas/FindingParamMaxAsymmetryPermille"
+            xReachPermille:
+              $ref: "#/components/schemas/FindingParamXReachPermille"
+            yReachPermille:
+              $ref: "#/components/schemas/FindingParamYReachPermille"
+            maxAxisGapPermille:
+              $ref: "#/components/schemas/FindingParamMaxAxisGapPermille"
+            xDeadZonePermille:
+              $ref: "#/components/schemas/FindingParamXDeadZonePermille"
+            yDeadZonePermille:
+              $ref: "#/components/schemas/FindingParamYDeadZonePermille"
+            maxDeadZoneGapPermille:
+              $ref: "#/components/schemas/FindingParamMaxDeadZoneGapPermille"
+            responseP95Ms:
+              $ref: "#/components/schemas/FindingParamResponseP95Ms"
+            maxResponseMs:
+              $ref: "#/components/schemas/FindingParamMaxResponseMs"
+            onsets:
+              $ref: "#/components/schemas/FindingParamOnsets"
+            unansweredOnsets:
+              $ref: "#/components/schemas/FindingParamUnansweredOnsets"
+            maxUnansweredPermille:
+              $ref: "#/components/schemas/FindingParamMaxUnansweredPermille"
         location:
           $ref: "#/components/schemas/FindingLocation"
         evidence:
@@ -2729,6 +2846,16 @@ components:
         - build_integrity.hash_not_checked
         - build_integrity.hashing_limited
         - build_integrity.skip_list_truncated
+        - input_sequence.sequence_invalid
+        - input_sequence.sequence_empty
+        - input_sequence.sequences_not_analyzed
+        - input_sequence.dead_zone_large
+        - input_sequence.dead_zone_small
+        - input_sequence.axes_dead_zone_mismatch
+        - input_sequence.axis_asymmetric
+        - input_sequence.axes_range_mismatch
+        - input_sequence.response_slow
+        - input_sequence.input_ignored
     FindingParamMaxFiles:
       type: integer
       minimum: 1
@@ -2858,14 +2985,137 @@ components:
         moduleVersion: { $ref: "#/components/schemas/SemVer" }
         schema: { type: string, const: "build_integrity.summary/1" }
         document: { $ref: "#/components/schemas/BuildIntegritySummary" }
+    InputSequenceState:
+      type: string
+      enum: [ok, empty, invalid]
+      description: "`state` of a recording in `InputSequenceSummary`: `ok` (read, valid, at least one row), `empty` (valid, no row), `invalid` (a finding explains it). Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11)."
+    InputSequenceDeviceKind:
+      type: string
+      enum: [gamepad, keyboard, mouse]
+      description: "`kind` of a device of a recording. Response-only enum, labelled by the frontend."
+    InputSequenceControlType:
+      type: string
+      enum: [axis, trigger, button]
+      description: "`type` of a control. Response-only enum, labelled by the frontend."
+    InputSequenceThresholds:
+      type: object
+      required: [maxDeadZonePermille, severeDeadZonePermille, restNoisePermille, maxAsymmetryPermille, maxAxisGapPermille, maxDeadZoneGapPermille, maxResponseMs, maxUnansweredPermille]
+      description: "The eight `shipcheck.input-sequence.*` properties in force for the run (`docs/input-sequence.md` 4.7)."
+      properties:
+        maxDeadZonePermille: { type: integer, minimum: 1, maximum: 1000 }
+        severeDeadZonePermille: { type: integer, minimum: 1, maximum: 1000 }
+        restNoisePermille: { type: integer, minimum: 1, maximum: 1000 }
+        maxAsymmetryPermille: { type: integer, minimum: 1, maximum: 1000 }
+        maxAxisGapPermille: { type: integer, minimum: 1, maximum: 1000 }
+        maxDeadZoneGapPermille: { type: integer, minimum: 1, maximum: 1000 }
+        maxResponseMs: { type: integer, minimum: 1, maximum: 500 }
+        maxUnansweredPermille: { type: integer, minimum: 1, maximum: 1000 }
+    InputSequenceResponse:
+      type: object
+      required: [onsets, unanswered, p50Ms, p95Ms]
+      description: "The response statistics of one control (`docs/input-sequence.md` 4.5). `p50Ms` and `p95Ms` are `null` under 5 answered onsets."
+      properties:
+        onsets: { type: integer, minimum: 1 }
+        unanswered: { type: integer, minimum: 0 }
+        p50Ms: { type: [integer, "null"], minimum: 0, maximum: 500 }
+        p95Ms: { type: [integer, "null"], minimum: 0, maximum: 500 }
+    InputSequenceControl:
+      type: object
+      required: [device, control, type, samples, appliedSamples, reachPositivePermille, reachNegativePermille, steadySamples, deadZonePermille, response, curve]
+      description: "The summary of one control that has at least one row (`docs/input-sequence.md` 5.2). Statistics that were not computed are `null`, never 0. The module version 0.1.0 of B10 writes every `null`-able member except `samples` and `appliedSamples` as `null`."
+      properties:
+        device: { type: string, pattern: '^[a-z][a-z0-9_]{0,31}$' }
+        control: { type: string, pattern: '^[a-z][a-z0-9_]{0,31}$' }
+        type: { $ref: "#/components/schemas/InputSequenceControlType" }
+        samples: { type: integer, minimum: 0, description: Rows of the control in `events`. }
+        appliedSamples: { type: integer, minimum: 0, description: Rows of the control in `applied`. }
+        reachPositivePermille: { type: [integer, "null"], minimum: 0, maximum: 1000 }
+        reachNegativePermille: { type: [integer, "null"], minimum: 0, maximum: 1000 }
+        steadySamples: { type: [integer, "null"], minimum: 0 }
+        deadZonePermille: { type: [integer, "null"], minimum: 0, maximum: 1000 }
+        response:
+          oneOf:
+            - $ref: "#/components/schemas/InputSequenceResponse"
+            - type: "null"
+        curve:
+          type: [array, "null"]
+          minItems: 16
+          maxItems: 16
+          description: "The transfer curve: 16 buckets over the raw magnitude, each the integer mean applied permille or `null` when no sample fell in it."
+          items: { type: [integer, "null"], minimum: 0, maximum: 1000 }
+    InputSequenceDevice:
+      type: object
+      required: [id, kind, controls]
+      properties:
+        id: { type: string, pattern: '^[a-z][a-z0-9_]{0,31}$' }
+        kind: { $ref: "#/components/schemas/InputSequenceDeviceKind" }
+        controls: { type: integer, minimum: 1, maximum: 64, description: The number of controls the recording declares for the device. }
+    InputSequenceEntry:
+      type: object
+      required: [path, state, recording, devices, events, applied, durationMs, activity, controls, controlsOmitted]
+      description: "One recording judged. For `empty` and `invalid` the lists are empty and the numbers 0 (`docs/input-sequence.md` 5.2). `path` and the labels are untrusted text."
+      properties:
+        path: { type: string, maxLength: 1024 }
+        state: { $ref: "#/components/schemas/InputSequenceState" }
+        recording:
+          type: [object, "null"]
+          required: [name, profile]
+          description: "`null` for an `invalid` recording."
+          properties:
+            name: { type: [string, "null"], maxLength: 120 }
+            profile: { type: [string, "null"], maxLength: 120 }
+        devices:
+          type: array
+          maxItems: 8
+          items: { $ref: "#/components/schemas/InputSequenceDevice" }
+        events: { type: integer, minimum: 0, maximum: 500000 }
+        applied: { type: integer, minimum: 0, maximum: 500000 }
+        durationMs: { type: integer, minimum: 0 }
+        activity:
+          type: array
+          maxItems: 48
+          description: "48 counts of the rows of `events` per slot of the span, or `[]`."
+          items: { type: integer, minimum: 0 }
+        controls:
+          type: array
+          maxItems: 8
+          items: { $ref: "#/components/schemas/InputSequenceControl" }
+        controlsOmitted: { type: integer, minimum: 0 }
+    InputSequenceSummary:
+      type: object
+      required: [sequencesTotal, sequencesAnalyzed, thresholds, sequences]
+      description: "The document `input_sequence.summary/1` (the schema name is not a member). Semantics: `docs/input-sequence.md` 5.2. `thresholds` is `null` until B11."
+      properties:
+        sequencesTotal: { type: integer, minimum: 1 }
+        sequencesAnalyzed: { type: integer, minimum: 1, maximum: 6 }
+        thresholds:
+          oneOf:
+            - $ref: "#/components/schemas/InputSequenceThresholds"
+            - type: "null"
+        sequences:
+          type: array
+          minItems: 1
+          maxItems: 6
+          items: { $ref: "#/components/schemas/InputSequenceEntry" }
+    InputSequenceResult:
+      type: object
+      required: [runId, moduleId, moduleVersion, schema, document]
+      properties:
+        runId: { $ref: "#/components/schemas/Id" }
+        moduleId: { $ref: "#/components/schemas/ModuleId" }
+        moduleVersion: { $ref: "#/components/schemas/SemVer" }
+        schema: { type: string, const: "input_sequence.summary/1" }
+        document: { $ref: "#/components/schemas/InputSequenceSummary" }
     ModuleResult:
       description: The result document of a module, with the schema that names it. One named schema per known document; a client that does not know a `schema` shows nothing for the result.
       oneOf:
         - $ref: "#/components/schemas/BuildIntegrityResult"
+        - $ref: "#/components/schemas/InputSequenceResult"
       discriminator:
         propertyName: schema
         mapping:
           "build_integrity.summary/1": "#/components/schemas/BuildIntegrityResult"
+          "input_sequence.summary/1": "#/components/schemas/InputSequenceResult"
     AiReportFact:
       type: object
       required: [label, value]
@@ -3000,3 +3250,143 @@ components:
       type: string
       enum: [bytes, time]
       description: "`params.limitedBy` of `build_integrity.hashing_limited`: the byte budget or the time bound stopped the hashing. Response-only enum."
+    FindingParamSequenceProblem:
+      type: string
+      enum: [syntax, encoding, too_large, too_deep, too_many_items, too_long, duplicate_key, unknown_member, missing_member, wrong_type, invalid_value, duplicate_name, invalid_reference, time_order, unsupported_version, unreadable, more_problems]
+      description: "`params.sequenceProblem` of `input_sequence.sequence_invalid`: why the recording is not valid (`docs/input-sequence.md`, 3.8). `more_problems` says that the recording has more problems than the 20 reported; `unreadable` says that the file was skipped by the ingestion or could not be read. Response-only enum."
+    FindingParamSequencePointer:
+      type: string
+      maxLength: 128
+      description: "`params.sequencePointer` of `input_sequence.sequence_invalid`: an RFC 6901 pointer to the wrong member of the recording, or to the member that should exist; `\"\"` for the whole document. An invented member name is cut."
+      examples: ["/events/12"]
+    FindingParamMaxSequences:
+      type: integer
+      minimum: 1
+      description: "`params.maxSequences` of `input_sequence.sequences_not_analyzed`: how many recordings a run judges (6)."
+      examples: [6]
+    FindingParamSequencesTotal:
+      type: integer
+      minimum: 7
+      description: "`params.sequencesTotal` of `input_sequence.sequences_not_analyzed`: how many recordings the input has, more than `maxSequences`."
+      examples: [9]
+    FindingParamDeviceId:
+      type: string
+      pattern: '^[a-z][a-z0-9_]{0,31}$'
+      description: "`params.deviceId` of the rule findings of `input_sequence`: the id of the device in the recording. Data, shown as it is."
+      examples: [pad]
+    FindingParamControlName:
+      type: string
+      pattern: '^[a-z][a-z0-9_]{0,31}$'
+      description: "`params.controlName` of the rule findings of `input_sequence`: the name of the control. Data, shown as it is."
+      examples: [left_x]
+    FindingParamStickName:
+      type: string
+      pattern: '^[a-z][a-z0-9_]{0,31}$'
+      description: "`params.stickName` of `input_sequence.axes_dead_zone_mismatch` and `input_sequence.axes_range_mismatch`: the name of the stick that two axes declare. Data, shown as it is."
+      examples: [left]
+    FindingParamDeadZonePermille:
+      type: integer
+      minimum: 0
+      maximum: 1000
+      description: "`params.deadZonePermille` of `input_sequence.dead_zone_large`: the dead zone that the recording proved, in permille of full scale (a lower bound, `docs/input-sequence.md` 4.4)."
+      examples: [200]
+    FindingParamMaxDeadZonePermille:
+      type: integer
+      minimum: 1
+      maximum: 1000
+      description: "`params.maxDeadZonePermille` of `input_sequence.dead_zone_large`: the limit in force (`shipcheck.input-sequence.max-dead-zone-permille`, 150 by default)."
+      examples: [150]
+    FindingParamLeakPermille:
+      type: integer
+      minimum: 0
+      maximum: 1000
+      description: "`params.leakPermille` of `input_sequence.dead_zone_small`: the largest resting input, in permille, that the game turned into movement."
+      examples: [40]
+    FindingParamRestNoisePermille:
+      type: integer
+      minimum: 1
+      maximum: 1000
+      description: "`params.restNoisePermille` of `input_sequence.dead_zone_small`: the resting noise limit in force (50 by default)."
+      examples: [50]
+    FindingParamReachPositivePermille:
+      type: integer
+      minimum: 0
+      maximum: 1000
+      description: "`params.reachPositivePermille` of `input_sequence.axis_asymmetric`: how far the control went in the positive direction, in permille of full scale."
+      examples: [1000]
+    FindingParamReachNegativePermille:
+      type: integer
+      minimum: 0
+      maximum: 1000
+      description: "`params.reachNegativePermille` of `input_sequence.axis_asymmetric`: how far the control went in the negative direction, in permille of full scale."
+      examples: [780]
+    FindingParamMaxAsymmetryPermille:
+      type: integer
+      minimum: 1
+      maximum: 1000
+      description: "`params.maxAsymmetryPermille` of `input_sequence.axis_asymmetric`: the limit in force of the difference between the two reaches (100 by default)."
+      examples: [100]
+    FindingParamXReachPermille:
+      type: integer
+      minimum: 0
+      maximum: 1000
+      description: "`params.xReachPermille` of `input_sequence.axes_range_mismatch`: how far the X axis of the stick went (the larger of its two directions)."
+      examples: [1000]
+    FindingParamYReachPermille:
+      type: integer
+      minimum: 0
+      maximum: 1000
+      description: "`params.yReachPermille` of `input_sequence.axes_range_mismatch`: how far the Y axis of the stick went (the larger of its two directions)."
+      examples: [800]
+    FindingParamMaxAxisGapPermille:
+      type: integer
+      minimum: 1
+      maximum: 1000
+      description: "`params.maxAxisGapPermille` of `input_sequence.axes_range_mismatch`: the limit in force of the difference between the reach of the two axes (150 by default)."
+      examples: [150]
+    FindingParamXDeadZonePermille:
+      type: integer
+      minimum: 0
+      maximum: 1000
+      description: "`params.xDeadZonePermille` of `input_sequence.axes_dead_zone_mismatch`: the dead zone of the X axis, in permille."
+      examples: [100]
+    FindingParamYDeadZonePermille:
+      type: integer
+      minimum: 0
+      maximum: 1000
+      description: "`params.yDeadZonePermille` of `input_sequence.axes_dead_zone_mismatch`: the dead zone of the Y axis, in permille."
+      examples: [200]
+    FindingParamMaxDeadZoneGapPermille:
+      type: integer
+      minimum: 1
+      maximum: 1000
+      description: "`params.maxDeadZoneGapPermille` of `input_sequence.axes_dead_zone_mismatch`: the limit in force of the difference between the two dead zones (50 by default)."
+      examples: [50]
+    FindingParamResponseP95Ms:
+      type: integer
+      minimum: 1
+      maximum: 500
+      description: "`params.responseP95Ms` of `input_sequence.response_slow`: the 95th percentile (nearest rank) of the game's response time to a press or step, in milliseconds."
+      examples: [140]
+    FindingParamMaxResponseMs:
+      type: integer
+      minimum: 1
+      maximum: 500
+      description: "`params.maxResponseMs` of `input_sequence.response_slow`: the limit in force, in milliseconds (100 by default)."
+      examples: [100]
+    FindingParamOnsets:
+      type: integer
+      minimum: 5
+      description: "`params.onsets` of `input_sequence.input_ignored`: how many presses or steps were measured."
+      examples: [12]
+    FindingParamUnansweredOnsets:
+      type: integer
+      minimum: 1
+      description: "`params.unansweredOnsets` of `input_sequence.input_ignored`: how many of them the game did not answer within 500 ms."
+      examples: [4]
+    FindingParamMaxUnansweredPermille:
+      type: integer
+      minimum: 1
+      maximum: 1000
+      description: "`params.maxUnansweredPermille` of `input_sequence.input_ignored`: the share of unanswered presses, in permille, from which the finding is raised (200 by default)."
+      examples: [200]

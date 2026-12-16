@@ -265,9 +265,15 @@ class CatalogueContractTest {
 
     @Test
     void givenThePendingCodesOfTheApplication_whenListed_thenTheNamesAreDerivedFromTheSpecifications() {
-        // B8 declared the last pending codes: nothing of the finding catalogue is pending, and the set is derived
-        assertEquals(List.of(), io.shipcheck.backend.support.PendingContract.CODES);
-        assertEquals(Set.of(), io.shipcheck.backend.support.PendingContract.FINDING_CODES);
+        // The names are derived from the specifications, whatever they are: when a task declares the pending codes it
+        // empties PendingContract.CODES and this test needs no edit. What the pending specifications must match in the
+        // documents is checked by CatalogueChecks (all the checks above and in ContractExamplesTest).
+        assertEquals(
+                io.shipcheck.backend.support.PendingContract.CODES.stream().map(FindingCodeSpec::code).collect(java.util.stream.Collectors.toSet()),
+                io.shipcheck.backend.support.PendingContract.FINDING_CODES);
+        assertEquals(
+                io.shipcheck.backend.support.PendingContract.FINDING_CODES,
+                new CatalogueChecks.Pending(io.shipcheck.backend.support.PendingContract.CODES).codes());
         assertEquals(
                 new TreeSet<>(Set.of("probe.later", "second.other")),
                 new CatalogueChecks.Pending(List.of(LATER, OTHER)).codes());

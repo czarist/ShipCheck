@@ -774,6 +774,73 @@ class RunPipelineIntegrationTest {
         assertEquals(1, folderOnly.analyzed.get());
     }
 
+    // ---- the modules a run is for (REST 0.4.0, moduleIds) -----------------------------------------------
+
+    private Claimed claimFor(List<String> moduleIds) {
+        lifecycle.create(project, InputKind.FOLDER, input.toString(), moduleIds, Instant.now());
+        return lifecycle.claimNext(Instant.now(), CoreModule.VERSION).orElseThrow();
+    }
+
+    @Test
+    void givenARunForOneModule_whenTheRunIsProcessed_thenTheOthersAreSkippedWithoutBeingAskedAndCoreStillRuns() throws Exception {
+        Probe alpha = new Probe("alpha");
+        Probe beta = new Probe("beta");
+        alpha.body = context -> context.findings().emit(FindingDraft.about(alpha.code(), Severity.HIGH, Map.of("n", 1L)));
+        beta.body = context -> context.findings().emit(FindingDraft.about(beta.code(), Severity.HIGH, Map.of("n", 2L)));
+        Claimed claimed = claimFor(List.of("beta"));
+
+        pipeline(realIngestion(), alpha, beta).process(claimed, stopping::get);
+
+        assertEquals("completed", view(claimed.id()).status());
+        assertEquals(List.of("0|core|completed", "1|alpha|skipped", "2|beta|completed"), modules(claimed.id()));
+        assertEquals(0, alpha.applied.get());
+        assertEquals(0, alpha.analyzed.get());
+        assertEquals(1, beta.analyzed.get());
+        assertEquals(List.of("beta|beta.found|high|{\"n\": 2}"), findings(claimed.id()));
+    }
+
+    @Test
+    void givenARunForAModuleThatDoesNotApply_whenTheRunIsProcessed_thenItKeepsItsSkippedRowWithNoFindingAndTheRunCompletes() throws Exception {
+        Probe alpha = new Probe("alpha");
+        alpha.applies = context -> false;
+        Probe beta = new Probe("beta");
+        Claimed claimed = claimFor(List.of("alpha"));
+
+        pipeline(realIngestion(), alpha, beta).process(claimed, stopping::get);
+
+        assertEquals("completed", view(claimed.id()).status());
+        assertEquals(List.of("0|core|completed", "1|alpha|skipped", "2|beta|skipped"), modules(claimed.id()));
+        assertEquals(1, alpha.applied.get());
+        assertEquals(0, beta.applied.get());
+        assertEquals(List.of(), findings(claimed.id()));
+    }
+
+    @Test
+    void givenARunForEveryModule_whenTheListIsNullOrNamesAll_thenEveryModuleRuns() throws Exception {
+        Probe alpha = new Probe("alpha");
+        Probe beta = new Probe("beta");
+        RunPipeline pipeline = pipeline(realIngestion(), alpha, beta);
+
+        UUID all = run(pipeline, InputKind.FOLDER, input);
+        Claimed named = claimFor(List.of("beta", "alpha"));
+        pipeline.process(named, stopping::get);
+
+        assertEquals(List.of("0|core|completed", "1|alpha|completed", "2|beta|completed"), modules(all));
+        assertEquals(List.of("0|core|completed", "1|alpha|completed", "2|beta|completed"), modules(named.id()));
+    }
+
+    @Test
+    void givenARunQueuedBeforeARestart_whenAnotherProcessClaimsIt_thenItIsProcessedWithTheListItWasAskedWith() throws Exception {
+        Probe alpha = new Probe("alpha");
+        Probe beta = new Probe("beta");
+        lifecycle.create(project, InputKind.FOLDER, input.toString(), List.of("alpha"), Instant.now());
+        Claimed afterRestart = new RunLifecycle(db.transactions()).claimNext(Instant.now(), CoreModule.VERSION).orElseThrow();
+
+        pipeline(realIngestion(), alpha, beta).process(afterRestart, stopping::get);
+
+        assertEquals(List.of("0|core|completed", "1|alpha|completed", "2|beta|skipped"), modules(afterRestart.id()));
+    }
+
     @Test
     void givenAnIncompleteInventory_whenTheRunIsProcessed_thenNoModuleRunsButTheEngineIsStillDetected() throws Exception {
         Probe alpha = new Probe("alpha");

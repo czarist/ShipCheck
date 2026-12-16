@@ -77,6 +77,23 @@ class ModuleSandboxTest {
         assertEquals(List.of(), found);
     }
 
+    @Test
+    void givenTheScanOfTheModulesPackage_whenItsClassesAreListed_thenItVisitsTheInputSequenceModuleAndItsHelpers() throws Exception {
+        Path classes = root(GenericEngineAdapter.class);
+
+        List<String> visited = SandboxScanner.classFiles(classes.resolve("io/shipcheck/backend/modules")).stream()
+                .map(file -> classes.relativize(file).toString().replace('\\', '/'))
+                .toList();
+
+        for (String name : List.of("InputSequenceModule", "RecordingReader", "Recording", "Discovery", "Summary", "Thresholds", "SequenceProblem")) {
+            assertTrue(
+                    visited.contains("io/shipcheck/backend/modules/input_sequence/" + name + ".class"), name + " in " + visited);
+        }
+        List<Violation> found = SandboxScanner.scanTree(
+                classes, classes.resolve("io/shipcheck/backend/modules/input_sequence"), n -> Layer.module(segment(n, "modules/")));
+        assertEquals(List.of(), found);
+    }
+
     // ---- the scanner tests itself --------------------------------------------------------------
 
     @Test

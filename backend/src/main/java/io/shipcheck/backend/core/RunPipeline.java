@@ -264,8 +264,11 @@ public class RunPipeline {
             Stop stopping) {
         UUID id = run.id();
         ModuleDescriptor descriptor = module.descriptor();
+        // a run that names its modules (docs/api.md 0.4.0, `moduleIds`) skips the others; null is every module
+        boolean notNamed = run.moduleIds() != null && !run.moduleIds().contains(descriptor.id());
         if (module.state() == ModuleState.UNAVAILABLE
                 || incomplete
+                || notNamed
                 || !descriptor.inputKinds().contains(run.kind())) {
             lifecycle.addModule(id, ordinal, descriptor.id(), descriptor.version(), "skipped");
             return;

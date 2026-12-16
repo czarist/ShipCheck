@@ -31,7 +31,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] Sample builds and end-to-end smoke (X3)
 
 ## Phase 3 – Sequence / Input Module (1–2 weeks)
-- [ ] Sequence format and ingestion (B10)
+- [x] Sequence format and ingestion (B10)
 - [ ] Rules and AI summary (B11)
 - [ ] Timeline and curve UI (F4)
 

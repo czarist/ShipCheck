@@ -179,6 +179,55 @@ class RunLifecycleIntegrationTest {
         assertEquals(List.of("0|core|" + CoreModule.VERSION + "|running"), modules(id));
     }
 
+    // ---- the modules a run is for (V6, REST 0.4.0 moduleIds) ------------------------------------
+
+    @Test
+    void givenARunCreatedWithoutModuleIds_whenItIsClaimed_thenTheListIsNullAndTheColumnIsNull() throws SQLException {
+        UUID id = queued(T1);
+
+        assertNull(db.scalar("SELECT module_ids::text FROM analysis_run WHERE id = ?", id));
+        assertNull(lifecycle.claimNext(LATER, CoreModule.VERSION).orElseThrow().moduleIds());
+    }
+
+    @Test
+    void givenARunCreatedWithModuleIds_whenItIsClaimedAfterARestart_thenTheWorkerGetsTheListInTheOrderGiven() throws SQLException {
+        UUID id = UUID.fromString(lifecycle
+                .create(project, InputKind.FOLDER, "/builds/game", List.of("input_sequence", "build_integrity"), T1)
+                .orElseThrow()
+                .id());
+
+        // another lifecycle object on the same database stands for the process that starts after a restart
+        Claimed claimed = new RunLifecycle(db.transactions()).claimNext(LATER, CoreModule.VERSION).orElseThrow();
+
+        assertEquals(id, claimed.id());
+        assertEquals(List.of("input_sequence", "build_integrity"), claimed.moduleIds());
+        assertEquals("{input_sequence,build_integrity}", db.scalar("SELECT module_ids::text FROM analysis_run WHERE id = ?", id));
+    }
+
+    @Test
+    void givenAClaimedRecord_whenBuiltWithAnotherListOrWithout_thenTheListIsCopiedAndTheShortFormMeansEveryModule() {
+        List<String> given = new ArrayList<>(List.of("input_sequence"));
+        Claimed with = new Claimed(UUID.randomUUID(), project, InputKind.FOLDER, "/a", given);
+        given.add("changed later");
+
+        assertEquals(List.of("input_sequence"), with.moduleIds());
+        assertNull(new Claimed(UUID.randomUUID(), project, InputKind.FOLDER, "/a").moduleIds());
+        assertNull(new Claimed(UUID.randomUUID(), project, InputKind.FOLDER, "/a", null).moduleIds());
+    }
+
+    @Test
+    void givenAListThatNoRequestCouldSend_whenARunIsInserted_thenTheDatabaseRefusesIt() {
+        for (List<String> wrong : List.of(List.<String>of(), List.of("Core Module"), List.of("a;b"), java.util.Collections.nCopies(33, "alpha"))) {
+            org.junit.jupiter.api.Assertions.assertThrows(
+                    RuntimeException.class,
+                    () -> lifecycle.create(project, InputKind.FOLDER, "/builds/game", wrong, T1),
+                    wrong.toString());
+        }
+        org.junit.jupiter.api.Assertions.assertThrows(
+                RuntimeException.class,
+                () -> lifecycle.create(project, InputKind.FOLDER, "/builds/game", java.util.Arrays.asList("alpha", null), T1));
+    }
+
     // ---- the transitions -----------------------------------------------------------------------
 
     @Test
