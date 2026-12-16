@@ -12,7 +12,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 RELEASE = ROOT / ".github" / "workflows" / "release.yml"
 # The release workflow (X4) is the one that differs on purpose: tags only, and a job with write access. It has its own tests.
-WORKFLOWS = sorted(path for path in (ROOT / ".github" / "workflows").glob("*.y*ml") if path != RELEASE)
+# The on-demand Windows smoke (X7) is the other one: workflow_dispatch only and one PowerShell script. It has its own tests.
+SMOKE = ROOT / ".github" / "workflows" / "windows-smoke.yml"
+WORKFLOWS = sorted(path for path in (ROOT / ".github" / "workflows").glob("*.y*ml") if path not in (RELEASE, SMOKE))
+# The one `run:` line that is not `make`: the D5 script, from the repository checkout, on the Windows runner (X7).
+# The installer is found in the folder of the downloaded artifact and the work folder is the runner's short temp folder.
+SMOKE_RUN = ("powershell -NoProfile -ExecutionPolicy Bypass -File desktop\\scripts\\smoke-windows.ps1"
+             " -ReleaseDir release-files -WorkDir $env:RUNNER_TEMP -KeepWorkDir")
+SMOKE_RUN_LINE = re.compile(r"^        run: " + re.escape(SMOKE_RUN) + r"$")
 LANES = {"backend": "test-backend", "frontend": "test-frontend", "desktop": "test-desktop"}
 COMMON_PATHS = {"VERSION", "Makefile", "docker-compose*.yml", ".env.example"}
 # Folders, contracts (AGENTS.md "Contracts") and shared inputs each lane's tests depend on.
@@ -196,18 +203,22 @@ class WorkflowRules(unittest.TestCase):
             self.assertNotIn(event, text, event)
         self.assertIn("\npermissions:\n  contents: read\n", text)
         self.assertEqual(re.findall(r"(?m)^\s*([a-z-]+: write)\b", text), ["contents: write"])  # one write, and it is this one
-        self.assertEqual(len(re.findall(r"^\s*permissions:", text, re.M)), 2)
+        self.assertEqual(len(re.findall(r"^\s*permissions:", text, re.M)), 3)  # top level, windows-smoke (read), publish (write)
         self.assertRegex(text, r"(?ms)^  publish:\n.*^    permissions:\n      contents: write\n")
         parts = jobs(text)
-        self.assertEqual(sorted(parts), ["build", "publish"])
+        self.assertEqual(sorted(parts), ["build", "publish", "windows-smoke"])
         self.assertNotIn("write", parts["build"])
         self.assertNotIn("permissions:", parts["build"])
-        self.assertIn("    needs: build\n", parts["publish"])
+        self.assertIn("    needs: build\n", parts["windows-smoke"])
+        self.assertIn("    permissions:\n      contents: read\n", parts["windows-smoke"])
+        self.assertNotIn("write", parts["windows-smoke"])
+        self.assertIn("    needs: [build, windows-smoke]\n", parts["publish"], "no draft unless Windows passed")
         self.assertNotIn("actions/checkout", parts["publish"], "the job with the write token runs no repository code")
         self.assertNotRegex(parts["publish"], r"(?m)^\s*(?:- )?run:", "and no command at all")
         for job_id, body in parts.items():
             self.assertRegex(body, r"(?m)^    timeout-minutes: \d+$", job_id)
-            self.assertRegex(body, r"(?m)^    runs-on: ubuntu-24\.04$", job_id)
+            runner = "windows-2025" if job_id == "windows-smoke" else r"ubuntu-24\.04"
+            self.assertRegex(body, rf"(?m)^    runs-on: {runner}$", job_id)
         self.assertRegex(text, r"\nconcurrency:\n  group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}\n")
         self.assertNotIn("cancel-in-progress: true", text)  # a second tag must not cancel a release being built
 
@@ -215,13 +226,19 @@ class WorkflowRules(unittest.TestCase):
         text = RELEASE.read_text(encoding="utf-8")
         uses = re.findall(r"^\s*(?:- )?uses: (.*)$", text, re.M)
         self.assertEqual([u.split("@")[0] for u in uses],
-                         ["actions/checkout", "actions/upload-artifact", "actions/download-artifact", "softprops/action-gh-release"])
+                         ["actions/checkout", "actions/upload-artifact",
+                          "actions/checkout", "actions/download-artifact", "actions/upload-artifact",
+                          "actions/download-artifact", "softprops/action-gh-release"])
         for line in re.findall(r"^\s*(?:- )?uses: .*$", text, re.M):
             self.assertRegex(line, r"uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)+$")
         runs = re.findall(r"^\s*(?:- )?run: (.*)$", text, re.M)
-        self.assertEqual(runs, ["make info", "make release-check", "make release-build", "make release-notes"])
+        self.assertEqual(runs, ["make info", "make release-check", "make release-build", "make release-notes", SMOKE_RUN])
         for line in re.findall(r"^\s*(?:- )?run: .*$", text, re.M):
-            self.assertRegex(line, RUN_LINE)
+            if "smoke-windows.ps1" in line:
+                self.assertRegex(line, SMOKE_RUN_LINE)  # the one exception, narrowly
+            else:
+                self.assertRegex(line, RUN_LINE)
+        self.assertEqual(text.count("-RequireNonElevated"), 0, "a runner's user is an administrator")
         self.assertNotRegex(text, r"run: [|>]")
         self.assertNotIn("secrets.", text)
         code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
@@ -247,6 +264,42 @@ class WorkflowRules(unittest.TestCase):
         make = (ROOT / "infra" / "release.mk").read_text(encoding="utf-8")
         self.assertIn("$(MAKE) --no-print-directory -C desktop package package-test", make)
         self.assertNotIn("docker ", text)
+
+    def test_the_windows_smoke_workflow_is_on_demand_read_only_and_builds_only_the_installer(self):
+        text = SMOKE.read_text(encoding="utf-8")
+        self.assertNotIn("\r", text)
+        self.assertIn("\non:\n  workflow_dispatch:\n\npermissions:\n  contents: read\n", text)  # nothing but the button
+        for event in ("push:", "pull_request", "schedule", "tags:", "workflow_run", "workflow_call"):
+            self.assertNotIn(event, text, event)
+        self.assertNotRegex(text, r"(?i):\s*write\b")
+        self.assertNotIn("secrets.", text)
+        self.assertNotIn("action-gh-release", text)
+        self.assertNotIn("release-build", text)
+        parts = jobs(text)
+        self.assertEqual(sorted(parts), ["build", "windows-smoke"])
+        self.assertIn("    needs: build\n", parts["windows-smoke"])
+        self.assertIn("    permissions:\n      contents: read\n", parts["windows-smoke"])
+        self.assertRegex(parts["build"], r"(?m)^    runs-on: ubuntu-24\.04$")
+        self.assertRegex(parts["windows-smoke"], r"(?m)^    runs-on: windows-2025$")
+        for job_id, body in parts.items():
+            self.assertRegex(body, r"(?m)^    timeout-minutes: \d+$", job_id)
+        for line in re.findall(r"^\s*(?:- )?uses: .*$", text, re.M):
+            self.assertRegex(line, r"uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)+$")
+        self.assertEqual(re.findall(r"^\s*(?:- )?run: (.*)$", text, re.M), ["make info", "make release-windows", SMOKE_RUN])
+        self.assertEqual(text.count("persist-credentials: false"), 2)
+        self.assertEqual(text.count("-RequireNonElevated"), 0)
+
+    def test_the_windows_smoke_job_of_the_release_keeps_the_failure_logs_and_the_work_folder(self):
+        for path in (RELEASE, SMOKE):
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(workflow=path.name):
+                job = jobs(text)["windows-smoke"]
+                self.assertIn("-KeepWorkDir", job)  # the logs are there to be uploaded
+                step = job.split("- name: Keep the logs of a failed smoke")[1]
+                self.assertIn("if: failure()", step)
+                self.assertIn("shipcheck-smoke-*/backend-direct.log", step)
+                self.assertIn("shipcheck-smoke-*/app-userdata/logs", step)
+                self.assertNotIn("install", step, "the install folder is not uploaded")
 
     def test_no_other_workflow_publishes_or_runs_on_the_release_tag_alone(self):
         for path in WORKFLOWS:

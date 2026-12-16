@@ -115,7 +115,7 @@ Change to an approved contract: the implementer **stops** and tells the coordina
 | X4 | infra | Release workflow (tag → installers) | Phase 4 |
 | F5 | frontend | UX polish and accessibility pass | Phase 4 |
 | D5 | desktop | Windows smoke of the NSIS installer: `desktop/scripts/smoke-windows.ps1` (Windows PowerShell 5.1) installs per-user into its own work folder, checks the layout, runs the bundled backend and the real `ShipCheck.exe` against the API, checks loopback-only listening and a clean stop and uninstall; refuses to run beside an existing install | Phase 4 |
-| X7 | infra | A `windows-latest` job that runs the D5 smoke against the NSIS installer of the Linux packaging job (release and on demand), logs uploaded on failure | Phase 4 |
+| X7 | infra | A `windows-2025` job that runs the D5 smoke against the NSIS installer of the Linux packaging job (release and on demand), logs uploaded on failure | Phase 4 |
 
 New tasks get the next free ID in their lane and are added here by the coordinator.
 

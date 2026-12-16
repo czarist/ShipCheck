@@ -142,13 +142,14 @@ class Wiring(unittest.TestCase):
     def test_the_targets_are_plugged_in_and_phony(self):
         self.assertIn("include infra/release.mk\n", self.root)
         phony = re.search(r"(?ms)^\.PHONY:(.*?)\n\n", self.root).group(1).replace("\\\n", " ").split()
-        for target in ("release-check", "release-build", "release-notes"):
+        for target in ("release-check", "release-build", "release-windows", "release-notes"):
             self.assertIn(target, phony)
-            self.assertIn(f".PHONY: release-check release-build release-notes", self.mk)
+            self.assertIn(".PHONY: release-check release-build release-windows release-notes", self.mk)
 
     def test_the_checks_run_in_the_tools_container_and_the_build_is_the_desktop_lane_target(self):
         self.assertEqual(self.recipe("release-check"), "\t@$(TOOLS) /repo/infra/scripts/release.py check\n")
         self.assertEqual(self.recipe("release-build"), "\t@$(MAKE) --no-print-directory -C desktop package package-test\n")
+        self.assertEqual(self.recipe("release-windows"), "\t@$(MAKE) --no-print-directory -C desktop package-windows\n")
         notes = self.recipe("release-notes")
         self.assertIn("release.py notes > $(RELEASE_NOTES)", notes)
         self.assertIn("RELEASE_NOTES := desktop/release/RELEASE_NOTES.md", self.mk)

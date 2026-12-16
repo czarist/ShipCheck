@@ -1,0 +1,67 @@
+# Task X7, on demand: the Windows smoke (desktop/scripts/smoke-windows.ps1) without a tag. Run it from the Actions tab
+# (workflow_dispatch) on the branch to check. It builds only the NSIS installer in Docker (`make release-windows`),
+# then installs, runs and uninstalls it on a Windows runner. Nothing is published and no release is drafted: that is
+# release.yml, which runs the same smoke job before the draft. A separate file, so release.yml keeps its rule of tags only.
+name: Windows smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: make release-windows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tool versions
+        run: make info
+      - name: The Windows installer
+        run: make release-windows
+      - name: Hand the installer over
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-installer
+          path: desktop/release/*-setup.exe
+          if-no-files-found: error
+          retention-days: 3
+
+  windows-smoke:
+    name: Windows installer smoke
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the installer
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-installer
+          path: release-files
+      - name: Install, run and uninstall the Windows installer
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File desktop\scripts\smoke-windows.ps1 -ReleaseDir release-files -WorkDir $env:RUNNER_TEMP -KeepWorkDir
+      - name: Keep the logs of a failed smoke
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-smoke-logs
+          path: |
+            ${{ runner.temp }}/shipcheck-smoke-*/backend-direct.log
+            ${{ runner.temp }}/shipcheck-smoke-*/app-userdata/logs
+          if-no-files-found: warn
+          retention-days: 7
