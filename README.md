@@ -9,21 +9,30 @@
 </p>
 
 <p align="center">
-  <img alt="Java 27.0.1.1" src="https://img.shields.io/badge/Java-27.0.1.1-ED8B00?style=flat-square&logo=openjdk&logoColor=white">
-  <img alt="Maven" src="https://img.shields.io/badge/build-Maven-C71A36?style=flat-square&logo=apachemaven&logoColor=white">
-  <img alt="Quarkus" src="https://img.shields.io/badge/Quarkus-4.0.2-4695EB?style=flat-square&logo=quarkus&logoColor=white">
-  <img alt="Angular" src="https://img.shields.io/badge/Angular-22.3.3-DD0031?style=flat-square&logo=angular&logoColor=white">
-  <img alt="Electron" src="https://img.shields.io/badge/Electron-45.7.0-47848F?style=flat-square&logo=electron&logoColor=white">
-  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-19%20embedded-4169E1?style=flat-square&logo=postgresql&logoColor=white">
-  <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind%20CSS-4.3.5-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white">
-  <img alt="Font Awesome Free" src="https://img.shields.io/badge/Font%20Awesome-Free-538DD7?style=flat-square&logo=fontawesome&logoColor=white">
-  <img alt="AOS" src="https://img.shields.io/badge/AOS-animations-1E88E5?style=flat-square">
-  <img alt="Docker" src="https://img.shields.io/badge/dev-Docker-2496ED?style=flat-square&logo=docker&logoColor=white">
-  <img alt="Platforms: Windows and Linux" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-555555?style=flat-square">
-  <img alt="Languages: English and Portuguese" src="https://img.shields.io/badge/i18n-en%20%7C%20pt--BR-6E40C9?style=flat-square">
-  <img alt="Version 0.2.0.1" src="https://img.shields.io/badge/version-0.2.0.1-8957E5?style=flat-square">
-  <img alt="Status: planning" src="https://img.shields.io/badge/status-planning-orange?style=flat-square">
-  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square&logo=opensourceinitiative&logoColor=white">
+  <img alt="Java 27.0.1.1" src="https://img.shields.io/badge/Java-27.0.1.1-ED8B00?logo=openjdk&logoColor=white">
+  <img alt="Maven 3.10.3" src="https://img.shields.io/badge/Maven-3.10.3-C71A36?logo=apachemaven&logoColor=white">
+  <img alt="Quarkus 4.0.2" src="https://img.shields.io/badge/Quarkus-4.0.2-4695EB?logo=quarkus&logoColor=white">
+  <img alt="Angular 22.3.3" src="https://img.shields.io/badge/Angular-22.3.3-DD0031?logo=angular&logoColor=white">
+  <img alt="TypeScript 6.0.3" src="https://img.shields.io/badge/TypeScript-6.0.3-3178C6?logo=typescript&logoColor=white">
+  <img alt="Node.js 26.15.0" src="https://img.shields.io/badge/Node.js-26.15.0-5FA04E?logo=nodedotjs&logoColor=white">
+  <img alt="Electron 45.7.0" src="https://img.shields.io/badge/Electron-45.7.0-47848F?logo=electron&logoColor=white">
+  <img alt="PostgreSQL 19 embedded" src="https://img.shields.io/badge/PostgreSQL-19%20embedded-4169E1?logo=postgresql&logoColor=white">
+  <br>
+  <img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-F47C20?logo=githubactions&logoColor=white">
+  <a href="https://github.com/czarist/ShipCheck/actions"><img alt="Tests" src="https://img.shields.io/github/check-runs/czarist/ShipCheck/main?label=tests&logo=github"></a>
+  <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="Packages" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=packages&logo=electron&logoColor=white"></a>
+  <a href="https://github.com/czarist/ShipCheck/actions/workflows/windows-smoke.yml"><img alt="Windows smoke" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/windows-smoke.yml?label=windows%20smoke&logo=github"></a>
+  <img alt="Tailwind CSS 4.3.5" src="https://img.shields.io/badge/Tailwind%20CSS-4.3.5-06B6D4?logo=tailwindcss&logoColor=white">
+  <img alt="Font Awesome 7.3.1" src="https://img.shields.io/badge/Font%20Awesome-7.3.1-538DD7?logo=fontawesome&logoColor=white">
+  <img alt="AOS 2.3.4" src="https://img.shields.io/badge/AOS-2.3.4-1E88E5">
+  <img alt="electron-builder 26.18.0" src="https://img.shields.io/badge/electron--builder-26.18.0-47848F?logo=electron&logoColor=white">
+  <br>
+  <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
+  <img alt="Linux x64" src="https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&logoColor=black">
+  <img alt="Docker for development" src="https://img.shields.io/badge/dev-Docker-2496ED?logo=docker&logoColor=white">
+  <img alt="Languages: English and Portuguese" src="https://img.shields.io/badge/i18n-en%20%7C%20pt--BR-6E40C9?logo=googletranslate&logoColor=white">
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/czarist/ShipCheck?label=release&color=8957E5&logo=github"></a>
+  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?logo=opensourceinitiative&logoColor=white">
 </p>
 
 <p align="center">
@@ -37,7 +46,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Status: planning.** There is no runnable code yet. This README describes what the MVP is designed to do; `ROADMAP.md` tracks what is done.
+> **Status: early development.** Version 0.2.0.1 is released with installers for Windows and Linux, and the Build Integrity and Input Sequence modules work. Expect changes before 1.0; `ROADMAP.md` tracks what is done.
 
 ## Features
 
