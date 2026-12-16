@@ -116,11 +116,16 @@ security-sbom-%: inventory-%
 # history, so a secret that a merge dropped is still found.
 security-secrets: $(addprefix security-secrets-tree-,$(SECRET_SCOPES)) security-secrets-history
 
+# What git says every .gitignore keeps out (the root one and the nested ones, like desktop/.gitignore): the files and
+# folders that are untracked AND ignored. Tracked files are never in it. Without git the list is empty, so nothing is left out.
+IGNORED_LIST := $(REPORTS)/ignored-paths.txt
+
 security-secrets-tree-%:
 	@$(call guard_ignore,$(if $(filter all,$*),.,$*))
+	@git ls-files -z --others --ignored --exclude-standard --directory > $(IGNORED_LIST) 2>/dev/null || : > $(IGNORED_LIST)
 	$(file > $(REPORTS)/gitleaks-tree-$*.json)
 	@$(GITLEAKS) dir $(if $(filter all,$*),.,$*) $(GITLEAKS_FLAGS) > $(REPORTS)/gitleaks-tree-$*.json 2> $(REPORTS)/gitleaks-tree-$*.log || { cat $(REPORTS)/gitleaks-tree-$*.log >&2; exit 1; }
-	@$(SEC) secrets --mode tree --report /repo/$(REPORTS)/gitleaks-tree-$*.json --log /repo/$(REPORTS)/gitleaks-tree-$*.log
+	@$(SEC) secrets --mode tree --ignored /repo/$(IGNORED_LIST) --report /repo/$(REPORTS)/gitleaks-tree-$*.json --log /repo/$(REPORTS)/gitleaks-tree-$*.log
 
 security-secrets-history:
 ifneq ($(HISTORY_SKIPPED),)

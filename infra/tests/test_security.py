@@ -423,6 +423,33 @@ class Secrets(Base):
                 self.assertTrue(any(c.search(sample) for c in compiled), f"{pattern} is ignored by git but a finding in it would fail the tree scan")
         self.assertFalse(any(c.search(".env.example") for c in compiled), ".env.example is tracked and must stay scanned")
 
+    def test_what_a_nested_gitignore_keeps_out_is_left_out_of_the_tree_scan_and_nothing_else(self):
+        # desktop/.gitignore has `/build/`: the root list of patterns does not know it, git does (`git ls-files --others --ignored`).
+        listing = "desktop/build/\0frontend/.cache/deep/\0notes/local.txt\0"
+        ignored = self.files.write(listing, ".txt")
+        ours = ["desktop/build/cache/fpm/x.rb", "desktop/build/stage/jre/conf/security/java.security", "frontend/.cache/deep/a/b.js", "notes/local.txt"]
+        tracked = ["desktop/src/main.ts", "desktop/builder/x.ts", "frontend/.cache/other.js", "notes/local.txt.bak", "desktop/build-info.json"]
+        findings = [self.finding("generic-api-key", path) for path in ours + tracked]
+        status, out, _ = self.secrets(findings, "tree", "--ignored", ignored)
+        self.assertEqual(status, 1)
+        for path in tracked:
+            self.assertIn(f" in {path} ", out)  # tracked or untracked-not-ignored: still scanned (a prefix is not a name prefix)
+        for path in ours:
+            self.assertNotIn(f" in {path} ", out)
+        self.assertIn(f"secrets: {len(ours)} findings in local git-ignored files left out of the tree scan", out)
+        # Without the list the same findings all fail: the list is the only thing that leaves them out.
+        status, out, _ = self.secrets(findings, "tree")
+        self.assertEqual(out.count("secrets: FAIL "), len(ours) + len(tracked))
+        # The history scan never uses it.
+        status, out, _ = self.secrets(findings, "history", "--ignored", ignored)
+        self.assertEqual(out.count("secrets: FAIL "), len(ours) + len(tracked))
+
+    def test_a_hostile_ignored_list_cannot_hide_more_than_it_names(self):
+        ignored = self.files.write("/etc/\0../frontend/\0a/../b/\0\0", ".txt")
+        findings = [self.finding("generic-api-key", path) for path in ("etc/passwd", "frontend/x.ts", "b/x.ts", "/etc/x")]
+        status, out, _ = self.secrets(findings, "tree", "--ignored", ignored)
+        self.assertEqual(out.count("secrets: FAIL generic-api-key"), 4, out)
+
     def test_a_file_name_cannot_forge_a_line(self):
         status, out, _ = self.secrets([self.finding("generic-api-key", "a\nsecrets: ok\x1b[0m.ts")])
         self.assertEqual(status, 1)

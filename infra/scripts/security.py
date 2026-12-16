@@ -81,6 +81,23 @@ class InputError(Exception):
     pass
 
 
+def ignored_paths(path: str):
+    """(folder prefixes, file names) from `git ls-files -z --others --ignored --exclude-standard --directory`: what git itself
+    says every .gitignore (the root one and the nested ones) keeps out of the repository. Tracked files are never listed."""
+    prefixes, files = [], set()
+    for entry in read_text(path).split("\0"):
+        entry = entry.strip("\r\n")
+        if not entry or entry.startswith("/") or ".." in entry.split("/"):
+            continue
+        (prefixes.append(entry) if entry.endswith("/") else files.add(entry))
+    return prefixes, files
+
+
+def is_ignored(file: str, ignored) -> bool:
+    prefixes, files = ignored
+    return file in files or any(file.startswith(prefix) for prefix in prefixes)
+
+
 # --- shared helpers -----------------------------------------------------------------------------------
 
 
@@ -563,6 +580,7 @@ def command_secrets(args) -> int:
     if not isinstance(report, list):
         raise InputError("the gitleaks report is not a list")
     local = [re.compile(p) for p in LOCAL_IGNORED]
+    ignored = ignored_paths(args.ignored) if args.ignored and mode == "tree" else ([], set())
     findings: list[tuple[str, str, str]] = []
     reported: Located = set()
     skipped = 0
@@ -572,7 +590,7 @@ def command_secrets(args) -> int:
         if item.get("Secret") not in ("REDACTED", "", None):
             raise InputError("the gitleaks report is not redacted (run it with --redact); refusing to keep a secret in a report")
         file = str(item["File"])
-        if selftest is None and mode == "tree" and any(p.search(file) for p in local):
+        if selftest is None and mode == "tree" and (any(p.search(file) for p in local) or is_ignored(file, ignored)):
             skipped += 1
             continue
         line = int(item.get("StartLine") or 0)
@@ -862,6 +880,8 @@ def build_parser() -> argparse.ArgumentParser:
     sec = commands.add_parser("secrets")
     sec.add_argument("--report", required=True)
     sec.add_argument("--mode", choices=("tree", "history"))
+    sec.add_argument("--ignored", help="NUL separated list of the git-ignored paths of the working tree (`git ls-files -z --others "
+                     "--ignored --exclude-standard --directory`: every .gitignore, nested ones too); tree mode only, never the history")
     sec.add_argument("--log", help="the stderr of the gitleaks run (required unless this is the control or real selftest)")
     sec.add_argument("--selftest", choices=("control", "real", "empty"), help="judge a scan of the planted tree (make security-selftest)")
     sec.add_argument("--config", help="the gitleaks.toml under test (the control and real selftests)")

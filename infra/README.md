@@ -206,7 +206,7 @@ A lane of this project that lacks what is scanned is a **failure**, not a skip: 
 - Maven test-scope and build-plugin artifacts: the SBOM is the runtime tree.
 - Transitive npm dependencies are read from the lockfiles as they are; a lane of this project without a lockfile fails the run, and the lockfile of the ESLint tooling is scanned with the lanes (246 package entries, 245 distinct names and versions: OSV-Scanner reports `semver` 6.3.2, which sits at two paths, once).
 - SpotBugs and ESLint are static and heuristic: no data-flow proof, no runtime or DAST, no dependency reachability. `security/detect-unsafe-regex` is a heuristic and only warns.
-- A secret that is in a file the working tree skips by design (local, git-ignored files such as `.env`) is not reported; the history scan has no such exception.
+- A secret that is in a file the working tree skips by design (local, git-ignored files such as `.env`) is not reported. The tree scan leaves out every path git reports as ignored (`git ls-files --others --ignored --exclude-standard`, so nested `.gitignore` files count, e.g. `desktop/build/`); tracked and untracked-not-ignored files are always scanned, and the history scan has no such exception. On a clean CI checkout the list is empty.
 - A shallow clone has only the commits it fetched (CI uses `fetch-depth: 0`; a local shallow clone prints a warning).
 - The vulnerability databases are fetched when the scan runs: the same commit can turn red later (the workflow also runs every week).
 
