@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- B12g: the Backend workflow failed building the `test-tools` image with apt exit code 100 (run 49859903358, "File has unexpected size ... Mirror sync in progress?"), a mirror mid-sync that apt's own retry of B12f does not cover. Every `apt-get update` and `apt-get install` of that stage now runs in a bounded shell retry (`apt_retry`: 5 attempts, 15, 30, 45 and 60 s pauses, partial downloads cleared and, after a failed update, the lists cleared; the last failure names the step). The pinned PostgreSQL package version and the "no longer in the repository" check stay outside any retry. Pinned by `ComposeFileTest`.
+
 ## [0.2.1.0] - 2026-12-16
 
 ### Added

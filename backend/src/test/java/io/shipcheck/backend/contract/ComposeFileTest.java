@@ -85,6 +85,43 @@ class ComposeFileTest {
         assertTrue(targets.contains("/contract/backend/docker/run-maven.sh"), targets.toString());
     }
 
+    /** Regression: B12g, a mirror mid-sync (index size mismatch, exit 100) is not retried by apt's Acquire::Retries. */
+    @Test
+    void givenTheTestToolsStage_whenAptRunsAgainstAMirrorMidSync_thenEveryUpdateAndInstallRunsInTheBoundedShellRetryAndTheMadisonCheckDoesNot() {
+        String stage = Contract.text("backend/Dockerfile").split("(?m)^FROM ")[0];
+        for (String candidate : Contract.text("backend/Dockerfile").split("(?m)^FROM ")) {
+            if (candidate.startsWith("build-tools AS test-tools")) {
+                stage = candidate;
+            }
+        }
+        List<String> code = stage.lines().filter(line -> !line.startsWith("#")).toList();
+        String run = String.join("\n", code);
+
+        int definition = run.indexOf("apt_retry() {");
+        int madison = run.indexOf("if ! apt-cache madison");
+        int madisonEnd = run.indexOf("fi;", madison);
+        assertTrue(definition >= 0, "the retry function is defined");
+        assertTrue(run.contains("if \"$@\"; then return 0; fi"), "the command is an if-condition, so set -e does not abort on its first failure");
+        assertTrue(run.contains("[ \"$attempt\" -ge 5 ]"), "bounded: at most 5 attempts");
+        assertTrue(run.contains("sleep $((attempt * 15))"), "growing sleeps (15, 30, 45, 60 s)");
+        assertTrue(run.contains("rm -rf /var/lib/apt/lists/partial/*") && run.contains("rm -rf /var/lib/apt/lists/*"), "partial downloads and, after a failed update, the lists are cleared");
+        assertTrue(run.contains("ERROR: ${step} failed after"), "a clear error names the step after the last attempt");
+        assertTrue(run.indexOf("Acquire::Retries \"5\"") < definition, "the apt.conf.d setting is still written first");
+
+        // Every apt-get call is the command of apt_retry, outside its own definition, and the madison check is outside it.
+        java.util.regex.Matcher calls = java.util.regex.Pattern.compile("(?<!\")apt-get (update|install)").matcher(run);
+        int found = 0;
+        while (calls.find()) {
+            String lineStart = run.substring(run.lastIndexOf('\n', calls.start()) + 1, calls.start());
+            assertTrue(lineStart.contains("apt_retry \""), "apt-get " + calls.group(1) + " runs inside apt_retry: " + lineStart);
+            found++;
+        }
+        assertEquals(4, found, "two updates and two installs");
+        assertTrue(madison > definition && madisonEnd > madison, "the madison check follows the function");
+        assertTrue(!run.substring(madison, madisonEnd).contains("apt_retry"), "the madison check is never retried");
+        assertTrue(run.contains("PG_PACKAGE_VERSION"), "the pin stays");
+    }
+
     @Test
     void givenTheDockerfile_whenAStageUsesApt_thenItWritesTheRetrySettingBeforeTheFirstAptGetAndKeepsThePackageCheck() {
         String dockerfile = Contract.text("backend/Dockerfile");
@@ -94,7 +131,7 @@ class ComposeFileTest {
                 continue;
             }
             stages++;
-            int firstApt = stage.indexOf("apt-get ");
+            int firstApt = stage.indexOf("apt-get ", stage.indexOf("RUN set -eux"));
             int retries = stage.indexOf("Acquire::Retries \"5\"");
             assertTrue(retries >= 0 && retries < firstApt, "retry setting before the first apt-get: " + stage.lines().findFirst().orElse(""));
             assertTrue(stage.contains("/etc/apt/apt.conf.d/80-retries"), "written as an apt.conf.d file");

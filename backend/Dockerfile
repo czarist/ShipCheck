@@ -132,17 +132,35 @@ ARG PG_PACKAGE_VERSION=19.0-2.pgdg26.04+1
 USER root
 # /usr/share/keyrings/pgdg.asc comes from build-tools (downloaded and verified there with the same downloader).
 # apt's own retry and timeouts (mirror hiccups made the index update exit 100 on CI); written before the first call.
+# apt's own retry does not cover a mirror that is mid-sync (size or hash mismatch of an index, exit 100 on CI), so every
+# apt-get update and install also runs in apt_retry: 5 attempts, sleeps of 15, 30, 45 and 60 s, the partial downloads
+# (and, after a failed update, the lists) cleared between attempts, a clear error naming the step after the last one.
 # The "no longer in the repository" check below is not an apt download, so it is never retried.
 RUN set -eux; \
     printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' \
         > /etc/apt/apt.conf.d/80-retries; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends ca-certificates; \
+    apt_retry() { \
+        step="$1"; shift; attempt=1; \
+        while :; do \
+            rm -rf /var/lib/apt/lists/partial/*; \
+            if "$@"; then return 0; fi; \
+            case "$step" in "apt-get update"*) rm -rf /var/lib/apt/lists/*; mkdir -p /var/lib/apt/lists/partial;; esac; \
+            if [ "$attempt" -ge 5 ]; then \
+                echo "ERROR: ${step} failed after ${attempt} attempts (mirror unreachable or mid-sync?)." >&2; \
+                return 1; \
+            fi; \
+            echo "WARNING: ${step} failed (attempt ${attempt} of 5), retrying in $((attempt * 15)) s." >&2; \
+            sleep $((attempt * 15)); \
+            attempt=$((attempt + 1)); \
+        done; \
+    }; \
+    apt_retry "apt-get update" apt-get update; \
+    apt_retry "apt-get install ca-certificates" apt-get install -y --no-install-recommends ca-certificates; \
     mkdir -p /etc/postgresql-common; \
     echo 'create_main_cluster = false' > /etc/postgresql-common/createcluster.conf; \
     echo 'deb [signed-by=/usr/share/keyrings/pgdg.asc] https://apt.postgresql.org/pub/repos/apt resolute-pgdg main' \
         > /etc/apt/sources.list.d/pgdg.list; \
-    apt-get update; \
+    apt_retry "apt-get update (PGDG)" apt-get update; \
     if ! apt-cache madison postgresql-19 | grep -F " | ${PG_PACKAGE_VERSION} | " > /dev/null; then \
         echo "ERROR: postgresql-19 ${PG_PACKAGE_VERSION} is not in the PostgreSQL apt repository any more (it keeps the current build only)." >&2; \
         echo "Bump PG_PACKAGE_VERSION here, the image tag in backend/docker-compose.backend.yml and the row of docs/testing.md" >&2; \
@@ -150,7 +168,7 @@ RUN set -eux; \
         apt-cache madison postgresql-19 >&2; \
         exit 1; \
     fi; \
-    apt-get install -y --no-install-recommends \
+    apt_retry "apt-get install postgresql-19" apt-get install -y --no-install-recommends \
         "postgresql-19=${PG_PACKAGE_VERSION}" "postgresql-client-19=${PG_PACKAGE_VERSION}"; \
     rm -rf /var/lib/apt/lists/*; \
     /usr/lib/postgresql/19/bin/postgres --version
