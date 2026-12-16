@@ -11,18 +11,18 @@
 <p align="center">
   <img alt="Java 27.0.1.1" src="https://img.shields.io/badge/Java-27.0.1.1-ED8B00?style=flat-square&logo=openjdk&logoColor=white">
   <img alt="Maven" src="https://img.shields.io/badge/build-Maven-C71A36?style=flat-square&logo=apachemaven&logoColor=white">
-  <img alt="Quarkus" src="https://img.shields.io/badge/Quarkus-latest-4695EB?style=flat-square&logo=quarkus&logoColor=white">
-  <img alt="Angular" src="https://img.shields.io/badge/Angular-latest-DD0031?style=flat-square&logo=angular&logoColor=white">
-  <img alt="Electron" src="https://img.shields.io/badge/Electron-latest-47848F?style=flat-square&logo=electron&logoColor=white">
-  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-embedded-4169E1?style=flat-square&logo=postgresql&logoColor=white">
-  <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind%20CSS-latest-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white">
+  <img alt="Quarkus" src="https://img.shields.io/badge/Quarkus-4.0.2-4695EB?style=flat-square&logo=quarkus&logoColor=white">
+  <img alt="Angular" src="https://img.shields.io/badge/Angular-22.3.3-DD0031?style=flat-square&logo=angular&logoColor=white">
+  <img alt="Electron" src="https://img.shields.io/badge/Electron-45.7.0-47848F?style=flat-square&logo=electron&logoColor=white">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-19%20embedded-4169E1?style=flat-square&logo=postgresql&logoColor=white">
+  <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind%20CSS-4.3.5-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white">
   <img alt="Font Awesome Free" src="https://img.shields.io/badge/Font%20Awesome-Free-538DD7?style=flat-square&logo=fontawesome&logoColor=white">
   <img alt="AOS" src="https://img.shields.io/badge/AOS-animations-1E88E5?style=flat-square">
   <img alt="Docker" src="https://img.shields.io/badge/dev-Docker-2496ED?style=flat-square&logo=docker&logoColor=white">
   <img alt="Platforms: Windows and Linux" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-555555?style=flat-square">
   <img alt="Languages: English and Portuguese" src="https://img.shields.io/badge/i18n-en%20%7C%20pt--BR-6E40C9?style=flat-square">
+  <img alt="Version 0.1.0.0" src="https://img.shields.io/badge/version-0.1.0.0-8957E5?style=flat-square">
   <img alt="Status: planning" src="https://img.shields.io/badge/status-planning-orange?style=flat-square">
-  <img alt="Price: free" src="https://img.shields.io/badge/price-free-2EA043?style=flat-square">
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square&logo=opensourceinitiative&logoColor=white">
 </p>
 
