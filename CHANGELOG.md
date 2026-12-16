@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.2.0.1] - 2026-12-16
+
+### Fixed
+
+- D3c: the `pkg-test` and `pkg-build` services of `desktop/docker-compose.package.yml` now have a `build:` section, and `package-check` and `package-smoke` build the test image first. On a clean runner `make release-build` failed with "pull access denied for shipcheck-desktop-test" because the image was only ever built locally. A regression test (`compose-images.test.ts`) checks every `shipcheck-*` service builds its image.
+
 ## [0.2.0.0] - 2026-12-16
 
 ### Added

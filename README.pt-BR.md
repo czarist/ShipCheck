@@ -21,7 +21,7 @@
   <img alt="Docker" src="https://img.shields.io/badge/dev-Docker-2496ED?style=flat-square&logo=docker&logoColor=white">
   <img alt="Plataformas: Windows e Linux" src="https://img.shields.io/badge/plataformas-Windows%20%7C%20Linux-555555?style=flat-square">
   <img alt="Idiomas: inglês e português" src="https://img.shields.io/badge/i18n-en%20%7C%20pt--BR-6E40C9?style=flat-square">
-  <img alt="Versão 0.2.0.0" src="https://img.shields.io/badge/vers%C3%A3o-0.2.0.0-8957E5?style=flat-square">
+  <img alt="Versão 0.2.0.1" src="https://img.shields.io/badge/vers%C3%A3o-0.2.0.1-8957E5?style=flat-square">
   <img alt="Status: planejamento" src="https://img.shields.io/badge/status-planejamento-orange?style=flat-square">
   <img alt="Licença: MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-blue?style=flat-square&logo=opensourceinitiative&logoColor=white">
 </p>
