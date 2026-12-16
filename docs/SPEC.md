@@ -38,7 +38,7 @@ Optional AI API integration via RestClient.
 ## 3. Initial Modules (MVP)
 
 1. **Build Integrity Auditor** — analyzes build/manifest structure and detects missing assets and broken references.
-2. **Input / Sequence Analyzer** — input sequences, basic replay, and pattern detection (dead zones, inconsistencies).
+2. **Input / Sequence Analyzer** — input sequences and pattern detection (dead zones, inconsistencies); basic replay is a later task (`DECISIONS.md` #43).
 
 ## 4. Visual Identity
 
