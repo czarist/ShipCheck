@@ -66,8 +66,28 @@ jobs:
         run: make desktop-image
       - name: Sample builds, which the Build Integrity smoke runs through the backend (read-only volume)
         run: make samples
+      - name: BuildKit Maven mount from the cache (Maven Central rate-limits the runners; docker build does not see the volume cache)
+        id: bk
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: infra/reports/m2-buildkit-cache
+          key: m2-buildkit-stack-${{ hashFiles('backend/pom.xml', 'backend/**/pom.xml') }}
+          restore-keys: |
+            m2-buildkit-stack-
+            m2-buildkit-
+      - name: Load the cached Maven repository into the BuildKit cache mount of backend/Dockerfile
+        run: make cache-buildkit-seed
       - name: Start the stack, smoke it, then run the Electron external check
         run: make -k up smoke smoke-external EXTERNAL=1
+      - name: Dump the BuildKit Maven mount, also after a failed run, so a retry resumes from what was downloaded
+        if: always() && steps.bk.outputs.cache-hit != 'true'
+        run: make cache-buildkit-save
+      - name: Save the BuildKit Maven mount to the cache
+        if: always() && steps.bk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: infra/reports/m2-buildkit-cache
+          key: ${{ steps.bk.outputs.cache-primary-key }}
       - name: Remove what the stack run started
         if: always()
         run: make down EXTERNAL=1

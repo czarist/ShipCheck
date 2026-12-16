@@ -164,7 +164,8 @@ class WorkflowRules(unittest.TestCase):
         runs = re.findall(r"^\s*run: (.*)$", text, re.M)
         self.assertEqual(runs, [
             "make info", "make env", "make frontend-build", "make desktop-image", "make samples",
-            "make -k up smoke smoke-external EXTERNAL=1", "make down EXTERNAL=1",
+            "make cache-buildkit-seed", "make -k up smoke smoke-external EXTERNAL=1", "make cache-buildkit-save",
+            "make down EXTERNAL=1",
         ])
         # The environment is made before anything reads it, the builds before the stack, the stack before the run.
         self.assertLess(runs.index("make env"), runs.index("make frontend-build"))
@@ -173,7 +174,8 @@ class WorkflowRules(unittest.TestCase):
         self.assertLess(runs.index("make samples"), runs.index("make -k up smoke smoke-external EXTERNAL=1"))
         # The last step runs whatever happened before it, and nothing else does.
         steps = re.split(r"(?m)^      - name:", text)[1:]
-        self.assertEqual([("if: always()" in step) for step in steps], [False] * (len(steps) - 1) + [True])
+        # (the BuildKit cache dump and save, X1d, run `always() && <cache miss>`: they are not clean-up steps)
+        self.assertEqual([bool(re.search(r"if: always\(\)$", step, re.M)) for step in steps], [False] * (len(steps) - 1) + [True])
         self.assertIn("make down", steps[-1])
         for forbidden in ("docker", "prune", "secrets."):
             self.assertNotIn(forbidden, "\n".join(runs), forbidden)
@@ -280,6 +282,7 @@ class WorkflowRules(unittest.TestCase):
             text = (ROOT / ".github" / "workflows" / f"{name}.yml").read_text(encoding="utf-8")
             with self.subTest(workflow=name):
                 steps = re.split(r"(?m)^      - name:", text)[1:]
+                steps = [st for st in steps if "m2-buildkit" not in st and "cache-buildkit" not in st]  # X1d, tested below
                 uses = [re.search(r"uses: (actions/[\w/]+)@", st) for st in steps]
                 uses = [m.group(1) if m else None for m in uses]
                 runs = [(re.search(r"run: (.*)", st) or [None, None])[1] for st in steps]
@@ -296,6 +299,41 @@ class WorkflowRules(unittest.TestCase):
                 self.assertEqual(text.count("if: always() && steps.m2.outputs.cache-hit != 'true'\n"), 2)
                 self.assertEqual(text.count("path: infra/reports/m2-cache\n"), 2)
                 self.assertRegex(text, r"(?m)^permissions:\n  contents: read\n")  # the cache needs no other permission
+
+    def test_the_workflows_that_build_the_backend_image_carry_the_buildkit_maven_mount(self):
+        # X1d: `docker build` of backend/Dockerfile resolves Maven into a BuildKit cache mount, which the volume cache
+        # of X1c never reaches. Seed it before the build, dump it after (also after a failure), save it to actions/cache.
+        for name, build in (("stack", r"^make -k up smoke"), ("security", r"^make -k security")):
+            text = (ROOT / ".github" / "workflows" / f"{name}.yml").read_text(encoding="utf-8")
+            with self.subTest(workflow=name):
+                steps = re.split(r"(?m)^      - name:", text)[1:]
+                uses = [re.search(r"uses: (actions/[\w/]+)@", st) for st in steps]
+                uses = [m.group(1) if m else None for m in uses]
+                runs = [(re.search(r"run: (.*)", st) or [None, None])[1] for st in steps]
+                restore = [i for i, st in enumerate(steps) if "m2-buildkit" in st and uses[i] == "actions/cache/restore"]
+                self.assertEqual(len(restore), 1)
+                r = restore[0]
+                self.assertEqual(runs[r + 1], "make cache-buildkit-seed")
+                self.assertRegex(runs[r + 2], build)
+                save = [i for i, st in enumerate(steps) if uses[i] == "actions/cache/save" and "m2-buildkit" in st]
+                self.assertEqual(len(save), 1)
+                self.assertEqual(runs[save[0] - 1], "make cache-buildkit-save")
+                self.assertGreater(save[0], r + 2)
+                self.assertIn(f"key: m2-buildkit-{name}-${{{{ hashFiles('backend/pom.xml', 'backend/**/pom.xml') }}}}\n", text)
+                self.assertEqual(text.count("if: always() && steps.bk.outputs.cache-hit != 'true'\n"), 2)
+                self.assertEqual(text.count("path: infra/reports/m2-buildkit-cache\n"), 2)
+                self.assertRegex(text, r"(?m)^permissions:\n  contents: read\n")
+
+    def test_the_buildkit_cache_builds_never_reset_the_cache_mount(self):
+        # --no-cache starts a fresh, empty cache mount that then replaces the real one (found while writing X1d).
+        mk = (ROOT / "infra" / "cache.mk").read_text(encoding="utf-8")
+        self.assertIn("BK_BUILD = docker build --build-arg", mk)
+        self.assertNotIn("--no-cache", mk.split("BK_BUILD =", 1)[1].split("\n", 1)[0])
+        backend = (ROOT / "backend" / "Dockerfile").read_text(encoding="utf-8")
+        mount = "--mount=type=cache,target=/home/build/.m2,uid=10001,gid=10001"
+        self.assertIn(mount, backend)  # the seed and the dump must name exactly this mount
+        for name in ("Dockerfile.seed", "Dockerfile.dump"):
+            self.assertIn(mount, (ROOT / "infra" / "buildkit-m2" / name).read_text(encoding="utf-8"))
 
     def test_the_cache_restore_is_read_only_and_refuses_links_and_escaping_paths(self):
         mk = (ROOT / "infra" / "cache.mk").read_text(encoding="utf-8")

@@ -72,6 +72,17 @@ jobs:
             m2-
       - name: Load the cached Maven repository into its Docker volume
         run: make cache-maven-restore
+      - name: BuildKit Maven mount from the cache (the backend image build behind security-sast-java does not see the volume)
+        id: bk
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: infra/reports/m2-buildkit-cache
+          key: m2-buildkit-security-${{ hashFiles('backend/pom.xml', 'backend/**/pom.xml') }}
+          restore-keys: |
+            m2-buildkit-security-
+            m2-buildkit-
+      - name: Load the cached Maven repository into the BuildKit cache mount of backend/Dockerfile
+        run: make cache-buildkit-seed
       - name: Dependencies, secrets, static analysis and the proof that they refuse what is planted
         run: make -k security security-selftest
       - name: Dump the Maven repository, also after a failed run, so a retry resumes from what was downloaded
@@ -83,3 +94,12 @@ jobs:
         with:
           path: infra/reports/m2-cache
           key: ${{ steps.m2.outputs.cache-primary-key }}
+      - name: Dump the BuildKit Maven mount, also after a failed run, so a retry resumes from what was downloaded
+        if: always() && steps.bk.outputs.cache-hit != 'true'
+        run: make cache-buildkit-save
+      - name: Save the BuildKit Maven mount to the cache
+        if: always() && steps.bk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: infra/reports/m2-buildkit-cache
+          key: ${{ steps.bk.outputs.cache-primary-key }}

@@ -1,0 +1,19 @@
+# X1d: fill the BuildKit cache mount of backend/Dockerfile (`RUN --mount=type=cache,target=/home/build/.m2`, stage
+# `package`) from the Maven repository carried by actions/cache. Without it a CI run downloads the whole Quarkus
+# tree from Maven Central inside `docker build`, which answers HTTP 429 to the shared runner addresses.
+# A cache mount is identified by its id, which defaults to its target: this RUN names the same target and options as
+# the backend's, so both use one cache in the same builder. The tar is untrusted (checked and unpacked by
+# infra/scripts/m2-restore.sh, which `make cache-buildkit-seed` copies next to it). No network is used. The result is
+# only a marker file. The RUN must run every time (the mount content is not part of a layer): RUN_ID changes on
+# every call. Never use --no-cache for these builds: it starts a fresh, empty cache mount that then replaces the
+# real one.
+ARG M2_IMAGE=python:3.15.3-alpine3.25
+FROM ${M2_IMAGE} AS seed
+ARG RUN_ID
+RUN --mount=type=bind,source=m2.tar,target=/cache/m2.tar \
+    --mount=type=bind,source=m2-restore.sh,target=/m2-restore.sh \
+    --mount=type=cache,target=/home/build/.m2,uid=10001,gid=10001 \
+    : "$RUN_ID" && M2_DIR=/home/build/.m2 sh /m2-restore.sh && echo seeded > /seeded
+
+FROM scratch
+COPY --from=seed /seeded /seeded

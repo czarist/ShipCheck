@@ -3,8 +3,11 @@
 # throwaway container; /cache is read-only). Fails closed: the members are listed first and the tar is refused
 # when any is not a plain file or directory, or has an absolute or `..` path. Owner of the members is not taken
 # from the tar: everything goes to 10001:10001, the user of the backend build container.
+# M2_DIR (default /m2, the volume) is where it is unpacked; the BuildKit seed (infra/buildkit-m2/Dockerfile.seed, X1d)
+# sets it to the cache mount of the backend Dockerfile and mounts the tar at /cache/m2.tar.
 set -eu
 tar_file=/cache/m2.tar
+m2_dir=${M2_DIR:-/m2}
 if [ ! -f "$tar_file" ]; then
   echo "cache-maven-restore: no cache, cold volume"
   exit 0
@@ -26,6 +29,6 @@ if bad:
         print(f"cache-maven-restore: REFUSED, {why}: {name!r}", file=sys.stderr)
     sys.exit(1)
 PY
-tar -xf "$tar_file" -C /m2 --no-same-owner
-chown -R 10001:10001 /m2
-echo "cache-maven-restore: restored $(du -sh /m2 | cut -f1)"
+tar -xf "$tar_file" -C "$m2_dir" --no-same-owner
+chown -R 10001:10001 "$m2_dir"
+echo "cache-maven-restore: restored $(du -sh "$m2_dir" | cut -f1)"

@@ -1,0 +1,16 @@
+# X1d: write the BuildKit cache mount of backend/Dockerfile (same target and options, so the same cache) to a tar,
+# for actions/cache (`make cache-buildkit-save`). The tar leaves out what a failed download writes
+# (`*.lastUpdated`, the resolver status files), so a 429 is never replayed from the cache. RUN_ID changes on every
+# call so the RUN is never skipped; never --no-cache (it starts a fresh, empty cache mount that replaces the real one).
+# Without a repository in the mount nothing is written (an empty tar must not take the cache key).
+ARG M2_IMAGE=python:3.15.3-alpine3.25
+FROM ${M2_IMAGE} AS dump
+ARG RUN_ID
+RUN --mount=type=cache,target=/home/build/.m2,uid=10001,gid=10001 \
+    : "$RUN_ID" && mkdir /out && if [ -n "$(ls -A /home/build/.m2/repository 2>/dev/null)" ]; then \
+      tar -cf /out/m2.tar --exclude='*.lastUpdated' --exclude=resolver-status.properties -C /home/build/.m2 . \
+      && chmod a+r /out/m2.tar; \
+    else echo "dump: the BuildKit Maven cache is empty, nothing to save" >&2; fi
+
+FROM scratch
+COPY --from=dump /out/ /

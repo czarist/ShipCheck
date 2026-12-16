@@ -4,6 +4,14 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- D5: `desktop/scripts/smoke-windows.ps1` (Windows PowerShell 5.1, no installs): silently installs the NSIS installer, checks the layout, runs the bundled backend with the bundled Java runtime in the `desktop` profile through the API (folder, zip, Latin-1 zip), stops it by stdin EOF, starts `ShipCheck.exe` itself, closes it and uninstalls. It refuses to run beside an existing install or in a work folder deep enough to pass the 260-character path limit, checks that every listening socket of the bundled `java.exe` and `postgres.exe` is on 127.0.0.1, that the install is per-user (HKCU only) and that the uninstall leaves no key, shortcut or process. Passed by hand on a Windows 11 developer machine on 2026-12-16 against 0.2.0.1, not elevated (68 ok, 0 FAIL); the runner run is task X7's. Known limit: a custom install folder deep enough for a path over 260 characters leaves files behind on uninstall.
+
+### Fixed
+
+- X1d: the Stack and Security (`security-sast-java`) workflows still met Maven Central HTTP 429 because `docker build` of `backend/Dockerfile` resolves Maven in a BuildKit cache mount that the X1c volume cache never reaches (run 49798454066). `make cache-buildkit-seed` and `make cache-buildkit-save` (`infra/cache.mk`, `infra/buildkit-m2/`) fill that mount from, and dump it to, `infra/reports/m2-buildkit-cache/m2.tar` (same tar checks as X1c), carried by `actions/cache` (pinned by SHA) in both workflows. No backend change.
+
 ## [0.2.0.1] - 2026-12-16
 
 ### Fixed
@@ -30,7 +38,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Fixed
 
-- D3b: `make -C desktop version` now also sets the root `version` and `packages[""].version` of `desktop/package-lock.json` (it was left at the old version); the lock is mounted writable in the `desktop-version` service, with unit tests and a regression test.- B12d: every backend Maven run (the `backend-test` container and the `package` stage of `backend/Dockerfile`) now reads `backend/.mvn/maven.config`: the Maven resolver retries Maven Central answers 429, 502, 503 and 504 up to 8 times, 5 s apart growing to at most 60 s (`aether.transport.http.retryHandler.*`), instead of giving up after 3 retries (GitHub CI, HTTP 429). A content test in `ComposeFileTest` keeps the setting in place.
+- D3b: `make -C desktop version` now also sets the root `version` and `packages[""].version` of `desktop/package-lock.json` (it was left at the old version); the lock is mounted writable in the `desktop-version` service, with unit tests and a regression test.
+- B12d: every backend Maven run (the `backend-test` container and the `package` stage of `backend/Dockerfile`) now reads `backend/.mvn/maven.config`: the Maven resolver retries Maven Central answers 429, 502, 503 and 504 up to 8 times, 5 s apart growing to at most 60 s (`aether.transport.http.retryHandler.*`), instead of giving up after 3 retries (GitHub CI, HTTP 429). A content test in `ComposeFileTest` keeps the setting in place.
 - X1c: the Backend, Licenses and Security workflows kept no Maven repository between runs, so each started cold and Maven Central answered HTTP 429 (run 49744083926). `make cache-maven-restore` and `make cache-maven-save` (`infra/cache.mk`) move the `shipcheck_backend-m2` volume to and from `infra/reports/m2-cache/m2.tar`, and `actions/cache` (pinned by SHA) restores it before the first Maven step and saves it after the job, also after a failure, without the failure markers of a rate-limited download.
 - F5b: the F5 settings axe test (en variants) failed on a GitHub runner because it pressed Enter in the form before the disabled save button had followed the change (a disabled submit button blocks implicit submission); the test now waits for the button to be enabled and no longer uses `networkidle` plus a fixed 500 ms pause. No product change.
 - X6d: the local tree scan for secrets now leaves out every path git reports as ignored, nested `.gitignore` files included (a packaging cache under `desktop/build/` had failed it); tracked files, untracked files that are not ignored and the history scan are scanned as before, and a crafted ignore list cannot hide paths outside the repository.

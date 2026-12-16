@@ -22,3 +22,27 @@ cache-maven-restore:
 cache-maven-save:
 	@docker volume create --label com.docker.compose.project=shipcheck --label com.docker.compose.volume=backend-m2 $(M2_VOLUME) >/dev/null
 	@$(M2_RUN) "mkdir -p /cache && tar -cf /cache/m2.tar --exclude='*.lastUpdated' --exclude=resolver-status.properties -C /m2 . && chmod -R a+rX /cache && echo cache-maven-save: saved \$$(du -sh /cache/m2.tar | cut -f1)"
+
+# X1d: the same for the BuildKit cache mount of backend/Dockerfile (`package` stage), which `docker build` fills and
+# the volume above never reaches (Stack workflow, `security-sast-java`). Both targets run a tiny `docker build`
+# (infra/buildkit-m2/) that names the same cache mount, so it is the same cache; the tar is
+# infra/reports/m2-buildkit-cache/m2.tar, same format and same checks as the volume's. The seed is a no-op without a
+# tar and copies the restore script over whatever the cache folder held (the cache is untrusted); the save writes
+# nothing when the mount is empty. Nothing is pruned or removed; no image is created or tagged (the build output is
+# a marker file and the tar).
+BK_CACHE_DIR := infra/reports/m2-buildkit-cache
+# RUN_ID makes the RUN of both Dockerfiles run on every call; never --no-cache here (it resets the cache mount).
+BK_BUILD = docker build --build-arg M2_IMAGE=$(M2_IMAGE) --build-arg RUN_ID=$$(date +%s%N)
+
+.PHONY: cache-buildkit-seed cache-buildkit-save
+
+cache-buildkit-seed:
+	@if [ ! -f "$(BK_CACHE_DIR)/m2.tar" ]; then echo "cache-buildkit-seed: no cache, cold BuildKit mount"; else \
+	  cp infra/scripts/m2-restore.sh "$(BK_CACHE_DIR)/m2-restore.sh" && \
+	  $(BK_BUILD) -q -f infra/buildkit-m2/Dockerfile.seed -o type=local,dest=infra/reports/m2-buildkit-seed-out "$(BK_CACHE_DIR)" >/dev/null && \
+	  echo "cache-buildkit-seed: BuildKit Maven mount seeded from m2.tar"; fi
+
+cache-buildkit-save:
+	@mkdir -p "$(BK_CACHE_DIR)" && \
+	  $(BK_BUILD) -q -f infra/buildkit-m2/Dockerfile.dump -o type=local,dest=$(BK_CACHE_DIR) infra/buildkit-m2 >/dev/null && \
+	  if [ -f "$(BK_CACHE_DIR)/m2.tar" ]; then echo "cache-buildkit-save: saved $$(du -sh "$(BK_CACHE_DIR)/m2.tar" | cut -f1)"; fi

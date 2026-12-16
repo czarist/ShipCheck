@@ -108,6 +108,13 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # The BuildKit cache mount of the CI Maven cache (X1d) must name exactly this mount.
+      - type: bind
+        source: ./backend/Dockerfile
+        target: /repo/backend/Dockerfile
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ./Makefile
         target: /repo/Makefile
