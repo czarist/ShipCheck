@@ -8,6 +8,7 @@ import {
   isFourPartVersion,
   npmVersion,
   updatePackageJson,
+  updatePackageLock,
 } from '../../scripts/version.mjs';
 import { repoRoot } from '../support/docs';
 
@@ -34,6 +35,46 @@ describe('version.mjs (AGENTS.md "Versioning")', () => {
     expect(JSON.parse(after)).toEqual({ name: 'x', version: '2.3.4', scripts: { a: 'b' } });
     expect(after.endsWith('}\n')).toBe(true);
     expect(updatePackageJson(after, '2.3.4.5')).toBe(after); // idempotent
+  });
+
+  it('updates only the two root version fields of package-lock.json and keeps the formatting', () => {
+    const lock = {
+      name: 'x',
+      version: '0.1.0',
+      lockfileVersion: 3,
+      packages: { '': { name: 'x', version: '0.1.0' }, 'node_modules/a': { version: '0.1.0' } },
+    };
+    const before = `${JSON.stringify(lock, null, 2)}\n`;
+    const after = updatePackageLock(before, '0.2.0.0');
+    const expected = structuredClone(lock);
+    expected.version = '0.2.0';
+    expected.packages[''].version = '0.2.0';
+    expect(after).toBe(`${JSON.stringify(expected, null, 2)}\n`);
+    expect(JSON.parse(after).packages['node_modules/a'].version).toBe('0.1.0');
+    expect(updatePackageLock(after, '0.2.0.0')).toBe(after); // idempotent
+  });
+
+  it.each([
+    ['not json', '{'],
+    ['no packages', '{"version":"0.1.0"}'],
+    ['no root entry', '{"version":"0.1.0","packages":{}}'],
+    ['null document', 'null'],
+  ])('package-lock.json refuses a malformed lock: %s', (_name, text) => {
+    expect(() => updatePackageLock(text, '0.2.0.0')).toThrow('package-lock.json');
+  });
+
+  it('package-lock.json refuses a bad version', () => {
+    expect(() => updatePackageLock('{"packages":{"":{}}}', '0.2.0')).toThrow('MAJOR.MINOR.PATCH.BUILD');
+  });
+
+  // Regression: D3b, the lockfile left at the old version after `make version`.
+  it('regression: the lockfile left at the old version', () => {
+    const version = fs.readFileSync(path.join(repoRoot(), 'VERSION'), 'utf8').trim();
+    const lockText = laneFile('package-lock.json');
+    const lock = JSON.parse(lockText) as { version: string; packages: Record<string, { version: string }> };
+    expect(lock.version).toBe(npmVersion(version));
+    expect(lock.packages[''].version).toBe(npmVersion(version));
+    expect(updatePackageLock(lockText, version)).toBe(lockText);
   });
 
   it('build-info.json carries the full four-part version', () => {

@@ -59,7 +59,7 @@ services:
         bind:
           create_host_path: false
 
-  # `make version`: rewrites package.json and build-info.json in place (single-file mounts).
+  # `make version`: rewrites package.json, package-lock.json and build-info.json in place (single-file mounts).
   desktop-version:
     image: node:26.15.0-trixie-slim
     profiles: ["tools"]
@@ -77,6 +77,11 @@ services:
       - type: bind
         source: ./package.json
         target: /work/package.json
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./package-lock.json
+        target: /work/package-lock.json
         bind:
           create_host_path: false
       - type: bind
