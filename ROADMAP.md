@@ -40,7 +40,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] Release workflow (X4)
 - [x] UX and accessibility polish (F5)
 - [x] Windows smoke of the installer (D5)
-- [ ] Windows smoke on a GitHub runner (X7)
+- [x] Windows smoke on a GitHub runner (X7)
 
 ## Phase 5 – Expansion
 - New modules from `docs/modules.md` (performance budget, audio cues, UI contrast, layout stress, long-session stability)

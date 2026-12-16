@@ -17,7 +17,7 @@ lane. Everything runs in Docker: no Node, npm or Electron on the host.
 | Logging to `<userData>/logs/desktop.log` with redaction and rotation | done, tested |
 | Backend lifecycle: token, free port, spawn (`packaged`, `spawn-dev`), two-phase health wait, early-exit retry, crash restart, `external` mode, stdin lifeline and stop ladder, `backend.log` | done (D2), tested against a **fake backend**: the embedded PostgreSQL (B12) and the real backend are not started by any test of this lane |
 | Headless `external` entry for the integrated stack: the real Electron, under Xvfb, against the Compose backend (`make -C desktop external`, [below](#the-headless-external-entry-for-the-integrated-stack-d2b)) | done (D2b), proved against the fake backend; the run against the real backend is X2's |
-| Packaging with electron-builder (AppImage, deb, NSIS), fuses, `SHA256SUMS.txt` ([`docs/desktop.md`](../docs/desktop.md) 14, [below](#the-installers-d3)) | done (D3). The three Linux products start under Xvfb with the real backend and the embedded PostgreSQL 19 (`make package-smoke`); the Windows installer is built, inspected and, by `scripts/smoke-windows.ps1`, was installed and run once on a Windows 11 machine (2026-12-16, 0.2.0.1); no runner has run it yet |
+| Packaging with electron-builder (AppImage, deb, NSIS), fuses, `SHA256SUMS.txt` ([`docs/desktop.md`](../docs/desktop.md) 14, [below](#the-installers-d3)) | done (D3). The three Linux products start under Xvfb with the real backend and the embedded PostgreSQL 19 (`make package-smoke`); the Windows installer is built, inspected and, by `scripts/smoke-windows.ps1`, was installed and run by hand on a Windows 11 machine (2026-12-16, 0.2.0.1, non-elevated) and by the X7 job on a `windows-2025` runner (elevated, 71 ok, 0 FAIL) |
 
 ## Targets
 
@@ -157,16 +157,15 @@ parts; the npm version of the deb is the first three). Unsigned, no auto-update.
 package, read by `make licenses`), `stage.mjs`, `make-runtime.sh`, `build.mjs`, `check.mjs`, `smoke.mjs`,
 `smoke-entry.sh`, `container-package.sh`, `lib.mjs` (the helpers that `tests/unit/packaging.test.ts` runs),
 `legal/` (the PostgreSQL license and the notice shipped in `resources/legal`). The Windows installer
-was run once by hand on Windows 11 (the Windows smoke below); no GitHub runner has run it yet (task X7).
+was run by hand on Windows 11 and then on a GitHub `windows-2025` runner (the Windows smoke below, task X7).
 
 ### The Windows smoke script (D5)
 
 `scripts/smoke-windows.ps1` is the Windows twin of `packaging/smoke.mjs`. **It passed once, by hand, on a Windows 11
 developer machine on 2026-12-16 against `ShipCheck-0.2.0.1-win-x64-setup.exe`** (47 `ok`, 0 `FAIL`; backend healthy in
 16.8 s, stdin EOF stop in 1.1 s, `ShipCheck.exe` ready in 11.2 s (started without `--no-sandbox`; the sandbox itself is not checked), window close exit 0 in 0.9 s,
-clean uninstall). It has **not yet run on a GitHub runner**: that is the `windows-latest` job of task X7, which
-downloads the NSIS installer built by the Linux job and calls the script. The container tests only parse and inspect it
-(`tests/unit/smoke-windows.test.ts`). Windows PowerShell 5.1, nothing to install. On 2026-12-16 the reviewed script (every check below, with `-RequireNonElevated`) passed again on that machine against 0.2.0.1: 68 `ok` (the preflight line included), 0 `FAIL`, exit 0 (with `-WorkDir C:\sc-smoke`; see the path limit below). A run with a deep work folder was refused by the path-length preflight (step 0): `FAIL` and exit 2 before anything was installed.
+clean uninstall). It also **passed on a GitHub runner**: the Windows smoke job of task X7 downloads the NSIS installer built by the Linux job and calls the script. The container tests only parse and inspect it
+(`tests/unit/smoke-windows.test.ts`). Windows PowerShell 5.1, nothing to install. On 2026-12-16 the reviewed script (every check below, with `-RequireNonElevated`) passed again on that machine against 0.2.0.1: 68 `ok` (the preflight line included), 0 `FAIL`, exit 0 (with `-WorkDir C:\sc-smoke`; see the path limit below). A run with a deep work folder was refused by the path-length preflight (step 0): `FAIL` and exit 2 before anything was installed. On a GitHub runner (X7, workflow run 49824510516, `windows-2025`, elevated as `runneradmin`, commit 8c5df87) the script passed against the NSIS installer built in that same run: 71 `ok`, 0 `FAIL`. That run came after B12e (the data-folder ACLs name the process account) and D3d (download retries); the first runner run had failed, in initdb with "Permission denied" on the admin password file, while elevated. The runner is elevated, so it covers the elevated case and the by-hand run (with `-RequireNonElevated`) the non-elevated one; **that no administrator rights are needed is proved only by the by-hand run**.
 
 ```powershell
 # On a Windows machine, with release\ShipCheck-<version>-win-x64-setup.exe from `make package-windows`:
