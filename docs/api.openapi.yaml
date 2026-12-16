@@ -10,8 +10,8 @@ info:
     codes and `ParamExpectedType` `array`; nothing that exists changes. 0.3.0 (B7 stage 2) added the result document of a
     module (`GET /runs/{runId}/modules/{moduleId}/result`), the AI report operations, five error codes,
     `RunModule.hasResult`, `Module.aiReport` and the finding codes of the module `build_integrity`.
-    Status: approved 0.4.0 (0.4.0 is a minor, additive release, published whole by B10, which implements part of it,
-    and B11 the rest; 0.3.0 is a minor, additive release, see above; 0.2.0 only added to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules; 0.2.2 changes no wire shape and states what the first implementation of the `POST` and the worker settled: see the changelog and "Settled by the first implementation" of `docs/api.md`; 0.2.3 changes no response shape and no endpoint, member, code or status, but tightens what `PATCH /settings` accepts: which base URLs and which keys are `validation.invalid_url` and `validation.invalid_characters`, and at most 20 `validation.unknown_field` violations per request; see the changelog). Owner: backend lane.
+    Status: approved 0.4.0 (0.4.0 is a minor, additive release, published whole by B10, which implemented part of it,
+    and B11 the rest (both are implemented); 0.3.0 is a minor, additive release, see above; 0.2.0 only added to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules; 0.2.2 changes no wire shape and states what the first implementation of the `POST` and the worker settled: see the changelog and "Settled by the first implementation" of `docs/api.md`; 0.2.3 changes no response shape and no endpoint, member, code or status, but tightens what `PATCH /settings` accepts: which base URLs and which keys are `validation.invalid_url` and `validation.invalid_characters`, and at most 20 `validation.unknown_field` violations per request; see the changelog). Owner: backend lane.
     Errors carry a stable `code` and `params`, never display text; the frontend translates them.
     404, 405 and 413 apply to every path. A 405 carries an `Allow` header listing the methods the path supports.
     Check order (first failure wins): Host, CORS preflight, token, routing, body required but empty or absent
@@ -1442,7 +1442,7 @@ paths:
               schema: { $ref: "#/components/schemas/ModuleList" }
               examples:
                 builtIn:
-                  summary: The built-in module, Build Integrity and Input Sequence, the contract whole (the thirteen codes of Build Integrity and the ten of Input Sequence, and the AI report of both, which the running backend lists once B11 lands).
+                  summary: The built-in module, Build Integrity and Input Sequence, the contract whole (the thirteen codes of Build Integrity and the ten of Input Sequence, and the AI report of both; the running backend lists exactly this since B11).
                   value:
                     items:
                       - id: build_integrity
@@ -3084,7 +3084,7 @@ components:
     InputSequenceSummary:
       type: object
       required: [sequencesTotal, sequencesAnalyzed, thresholds, sequences]
-      description: "The document `input_sequence.summary/1` (the schema name is not a member). Semantics: `docs/input-sequence.md` 5.2. `thresholds` is `null` until B11."
+      description: "The document `input_sequence.summary/1` (the schema name is not a member). Semantics: `docs/input-sequence.md` 5.2. `thresholds` holds the eight values in force (it was `null` in B10's commit)."
       properties:
         sequencesTotal: { type: integer, minimum: 1 }
         sequencesAnalyzed: { type: integer, minimum: 1, maximum: 6 }

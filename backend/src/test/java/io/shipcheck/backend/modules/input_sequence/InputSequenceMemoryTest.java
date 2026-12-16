@@ -66,6 +66,15 @@ class InputSequenceMemoryTest {
     }
 
     @Test
+    void givenHalfAMillionRowsOnWhichEveryRuleWorks_whenAnalyzedInTheSizedHeap_thenItIsReadJudgedAndSummarised() throws Exception {
+        Outcome outcome = probe(HEAP_MEGABYTES, "busy");
+
+        assertEquals(0, outcome.exit(), outcome.output());
+        assertTrue(outcome.result().startsWith("RESULT codes="), outcome.result());
+        assertTrue(outcome.result().endsWith("state=ok events=250000"), outcome.result());
+    }
+
+    @Test
     void givenAnEightMebibyteFileWithOneNonLatinOneCharacter_whenAnalyzedInTheSizedHeap_thenItIsReadAndJudged() throws Exception {
         Outcome outcome = probe(HEAP_MEGABYTES, "non-latin");
 

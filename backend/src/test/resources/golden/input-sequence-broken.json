@@ -1,1 +1,18 @@
-[]
+[
+  { "code": "input_sequence.axes_dead_zone_mismatch", "severity": "medium", "path": "session-a.input-sequence.json", "line": null, "excerpt": null,
+    "params": { "deviceId": "pad", "maxDeadZoneGapPermille": 50, "stickName": "left", "xDeadZonePermille": 200, "yDeadZonePermille": 100 } },
+  { "code": "input_sequence.axes_range_mismatch", "severity": "low", "path": "session-a.input-sequence.json", "line": null, "excerpt": null,
+    "params": { "deviceId": "pad", "maxAxisGapPermille": 150, "stickName": "left", "xReachPermille": 1000, "yReachPermille": 700 } },
+  { "code": "input_sequence.axis_asymmetric", "severity": "low", "path": "session-a.input-sequence.json", "line": null, "excerpt": null,
+    "params": { "controlName": "left_x", "deviceId": "pad", "maxAsymmetryPermille": 100, "reachNegativePermille": 800, "reachPositivePermille": 1000 } },
+  { "code": "input_sequence.dead_zone_large", "severity": "medium", "path": "session-a.input-sequence.json", "line": null, "excerpt": null,
+    "params": { "controlName": "left_x", "deadZonePermille": 200, "deviceId": "pad", "maxDeadZonePermille": 150 } },
+  { "code": "input_sequence.dead_zone_small", "severity": "medium", "path": "session-b.input-sequence.json", "line": null, "excerpt": null,
+    "params": { "controlName": "left_x", "deviceId": "pad", "leakPermille": 50, "restNoisePermille": 50 } },
+  { "code": "input_sequence.dead_zone_small", "severity": "medium", "path": "session-b.input-sequence.json", "line": null, "excerpt": null,
+    "params": { "controlName": "left_y", "deviceId": "pad", "leakPermille": 50, "restNoisePermille": 50 } },
+  { "code": "input_sequence.input_ignored", "severity": "high", "path": "session-b.input-sequence.json", "line": null, "excerpt": null,
+    "params": { "controlName": "button_a", "deviceId": "pad", "maxUnansweredPermille": 200, "onsets": 8, "unansweredOnsets": 2 } },
+  { "code": "input_sequence.response_slow", "severity": "medium", "path": "session-b.input-sequence.json", "line": null, "excerpt": null,
+    "params": { "controlName": "button_a", "deviceId": "pad", "maxResponseMs": 100, "responseP95Ms": 130 } }
+]

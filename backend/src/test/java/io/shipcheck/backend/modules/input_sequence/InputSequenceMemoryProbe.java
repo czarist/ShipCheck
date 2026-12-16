@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
  * {@link OutOfMemoryError}. The file is built when the module reads it and is not kept by the input, as a file on disk
  * is not. It prints one line: {@code RESULT codes=... state=... events=...}.
  *
- * <p>Arguments: one of {@code valid}, {@code non-latin}, {@code too-large}, {@code too-many-rows}, {@code deep}, {@code long-name},
+ * <p>Arguments: one of {@code valid}, {@code busy} (500000 rows with every rule working), {@code non-latin}, {@code too-large}, {@code too-many-rows}, {@code deep}, {@code long-name},
  * {@code many-devices}, {@code wide}, {@code many-recordings}.
  */
 public final class InputSequenceMemoryProbe {
@@ -127,6 +127,32 @@ public final class InputSequenceMemoryProbe {
         return out.paddedWithSpaces();
     }
 
+    /**
+     * 500000 rows (250000 events and 250000 applied) on a stick, a trigger and a button, in less than 8 MiB: every rule has
+     * rows to work on, so this is the file at the row cap with the statistics, the indexes and the latencies of the rules
+     * all alive (docs/input-sequence.md 3.7 and 4).
+     */
+    private static byte[] busy() {
+        Out out = new Out(EIGHT_MIB)
+                .put("{\"format\":\"shipcheck.input-sequence\",\"formatVersion\":1,")
+                .put("\"devices\":[{\"id\":\"pad\",\"kind\":\"gamepad\",\"controls\":[")
+                .put("{\"name\":\"left_x\",\"type\":\"axis\",\"stick\":\"left\"},{\"name\":\"left_y\",\"type\":\"axis\",\"stick\":\"left\"},")
+                .put("{\"name\":\"trigger\",\"type\":\"trigger\"},{\"name\":\"a\",\"type\":\"button\"}]}],\"events\":[");
+        String[] axis = {"0", "1", "0", "-1"};
+        int half = RecordingReader.MAX_ROWS / 2;
+        for (int array = 0; array < 2; array++) {
+            for (int i = 0; i < half; i++) {
+                int control = i % 4;
+                int phase = (i / 4) % 4;
+                String value = control < 2 ? axis[phase] : phase % 2 == 0 ? "0" : "1";
+                out.put(i == 0 ? "" : ",").put("[").put(Long.toString(1000 + i * 3L + array * 2L)).put(",0,").put(Integer.toString(control))
+                        .put(",").put(value).put("]");
+            }
+            out.put(array == 0 ? "],\"applied\":[" : "]}");
+        }
+        return out.paddedWithSpaces();
+    }
+
     /** 500001 rows of 10 bytes, padded with white space to exactly {@link #MANY_ROWS_SIZE}. */
     private static byte[] manyRows() {
         Out out = new Out(MANY_ROWS_SIZE).put(HEAD).put("\"events\":[");
@@ -181,6 +207,7 @@ public final class InputSequenceMemoryProbe {
         InputFiles files =
                 switch (args[0]) {
                     case "valid" -> new Recipe("a.input-sequence.json", EIGHT_MIB, InputSequenceMemoryProbe::valid);
+                    case "busy" -> new Recipe("a.input-sequence.json", EIGHT_MIB, InputSequenceMemoryProbe::busy);
                     case "non-latin" -> new Recipe("a.input-sequence.json", EIGHT_MIB, InputSequenceMemoryProbe::nonLatin);
                     case "too-large" -> new Recipe("a.input-sequence.json", EIGHT_MIB, () -> new byte[EIGHT_MIB + 1]);
                     case "too-many-rows" -> new Recipe("a.input-sequence.json", MANY_ROWS_SIZE, InputSequenceMemoryProbe::manyRows);

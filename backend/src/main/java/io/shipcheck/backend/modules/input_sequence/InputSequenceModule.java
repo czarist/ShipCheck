@@ -2,6 +2,7 @@ package io.shipcheck.backend.modules.input_sequence;
 
 import io.shipcheck.backend.module.AnalysisContext;
 import io.shipcheck.backend.module.AnalyzerModule;
+import io.shipcheck.backend.module.EnrichmentInput;
 import io.shipcheck.backend.module.FileEntry;
 import io.shipcheck.backend.module.FindingCodeSpec;
 import io.shipcheck.backend.module.FindingDraft;
@@ -12,6 +13,8 @@ import io.shipcheck.backend.module.ModuleDescriptor;
 import io.shipcheck.backend.module.ModuleHealth;
 import io.shipcheck.backend.module.ParamSpec;
 import io.shipcheck.backend.module.ParamType;
+import io.shipcheck.backend.module.ReportEnricher;
+import io.shipcheck.backend.module.ReportPrompt;
 import io.shipcheck.backend.module.Severity;
 import io.shipcheck.backend.modules.input_sequence.RecordingReader.Problem;
 import jakarta.inject.Inject;
@@ -29,16 +32,16 @@ import java.util.function.Function;
  * Input Sequence (docs/input-sequence.md): reads the recordings of the input of a run (files named
  * {@code *.input-sequence.json}, at any depth, at most six judged), validates each with the strict reader and says what
  * is wrong with a recording that cannot be used. B10 delivers the discovery, the parse and the structure: the findings
- * {@code sequence_invalid}, {@code sequence_empty} and {@code sequences_not_analyzed}, and the result document with the
- * members of the file. The rules about the feel of the controls (dead zone, axis consistency, response) and the AI
- * summary are B11's; their codes are not declared here yet.
+ * {@code sequence_invalid}, {@code sequence_empty} and {@code sequences_not_analyzed}, and the members of the file in
+ * the result document. B11 adds the rules about the feel of the controls ({@link Rules}: dead zone, axis consistency,
+ * response), the statistics of the document and the AI summary ({@link ReportEnricher}, {@link ReportFacts}).
  *
  * <p>The module reads names, sizes and the recordings through {@link InputFiles}; it executes nothing and decides by
  * rules only, so the same input and configuration always give the same findings. It holds no state: every run works on
  * its own context.
  */
 @Singleton
-public class InputSequenceModule implements AnalyzerModule {
+public class InputSequenceModule implements AnalyzerModule, ReportEnricher {
 
     public static final String ID = "input_sequence";
     public static final String VERSION = "0.1.0";
@@ -71,7 +74,67 @@ public class InputSequenceModule implements AnalyzerModule {
                             Set.of(Severity.MEDIUM),
                             List.of(
                                     ParamSpec.required("maxSequences", ParamType.INTEGER),
-                                    ParamSpec.required("sequencesTotal", ParamType.INTEGER)))));
+                                    ParamSpec.required("sequencesTotal", ParamType.INTEGER))),
+                    new FindingCodeSpec(
+                            Rules.DEAD_ZONE_LARGE,
+                            Set.of(Severity.MEDIUM, Severity.HIGH),
+                            List.of(
+                                    ParamSpec.required("deviceId", ParamType.STRING),
+                                    ParamSpec.required("controlName", ParamType.STRING),
+                                    ParamSpec.required("deadZonePermille", ParamType.INTEGER),
+                                    ParamSpec.required("maxDeadZonePermille", ParamType.INTEGER))),
+                    new FindingCodeSpec(
+                            Rules.DEAD_ZONE_SMALL,
+                            Set.of(Severity.MEDIUM),
+                            List.of(
+                                    ParamSpec.required("deviceId", ParamType.STRING),
+                                    ParamSpec.required("controlName", ParamType.STRING),
+                                    ParamSpec.required("leakPermille", ParamType.INTEGER),
+                                    ParamSpec.required("restNoisePermille", ParamType.INTEGER))),
+                    new FindingCodeSpec(
+                            Rules.AXES_DEAD_ZONE_MISMATCH,
+                            Set.of(Severity.MEDIUM),
+                            List.of(
+                                    ParamSpec.required("deviceId", ParamType.STRING),
+                                    ParamSpec.required("stickName", ParamType.STRING),
+                                    ParamSpec.required("xDeadZonePermille", ParamType.INTEGER),
+                                    ParamSpec.required("yDeadZonePermille", ParamType.INTEGER),
+                                    ParamSpec.required("maxDeadZoneGapPermille", ParamType.INTEGER))),
+                    new FindingCodeSpec(
+                            Rules.AXIS_ASYMMETRIC,
+                            Set.of(Severity.LOW),
+                            List.of(
+                                    ParamSpec.required("deviceId", ParamType.STRING),
+                                    ParamSpec.required("controlName", ParamType.STRING),
+                                    ParamSpec.required("reachPositivePermille", ParamType.INTEGER),
+                                    ParamSpec.required("reachNegativePermille", ParamType.INTEGER),
+                                    ParamSpec.required("maxAsymmetryPermille", ParamType.INTEGER))),
+                    new FindingCodeSpec(
+                            Rules.AXES_RANGE_MISMATCH,
+                            Set.of(Severity.LOW),
+                            List.of(
+                                    ParamSpec.required("deviceId", ParamType.STRING),
+                                    ParamSpec.required("stickName", ParamType.STRING),
+                                    ParamSpec.required("xReachPermille", ParamType.INTEGER),
+                                    ParamSpec.required("yReachPermille", ParamType.INTEGER),
+                                    ParamSpec.required("maxAxisGapPermille", ParamType.INTEGER))),
+                    new FindingCodeSpec(
+                            Rules.RESPONSE_SLOW,
+                            Set.of(Severity.MEDIUM, Severity.HIGH),
+                            List.of(
+                                    ParamSpec.required("deviceId", ParamType.STRING),
+                                    ParamSpec.required("controlName", ParamType.STRING),
+                                    ParamSpec.required("responseP95Ms", ParamType.INTEGER),
+                                    ParamSpec.required("maxResponseMs", ParamType.INTEGER))),
+                    new FindingCodeSpec(
+                            Rules.INPUT_IGNORED,
+                            Set.of(Severity.HIGH),
+                            List.of(
+                                    ParamSpec.required("deviceId", ParamType.STRING),
+                                    ParamSpec.required("controlName", ParamType.STRING),
+                                    ParamSpec.required("onsets", ParamType.INTEGER),
+                                    ParamSpec.required("unansweredOnsets", ParamType.INTEGER),
+                                    ParamSpec.required("maxUnansweredPermille", ParamType.INTEGER)))));
 
     private final Thresholds thresholds;
 
@@ -93,7 +156,7 @@ public class InputSequenceModule implements AnalyzerModule {
         this.thresholds = thresholds;
     }
 
-    /** The thresholds in force (applied by the rules of B11). */
+    /** The thresholds in force (applied by {@link Rules}, and written in the result document). */
     Thresholds thresholds() {
         return thresholds;
     }
@@ -169,11 +232,17 @@ public class InputSequenceModule implements AnalyzerModule {
             context.cancellation().throwIfCancelled();
             entries.add(judge(context, candidate.getKey(), candidate.getValue()));
         }
-        context.results().put(SUMMARY_SCHEMA, Summary.document(total, entries));
+        context.results().put(SUMMARY_SCHEMA, Summary.document(total, entries, thresholds.toDocument()));
+    }
+
+    /** The question of the AI summary of the result (docs/input-sequence.md, 6): facts of the stored result, no file. */
+    @Override
+    public ReportPrompt prompt(EnrichmentInput input) {
+        return ReportFacts.prompt(input);
     }
 
     /** One recording: its findings and its entry of the result document. */
-    private static Map<String, Object> judge(AnalysisContext context, String path, FileEntry entry)
+    private Map<String, Object> judge(AnalysisContext context, String path, FileEntry entry)
             throws InterruptedException {
         RecordingReader.Result result = read(context, entry);
         if (!result.valid()) {
@@ -201,8 +270,14 @@ public class InputSequenceModule implements AnalyzerModule {
         Recording recording = result.recording();
         if (recording.events().size == 0 && recording.applied().size == 0) {
             context.findings().emit(new FindingDraft(SEQUENCE_EMPTY, Severity.MEDIUM, Map.of(), path, null, null));
+            return Summary.of(path, recording, Rules.Analysis.NONE);
         }
-        return Summary.of(path, recording);
+        Rules.Analysis analysis = Rules.analyze(recording, thresholds, context.cancellation());
+        for (Rules.Finding finding : analysis.findings()) {
+            context.findings()
+                    .emit(new FindingDraft(finding.code(), finding.severity(), finding.params(), path, null, null));
+        }
+        return Summary.of(path, recording, analysis);
     }
 
     /**

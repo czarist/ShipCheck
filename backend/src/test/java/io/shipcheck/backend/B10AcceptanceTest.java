@@ -37,7 +37,7 @@ import tools.jackson.databind.json.JsonMapper;
  * B10, as a user sees it (docs/input-sequence.md, section 8): a project, the sample recordings written to a real folder
  * and a real zip, a run started through the API with the real pipeline and the real Input Sequence module, with and
  * without {@code moduleIds}, and the findings, the run's modules and the result document read back through the API.
- * The rules of B11 do not run yet, so the broken sample has no finding of {@code input_sequence}.
+ * The rules of B11 run in the same module: {@code B11AcceptanceTest} pins what they find in the samples.
  */
 @QuarkusTest
 @TestProfile(B10AcceptanceTest.WorkerOn.class)
@@ -186,14 +186,14 @@ class B10AcceptanceTest {
         JsonNode document = result(run);
         assertEquals(1, document.get("sequencesTotal").asInt());
         assertEquals(1, document.get("sequencesAnalyzed").asInt());
-        assertTrue(document.get("thresholds").isNull());
+        assertEquals(150, document.get("thresholds").get("maxDeadZonePermille").asInt());
         JsonNode sequence = document.get("sequences").get(0);
         assertEquals("session1.input-sequence.json", sequence.get("path").asString());
         assertEquals("ok", sequence.get("state").asString());
         assertEquals(228, sequence.get("events").asInt());
         assertEquals(180, sequence.get("applied").asInt());
         assertEquals(67732, sequence.get("durationMs").asInt());
-        assertTrue(sequence.get("controls").get(0).get("deadZonePermille").isNull());
+        assertEquals(100, sequence.get("controls").get(0).get("deadZonePermille").asInt());
     }
 
     @Test
@@ -247,8 +247,8 @@ class B10AcceptanceTest {
         JsonNode run = run(createProject(), "zip", zip(broken()), "[\"input_sequence\"]");
 
         assertEquals("completed", moduleStatus(run, "input_sequence"));
-        // the rules of B11 are not implemented: the broken sample is judged valid and has no finding yet
-        assertEquals(List.of(), codes(findings(run, "input_sequence")));
+        // the rules of B11 judge the broken sample (B11AcceptanceTest pins the eight findings): B10 made it readable
+        assertEquals(8, findings(run, "input_sequence").size());
         JsonNode sequences = result(run).get("sequences");
         assertEquals("Racer-0.2/session-a.input-sequence.json", sequences.get(0).get("path").asString());
         assertEquals("Racer-0.2/session-b.input-sequence.json", sequences.get(1).get("path").asString());
@@ -357,7 +357,7 @@ class B10AcceptanceTest {
     }
 
     @Test
-    void givenTheModulesOfTheApplication_whenListed_thenInputSequenceIsThereWithItsThreeCodesOfB10() {
+    void givenTheModulesOfTheApplication_whenListed_thenInputSequenceIsThereWithItsTenCodesAndItsAiSummary() {
         Response response = authed().get("/api/v1/modules");
 
         assertEquals(200, response.statusCode(), response.asString());
@@ -371,9 +371,19 @@ class B10AcceptanceTest {
         assertTrue(module != null, response.asString());
         assertEquals("ready", module.get("state").asString());
         assertEquals("0.1.0", module.get("version").asString());
-        assertFalse(module.get("aiReport").asBoolean(), "the AI summary is B11's");
+        assertTrue(module.get("aiReport").asBoolean(), "B11 wrote the AI summary");
         assertEquals(
-                List.of("input_sequence.sequence_empty", "input_sequence.sequence_invalid", "input_sequence.sequences_not_analyzed"),
+                List.of(
+                        "input_sequence.axes_dead_zone_mismatch",
+                        "input_sequence.axes_range_mismatch",
+                        "input_sequence.axis_asymmetric",
+                        "input_sequence.dead_zone_large",
+                        "input_sequence.dead_zone_small",
+                        "input_sequence.input_ignored",
+                        "input_sequence.response_slow",
+                        "input_sequence.sequence_empty",
+                        "input_sequence.sequence_invalid",
+                        "input_sequence.sequences_not_analyzed"),
                 sorted(module.get("findingCodes")));
     }
 

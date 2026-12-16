@@ -31,8 +31,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Input Sequence as the core runs it (docs/input-sequence.md, B10): the sample recordings of section 8, the recordings
- * that are not valid, the discovery, the six-recording limit, a read that fails and the result document. The rules of B11
- * are not here: the module must not emit their codes yet.
+ * that are not valid, the discovery, the six-recording limit, a read that fails and the result document, with the findings
+ * and the statistics of the rules of B11 on the samples. Each rule at the edge of its threshold is in {@code RulesTest}.
  */
 @Tag("unit")
 class InputSequenceModuleTest {
@@ -83,21 +83,24 @@ class InputSequenceModuleTest {
     // ---- the sample recordings ----------------------------------------------------------------------
 
     @Test
-    void givenTheCompleteSample_whenAnalyzed_thenThereIsNoFindingAndTheDocumentIsTheB10One() throws Exception {
+    void givenTheCompleteSample_whenAnalyzed_thenThereIsNoFindingAndTheDocumentIsTheOneOfSection83() throws Exception {
         Outcome outcome = run(complete());
 
         assertTrue(outcome.applied());
+        // the golden file is the JSON of docs/input-sequence.md 8.3, written from the contract text and not from the code
         ModuleTestKit.assertGolden("input-sequence-complete.json", outcome);
         assertDocument("input-sequence-complete.summary.json", outcome);
         assertEquals("input_sequence.summary/1", outcome.document().orElseThrow().schema());
     }
 
     @Test
-    void givenTheBrokenSample_whenAnalyzed_thenB10FindsNothingOfTheRulesOfB11() throws Exception {
+    void givenTheBrokenSample_whenAnalyzed_thenTheFindingsAreTheEightOfSection84() throws Exception {
         Outcome outcome = run(broken());
 
+        // the golden file is the list of docs/input-sequence.md 8.4, with the exact params and the canonical order
         ModuleTestKit.assertGolden("input-sequence-broken.json", outcome);
         assertDocument("input-sequence-broken.summary.json", outcome);
+        assertEquals(8, outcome.findings().size());
     }
 
     @Test
@@ -115,7 +118,12 @@ class InputSequenceModuleTest {
                 InputKind.ZIP);
 
         assertTrue(outcome.applied());
-        assertEquals(List.of(), outcome.findings());
+        assertEquals(8, outcome.findings().size());
+        for (RunFindingSink.Stored finding : outcome.findings()) {
+            assertTrue(finding.path().startsWith("Racer-0.2/session-"), finding.path());
+        }
+        assertEquals("Racer-0.2/session-a.input-sequence.json", outcome.findings().get(0).path());
+        assertEquals("Racer-0.2/session-b.input-sequence.json", outcome.findings().get(7).path());
         JsonNode sequences = document(outcome).get("sequences");
         assertEquals(2, sequences.size());
         assertEquals("Racer-0.2/session-a.input-sequence.json", sequences.get(0).get("path").asString());
@@ -129,12 +137,19 @@ class InputSequenceModuleTest {
     }
 
     @Test
-    void givenEveryCodeTheModuleDeclares_whenTheTestsRun_thenOnlyTheThreeOfB10AreDeclared() {
+    void givenEveryCodeTheModuleDeclares_whenTheTestsRun_thenTheTenCodesOfTheContractAreDeclared() {
         assertEquals(
                 List.of(
                         "input_sequence.sequence_invalid",
                         "input_sequence.sequence_empty",
-                        "input_sequence.sequences_not_analyzed"),
+                        "input_sequence.sequences_not_analyzed",
+                        "input_sequence.dead_zone_large",
+                        "input_sequence.dead_zone_small",
+                        "input_sequence.axes_dead_zone_mismatch",
+                        "input_sequence.axis_asymmetric",
+                        "input_sequence.axes_range_mismatch",
+                        "input_sequence.response_slow",
+                        "input_sequence.input_ignored"),
                 MODULE.descriptor().findingCodes().stream().map(code -> code.code()).toList());
         assertEquals("input_sequence", MODULE.descriptor().id());
         assertEquals("0.1.0", MODULE.descriptor().version());

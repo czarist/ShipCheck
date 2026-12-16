@@ -9,10 +9,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The result document {@code input_sequence.summary/1} (docs/input-sequence.md, 5.2). B10 writes the members of the
- * file: the state, the labels, the devices, the number of rows, the span, the activity strip and, per control, the
- * number of rows. Every statistic of B11 is {@code null} (the document never says 0 or "fine" for what was not
- * computed), and so is {@code thresholds}.
+ * The result document {@code input_sequence.summary/1} (docs/input-sequence.md, 5.2): the state, the labels, the devices,
+ * the number of rows, the span, the activity strip and, per control, the number of rows and the statistics of the rules
+ * ({@link Rules}), with the thresholds in force. A statistic that was not computed or has not enough data is
+ * {@code null}: the document never says 0 or "fine" for it.
  */
 final class Summary {
 
@@ -34,12 +34,15 @@ final class Summary {
 
     private Summary() {}
 
-    /** The whole document of a run: {@code entries} are the judged recordings, in the order of the path. */
-    static Map<String, Object> document(int total, List<Map<String, Object>> entries) {
+    /**
+     * The whole document of a run: {@code entries} are the judged recordings, in the order of the path, and
+     * {@code thresholds} the eight properties in force.
+     */
+    static Map<String, Object> document(int total, List<Map<String, Object>> entries, Map<String, Object> thresholds) {
         Map<String, Object> document = new LinkedHashMap<>();
         document.put("sequencesTotal", (long) total);
         document.put("sequencesAnalyzed", (long) entries.size());
-        document.put("thresholds", null);
+        document.put("thresholds", thresholds);
         document.put("sequences", List.copyOf(entries));
         return document;
     }
@@ -60,8 +63,11 @@ final class Summary {
         return entry;
     }
 
-    /** A recording that was read: {@code ok}, or {@code empty} when it has no row in either array. */
-    static Map<String, Object> of(String path, Recording recording) {
+    /**
+     * A recording that was read: {@code ok}, or {@code empty} when it has no row in either array. {@code analysis} holds
+     * the measurements of its controls ({@link Rules#analyze}); an empty recording has none.
+     */
+    static Map<String, Object> of(String path, Recording recording, Rules.Analysis analysis) {
         boolean empty = recording.events().size == 0 && recording.applied().size == 0;
         Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("path", path);
@@ -99,7 +105,7 @@ final class Summary {
         long span = last - origin;
         entry.put("durationMs", (span + 500) / 1000);
         entry.put("activity", activity(recording.events(), origin, span));
-        controls(entry, recording);
+        controls(entry, recording, analysis);
         return entry;
     }
 
@@ -117,20 +123,15 @@ final class Summary {
         return list;
     }
 
-    private static void controls(Map<String, Object> entry, Recording recording) {
-        int width = RecordingReader.MAX_CONTROLS;
-        int[] samples = new int[recording.devices().size() * width];
-        int[] appliedSamples = new int[samples.length];
-        count(recording.events(), samples, width);
-        count(recording.applied(), appliedSamples, width);
+    private static void controls(Map<String, Object> entry, Recording recording, Rules.Analysis analysis) {
         List<Object> controls = new ArrayList<>();
         long omitted = 0;
         for (int d = 0; d < recording.devices().size(); d++) {
             Device device = recording.devices().get(d);
             for (int c = 0; c < device.controls().size(); c++) {
-                int index = d * width + c;
-                if (samples[index] == 0 && appliedSamples[index] == 0) {
-                    continue;
+                Rules.Stats stats = analysis.stats(d, c);
+                if (stats == null) {
+                    continue; // no row in either array
                 }
                 if (controls.size() >= MAX_CONTROLS) {
                     omitted++;
@@ -141,14 +142,14 @@ final class Summary {
                 described.put("device", device.id());
                 described.put("control", control.name());
                 described.put("type", control.type().wire());
-                described.put("samples", (long) samples[index]);
-                described.put("appliedSamples", (long) appliedSamples[index]);
-                described.put("reachPositivePermille", null);
-                described.put("reachNegativePermille", null);
-                described.put("steadySamples", null);
-                described.put("deadZonePermille", null);
-                described.put("response", null);
-                described.put("curve", null);
+                described.put("samples", stats.samples);
+                described.put("appliedSamples", stats.appliedSamples);
+                described.put("reachPositivePermille", stats.reachPositive);
+                described.put("reachNegativePermille", stats.reachNegative);
+                described.put("steadySamples", stats.steadySamples);
+                described.put("deadZonePermille", stats.deadZone);
+                described.put("response", response(stats.response));
+                described.put("curve", stats.curve == null ? null : new ArrayList<Object>(stats.curve));
                 controls.add(described);
             }
         }
@@ -156,9 +157,15 @@ final class Summary {
         entry.put("controlsOmitted", omitted);
     }
 
-    private static void count(Rows rows, int[] into, int width) {
-        for (int i = 0; i < rows.size; i++) {
-            into[rows.device[i] * width + rows.control[i]]++;
+    private static Map<String, Object> response(Rules.Response response) {
+        if (response == null) {
+            return null;
         }
+        Map<String, Object> described = new LinkedHashMap<>();
+        described.put("onsets", response.onsets());
+        described.put("unanswered", response.unanswered());
+        described.put("p50Ms", response.p50Ms());
+        described.put("p95Ms", response.p95Ms());
+        return described;
     }
 }

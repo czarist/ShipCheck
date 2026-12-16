@@ -3,8 +3,8 @@ package io.shipcheck.backend.modules.input_sequence;
 /**
  * The eight thresholds of docs/input-sequence.md 4.7 with their ranges. A value that no run could use is refused when
  * the module is built, with a message that names the property, so a wrong property stops the start (as the limits of
- * hashing do). B10 only validates and holds them: the rules that use them are B11's, and so is {@code thresholds} of the
- * result document (it is {@code null} until then).
+ * hashing do). The rules ({@link Rules}) apply them, and {@code thresholds} of the result document says which were in
+ * force.
  */
 record Thresholds(
         int maxDeadZonePermille,
@@ -33,6 +33,20 @@ record Thresholds(
         permille("max-dead-zone-gap-permille", maxDeadZoneGapPermille, 1, 1000);
         permille("max-response-ms", maxResponseMs, 1, 500);
         permille("max-unanswered-permille", maxUnansweredPermille, 1, 1000);
+    }
+
+    /** The eight values by their names in the result document (5.2), in the order of the table of 4.7. */
+    java.util.Map<String, Object> toDocument() {
+        java.util.Map<String, Object> document = new java.util.LinkedHashMap<>();
+        document.put("maxDeadZonePermille", (long) maxDeadZonePermille);
+        document.put("severeDeadZonePermille", (long) severeDeadZonePermille);
+        document.put("restNoisePermille", (long) restNoisePermille);
+        document.put("maxAsymmetryPermille", (long) maxAsymmetryPermille);
+        document.put("maxAxisGapPermille", (long) maxAxisGapPermille);
+        document.put("maxDeadZoneGapPermille", (long) maxDeadZoneGapPermille);
+        document.put("maxResponseMs", (long) maxResponseMs);
+        document.put("maxUnansweredPermille", (long) maxUnansweredPermille);
+        return document;
     }
 
     static Thresholds of(InputSequenceConfig config) {

@@ -39,22 +39,6 @@ class InputSequenceResultSizeTest {
         return new String(Character.toChars(0x1D11E)).repeat(codePoints);
     }
 
-    private static Map<String, Object> thresholds() {
-        Map<String, Object> thresholds = new LinkedHashMap<>();
-        for (String name : List.of(
-                "maxDeadZonePermille",
-                "severeDeadZonePermille",
-                "restNoisePermille",
-                "maxAsymmetryPermille",
-                "maxAxisGapPermille",
-                "maxDeadZoneGapPermille",
-                "maxResponseMs",
-                "maxUnansweredPermille")) {
-            thresholds.put(name, 1000L);
-        }
-        return thresholds;
-    }
-
     /** The latest time the format allows (2^53 - 1 microseconds): the longest {@code durationMs}. */
     private static final long LATEST = 9_007_199_254_740_991L;
 
@@ -116,23 +100,28 @@ class InputSequenceResultSizeTest {
     }
 
     /** What {@code Summary.of} (the production path) makes of {@link #worstRecording()}, with the longest path. */
-    private static Map<String, Object> entry(Recording recording, boolean withStatistics) {
-        Map<String, Object> entry = Summary.of(longest(1024), recording);
-        if (withStatistics) {
+    private static Map<String, Object> entry(Recording recording, Rules.Analysis analysis, boolean widest) {
+        Map<String, Object> entry = Summary.of(longest(1024), recording, analysis);
+        if (widest) {
             withStatistics(entry);
         }
         return entry;
     }
 
-    private static Map<String, Object> worst(boolean withStatistics) {
+    /**
+     * The document of six copies of the worst recording, as the module makes it ({@link Rules#analyze} and
+     * {@link Summary#of}); with {@code widest} every member that the rules fill is replaced by its widest value, and the
+     * thresholds are the largest the properties allow.
+     */
+    private static Map<String, Object> worst(boolean widest) throws InterruptedException {
         Recording recording = worstRecording();
+        Rules.Analysis analysis = Rules.analyze(recording, Thresholds.defaults(), () -> false);
         List<Map<String, Object>> entries = new ArrayList<>();
         for (int i = 0; i < InputSequenceModule.MAX_SEQUENCES; i++) {
-            entries.add(entry(recording, withStatistics));
+            entries.add(entry(recording, analysis, widest));
         }
-        Map<String, Object> document = Summary.document(Integer.MAX_VALUE, entries);
-        document.put("thresholds", withStatistics ? thresholds() : null);
-        return document;
+        Thresholds thresholds = widest ? new Thresholds(1000, 1000, 1000, 1000, 1000, 1000, 500, 1000) : Thresholds.defaults();
+        return Summary.document(Integer.MAX_VALUE, entries, thresholds.toDocument());
     }
 
     private static int values(JsonNode node) {
@@ -168,17 +157,18 @@ class InputSequenceResultSizeTest {
     }
 
     @Test
-    void givenTheWorstDocumentOfB11WithEveryStatistic_whenStored_thenItIsBelowTheThreeLimitsOfTheChannel() {
+    void givenTheWorstDocumentWithEveryStatisticAtItsWidest_whenStored_thenItIsBelowTheThreeLimitsOfTheChannel()
+            throws Exception {
         assertBelowTheLimits(worst(true));
     }
 
     @Test
-    void givenTheWorstDocumentOfB10WithTheStatisticsNull_whenStored_thenItIsBelowTheThreeLimitsOfTheChannel() {
+    void givenTheWorstDocumentAsTheRulesMakeIt_whenStored_thenItIsBelowTheThreeLimitsOfTheChannel() throws Exception {
         assertBelowTheLimits(worst(false));
     }
 
     @Test
-    void givenTheWorstCase_whenMeasured_thenItIsALargeDocumentAndNotAnEasyOne() {
+    void givenTheWorstCase_whenMeasured_thenItIsALargeDocumentAndNotAnEasyOne() throws Exception {
         RunResultSink sink = new RunResultSink(InputSequenceModule.ID);
         sink.put(InputSequenceModule.SUMMARY_SCHEMA, worst(true));
 
