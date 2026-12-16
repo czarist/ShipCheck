@@ -3,7 +3,7 @@
 #
 # Copies the backend sources from the read-only mount /src into the build volume /work and runs
 # Maven there, so the container never writes to the repository and never depends on the uid that
-# owns the bind mount. Only pom.xml and src/ are copied; /work/target is kept between runs so
+# owns the bind mount. Only pom.xml, src/ and .mvn/ are copied; /work/target is kept between runs so
 # compilation stays incremental.
 #
 #   verify     every layer (unit, integration, functional, acceptance, process tests), then the coverage gate
@@ -14,8 +14,9 @@
 set -eu
 
 cd /work
-rm -rf /work/src /work/pom.xml
-cp -a /src/pom.xml /src/src /work/
+rm -rf /work/src /work/pom.xml /work/.mvn
+# .mvn/maven.config: resolver retry for Maven Central 429/5xx (B12d); Maven reads it from the project folder.
+cp -a /src/pom.xml /src/src /src/.mvn /work/
 
 MVN="mvn --batch-mode --no-transfer-progress"
 # Coverage of the plain tests (JaCoCo agent) and of the Quarkus tests (quarkus-jacoco) is merged

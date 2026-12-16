@@ -154,6 +154,8 @@ USER build
 
 FROM build-tools AS package
 COPY --chown=build:build pom.xml /work/pom.xml
+# Resolver retry for Maven Central 429/5xx (B12d); the same file the test container uses.
+COPY --chown=build:build .mvn/maven.config /work/.mvn/maven.config
 COPY --chown=build:build src /work/src
 RUN --mount=type=cache,target=/home/build/.m2,uid=10001,gid=10001 \
     mvn --batch-mode --no-transfer-progress -Dmaven.test.skip=true -Djacoco.skip=true package

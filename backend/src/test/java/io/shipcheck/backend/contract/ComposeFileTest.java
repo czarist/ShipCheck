@@ -81,5 +81,21 @@ class ComposeFileTest {
 
         assertTrue(targets.contains("/contract/backend/docker-compose.backend.yml"), targets.toString());
         assertTrue(targets.contains("/contract/backend/Dockerfile"), targets.toString());
+        assertTrue(targets.contains("/contract/backend/.mvn/maven.config"), targets.toString());
+        assertTrue(targets.contains("/contract/backend/docker/run-maven.sh"), targets.toString());
+    }
+
+    @Test
+    void givenTheMavenConfig_whenItIsRead_thenTheResolverRetriesRateLimitsLongerAndBothBuildsCarryIt() {
+        String config = Contract.text("backend/.mvn/maven.config");
+        String dockerfile = Contract.text("backend/Dockerfile");
+        String runMaven = Contract.text("backend/docker/run-maven.sh");
+
+        assertTrue(config.contains("-Daether.transport.http.retryHandler.count=8"), config);
+        assertTrue(config.contains("-Daether.transport.http.retryHandler.interval=5000"), config);
+        assertTrue(config.contains("-Daether.transport.http.retryHandler.intervalMax=60000"), config);
+        assertTrue(config.contains("-Daether.transport.http.retryHandler.serviceUnavailable=429,502,503,504"), config);
+        assertTrue(dockerfile.contains(".mvn/maven.config /work/.mvn/maven.config"), "the package stage copies it");
+        assertTrue(runMaven.contains("/src/.mvn"), "the test container copies it next to the pom");
     }
 }

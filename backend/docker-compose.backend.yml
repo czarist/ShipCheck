@@ -81,6 +81,18 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ./backend/.mvn/maven.config
+        target: /contract/backend/.mvn/maven.config
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./backend/docker/run-maven.sh
+        target: /contract/backend/docker/run-maven.sh
+        read_only: true
+        bind:
+          create_host_path: false
       - backend-m2:/home/build/.m2
       - backend-work:/work
     restart: "no"
