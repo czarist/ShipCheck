@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- F6: sizes below 1 KB read "119 bytes" instead of "119 byte" (the byte unit uses the long CLDR form, kB/MB/GB/TB stay short).
+
 ## [0.2.1.1] - 2026-12-16
 
 Fix release of the v0.2.1.0 tag, whose build failed and which was never published: it also ships everything listed under 0.2.1.0.

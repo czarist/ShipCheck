@@ -14,7 +14,8 @@ export function formatBytes(bytes: number, tag: string): string {
   return new Intl.NumberFormat(tag, {
     style: 'unit',
     unit: UNITS[unit],
-    unitDisplay: 'short',
+    // CLDR short form of "byte" has no plural ("119 byte"); the long form does ("119 bytes").
+    unitDisplay: unit === 0 ? 'long' : 'short',
     maximumFractionDigits: unit === 0 ? 0 : 1,
   }).format(value);
 }

@@ -6,9 +6,10 @@ import { BytesPipe, formatBytes } from './bytes.pipe';
 
 describe('formatBytes', () => {
   it.each([
-    [0, 'en', '0 byte'],
+    [0, 'en', '0 bytes'],
     [1, 'en', '1 byte'],
-    [1023, 'en', '1,023 byte'],
+    [119, 'en', '119 bytes'],
+    [1023, 'en', '1,023 bytes'],
     [1024, 'en', '1 kB'],
     [1536, 'en', '1.5 kB'],
     [5 * 1024 * 1024, 'en', '5 MB'],
@@ -16,6 +17,21 @@ describe('formatBytes', () => {
     [3 * 1024 ** 4, 'en', '3 TB'],
     [5000 * 1024 ** 4, 'en', '5,000 TB'],
   ])('%d bytes in %s is %s', (bytes, tag, text) => {
+    expect(formatBytes(bytes, tag)).toBe(text);
+  });
+
+  it.each([
+    [0, 'en', '0 bytes'],
+    [1, 'en', '1 byte'],
+    [119, 'en', '119 bytes'],
+    [1023, 'en', '1,023 bytes'],
+    [1024, 'en', '1 kB'],
+    [0, 'pt-BR', '0 byte'],
+    [1, 'pt-BR', '1 byte'],
+    [119, 'pt-BR', '119 bytes'],
+    [1023, 'pt-BR', '1.023 bytes'],
+    [1024, 'pt-BR', '1 kB'],
+  ])('regression: sizes below 1 KB read with a plural unit (%d, %s)', (bytes, tag, text) => {
     expect(formatBytes(bytes, tag)).toBe(text);
   });
 
