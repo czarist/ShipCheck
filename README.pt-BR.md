@@ -117,10 +117,11 @@ Requisitos: Docker, Docker Compose, git e GNU make 4.2 ou superior. Nada mais é
 ```sh
 make env     # uma vez: um .env local com um token de sessão gerado (nunca impresso)
 make up      # banco, backend e servidor de desenvolvimento do frontend no Docker (FRONTEND=0: só o backend)
-make samples   # gera as builds de exemplo (uma vez, antes de `make smoke`)
+make samples   # gera as builds e as gravações de entrada de exemplo (uma vez, antes de `make smoke`; `make samples-export DEST=<pasta>` copia tudo para o host)
 make smoke   # verificações de HTTP, fluxo do Build Integrity (builds de exemplo), portas publicadas e logs do ambiente em execução
 make test    # testes rápidos de todas as partes
 make smoke-external EXTERNAL=1   # o app Electron real contra o ambiente (depois de `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
+make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # todas as telas do app real contra o backend real e um banco descartável, com capturas de tela e vídeo (depois de `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; depois `make down EXTERNAL=1 E2E_DB=1`)
 make down    # remove os contêineres do banco, do backend e do servidor de desenvolvimento (não durante `make test-backend`)
 ```
 

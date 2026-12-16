@@ -64,6 +64,7 @@ The owner approved wave 0 and asked the coordinator to choose these points.
 | 47 | Installers stay unsigned (decided 2026-12-16 by the coordinator at the owner's request "decide por mim") | Code-signing certificates are paid, and the product is free with no paid services (AGENTS.md). The AppImage, deb and NSIS installer therefore ship unsigned, with `SHA256SUMS.txt` on every release; the READMEs say so and say that Windows SmartScreen warns on first start. To revisit only if a free signing service for open-source projects is approved here. |
 | 48 | AI key storage: no OS keystore, no JNA (decided 2026-12-16 by the coordinator, closes the open question) | The AI key stays in the owner-only settings file of B6, write-only over the API and never logged (`SECURITY.md`). JNA and its jnr/jffi chain are not added. If OS key storage is wanted later, the first candidate is Electron's `safeStorage` (no new dependency), which needs a desktop and REST contract change approved by the owner. |
 | 49 | Basic replay stays deferred (decided 2026-12-16 by the coordinator, confirms #43) | Replaying an input sequence against a running build would execute the build, which the rules forbid ("analyzing a build never executes its binaries"); Input Sequence stays a static analysis. Any replay feature needs a new decision first. |
+| 50 | Test-only ffmpeg of Playwright for the X8 video (decided 2026-12-16 by the coordinator, same library as #46) | The `make e2e` video is written by the ffmpeg that Playwright 1.66.0 downloads (build 1013, FFmpeg n7.0.1, `--disable-everything` with VP9 through libvpx: LGPL-2.1-or-later plus BSD; no `--enable-gpl` or `--enable-nonfree`). It lives only in the local test image `shipcheck-infra-e2e`, is never copied into a package, installer or release, and the video is a local report. `infra/e2e/Dockerfile` fails the build if the binary reports gpl or nonfree. A distribution ffmpeg (GPL build) is not used. |
 
 ### Approvals
 
@@ -114,6 +115,7 @@ Read by `make license-check` (decision #24): approval is per package (`*` allowe
 | azul-zulu-jre-linux | GPL-2.0-only WITH Classpath-exception-2.0 | #45 |
 | azul-zulu-jre-windows | GPL-2.0-only WITH Classpath-exception-2.0 | #45 |
 | ffmpeg (Electron) | LGPL-2.1-or-later | #46 |
+| ffmpeg (Playwright, X8 test image) | LGPL-2.1-or-later | #50 |
 | gettext-libintl (PostgreSQL Windows) | LGPL-2.1-or-later | #46 |
 | libiconv (PostgreSQL Windows) | LGPL-2.1-or-later | #46 |
 | icu4c (PostgreSQL Linux) | ICU | #46 |

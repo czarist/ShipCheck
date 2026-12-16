@@ -35,14 +35,15 @@ WORKFLOWS := $(wildcard .github/workflows/*.yml .github/workflows/*.yaml)
 .PHONY: help info config lint-workflows check-compose check-stack check-infra test-infra \
         test test-all ci-test $(addprefix test-,$(LANES)) version check-version up down smoke \
         preflight port-check-backend port-check-frontend up-run up-failed \
-        smoke-checks smoke-build-integrity smoke-ports smoke-logs env check-stack-external release-check release-build release-windows release-notes \
+        smoke-checks smoke-build-integrity smoke-ports smoke-logs e2e e2e-image samples-export env check-stack-external release-check release-build release-windows release-notes \
         test-infra-python test-infra-probe test-infra-stack test-infra-security license-check notices notices-check
 
 help:
 	@echo Targets: test test-all ci-test check-infra test-infra config lint-workflows version info
 	@echo Integrated environment: env up smoke down - the dev server is included, FRONTEND=0 for the backend only
 	@echo Electron external run: frontend-build desktop-image, then make up smoke smoke-external EXTERNAL=1
-	@echo Sample builds: samples samples-verify samples-clean - generated into the Docker volume samples, never committed
+	@echo Sample builds and Input Sequence recordings: samples samples-verify samples-clean, generated into the Docker volume samples and never committed. samples-export DEST=folder copies them to the host
+	@echo End to end: e2e, the real Electron app drives every screen against the real backend. make env samples frontend-build desktop-image, then make up EXTERNAL=1, then make e2e. E2E_SLOWMO=0 skips the pauses of the video
 	@echo Release: release-check release-build release-notes - what .github/workflows/release.yml runs for a v-tag, never run it to publish
 	@echo Licenses: license-check notices notices-check inventory
 	@echo Security scanners: security security-selftest - LANES=frontend narrows the run, SECURITY_FAIL_ON=high|medium|low|critical sets the threshold
@@ -177,13 +178,20 @@ STACK_FILES := -f docker-compose.yml -f backend/docker-compose.backend.yml -f fr
 EXTERNAL ?= 0
 EXTERNAL_ON := $(filter 1 yes true,$(strip $(EXTERNAL)))
 EXTERNAL_FILE := $(if $(EXTERNAL_ON), -f docker-compose.external.yml)
+# E2E_DB=1 (or yes, true; the default is off) merges infra/e2e/docker-compose.db.yml last: a throwaway in-memory PostgreSQL
+# (postgres-e2e) for the backend, so `make e2e` never depends on the developer database. `make up`, `make down` and `make e2e`
+# must all be given it. STACK_EXTRA_FILES: any more Compose files to merge last, for a local need; the repository never sets it.
+E2E_DB ?= 0
+E2E_DB_ON := $(filter 1 yes true,$(strip $(E2E_DB)))
+STACK_EXTRA_FILES ?=
+EXTRA_FILES := $(if $(E2E_DB_ON), -f infra/e2e/docker-compose.db.yml)$(addprefix  -f ,$(STACK_EXTRA_FILES))
 # Both profiles, so ps, logs and rm also see the dev server and the tool containers.
-STACK := $(COMPOSE) --profile dev --profile tools $(STACK_FILES)$(EXTERNAL_FILE)
-UP_SERVICES := postgres backend$(if $(FRONTEND_ON), frontend-dev)
+STACK := $(COMPOSE) --profile dev --profile tools $(STACK_FILES)$(EXTERNAL_FILE)$(EXTRA_FILES)
+UP_SERVICES := $(if $(E2E_DB_ON),postgres-e2e,postgres) backend$(if $(FRONTEND_ON), frontend-dev)
 # The first start of the dev server installs its npm dependencies and builds (minutes, network needed once).
 UP_TIMEOUT := $(if $(FRONTEND_ON),600,120)
 # What `make down` removes: the services `make up` starts, by name.
-DOWN_SERVICES := backend frontend-dev postgres
+DOWN_SERVICES := backend frontend-dev $(if $(E2E_DB_ON),postgres-e2e,postgres)
 SMOKE := $(STACK) run --rm -T infra-smoke
 # The dev server is smoked when this run starts it or an earlier `make up` left one running in the project.
 FRONTEND_UP = $(or $(FRONTEND_ON),$(shell $(STACK) ps -q frontend-dev))
@@ -284,6 +292,7 @@ include infra/external.mk
 
 # --- X3 stage 1: the sample builds of docs/manifest.md (make samples) ---------------------------------------------
 include infra/samples.mk
+include infra/e2e.mk
 include infra/release.mk
 include infra/cache.mk
 

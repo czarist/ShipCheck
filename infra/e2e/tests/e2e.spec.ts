@@ -1,0 +1,390 @@
+// The end-to-end run of task X8 (`make e2e`): the real Electron app (the production build of the frontend served as
+// app://shipcheck, exactly as D2b's `external` run opens it) against the real backend of the integrated stack, through every
+// screen. Everything the run page must show comes from the plan next to the sample generator (infra/scripts/samples.py, written to
+// `samples.json` of the samples volume): the findings (code, severity, path), the Build Integrity panel and the Input Sequence panel.
+// The texts that are compared come from the locale files of the build the page runs; nothing is copied here.
+import { _electron, expect, test, type ConsoleMessage, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import {
+  api, beat, config, firstNumber, MODULES, readIndex, samplePath, screenshots, SEVERITIES, slug, snap, t,
+  type PlannedRun, type SampleIndex,
+} from './support';
+
+const RUN_TIMEOUT_MS = 150_000;
+const STATUS_ORDER = ['ok', 'missing', 'optional_missing', 'size_mismatch', 'hash_mismatch', 'case_mismatch', 'skipped', 'unverified'];
+const BIDI = /[⁦-⁩‎‏‪-‮]/g;
+const clean = (text: string | null | undefined): string => (text ?? '').replace(BIDI, '').replace(/\s+/g, ' ').trim();
+
+let app: ElectronApplication;
+let page: Page;
+let index: SampleIndex;
+let projectId = '';
+const projectName = `e2e-${new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14)}`;
+const consoleErrors: string[] = [];
+const ignoredConsole: string[] = [];
+const requests: string[] = [];
+const failedRequests: string[] = [];
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'shipcheck-e2e-'));
+
+test.describe.configure({ mode: 'default' });
+
+// The backend answers 404 ai_report.not_found to a page that asks for an AI report nobody requested, and 409 ai.not_available to the
+// confirmation while AI is off (docs/api.md): Chromium logs both as console errors, and they are the behaviour under test.
+function expectedRefusal(message: ConsoleMessage): boolean {
+  const url = message.location().url;
+  return /Failed to load resource/.test(message.text()) && /\/api\/v1\/runs\/[^/]+\/modules\/[a-z_]+\/ai-report$/.test(url);
+}
+
+test.beforeAll(async () => {
+  index = readIndex();
+  app = await _electron.launch({
+    args: [config.appDir, '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', `--user-data-dir=${userData}`],
+    env: process.env as Record<string, string>,
+    cwd: config.appDir,
+    // Playwright's own recorder (its bundled ffmpeg), the size of the display; saved as e2e.webm after the app closes.
+    ...(process.env.E2E_VIDEO === '0' ? {} : { recordVideo: { dir: path.join(userData, 'video'), size: { width: 1280, height: 800 } } }),
+    timeout: 90_000,
+  });
+  page = await app.firstWindow({ timeout: 90_000 });
+  // Where the recording looks: the whole screen (1280 x 800), at the origin.
+  await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0];
+    window.setBounds({ x: 0, y: 0, width: 1280, height: 800 });
+    window.focus();
+  });
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return;
+    const line = `${clean(message.text())} (${message.location().url})`;
+    (expectedRefusal(message) ? ignoredConsole : consoleErrors).push(line);
+  });
+  page.on('pageerror', (error) => consoleErrors.push(`pageerror: ${error.message}`));
+  page.on('request', (request) => requests.push(request.url()));
+  page.on('requestfailed', (request) => {
+    const reason = request.failure()?.errorText ?? 'unknown';
+    if (!/ERR_ABORTED/.test(reason)) failedRequests.push(`${request.url()} ${reason}`);
+  });
+  await page.waitForLoadState('domcontentloaded');
+});
+
+test.afterAll(async () => {
+  const video = page?.video();
+  await app?.close().catch(() => undefined);
+  if (video) await video.saveAs(path.join(config.reports, 'e2e.webm')).catch((error) => console.log(`e2e: the video was not saved: ${error}`));
+  fs.rmSync(userData, { recursive: true, force: true });
+});
+
+// ---- helpers --------------------------------------------------------------------------------------------------------
+
+async function chooseLanguage(tag: 'en' | 'pt-BR'): Promise<void> {
+  await page.locator('#app-language').selectOption(tag);
+}
+
+/** The text of an element without the bidi marks the page puts around untrusted text, compared once the page has it. */
+async function expectText(locator: Locator, text: string, what: string): Promise<void> {
+  await expect.poll(async () => clean(await locator.textContent()), { message: what }).toBe(text);
+}
+
+async function openProject(): Promise<void> {
+  await page.goto(`app://shipcheck/projects/${projectId}`);
+  await expect(page.locator('#run-kind')).toBeVisible();
+}
+
+/** The numbers of the bar of severities of the run page, in the order critical, high, medium, low, info. */
+async function severityCounts(): Promise<number[]> {
+  const items = page.locator('section > header ul > li');
+  await expect(items).toHaveCount(SEVERITIES.length);
+  return (await items.allTextContents()).map(firstNumber);
+}
+
+async function findingRows(): Promise<{ severity: string; code: string; path: string | null }[]> {
+  return page.$$eval('section[aria-labelledby="findings-title"] ul[aria-busy] > li', (items) =>
+    items.map((item) => {
+      const values = Array.from(item.querySelectorAll('dl dd'));
+      return {
+        severity: item.querySelector('app-severity-badge')?.textContent ?? '',
+        code: values[0]?.textContent ?? '',
+        path: values[2]?.querySelector('bdi')?.textContent ?? null,
+      };
+    }),
+  );
+}
+
+function expectedKey(run: PlannedRun['findings'][number], lang: 'en'): string {
+  return `${run.code}|${t(lang, `results.severity.${run.severity}`)}|${run.path ?? '<run>'}`;
+}
+
+async function expectNumber(locator: Locator, value: number, what: string): Promise<void> {
+  await expect(locator, what).toBeVisible();
+  expect(firstNumber(await locator.textContent()), what).toBe(value);
+}
+
+async function checkModules(run: PlannedRun): Promise<void> {
+  const rows = page.locator('table[aria-labelledby="modules-title"] tbody tr');
+  const want: Record<string, string> = { core: 'completed', ...run.moduleStatus };
+  await expect(rows).toHaveCount(Object.keys(want).length);
+  for (const [id, status] of Object.entries(want)) {
+    const row = rows.filter({ has: page.locator('th', { hasText: t('en', `modules.name.${id}`) }) });
+    await expect(row, `module row ${id}`).toHaveCount(1);
+    await expect(row.locator('td').nth(1), `status of ${id}`).toHaveText(t('en', `modules.status.${status}`));
+  }
+}
+
+async function checkFindings(run: PlannedRun): Promise<void> {
+  const section = page.locator('section[aria-labelledby="findings-title"]');
+  const want = run.findings.map((finding) => expectedKey(finding, 'en')).sort();
+  if (want.length === 0) {
+    await expect(section.locator('ul[aria-busy]')).toHaveCount(0);
+    await expect(section.locator('h3')).toHaveText(t('en', 'results.findings.empty_title'));
+  } else {
+    await expect(section.locator('ul[aria-busy] > li')).toHaveCount(want.length);
+  }
+  const rows = (await findingRows()).map((row) => `${clean(row.code)}|${clean(row.severity)}|${row.path === null ? '<run>' : clean(row.path)}`).sort();
+  expect(rows, 'the findings shown (code | severity | path)').toEqual(want);
+  const counts = await severityCounts();
+  expect(counts, 'the count of findings per severity').toEqual(SEVERITIES.map((severity) => run.findings.filter((f) => f.severity === severity).length));
+}
+
+async function checkIntegrity(run: PlannedRun): Promise<void> {
+  const panel = page.locator('section[aria-labelledby="integrity-title"]');
+  if (run.bi === null) {
+    await expect(panel, 'no Build Integrity panel').toHaveCount(0);
+    return;
+  }
+  const bi = run.bi;
+  await expect(panel.locator('#integrity-state')).toContainText(t('en', `integrity.manifest_state.${bi.state}`));
+  if (bi.state !== 'ok') {
+    await expect(panel.locator('#integrity-note')).toBeVisible();
+    await expect(panel.locator('#integrity-expected')).toHaveCount(0);
+    return;
+  }
+  await expectNumber(panel.locator('#integrity-expected'), bi.expected, 'expected files');
+  await expectNumber(panel.locator('#integrity-unexpected'), bi.unexpected, 'unexpected files');
+  await expectNumber(panel.locator('#integrity-broken'), bi.broken, 'broken references');
+  await expectNumber(panel.locator('#integrity-hashed'), bi.hashedBytes, 'hashed bytes');
+  const overall = panel.locator('section[aria-labelledby="integrity-status-title"]');
+  for (const status of STATUS_ORDER) {
+    const item = overall.locator(`li[data-status="${status}"]`);
+    await expect(item, `status ${status}`).toHaveCount(1);
+    await expect(item).toContainText(t('en', `integrity.status.${status}`));
+    expect(firstNumber(await item.locator('span').nth(1).textContent()), `files with status ${status}`).toBe(bi.statuses[status]);
+  }
+  const groups = panel.locator('li[data-group]');
+  await expect(groups).toHaveCount(Object.keys(bi.groups).length);
+  for (const [group, counts] of Object.entries(bi.groups)) {
+    const box = panel.locator(`li[data-group="${group}"]`);
+    await expect(box, `group ${group}`).toHaveCount(1);
+    for (const status of STATUS_ORDER) {
+      const item = box.locator(`li[data-status="${status}"]`);
+      if (counts[status] === 0) {
+        await expect(item, `group ${group} lists no ${status}`).toHaveCount(0);
+      } else {
+        await expect(item, `group ${group}, ${status}`).toHaveCount(1);
+        expect(firstNumber(await item.locator('span').nth(1).textContent()), `group ${group}, status ${status}`).toBe(counts[status]);
+      }
+    }
+  }
+}
+
+async function checkSequences(run: PlannedRun): Promise<void> {
+  const panel = page.locator('section#input-sequence');
+  if (run.is === null) {
+    await expect(panel, 'no Input Sequence panel').toHaveCount(0);
+    return;
+  }
+  const result = run.is;
+  await expectNumber(panel.locator('#input-sequence-found'), result.found, 'recordings found');
+  await expectNumber(panel.locator('#input-sequence-analyzed'), result.analyzed, 'recordings analyzed');
+  await expect(panel.locator('#input-sequence-not-analyzed')).toHaveCount(result.found > result.analyzed ? 1 : 0);
+  await expect(panel.locator('#input-sequence-thresholds dd'), 'the eight thresholds').toHaveCount(8);
+  expect(firstNumber(await panel.locator('#input-sequence-thresholds dd').first().textContent())).toBe(150);
+  const recordings = panel.locator('li[data-recording]');
+  await expect(recordings).toHaveCount(result.recordings.length);
+  for (const [position, recording] of result.recordings.entries()) {
+    const box = recordings.nth(position);
+    await expectText(box.locator('h4'), recording.path, `recording ${position}`);
+    await expect(box.locator('[data-state]')).toHaveAttribute('data-state', recording.state);
+    await expect(box.locator('[data-state]')).toContainText(t('en', `input_sequence.state.${recording.state}`));
+    const timeline = box.locator('[data-section="timeline"] svg[data-chart="timeline"]');
+    const curves = box.locator('[data-section="curves"] [data-curve]');
+    if (recording.state !== 'ok') {
+      await expect(timeline, `${recording.path}: no timeline`).toHaveCount(0);
+      await expect(curves, `${recording.path}: no curves`).toHaveCount(0);
+      continue;
+    }
+    const values = box.locator('dl > dd');
+    await expectText(values.nth(0), recording.name ?? t('en', 'input_sequence.recording.not_given'), `${recording.path}: name`);
+    await expectText(values.nth(1), recording.profile ?? t('en', 'input_sequence.recording.not_given'), `${recording.path}: profile`);
+    expect(firstNumber(await values.nth(2).textContent()), `${recording.path}: raw rows`).toBe(recording.events);
+    expect(firstNumber(await values.nth(3).textContent()), `${recording.path}: applied rows`).toBe(recording.applied);
+    await expect(timeline, `${recording.path}: the timeline`).toHaveCount(1);
+    await expect(curves, `${recording.path}: the curves`).toHaveCount(recording.curves);
+    await expect(box.locator('[data-section="curves"] [data-curve] svg')).toHaveCount(recording.curves);
+  }
+}
+
+/** With AI off: the preview is built without a server, the confirmation is refused and no report exists afterwards. */
+async function checkAiOff(runId: string, moduleId: string, step: string): Promise<void> {
+  const id = (name: string): string => `#ai-report-${name}-${moduleId}`;
+  await page.locator(id('preview-button')).click();
+  await expect(page.locator(id('preview'))).toBeVisible();
+  await expect(page.locator(id('instruction'))).not.toBeEmpty();
+  await snap(page, `${step}-ai-preview`);
+  await page.locator(id('confirm')).click();
+  await expect(page.locator(id('unavailable'))).toContainText(t('en', 'ai_report.not_available'));
+  await snap(page, `${step}-ai-refused`);
+  const report = await api('GET', `/runs/${runId}/modules/${moduleId}/ai-report`);
+  expect(report.status, 'no AI report exists after the refused request').toBe(404);
+  expect(report.json?.code, JSON.stringify({ runId, moduleId, report })).toBe('ai_report.not_found');
+}
+
+// ---- the steps --------------------------------------------------------------------------------------------------------
+
+test('01 the shell is ready, the backend is up, the language is English', async () => {
+  await expect(page.locator('header p[role="status"]')).toHaveText(t("en", "app.health.up"), { timeout: 90_000 });
+  if ((await page.locator('#app-language').inputValue()) !== 'en') await chooseLanguage('en');
+  await expect(page.locator('h1')).toHaveText(t('en', 'projects.title'));
+  expect(page.url().startsWith('app://shipcheck/'), 'the page is the packaged-style renderer').toBe(true);
+  await snap(page, 'projects-start');
+});
+
+test('02 create a project', async () => {
+  await page.locator('#project-name').fill(projectName);
+  await beat(page, 0.5);
+  await page.locator('form button[type="submit"]').click();
+  // Creating a project opens it.
+  await expect(page.locator('h1')).toContainText(projectName);
+  await snap(page, 'project-created');
+  projectId = new URL(page.url()).pathname.split('/').pop() ?? '';
+  expect(projectId).toMatch(/^[0-9a-f-]{36}$/);
+  await expect(page.locator('#run-modules input[type="checkbox"]'), 'a choice for each module').toHaveCount(MODULES.length);
+  for (const id of MODULES) await expect(page.locator(`label[for="run-module-${id}"]`)).toContainText(t('en', `modules.name.${id}`));
+  await snap(page, 'project-new-run-form');
+});
+
+// The plan is read when the file is loaded: one test per planned run. Without `make samples` there is none, and the last test says so.
+function loadPlan(): PlannedRun[] {
+  try {
+    return readIndex().e2e;
+  } catch {
+    return [];
+  }
+}
+const plan = loadPlan();
+for (const [position, run] of plan.entries()) {
+  const tick = run.modules.length === 0 ? 'all-modules' : run.modules.map((id) => id.replace('_', '-')).join('+');
+  const name = slug(String(position + 1).padStart(2, '0'), run.sample, run.kind, tick);
+
+  test(`${String(position + 3).padStart(2, '0')} run ${run.sample} as a ${run.kind}, modules: ${run.modules.join(', ') || 'all'}`, async () => {
+    test.setTimeout(RUN_TIMEOUT_MS + 60_000);
+    await openProject();
+    await page.locator('#run-kind').selectOption(run.kind);
+    for (const id of MODULES) await page.locator(`#run-module-${id}`).setChecked(run.modules.includes(id));
+    const where = samplePath(index, run);
+    await page.locator('#run-path').fill(where);
+    await snap(page, `${name}-form`);
+
+    await page.locator('form button[type="submit"]').click();
+    const newest = page.locator('section[aria-labelledby="runs-title"] ul > li').first();
+    await expect(newest).toContainText(where);
+    await newest.locator('a[href*="/runs/"]').click();
+    await expect(page).toHaveURL(/\/runs\/[0-9a-f-]{36}$/);
+    const runId = new URL(page.url()).pathname.split('/').pop() ?? '';
+    expect(runId).toMatch(/^[0-9a-f-]{36}$/);
+
+    // Through the UI only: the badge of the header turns to "completed" when the run ends.
+    const badge = page.locator('section > header app-run-status-badge');
+    await expect(badge.locator('.fa-circle-check, .fa-circle-xmark').first()).toBeVisible({ timeout: RUN_TIMEOUT_MS });
+    await expect(badge.locator('.fa-circle-xmark'), 'the run did not fail').toHaveCount(0);
+    await expect(page.locator('section > header h1')).toBeVisible();
+    await expect(page.locator('section > p[role="status"] .fa-hourglass-half')).toHaveCount(0);
+
+    await checkModules(run);
+    await checkFindings(run);
+    await checkIntegrity(run);
+    await checkSequences(run);
+    await snap(page, `${name}-result`);
+
+    // The buttons that lead from a panel to its findings.
+    if (run.is !== null && run.findings.length > 0 && run.sample === 'racer-broken' && run.kind === 'folder') {
+      await page.locator('section#input-sequence button.btn-secondary').last().click();
+      await expect(page.locator('#filter-module')).toHaveValue('input_sequence');
+      await expect(page.locator('section[aria-labelledby="findings-title"] ul[aria-busy] > li')).toHaveCount(run.findings.length);
+      await snap(page, `${name}-filtered-to-module`);
+    }
+    // AI is off by default: the AI report is previewed locally and refused, and no call is made.
+    if (run.sample === 'starfall-broken' && run.kind === 'folder' && run.modules.length === 1 && run.bi !== null) {
+      await checkAiOff(runId, 'build_integrity', name);
+    }
+    if (run.sample === 'racer-broken' && run.kind === 'folder') await checkAiOff(runId, 'input_sequence', name);
+  });
+}
+
+test('90 settings with AI off, and no AI call was made', async () => {
+  await page.goto('app://shipcheck/settings');
+  await expect(page.locator('h1')).toHaveText(t('en', 'settings.title'));
+  await expect(page.locator('#ai-enabled'), 'AI is off').not.toBeChecked();
+  await expect(page.locator('#settings-modules-title ~ ul > li'), 'both modules are listed').toHaveCount(3);
+  await snap(page, 'settings-ai-off');
+  const settings = await api('GET', '/settings');
+  expect(settings.status).toBe(200);
+  expect(settings.json?.ai?.enabled, 'the backend says AI is off').toBe(false);
+});
+
+test('91 language switch, English and Brazilian Portuguese', async () => {
+  await page.goto('app://shipcheck/projects');
+  await expect(page.locator('h1')).toHaveText(t('en', 'projects.title'));
+  await chooseLanguage('pt-BR');
+  await expect(page.locator('h1')).toHaveText(t('pt-BR', 'projects.title'));
+  const links = page.locator('header nav a');
+  await expect(links.nth(0)).toContainText(t('pt-BR', 'nav.projects'));
+  await expect(links.nth(1)).toContainText(t('pt-BR', 'nav.settings'));
+  expect(t('pt-BR', 'projects.title')).not.toBe(t('en', 'projects.title'));
+  await snap(page, 'projects-pt-br');
+  await links.nth(1).click();
+  await expect(page.locator('h1')).toHaveText(t('pt-BR', 'settings.title'));
+  await snap(page, 'settings-pt-br');
+  await chooseLanguage('en'); // the settings page has its own picker; the header's is hidden there
+  await expect(page.locator('h1')).toHaveText(t('en', 'settings.title'));
+  await snap(page, 'settings-back-to-en');
+});
+
+test('92 delete the project through the UI', async () => {
+  await page.goto('app://shipcheck/projects');
+  const item = page.locator('li.card', { hasText: projectName });
+  await expect(item).toHaveCount(1);
+  await item.locator('button.btn-secondary').click();
+  await expect(page.locator('dialog[open]')).toBeVisible();
+  await snap(page, 'project-delete-confirm');
+  await page.locator('dialog[open] button.btn-primary').click();
+  await expect(page.locator('li.card', { hasText: projectName })).toHaveCount(0);
+  await snap(page, 'project-deleted');
+  const gone = await api('GET', `/projects/${projectId}`);
+  expect(gone.status).toBe(404);
+  projectId = '';
+});
+
+test('99 no console error and no request outside the stack', async () => {
+  expect(consoleErrors, 'console errors of the page').toEqual([]);
+  expect(failedRequests, 'failed requests').toEqual([]);
+  const backend = new URL(config.backend);
+  const outside = requests.filter((url) => {
+    const parsed = new URL(url);
+    if (['data:', 'blob:', 'about:'].includes(parsed.protocol)) return false;
+    if (parsed.protocol === 'app:') return parsed.host !== 'shipcheck';
+    return !(parsed.protocol === backend.protocol && parsed.host === backend.host);
+  });
+  expect(outside, 'requests to anything but app://shipcheck and the backend of the stack').toEqual([]);
+  expect(requests.some((url) => url.startsWith(config.backend)), 'the page did call the backend').toBe(true);
+  console.log(`e2e: ${requests.length} requests, all to app://shipcheck or ${backend.host}; ${ignoredConsole.length} console line(s) were the 404/409 of the AI report (expected); ${screenshots.length} screenshots`);
+  expect(plan.length, 'the plan of samples.json (run make samples)').toBeGreaterThan(0);
+});
+
+// A failed step leaves its screenshot and the visible text, so the run explains itself.
+test.afterEach(async ({}, info) => {
+  if (info.status === info.expectedStatus || page === undefined) return;
+  await snap(page, `FAILED-${slug(info.title).slice(0, 60)}`).catch(() => undefined);
+  const text = await page.locator('body').innerText().catch(() => '');
+  console.log(`e2e: FAILED ${info.title}; page ${page.url()}; visible text: ${clean(text).slice(0, 700)}`);
+});

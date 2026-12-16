@@ -24,3 +24,18 @@ samples-verify:
 samples-clean:
 	@volume=$$(docker volume ls -q --filter label=com.docker.compose.project=$(SAMPLES_PROJECT) --filter label=com.docker.compose.volume=samples); \
 	if [ -n "$$volume" ]; then docker volume rm "$$volume" >/dev/null && echo "samples: removed the volume $$volume"; else echo "samples: no volume of project $(SAMPLES_PROJECT)"; fi
+
+# X8: a copy of the samples on the host, to open them by hand in an installed ShipCheck (a folder to pick, a zip to pick):
+#   make samples-export DEST=C:/Users/me/Desktop/shipcheck-samples
+# The volume is streamed out as a tar (nothing is bind-mounted writable, so no uid problem) and unpacked into DEST, which is
+# created. The hostile samples (a 9 MiB manifest, 100000 levels of nesting, a folder name of 1000 characters, a link to
+# /etc/passwd) are not exported: they are for the automated checks, and a Windows file system could not hold some of them.
+# What lands in DEST: folders/<name>/, zips/<name>.zip and samples.json (the index with what each sample should show).
+.PHONY: samples-export
+
+samples-export:
+	$(if $(DEST),,$(error samples-export: DEST is not set. Run make samples-export DEST=<a folder on this machine>))
+	@mkdir -p "$(DEST)"
+	@$(COMPOSE) --profile tools run --rm -T --entrypoint tar infra-samples cf - --exclude 'folders/hostile-*' --exclude 'zips/hostile-*' -C /samples . | tar xf - -C "$(DEST)"
+	@test -s "$(DEST)/samples.json" || { echo "samples-export: nothing was exported, run make samples first" >&2; exit 1; }
+	@echo "samples-export: the samples are in $(DEST) (folders, zips, samples.json)"

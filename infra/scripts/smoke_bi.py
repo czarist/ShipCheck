@@ -365,6 +365,8 @@ def build_integrity_checks(config, report, client, host, sleep=time.sleep, clock
     try:
         broken_run = None
         for sample in samples:
+            if sample.get("module", MODULE) != MODULE:  # the recordings of Input Sequence (X8) belong to `make e2e`
+                continue
             for kind in ("folder", "zip"):
                 relative = sample.get(kind)
                 if not relative or flow.unfinished:  # a run that does not end stops the flow: the next ones would wait behind it

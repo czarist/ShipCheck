@@ -1,0 +1,75 @@
+# The end-to-end run of task X8 (`make e2e`, infra/e2e.mk, infra/scripts/e2e.sh). Not part of the integrated stack: a one-off
+# container in the stack's network, like the desktop lane's `desktop-external` (the real Electron under Xvfb), that runs the
+# Playwright tests of infra/e2e/tests against the real backend. It starts nothing, publishes nothing and writes only to its
+# memory-backed folders and to infra/reports/e2e (screenshots, the video and the report).
+name: shipcheck
+
+services:
+  infra-e2e:
+    image: shipcheck-infra-e2e:playwright-1
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        BASE: shipcheck-desktop-test
+    entrypoint: ["sh", "/e2e/run.sh"]
+    init: true
+    # The host user (E2E_UID and E2E_GID, set by infra/e2e.mk), so the reports are not root-owned and a bind mount owned by another
+    # uid than the image's (1001 on a GitHub runner) is written all the same.
+    user: "${E2E_UID:-1000}:${E2E_GID:-1000}"
+    read_only: true
+    shm_size: "1gb"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:mode=1777
+      - /work:mode=1777,size=1g
+    environment:
+      HOME: /work/home
+      SHIPCHECK_DESKTOP_BACKEND_URL: ${SHIPCHECK_DESKTOP_BACKEND_URL:-http://backend:8080}
+      # The token the backend runs with, from the environment file; read by Compose, never on a command line, never printed.
+      SHIPCHECK_SESSION_TOKEN: "${SHIPCHECK_SESSION_TOKEN:-}"
+      SHIPCHECK_DESKTOP_LOG_LEVEL: ${SHIPCHECK_DESKTOP_LOG_LEVEL:-info}
+      # Milliseconds to wait after each step so the recording can be followed; 0 skips the pauses (CI).
+      E2E_SLOWMO: ${E2E_SLOWMO:-0}
+      # 0 turns the video off.
+      E2E_VIDEO: ${E2E_VIDEO:-1}
+    volumes:
+      # The desktop lane folder (the app), the tests, the frontend production build and the samples volume, all read-only.
+      - type: bind
+        source: ../../desktop
+        target: /src
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: .
+        target: /e2e
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../../frontend/dist/shipcheck/browser
+        target: /frontend-build
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: volume
+        source: samples
+        target: /samples
+        read_only: true
+      - type: bind
+        source: ../reports/e2e
+        target: /reports
+        bind:
+          create_host_path: false
+
+# The network and the samples volume of the integrated stack, which this run joins and never creates.
+networks:
+  default:
+    name: ${SHIPCHECK_EXTERNAL_NETWORK:-shipcheck_default}
+    external: true
+volumes:
+  samples:
+    name: ${E2E_SAMPLES_VOLUME:-shipcheck_samples}
+    external: true

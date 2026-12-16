@@ -29,6 +29,7 @@ NAMES = [
     "hostile-manifest-too-large", "hostile-manifest-deep", "hostile-manifest-duplicate-name", "hostile-manifest-lone-surrogate",
     "hostile-manifest-utf16", "hostile-manifest-long-path", "hostile-manifest-path-outside", "hostile-manifest-big-number",
     "hostile-manifest-25-problems", "hostile-manifest-symlink", "hostile-manifest-200-candidates", "hostile-manifest-long-wrapper",
+    "racer-complete", "racer-broken", "racer-wrapped", "racer-structure", "racer-many",
 ]
 
 
@@ -172,7 +173,7 @@ class Samples(unittest.TestCase):
 
     def test_it_writes_every_sample_and_reads_it_back(self):
         self.assertEqual((self.code, self.err), (0, ""), self.out)
-        self.assertIn("samples: ok, 20 samples", self.out)
+        self.assertIn("samples: ok, 25 samples", self.out)
         self.assertEqual(run("verify", str(self.root))[0], 0)
 
     def test_the_samples_are_the_ones_the_task_names(self):
@@ -192,8 +193,8 @@ class Samples(unittest.TestCase):
                 else:
                     self.assertIsNone(entry["zipSha256"])
         both = [e["name"] for e in self.index["samples"] if e["folder"] and e["zip"]]
-        self.assertEqual(len(both), 19)
-        self.assertEqual([e["name"] for e in self.index["samples"] if not e["folder"]], ["hostile-manifest-long-wrapper"])
+        self.assertEqual(len(both), 23)
+        self.assertEqual([e["name"] for e in self.index["samples"] if not e["folder"]], ["hostile-manifest-long-wrapper", "racer-wrapped"])
 
     def test_folder_and_zip_of_a_sample_hold_the_same_entries(self):
         for sample in samples.build_samples():
@@ -224,7 +225,7 @@ class Samples(unittest.TestCase):
     def test_the_no_manifest_sample_has_none_and_the_others_have_exactly_one_at_the_root_or_a_wrapper(self):
         self.assertNotIn(samples.MANIFEST_NAME, zipfile.ZipFile(self.root / "zips" / "starfall-no-manifest.zip").namelist())
         for sample in samples.build_samples():
-            if sample.name not in ("starfall-no-manifest", "hostile-manifest-200-candidates"):
+            if sample.module == "build_integrity" and sample.name not in ("starfall-no-manifest", "hostile-manifest-200-candidates"):
                 with self.subTest(sample=sample.name):
                     self.assertEqual(len([p for p in sample.tree if p.rsplit("/", 1)[-1] == samples.MANIFEST_NAME]), 1)
 

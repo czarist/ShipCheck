@@ -227,7 +227,7 @@ class Makefile(unittest.TestCase):
     def test_the_dev_server_is_on_by_default_and_off_for_0_no_false(self):
         self.assertRegex(self.text, r"(?m)^FRONTEND \?= 1$")
         self.assertIn("FRONTEND_ON := $(filter-out 0 no false,$(strip $(FRONTEND)))", self.text)
-        self.assertIn("UP_SERVICES := postgres backend$(if $(FRONTEND_ON), frontend-dev)", self.text)
+        self.assertIn("UP_SERVICES := $(if $(E2E_DB_ON),postgres-e2e,postgres) backend$(if $(FRONTEND_ON), frontend-dev)", self.text)
         self.assertIn("UP_TIMEOUT := $(if $(FRONTEND_ON),600,120)", self.text)
         # Nothing else decides on FRONTEND directly: every use goes through FRONTEND_ON.
         uses = [line for line in self.text.splitlines() if "$(FRONTEND)" in line and not line.startswith("#")]
@@ -293,7 +293,7 @@ class Makefile(unittest.TestCase):
         self.assertIn("FRONTEND_UP = $(or $(FRONTEND_ON),$(shell $(STACK) ps -q frontend-dev))", self.text)
 
     def test_down_removes_only_the_three_services_never_volumes_networks_or_orphans(self):
-        self.assertIn("DOWN_SERVICES := backend frontend-dev postgres", self.text)
+        self.assertIn("DOWN_SERVICES := backend frontend-dev $(if $(E2E_DB_ON),postgres-e2e,postgres)", self.text)
         body = recipe(self.text, "down")
         self.assertEqual(body.strip(), "@$(STACK) rm --stop --force $(DOWN_SERVICES)")
         for forbidden in (" -v", "--volumes", "prune", "docker stop", "docker rm", "docker system", "down", "ORPHANS", "orphans"):

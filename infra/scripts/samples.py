@@ -96,10 +96,117 @@ class Sample:
     deflate: bool = False
     hostile: bool = False
     expected: dict = field(default_factory=dict)
+    module: str = "build_integrity"  # the module the sample is for; the Build Integrity smoke runs only its own
 
 
 def lf(text):
     return text.encode("utf-8") + b"\n"
+
+
+# --- docs/input-sequence.md section 8: the recordings of the Input Sequence module (task X8) ----------------------------
+IS_SUFFIX = ".input-sequence.json"
+IS_PREFIX = "input_sequence."
+# 8.2, the table of the three generated sessions: profile -> (label, dzx, dzy, xpos, xneg, ypos, yneg, lat, blat, unanswered).
+IS_PROFILES = {
+    "complete": ("calibrated", 100, 100, 1000, 1000, 1000, 1000, 32000, 32000, ()),
+    "a": ("aggressive dead zone", 200, 100, 1000, 800, 700, 700, 32000, 32000, ()),
+    "b": ("zero dead zone, laggy button", 0, 0, 1000, 1000, 1000, 1000, 32000, 130000, (2, 5)),
+}
+# 8.2, the size, SHA-256 and rows (events, applied) of each file, and 8.3/8.4 the span in milliseconds: checked at every run.
+IS_DOC_FILES = {
+    "complete": (9050, "983e22d3f60c4d927a051187e50fc361ce53b33efcd1fb4d55a186edc6683592", 228, 180, 67732),
+    "a": (7480, "4aa208395bc8d93696f55552ddfc7c600599c82383b48a7d2791086f26c7c786", 196, 140, 58132),
+    "b": (9952, "285894eb7b12b61654212bf0540c8ef42a69a0c60e76597f6c6579d8aa96350c", 228, 224, 67830),
+}
+IS_HEADER = ('{\n"format": "shipcheck.input-sequence",\n"formatVersion": 1,\n'
+             '"recording": { "name": "Racer calibration", "profile": "%s" },\n'
+             '"devices": [ { "id": "pad", "kind": "gamepad", "controls": [\n'
+             '{ "name": "left_x", "type": "axis", "stick": "left" },\n'
+             '{ "name": "left_y", "type": "axis", "stick": "left" },\n'
+             '{ "name": "trigger_r", "type": "trigger" },\n'
+             '{ "name": "button_a", "type": "button" } ] } ],\n"events": [\n')
+# 8.1: the smallest useful recording (a keyboard key answered 32 ms later), the file ends with one LF.
+IS_SMALLEST = ('{ "format": "shipcheck.input-sequence", "formatVersion": 1,\n'
+               '  "devices": [ { "id": "kb", "kind": "keyboard", "controls": [ { "name": "space", "type": "button" } ] } ],\n'
+               '  "events":  [ [1000000,0,0,0], [1500000,0,0,1], [1700000,0,0,0] ],\n'
+               '  "applied": [ [1000000,0,0,0], [1532000,0,0,1], [1732000,0,0,0] ] }')
+# 8.6: H and D, and the documents built from them.
+IS_H = '"format":"shipcheck.input-sequence","formatVersion":1'
+IS_D = '"devices":[{"id":"pad","kind":"gamepad","controls":[{"name":"left_x","type":"axis"},{"name":"a","type":"button"}]}]'
+IS_EMPTY = "{" + IS_H + "," + IS_D + ',"events":[]}'
+IS_CUT = '{ "format": '
+
+
+def is_fmt(permille):
+    """8.2 fmt(p): the permille as a decimal with up to three digits and no trailing zero."""
+    sign = "-" if permille < 0 else ""
+    whole, fraction = divmod(abs(permille), 1000)
+    return f"{sign}{whole}" + (("." + f"{fraction:03d}".rstrip("0")) if fraction else "")
+
+
+def is_session(profile):
+    """The text of one generated session of 8.2 and its facts (events, applied, span in ms); the pseudo code of the document, line by line."""
+    label, dzx, dzy, xpos, xneg, ypos, yneg, lat, blat, unanswered = IS_PROFILES[profile]
+    levels = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50] + list(range(75, 1001, 25))
+    events, applied, last = [], [], {}
+
+    def answer(p, dz):
+        return 0 if abs(p) <= dz else (1 if p > 0 else -1) * ((abs(p) - dz) * 1000 // (1000 - dz))
+
+    def emit(stream, t, c, p):
+        if stream is applied:
+            if last.get(c) == p:
+                return
+            last[c] = p
+        stream.append((t, c, p))
+
+    t0, hold = 1000000, 300000
+    for c in range(4):
+        emit(events, t0, c, 0)
+        emit(applied, t0, c, 0)
+    t = t0 + hold
+    for c, dz, pos, neg in ((0, dzx, xpos, xneg), (1, dzy, ypos, yneg)):
+        stages = [v for v in levels if v <= pos] + [0] + [-v for v in levels if v <= neg] + [0]
+        for p in stages:
+            emit(events, t, c, p)
+            emit(applied, t + lat, c, answer(p, dz))
+            t += hold
+    t += hold
+    for i in range(6):
+        ti = t + 600000 * i
+        emit(events, ti, 2, 1000)
+        emit(applied, ti + lat, 2, 1000)
+        emit(events, ti + 300000, 2, 0)
+        emit(applied, ti + 300000 + lat, 2, 0)
+    t = t + 600000 * 6 + hold
+    for i in range(8):
+        ti = t + 600000 * i
+        emit(events, ti, 3, 1000)
+        emit(events, ti + 200000, 3, 0)
+        if i not in unanswered:
+            emit(applied, ti + blat, 3, 1000)
+            emit(applied, ti + 200000 + blat, 3, 0)
+    events.sort(key=lambda row: row[0])  # stable
+    applied.sort(key=lambda row: row[0])
+
+    def rows(stream):
+        return ",\n".join(f"[{row[0]},0,{row[1]},{is_fmt(row[2])}]" for row in stream)
+
+    text = IS_HEADER % label + rows(events) + "\n],\n\"applied\": [\n" + rows(applied) + "\n]\n}\n"
+    span = max(events[-1][0], applied[-1][0]) - t0
+    return text.encode("utf-8"), len(events), len(applied), (span + 500) // 1000
+
+
+def is_recordings():
+    """Name -> bytes of the three sessions, after checking size, hash, rows and span against section 8.2 and 8.3 of the document."""
+    files = {}
+    for profile, (size, digest, n_events, n_applied, span_ms) in IS_DOC_FILES.items():
+        data, events, applied, span = is_session(profile)
+        if (len(data), sha256(data), events, applied, span) != (size, digest, n_events, n_applied, span_ms):
+            raise AssertionError(f"input sequence session {profile}: {len(data)} bytes, {sha256(data)}, {events}/{applied} rows, {span} ms; "
+                                 f"docs/input-sequence.md 8.2 says {size}, {digest}, {n_events}/{n_applied}, {span_ms}")
+        files[profile] = data
+    return files
 
 
 def sha256(data):
@@ -234,6 +341,29 @@ def build_samples():
                          "core": [core_finding("core.entry_skipped", "medium", f"{'w' * 1000}/{MANIFEST_NAME}", skipReason="unreadable"),
                                   core_finding("core.input_empty", "medium", None)]}),
     ]
+    sessions = is_recordings()
+    broken_sessions = {"session-a" + IS_SUFFIX: sessions["a"], "session-b" + IS_SUFFIX: sessions["b"]}
+    is_codes = lambda *names: [IS_PREFIX + name for name in names]  # noqa: E731
+    samples += [
+        Sample("racer-complete", "IS 8.3", "The complete recording: one calibrated gamepad session. No finding of input_sequence.",
+               {"session1" + IS_SUFFIX: sessions["complete"]}, module="input_sequence", expected={"codes": []}),
+        Sample("racer-broken", "IS 8.4", "Two sessions with every rule of the module: a large dead zone, unequal axes, an asymmetric stick, "
+               "leaked resting noise, a slow button and ignored presses (the 8 findings of the document).", broken_sessions, module="input_sequence",
+               expected={"codes": is_codes("axes_dead_zone_mismatch", "axes_range_mismatch", "axis_asymmetric", "dead_zone_large", "dead_zone_small",
+                                           "dead_zone_small", "input_ignored", "response_slow")}),
+        Sample("racer-wrapped", "IS 8.5", "The broken recordings packed from the folder Racer-0.2/ with a __MACOSX entry beside it: "
+               "the findings of 8.4 with the prefix on every path (a zip only).",
+               {**wrapped(broken_sessions, "Racer-0.2"), "__MACOSX/._session-a" + IS_SUFFIX: lf("AppleDouble-resource-fork")},
+               folder=False, module="input_sequence", expected={"codes": is_codes(
+                   "axes_dead_zone_mismatch", "axes_range_mismatch", "axis_asymmetric", "dead_zone_large", "dead_zone_small", "dead_zone_small",
+                   "input_ignored", "response_slow"), "prefix": "Racer-0.2/"}),
+        Sample("racer-structure", "IS 8.6", "A recording that is cut off (sequence_invalid, syntax, line 1) and one that is valid and has no row "
+               "(sequence_empty).", {"cut" + IS_SUFFIX: lf(IS_CUT), "empty" + IS_SUFFIX: lf(IS_EMPTY)}, module="input_sequence",
+               expected={"codes": is_codes("sequence_invalid", "sequence_empty")}),
+        Sample("racer-many", "IS 8.6", "Seven valid recordings of 8.1: the first six are judged, one finding says the seventh was not "
+               "(sequences_not_analyzed).", {f"session-{n}{IS_SUFFIX}": lf(IS_SMALLEST) for n in range(1, 8)}, module="input_sequence",
+               expected={"codes": is_codes("sequences_not_analyzed")}),
+    ]
     for sample in samples:
         if sample.folder and any(len(segment.encode()) > NAME_MAX for path in sample.tree for segment in path.split("/")):
             raise AssertionError(f"{sample.name}: a segment is longer than {NAME_MAX} bytes, so it cannot be a folder")
@@ -241,6 +371,106 @@ def build_samples():
     if len(set(names)) != len(names):
         raise AssertionError("two samples have the same name")
     return samples
+
+
+# --- what the UI must show for each sample (task X8, `make e2e`): the one source of truth, next to the samples ----------
+# docs/manifest.md 8.3 and 8.4 (the result document of Build Integrity) and docs/input-sequence.md 8.3 to 8.6.
+BI_STATUSES = ("ok", "missing", "optional_missing", "size_mismatch", "hash_mismatch", "case_mismatch", "skipped", "unverified")
+
+
+def bi_counts(**counts):
+    return {name: counts.get(name, 0) for name in BI_STATUSES}
+
+
+def finding(code, severity, path):
+    return {"code": code, "severity": severity, "path": path}
+
+
+def bi_result(state, expected=0, unexpected=0, broken=0, hashed=0, statuses=None, groups=None):
+    return {"state": state, "expected": expected, "unexpected": unexpected, "broken": broken, "hashedBytes": hashed,
+            "statuses": statuses or bi_counts(), "groups": groups or {}}
+
+
+BI_COMPLETE = bi_result("ok", 7, 0, 0, 182, bi_counts(ok=7), {
+    "audio": bi_counts(ok=2), "data": bi_counts(ok=2), "executable": bi_counts(ok=1), "graphics": bi_counts(ok=1), "shaders": bi_counts(ok=1)})
+BI_BROKEN = bi_result("ok", 7, 1, 2, 119, bi_counts(ok=2, missing=1, optional_missing=1, size_mismatch=1, hash_mismatch=1, case_mismatch=1), {
+    "audio": bi_counts(missing=1, case_mismatch=1), "data": bi_counts(ok=1, optional_missing=1), "executable": bi_counts(ok=1),
+    "graphics": bi_counts(size_mismatch=1), "shaders": bi_counts(hash_mismatch=1)})
+
+
+def bi_broken_findings(prefix=""):
+    bi = "build_integrity."
+    return [finding(bi + "file_case_mismatch", "high", prefix + "Starfall_Data/audio/sfx_jump.ogg"),
+            finding(bi + "file_missing", "high", prefix + "Starfall_Data/audio/theme.ogg"),
+            finding(bi + "broken_reference", "high", prefix + "Starfall_Data/level0"),
+            finding(bi + "broken_reference", "high", prefix + "Starfall_Data/level0"),
+            finding(bi + "file_hash_mismatch", "high", prefix + "Starfall_Data/shaders/lit.shader"),
+            finding(bi + "file_size_mismatch", "high", prefix + "Starfall_Data/textures/hero.png"),
+            finding(bi + "unexpected_file", "low", prefix + "Thumbs.db")]
+
+
+def is_recording(path, state, events=0, applied=0, name=None, profile=None, curves=0):
+    return {"path": path, "state": state, "name": name, "profile": profile, "events": events, "applied": applied, "curves": curves}
+
+
+def is_result(found, analyzed, recordings):
+    return {"found": found, "analyzed": analyzed, "recordings": recordings}
+
+
+def is_session_recording(path, profile):
+    return is_recording(path, "ok", IS_DOC_FILES[profile][2], IS_DOC_FILES[profile][3], "Racer calibration", IS_PROFILES[profile][0], curves=2)
+
+
+def is_broken_findings(prefix=""):
+    a, b = prefix + "session-a" + IS_SUFFIX, prefix + "session-b" + IS_SUFFIX
+    return [finding(IS_PREFIX + "axes_dead_zone_mismatch", "medium", a), finding(IS_PREFIX + "axes_range_mismatch", "low", a),
+            finding(IS_PREFIX + "axis_asymmetric", "low", a), finding(IS_PREFIX + "dead_zone_large", "medium", a),
+            finding(IS_PREFIX + "dead_zone_small", "medium", b), finding(IS_PREFIX + "dead_zone_small", "medium", b),
+            finding(IS_PREFIX + "input_ignored", "high", b), finding(IS_PREFIX + "response_slow", "medium", b)]
+
+
+def is_broken_result(prefix=""):
+    return is_result(2, 2, [is_session_recording(prefix + "session-a" + IS_SUFFIX, "a"), is_session_recording(prefix + "session-b" + IS_SUFFIX, "b")])
+
+
+def e2e_plan():
+    """The runs of `make e2e`, in order: the sample and how it is given, the modules ticked in the new-run form (none ticked: all of
+    them), and everything the run page must show: the findings (code, severity, path; `None` is the run itself), the Build Integrity
+    panel (`None`: no panel), the Input Sequence panel (`None`: no panel) and the status of each module row."""
+    only_bi, only_is = ["build_integrity"], ["input_sequence"]
+    bi_rows = {"build_integrity": "completed", "input_sequence": "skipped"}
+    is_rows = {"build_integrity": "skipped", "input_sequence": "completed"}
+    missing = finding("build_integrity.manifest_missing", "high", None)
+    invalid = finding("build_integrity.manifest_invalid", "high", MANIFEST_NAME)
+    many = is_result(7, 6, [is_recording(f"session-{n}{IS_SUFFIX}", "ok", 3, 3) for n in range(1, 7)])
+    not_analyzed = [finding(IS_PREFIX + "sequences_not_analyzed", "medium", None)]
+    structure = [finding(IS_PREFIX + "sequence_invalid", "high", "cut" + IS_SUFFIX), finding(IS_PREFIX + "sequence_empty", "medium", "empty" + IS_SUFFIX)]
+    complete = is_result(1, 1, [is_session_recording("session1" + IS_SUFFIX, "complete")])
+    runs = [
+        ("starfall-complete", "folder", only_bi, [], BI_COMPLETE, None, bi_rows),
+        ("starfall-complete", "zip", only_bi, [], BI_COMPLETE, None, bi_rows),
+        ("starfall-broken", "folder", only_bi, bi_broken_findings(), BI_BROKEN, None, bi_rows),
+        ("starfall-broken", "zip", only_bi, bi_broken_findings(), BI_BROKEN, None, bi_rows),
+        ("starfall-wrapped", "zip", only_bi, bi_broken_findings("Starfall-0.3.1/"), BI_BROKEN, None, bi_rows),
+        ("starfall-no-manifest", "folder", only_bi, [missing], bi_result("missing"), None, bi_rows),
+        ("starfall-invalid-manifest", "folder", only_bi, [invalid] * 3, bi_result("invalid"), None, bi_rows),
+        ("racer-complete", "folder", only_is, [], None, complete, is_rows),
+        ("racer-complete", "zip", only_is, [], None, complete, is_rows),
+        ("racer-broken", "folder", only_is, is_broken_findings(), None, is_broken_result(), is_rows),
+        ("racer-broken", "zip", only_is, is_broken_findings(), None, is_broken_result(), is_rows),
+        ("racer-wrapped", "zip", only_is, is_broken_findings("Racer-0.2/"), None, is_broken_result("Racer-0.2/"), is_rows),
+        ("racer-structure", "folder", only_is, structure, None,
+         is_result(2, 2, [is_recording("cut" + IS_SUFFIX, "invalid"), is_recording("empty" + IS_SUFFIX, "empty")]), is_rows),
+        ("racer-many", "folder", only_is, not_analyzed, None, many, is_rows),
+        ("racer-many", "zip", only_is, not_analyzed, None, many, is_rows),
+        # The module choice: a module that is not ticked does not run; a ticked one that has nothing to read says so (or finds nothing).
+        ("starfall-broken", "folder", only_is, [], None, None, {"build_integrity": "skipped", "input_sequence": "skipped"}),
+        ("racer-complete", "folder", only_bi, [missing], bi_result("missing"), None, bi_rows),
+        ("racer-broken", "zip", [], [missing] + is_broken_findings(), bi_result("missing"), is_broken_result(),
+         {"build_integrity": "completed", "input_sequence": "completed"}),
+    ]
+    return [{"sample": sample, "kind": kind, "modules": modules, "findings": found, "bi": bi, "is": sequence, "moduleStatus": rows}
+            for sample, kind, modules, found, bi, sequence, rows in runs]
 
 
 def ordered(tree):
@@ -287,13 +517,15 @@ def index_of(samples, zip_hashes):
     for sample in samples:
         entries.append({
             "name": sample.name, "section": sample.section, "description": sample.description, "hostile": sample.hostile,
+            "module": sample.module,
             "files": len(sample.tree),
             "folder": f"folders/{sample.name}" if sample.folder else None,
             "zip": f"zips/{sample.name}.zip" if sample.zip else None,
             "zipSha256": zip_hashes.get(sample.name),
             "expected": sample.expected,
         })
-    return {"format": "shipcheck.samples", "formatVersion": 1, "manifestDocument": "docs/manifest.md 0.1.0", "samples": entries}
+    return {"format": "shipcheck.samples", "formatVersion": 1, "manifestDocument": "docs/manifest.md 0.1.0",
+            "inputSequenceDocument": "docs/input-sequence.md 0.1.0", "samples": entries, "e2e": e2e_plan()}
 
 
 def render_index(samples, zip_hashes):

@@ -41,6 +41,8 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] UX and accessibility polish (F5)
 - [x] Windows smoke of the installer (D5)
 - [x] Windows smoke on a GitHub runner (X7)
+- [x] End-to-end UI test against the integrated stack, with real sample builds and recordings (X8)
+- [ ] Test-only MCP to drive the screens, scenario file and a Haiku UI tester (X9)
 
 ## Phase 5 – Expansion
 - New modules from `docs/modules.md` (performance budget, audio cues, UI contrast, layout stress, long-session stability)

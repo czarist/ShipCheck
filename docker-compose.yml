@@ -108,6 +108,13 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # The Input Sequence recordings of `make samples` and the plan of `make e2e` are checked against this document (X8).
+      - type: bind
+        source: ./docs/input-sequence.md
+        target: /repo/docs/input-sequence.md
+        read_only: true
+        bind:
+          create_host_path: false
       # The BuildKit cache mount of the CI Maven cache (X1d) must name exactly this mount.
       - type: bind
         source: ./backend/Dockerfile
