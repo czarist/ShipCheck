@@ -10,8 +10,9 @@
 #   2. runs the desktop service `desktop-external` through Docker Compose, not through `make -C desktop external`
 #      (which reports every failure as exit status 2), in the network of the stack, as a one-off container with
 #      a name of its own
-#   3. while it runs, `docker inspect` of that container is checked by `infra-smoke container`: user, read-only
-#      root, capabilities, no-new-privileges, no published port, only the stack's network (exit 4 when not)
+#   3. `docker inspect` of that container (running, or already finished: it is kept until this script removes it) is
+#      checked by `infra-smoke container`: user, read-only root, capabilities, no-new-privileges, no published
+#      port, only the stack's network (exit 4 when not)
 #   4. the output of the run is scanned for the secrets before it is shown (exit 5 when one is in it)
 #   5. the stack is compared with how it was found (exit 6 when a container of it changed)
 #
@@ -164,30 +165,40 @@ before=$(snapshot)
 # The token comes from the environment file (or the shell) through Compose's interpolation; `--project-directory
 # desktop` makes the relative binds of the desktop files resolve as `make -C desktop external` does.
 desktop="docker compose -p $project --env-file $env_file --project-directory desktop -f desktop/docker-compose.yml -f desktop/docker-compose.external.yml"
-SHIPCHECK_EXTERNAL_NETWORK=$network $desktop run --rm -T --no-deps --quiet-pull --quiet-build --name "$name" desktop-external >"$scratch/run.log" 2>&1 &
+SHIPCHECK_EXTERNAL_NETWORK=$network $desktop run -T --no-deps --quiet-pull --quiet-build --name "$name" desktop-external >"$scratch/run.log" 2>&1 &
 pid=$!
 launched=1
 
 # --- 3. the flags of the running container -----------------------------------------------------------------
 
+# The one-off container is started without --rm and stays until the cleanup removes it by name, so a run that is
+# over before the first look (a runner is fast: the whole check can take under a second) is still there to be
+# inspected: the flags are those it was started with, whatever its state. The first look that finds it running or
+# already finished (`docker inspect` keeps the configuration of an exited container) is the one that is checked.
 tries=0
 state=
 while [ "$tries" -lt "$tries_max" ]; do
     state=$(docker inspect -f '{{.State.Status}}' "$name" 2>/dev/null)
-    [ "$state" = running ] && break
+    case $state in running | exited | dead) break ;; esac
     kill -0 "$pid" 2>/dev/null || break
     tries=$((tries + 1))
     sleep "$poll"
 done
+if [ "$state" != running ]; then  # the job may have ended between the last look and the check above
+    state=$(docker inspect -f '{{.State.Status}}' "$name" 2>/dev/null)
+fi
 
 flags_rc=0
-if [ "$state" = running ]; then
-    docker inspect "$name" | $stack run --rm -T -e SMOKE_EXTERNAL_NETWORK="$network" infra-smoke container >"$scratch/flags.txt" 2>&1
-    flags_rc=$?
-else
-    echo "smoke-external: container.running FAIL: the container was not running when looked at (state '${state:-none}'); its flags could not be checked" >"$scratch/flags.txt"
-    flags_rc=1
-fi
+case $state in
+    running | exited | dead)
+        docker inspect "$name" | $stack run --rm -T -e SMOKE_EXTERNAL_NETWORK="$network" infra-smoke container >"$scratch/flags.txt" 2>&1
+        flags_rc=$?
+        ;;
+    *)
+        echo "smoke-external: container.started FAIL: no container named $name was started (state '${state:-none}'); its flags could not be checked" >"$scratch/flags.txt"
+        flags_rc=1
+        ;;
+esac
 
 wait "$pid"
 rc=$?

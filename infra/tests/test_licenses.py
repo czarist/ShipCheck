@@ -188,6 +188,20 @@ class LicenseCheck(unittest.TestCase):
         decisions = "### License approvals\n\n| `x` | LGPL-2.1-only |\n"
         self.assertEqual(Workspace(self, decisions=decisions).run("check")[0], licenses.EXIT_INPUT)
 
+    def test_a_build_log_in_front_of_the_inventory_is_named_in_the_error(self):
+        # GitHub runner of 2026-12-15: `docker compose run` built a missing image and its log went to stdout, so the
+        # file did not start with the header. The message must show what it started with, bounded and printable.
+        log = "#1 [internal] load build definition from Dockerfile\n#1 DONE 0.0s\n" + inventory(("pkg", "1", "MIT"))
+        status, _, err = Workspace(self, backend=log).run("check")
+        self.assertEqual(status, licenses.EXIT_INPUT)
+        self.assertIn("line 1: '#1 [internal] load build definition from Dockerfile'", err)
+        self.assertIn("lines in all", err)
+        status, _, err = Workspace(self, backend="\x1b[2K" + "x" * 500 + "\n").run("check")
+        self.assertNotIn("\x1b", err)
+        self.assertLess(len(err), 600)
+        status, _, err = Workspace(self, backend="\n\n").run("check")
+        self.assertIn("is nothing", err)
+
     def test_crlf_inventory_is_accepted(self):
         text = inventory(("pkg", "1", "MIT")).replace("\n", "\r\n")
         self.assertEqual(Workspace(self, backend=text).run("check")[0], licenses.EXIT_OK)

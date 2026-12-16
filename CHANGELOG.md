@@ -13,6 +13,9 @@ All notable changes to this project are documented here. Format based on [Keep a
 - B7 stage 1: `docs/manifest.md` 0.1.0 (the Build Integrity manifest `shipcheck.manifest.json`, rules BI1 to BI9, 13 finding codes, byte-exact sample builds), `docs/api.md` 0.3.0 (REST 0.3.0: module result, AI report preview, request and poll; five error codes), `docs/module-interface.md` 0.1.4 (result channel, skipped-entry list, enrichment SPI). Decisions #34 to #40.
 - D4: native folder and zip pickers. `window.shipcheckDesktop` gains `pickFolder()` and `pickFile()` (eight members, `apiVersion` 1); main owns the system dialog (labels from the frontend locale files, one `.zip` filter, no multi-selection), checks the sender, returns only the path or `null`, allows one dialog at a time and never waits for it at shutdown. `docs/desktop.md` 0.2.0 (also states the B12 facts: mandatory `SHIPCHECK_DATA_DIR`, exit codes 69 and 78, data layout). F3a: five `dialog.pick_*` keys and two rejection texts in the frontend locale files (`docs/i18n.md` 0.3.0).
 
+### Fixed
+- First GitHub runs: the dependency inventory of the backend no longer receives the image build log on a cold runner (`COMPOSE_PROGRESS=quiet` for every lane inventory; the `licenses` and `sbom` errors now name the offending line), which had failed the Licenses and Security workflows; `smoke-external` no longer loses its container to `--rm` before the flag check looks at it (`container.running` became `container.started`), which had failed the Stack workflow on `main`.
+
 ## [0.1.0.0] - 2026-12-15
 
 ### Added

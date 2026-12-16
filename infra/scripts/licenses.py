@@ -107,6 +107,12 @@ class Inventory:
     dependencies: list[Dependency] = field(default_factory=list)
 
 
+def shown(text: str, limit: int = 80) -> str:
+    """A line of a file that failed validation, for an error message: printable characters only, cut at `limit`."""
+    text = "".join(c if c.isprintable() else "?" for c in text.strip())
+    return repr(text if len(text) <= limit else text[: limit - 1] + "…")
+
+
 def split_lines(text: str) -> list[str]:
     # Windows `make` writes the skip markers with CRLF; accept both.
     return text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
@@ -116,9 +122,11 @@ def parse_inventory(lane: str, text: str) -> Inventory:
     lines = split_lines(text)
     first = next((i for i, line in enumerate(lines) if line.strip()), None)
     if first is None or lines[first].strip() != HEADER:
+        found = "nothing" if first is None else f"line {first + 1}: {shown(lines[first])}"
         raise InputError(
             f"{lane}: inventory must start with '{HEADER}' (the lane target printed "
-            "something else, or nothing, on stdout; see infra/README.md)"
+            f"something else, or nothing, on stdout; see infra/README.md); first non-blank line is {found}, "
+            f"{len(lines)} lines in all"
         )
     inventory = Inventory(lane)
     seen: dict[tuple[str, str], str] = {}

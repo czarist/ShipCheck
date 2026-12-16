@@ -9,6 +9,7 @@ RUN = $(shell $(MAKE) -s --no-print-directory -C cases/$(1) -f $(LICENSE_MK) LAN
 # Case name -> text that must appear in the output of `make inventory`.
 SAY_no-makefile := inventory-lane: skipped, lane/Makefile not present yet
 SAY_with-target := inventory-lane: ./lane.tsv written
+SAY_progress-quiet := inventory-lane: ./lane.tsv written
 SAY_missing-target-no-manifest := inventory-lane: skipped, lane/Makefile has no licenses target and no dependency manifest yet
 SAY_missing-target-package-lock := lane has a Makefile and a dependency manifest: lane/package-lock.json
 SAY_missing-target-pom := lane has a Makefile and a dependency manifest: lane/pom.xml
@@ -21,6 +22,8 @@ SAY_extra-output := lane/Makefile did not answer the licenses probe
 # Case name -> text that must appear in lane.tsv (only the cases that finish without error).
 FILE_no-makefile := skipped: lane/Makefile not present yet
 FILE_with-target := org.example:lib
+# The Compose build log must not reach the inventory (stdout of the lane target): license.mk turns the progress off.
+FILE_progress-quiet := org.example:progress-quiet 1.0.0
 FILE_missing-target-no-manifest := skipped: lane/Makefile has no licenses target and no dependency manifest yet
 
 CASES := $(patsubst SAY_%,%,$(filter SAY_%,$(.VARIABLES)))

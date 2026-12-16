@@ -562,8 +562,13 @@ def container_problems(item, network):
         f"{m.get('Type')} {m.get('Destination')}" for m in mounts
         if not (m.get("Type") == "tmpfs" or (m.get("Type") == "bind" and m.get("RW") is False))
     ]
+    # A run that is over before it is looked at is exited, not running; the flags it was started with are still there.
+    # `StartedAt` of a container that never started is Docker's zero time.
+    started = state.get("Running") is True or (
+        state.get("Status") in ("exited", "dead") and str(state.get("StartedAt") or "") not in ("", "0001-01-01T00:00:00Z"))
     return [
-        ("container.running: the container was running when it was inspected", state.get("Running") is True, f"state {state.get('Status')!r}"),
+        ("container.started: the container was started (running when it was inspected, or finished after running)", started,
+         f"state {state.get('Status')!r}, StartedAt {state.get('StartedAt')!r}"),
         (f"container.user: runs as {user or 'root (no user set)'}, a numeric non-root uid:gid",
          numeric_id(uid) and numeric_id(gid), f"User {user!r}"),
         ("container.read_only: the root filesystem is read-only", host.get("ReadonlyRootfs") is True, f"ReadonlyRootfs {host.get('ReadonlyRootfs')!r}"),

@@ -781,12 +781,26 @@ class ContainerFlags(unittest.TestCase):
         self.assertNotIn(TOKEN, out)
         self.assertIn("runs as 1000:1000", out)
 
+    def test_a_container_that_finished_before_it_was_looked_at_is_checked_like_a_running_one(self):
+        # GitHub runner of 2026-12-15: the whole run took under a second. The configuration of an exited container
+        # is still the one it was started with; a flag that does not hold fails there as well.
+        finished = lambda item: item["State"].update(Running=False, Status="exited", ExitCode=0, StartedAt="2026-12-15T10:00:00Z")
+        code, out, err = self.check(finished)
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertIn("smoke: 9 of 9 checks passed", out)
+        code, out, _ = self.check(lambda item: (finished(item), item["HostConfig"].update(ReadonlyRootfs=False)))
+        self.assertEqual((code, failed_names(out)), (1, ["container.read_only"]))
+
     def test_each_flag_is_checked_and_a_failure_never_prints_the_token(self):
         def host(**values):
             return lambda item: item["HostConfig"].update(values)
 
         mutations = {
-            "container.running": [lambda item: item["State"].update(Running=False, Status="exited")],
+            "container.started": [
+                lambda item: item["State"].update(Running=False, Status="exited"),  # no StartedAt: it never started
+                lambda item: item["State"].update(Running=False, Status="exited", StartedAt="0001-01-01T00:00:00Z"),
+                lambda item: item["State"].update(Running=False, Status="created", StartedAt="2026-12-15T10:00:00Z"),
+            ],
             "container.user": [lambda item: item["Config"].update(User=user) for user in ("", "0", "root", "0:0", "1000", "1000:0", "nobody")],
             "container.read_only": [host(ReadonlyRootfs=False), host(ReadonlyRootfs=None)],
             "container.capabilities": [host(CapDrop=[]), host(CapDrop=None), host(CapDrop=["NET_RAW"]), host(CapAdd=["SYS_ADMIN"])],
@@ -925,7 +939,7 @@ class RealInspectCapture(unittest.TestCase):
             "container.no_published_ports": host(PortBindings={"8080/tcp": [{"HostIp": "0.0.0.0", "HostPort": "8080"}]}),
             "container.network": lambda item: item["NetworkSettings"]["Networks"].update(bridge={}),
             "container.mounts": lambda item: item["Mounts"][0].update(RW=True),
-            "container.running": lambda item: item["State"].update(Running=False),
+            "container.started": lambda item: item["State"].update(Running=False),
         }
         for name, mutate in mutations.items():
             with self.subTest(check=name):

@@ -302,7 +302,7 @@ def command_sbom(args) -> int:
             continue
         cells = line.split("\t")
         if len(cells) < 2 or ":" not in cells[0] or not cells[1].strip():
-            raise InputError(f"{clean(args.inventory)} line {number}: expected group:artifact<TAB>version")
+            raise InputError(f"{clean(args.inventory)} line {number}: expected group:artifact<TAB>version, got {clean(line, 80)!r}")
         group, _, artifact = cells[0].partition(":")
         version = cells[1].strip()
         purl = "pkg:maven/{}/{}@{}".format(*(urllib.parse.quote(part, safe="") for part in (group, artifact, version)))

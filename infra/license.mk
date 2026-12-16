@@ -33,6 +33,10 @@ define INVENTORY_RULE
 $(1)_PROBE := $$(if $$(wildcard $(1)/Makefile),$$(shell $$(MAKE) -s --no-print-directory -C $(1) -q licenses 2>&1),none)
 $(1)_NO_TARGET := $$(and $$(findstring $(NO_TARGET_MSG),$$($(1)_PROBE)),$$(if $$(filter-out $(NO_TARGET_WORDS),$$($(1)_PROBE)),,yes))
 $(1)_MANIFESTS := $$(wildcard $(1)/package-lock.json $(1)/pom.xml $(1)/*/pom.xml)
+# stdout of the lane target is the inventory and nothing else. A lane that builds its image on first use (`docker
+# compose run` builds a missing one) would otherwise get the build log in it: Compose writes that log to stdout, which a
+# runner with a cold cache always hits and a developer machine never does. Quiet turns the progress off; errors stay.
+inventory-$(1): export COMPOSE_PROGRESS := quiet
 inventory-$(1):
 ifeq ($$($(1)_PROBE),)
 	@$$(MAKE) -s --no-print-directory -C $(1) licenses > $(INVENTORY)/$(1).tsv

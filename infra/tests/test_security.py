@@ -817,6 +817,15 @@ class Sbom(Base):
         path = self.files.write(self.INVENTORY, ".tsv")
         self.assertEqual(run("sbom", "--inventory", path)[1], run("sbom", "--inventory", path)[1])
 
+    def test_a_bad_row_is_shown_bounded_and_without_control_characters(self):
+        # GitHub runner of 2026-12-15: line 213 of backend.tsv was not a dependency (the Compose build log); say what it was.
+        text = "# shipcheck-inventory v1\na:b\t1.0\tMIT\nDockerfile:12 \x1b[31mwarning\x1b[0m " + "y" * 300 + "\n"
+        status, _, err = run("sbom", "--inventory", self.files.write(text, ".tsv"))
+        self.assertEqual(status, 2)
+        self.assertIn("line 3: expected group:artifact<TAB>version, got 'Dockerfile:12 ?[31mwarning?[0m", err)
+        self.assertNotIn("\x1b", err)
+        self.assertLess(len(err), 500)
+
     def test_an_inventory_without_components_or_with_a_bad_row_is_an_error(self):
         for name, text in (("only the header", "# shipcheck-inventory v1\n"), ("skipped marker", "# shipcheck-inventory v1\n# skipped: no manifest\n"),
                            ("no group", "# shipcheck-inventory v1\nlib\t1.0\tMIT\n"), ("no version", "# shipcheck-inventory v1\na:b\t\tMIT\n")):

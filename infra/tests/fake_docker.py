@@ -92,6 +92,9 @@ def run_desktop(options):
             terminated(signal.SIGTERM, None)
         time.sleep(0.02)
     marker.unlink(missing_ok=True)
+    if not SCENARIO["never_running"] and "--rm" not in options:
+        # Started without --rm: the finished container stays (exited) until `docker rm -f` removes it by name.
+        (STATE / "exited").write_text(options.get("--name", ""), encoding="utf-8")
     say(SCENARIO["run_output"])
     return SCENARIO["run_rc"]
 
@@ -125,14 +128,18 @@ def inspect(args):
     template = args[args.index("-f") + 1] if "-f" in args else None
     target = args[-1]
     if target.startswith("shipcheck-desktop-external-smoke-"):  # the one-off desktop container, by its name
-        if not (STATE / "running").exists():
+        running, exited = (STATE / "running").exists(), (STATE / "exited").exists()
+        if not (running or exited):
             say(f"Error: No such object: {target}\n", sys.stderr)
             return 1
         if template == "{{.State.Status}}":
-            say("running\n")
+            say("running\n" if running else "exited\n")
             return 0
         if template is None:
-            say(json.dumps([SCENARIO["container_inspect"]]))
+            item = json.loads(json.dumps(SCENARIO["container_inspect"]))
+            if exited:  # what Docker keeps of a finished container: the configuration, with the state it ended in
+                item["State"] = {"Running": False, "Status": "exited", "ExitCode": SCENARIO["run_rc"], "StartedAt": "2026-12-15T10:00:00Z"}
+            say(json.dumps([item]))
             return 0
         return fail(f"unexpected inspect template for the container: {template}")
     if target not in SCENARIO["stack_ids"].values():
@@ -167,6 +174,8 @@ def main(argv):
         return 0 if SCENARIO["network_exists"] else 1
     if argv[:2] == ["rm", "-f"]:
         record(argv)
+        for marker in ("running", "exited"):
+            (STATE / marker).unlink(missing_ok=True)
         return 0
     if argv[:1] == ["inspect"]:
         record(argv)

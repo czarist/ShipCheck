@@ -130,8 +130,9 @@ class PassingRun(unittest.TestCase):
         self.assertEqual(len(runs), 1)
         argv = runs[0]["argv"]
         for text in ("-p", "shipcheck", "--project-directory", "desktop", "desktop/docker-compose.yml", "desktop/docker-compose.external.yml",
-                     "run", "--rm", "-T", "--no-deps", "desktop-external"):
+                     "run", "-T", "--no-deps", "desktop-external"):
             self.assertIn(text, argv)
+        self.assertNotIn("--rm", argv, "the container must stay until it has been inspected: the cleanup removes it by name")
         name = argv[argv.index("--name") + 1]
         self.assertRegex(name, NAME_PATTERN)
         self.assertEqual(runs[0]["network_env"], NETWORK)
@@ -249,9 +250,28 @@ class OtherProblems(unittest.TestCase):
     def test_a_container_that_never_ran_has_no_flags_to_trust_and_the_run_decides_the_status(self):
         r = run_script(never_running=True, run_seconds=0, run_rc=21)
         self.assertEqual(r.code, 21)
+        self.assertIn("container.started FAIL", r.out)
         self.assertIn("could not be checked", r.out)
         r = run_script(never_running=True, run_seconds=0, run_rc=0)
         self.assertEqual(r.code, 4, "a run that was never seen running cannot be called a success")
+
+    def test_a_run_that_is_over_before_the_first_look_still_has_its_flags_checked(self):
+        # GitHub runner of 2026-12-15: the whole Electron check took under a second, the container (then started with
+        # --rm) was gone at the first look and the flags check failed with state 'none', exit 4, after a green run.
+        for run_seconds, poll in ((0, "0.05"), (0.3, "1.5")):
+            with self.subTest(run_seconds=run_seconds, poll=poll):
+                r = run_script(run_seconds=run_seconds, env={"SMOKE_EXTERNAL_POLL": poll})
+                self.assertEqual((r.code, r.err), (0, ""), r.out)
+                self.assertNotIn("container.started FAIL", r.out)
+                inspected = json.loads(r.state["container-stdin.txt"])[0]
+                self.assertIn(inspected["State"]["Status"], ("running", "exited"))
+                self.assertNotIn(TOKEN, r.all_output())
+
+    def test_the_container_is_inspected_after_it_exited_and_removed_only_at_the_end(self):
+        r = run_script(run_seconds=0)
+        order = [c["argv"][0] for c in r.calls if c["argv"][0] in ("inspect", "rm")]
+        self.assertEqual(order[-1], "rm")
+        self.assertEqual(order.count("rm"), 1)
 
     def test_a_secret_in_the_output_is_status_5_and_the_output_is_not_shown(self):
         r = run_script(scan_rc=1, scan_output="FAIL external.secrets: 1 secret(s) found in the output\n",
@@ -393,7 +413,8 @@ class ScriptText(unittest.TestCase):
 
     def test_the_desktop_service_is_run_through_compose_with_the_files_of_the_desktop_lane(self):
         self.assertIn("--project-directory desktop -f desktop/docker-compose.yml -f desktop/docker-compose.external.yml", self.code)
-        self.assertIn('run --rm -T --no-deps --quiet-pull --quiet-build --name "$name" desktop-external', self.code)
+        self.assertIn('run -T --no-deps --quiet-pull --quiet-build --name "$name" desktop-external', self.code)
+        self.assertNotIn("run --rm -T --no-deps --quiet-pull", self.code)  # a --rm container can be gone before it is inspected
         self.assertIn("SHIPCHECK_EXTERNAL_NETWORK=$network", self.code)
 
     def test_every_exit_code_of_the_readme_has_a_key(self):
