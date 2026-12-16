@@ -626,6 +626,20 @@ describe('AiReportPanel focus, announcements and robustness (F3 review)', () => 
     expect(activeId()).toBe(`ai-report-preview-button-${MODULE}`);
   });
 
+  it('F7 a status that said the preview was open does not survive the panel leaving the page', async () => {
+    const opened = await open({ ai: 'on' });
+    button(opened.el, en.ai_report.preview.button).click();
+    await until(
+      opened.fixture,
+      () => opened.el.querySelector('#ai-report-confirm-build_integrity') !== null,
+    );
+    await Promise.resolve();
+    const announcer = TestBed.inject(Announcer);
+    expect(announcer.message()).toBe(en.ai_report.preview.opened);
+    opened.fixture.destroy();
+    expect(announcer.message()).toBe('');
+  });
+
   it('moves the focus to the status of the report after the confirmation, and to the message when AI is not available', async () => {
     const on = await open({ ai: 'on', interval: 1000 });
     await preview(on);

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   inject,
@@ -49,6 +50,8 @@ export class ProjectsPage {
   private readonly codes = inject(CodeMessages);
   private readonly i18n = inject(I18nService);
   private readonly announcer = inject(Announcer);
+  private readonly owner = inject(DestroyRef);
+  private destroyed = false;
   private readonly router = inject(Router);
   private readonly focus = inject(PageFocus);
   private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
@@ -84,6 +87,7 @@ export class ProjectsPage {
   private latest = 0;
 
   constructor() {
+    this.owner.onDestroy(() => (this.destroyed = true));
     whenBackendReady(() => void this.load(), {
       track: () => [this.sort(), this.offset()],
       forget: () => {
@@ -152,6 +156,7 @@ export class ProjectsPage {
     if (project === null || this.deleteBusy()) return;
     this.deleteBusy.set(true);
     const result = await this.api.deleteProject(project.id);
+    if (this.destroyed) return;
     this.deleteBusy.set(false);
     this.deleting.set(null);
     // A second delete is a 404: the project is gone, which is what the user wanted.
@@ -161,7 +166,10 @@ export class ProjectsPage {
       this.deleteFailure.set(result.failure);
       return;
     }
-    this.announcer.announce(this.i18n.t('projects.delete.done', { name: isolate(project.name) }));
+    this.announcer.announce(
+      this.i18n.t('projects.delete.done', { name: isolate(project.name) }),
+      this.owner,
+    );
     await this.load();
     this.focus.mainAfterRender();
   }

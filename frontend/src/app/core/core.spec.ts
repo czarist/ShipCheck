@@ -1,3 +1,4 @@
+import type { DestroyRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import AOS from 'aos';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,7 +25,68 @@ describe('Announcer', () => {
     await flush();
     expect(announcer.message()).toBe('Hello');
   });
+
+  it('F7 clears a message when its owner is destroyed, but not a newer message or an unowned one', async () => {
+    configureHarness();
+    const announcer = TestBed.inject(Announcer);
+    const first = new DestroyRef2();
+    announcer.announce('Owned', first.ref);
+    await flush();
+    first.destroy();
+    expect(announcer.message()).toBe('');
+
+    const second = new DestroyRef2();
+    announcer.announce('Owned', second.ref);
+    announcer.announce('Newer');
+    await flush();
+    second.destroy();
+    expect(announcer.message()).toBe('Newer');
+
+    const third = new DestroyRef2();
+    announcer.announce('Again', third.ref);
+    announcer.announce('Replaced', third.ref);
+    await flush();
+    third.destroy();
+    expect(announcer.message()).toBe('');
+  });
+
+  it('F7 an owner destroyed before the microtask runs leaves no text, and a destroyed owner announces nothing', async () => {
+    configureHarness();
+    const announcer = TestBed.inject(Announcer);
+    announcer.announce('Before');
+    await flush();
+    const pending = new DestroyRef2();
+    announcer.announce('Never', pending.ref);
+    pending.destroy();
+    await flush();
+    expect(announcer.message()).toBe('');
+
+    const gone = {
+      onDestroy: () => {
+        throw new Error('NG0911');
+      },
+    } as unknown as DestroyRef;
+    announcer.announce('Kept', undefined);
+    await flush();
+    expect(() => announcer.announce('Lost', gone)).not.toThrow();
+    await flush();
+    expect(announcer.message()).toBe('Kept');
+  });
 });
+
+/** A destroy reference that a test destroys by hand. */
+class DestroyRef2 {
+  private readonly callbacks = new Set<() => void>();
+  readonly ref = {
+    onDestroy: (callback: () => void) => {
+      this.callbacks.add(callback);
+      return () => this.callbacks.delete(callback);
+    },
+  } as unknown as DestroyRef;
+  destroy(): void {
+    for (const callback of [...this.callbacks]) callback();
+  }
+}
 
 describe('AosService', () => {
   beforeEach(() => {

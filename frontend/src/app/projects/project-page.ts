@@ -70,6 +70,7 @@ export class ProjectPage {
   private readonly codes = inject(CodeMessages);
   private readonly i18n = inject(I18nService);
   private readonly announcer = inject(Announcer);
+  private readonly owner = inject(DestroyRef);
   private readonly focus = inject(PageFocus);
   private readonly desktop = inject(DesktopBridge);
   private readonly pathInput = viewChild<ElementRef<HTMLInputElement>>('pathInput');
@@ -298,7 +299,7 @@ export class ProjectPage {
     this.starting.set(false);
     if (result.ok) {
       this.path.set('');
-      this.announcer.announce(this.i18n.t('runs.start.done'));
+      this.announcer.announce(this.i18n.t('runs.start.done'), this.owner);
       if (this.offset() === 0) await this.loadRuns();
       else this.offset.set(0);
       void this.refreshProject();
@@ -380,6 +381,7 @@ export class ProjectPage {
     if (gone) {
       this.announcer.announce(
         how === 'cancel' ? this.i18n.t('runs.cancel.done') : this.i18n.t('runs.delete.done'),
+        this.owner,
       );
     } else {
       this.runFailure.set(result.failure);
@@ -452,6 +454,7 @@ export class ProjectPage {
             path: isolate(run.input.path),
             status: this.labels.runStatus(run.status),
           }),
+          this.owner,
         );
       }
       now.set(run.id, run.status);

@@ -68,6 +68,7 @@ type ReadOutcome = 'pending' | 'ended' | 'retry' | 'stale';
 export class AiReportPanel {
   private readonly api = inject(ApiClient);
   private readonly announcer = inject(Announcer);
+  private readonly owner = inject(DestroyRef);
   private readonly i18n = inject(I18nService);
   private readonly focus = inject(PageFocus);
 
@@ -180,7 +181,7 @@ export class AiReportPanel {
         ? { kind: 'ready', data: result.data }
         : { kind: 'failed', failure: result.failure },
     );
-    if (result.ok) this.announcer.announce(this.i18n.t('ai_report.preview.opened'));
+    if (result.ok) this.announcer.announce(this.i18n.t('ai_report.preview.opened'), this.owner);
   }
 
   protected hidePreview(): void {
@@ -214,7 +215,7 @@ export class AiReportPanel {
       this.requesting.set(false);
       this.previewChanged.set(true);
       this.preview.set({ kind: 'ready', data: fresh.data });
-      this.announcer.announce(this.i18n.t('ai_report.preview.changed'));
+      this.announcer.announce(this.i18n.t('ai_report.preview.changed'), this.owner);
       this.focus.byIdAfterRender(this.id('preview-title'));
       return;
     }
@@ -259,6 +260,7 @@ export class AiReportPanel {
       // The polite live region of the shell tells a screen reader that the wait is over.
       this.announcer.announce(
         this.i18n.t('ai_report.done', { status: this.labels.aiReportStatus(report.status) }),
+        this.owner,
       );
     }
   }

@@ -4,7 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../locales/en.json';
 import ptBR from '../../locales/pt-BR.json';
-import { type RenderOptions, renderComponent, settle } from '../../testing/harness';
+import { type RenderOptions, flush, renderComponent, settle } from '../../testing/harness';
 import { MockApi } from '../../testing/mock-api';
 import {
   all,
@@ -261,6 +261,21 @@ describe('ProjectsPage delete', () => {
     expect(names(el)).toEqual(['Starfall']);
     expect(harness.api.allProjects().map((project) => project.name)).toEqual(['Starfall']);
     expect(TestBed.inject(Announcer).message()).toContain('Moonlit Courier');
+  });
+
+  it('F7 delete finishing after the page was left does not throw', async () => {
+    const errors: unknown[] = [];
+    const record = (event: PromiseRejectionEvent) => errors.push(event.reason);
+    window.addEventListener('unhandledrejection', record);
+    const { el, fixture } = await open();
+    await askFor(el, fixture, 'Moonlit Courier');
+    (withText(dialog(el) as HTMLElement, 'button', en.common.delete) as HTMLButtonElement).click();
+    fixture.destroy();
+    await flush();
+    await flush();
+    window.removeEventListener('unhandledrejection', record);
+    expect(errors).toEqual([]);
+    expect(TestBed.inject(Announcer).message()).toBe('');
   });
 
   it('shows the 409 of a project that has a run in progress and keeps the project', async () => {

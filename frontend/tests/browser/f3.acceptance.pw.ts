@@ -417,6 +417,24 @@ test.describe('F3 acceptance: keyboard use', () => {
     expect(await focusedId(page)).toBe('ai-report-preview-button-build_integrity');
   });
 
+  test('F7 given the preview opened on the run page, when the user goes to the projects page, then the status line no longer says the preview is open', async ({
+    page,
+    server,
+  }) => {
+    await observe(page);
+    const { api, run } = buildApi();
+    await start(page, server.origin, api, `/runs/${run.id}`);
+    await expect(page.locator('#ai-report-preview-button-build_integrity')).toBeEnabled();
+    await page.locator('#ai-report-preview-button-build_integrity').click();
+    const status = page.locator('div[role="status"].sr-only');
+    await expect(status).toHaveText(
+      'Preview open. Read what would be sent, then confirm or hide it.',
+    );
+    await page.getByRole('link', { name: 'Projects', exact: true }).first().click();
+    await expect(page).toHaveURL(/\/projects$/);
+    await expect(status).toHaveText('');
+  });
+
   test('given AI that is off, when the user confirms with the keyboard, then the focus moves to the message that says why', async ({
     page,
     server,

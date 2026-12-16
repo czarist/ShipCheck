@@ -12,6 +12,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 ### Fixed
 
 - F6: sizes below 1 KB read "119 bytes" instead of "119 byte" (the byte unit uses the long CLDR form, kB/MB/GB/TB stay short).
+- F7: a status message about a page or component ("Preview open...", run finished, project deleted) no longer stays in the live region after the user navigates away; messages about what comes next (project created, language changed) are unchanged.
 
 ## [0.2.1.1] - 2026-12-16
 
