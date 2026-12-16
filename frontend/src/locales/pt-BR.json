@@ -390,6 +390,9 @@
     }
   },
   "input_sequence": {
+    "chart": {
+      "show_table": "Mostrar como tabela"
+    },
     "control_type": {
       "axis": "Eixo",
       "button": "Botão",
@@ -413,6 +416,18 @@
       "unanswered_value": "{unanswered, number} de {onsets, number}"
     },
     "controls_omitted": "{count, plural, one {# controle a mais não está listado} many {# de controles a mais não estão listados} other {# controles a mais não estão listados}} aqui.",
+    "curve": {
+      "alt": "Curva de transferência: o valor que o jogo aplicou contra o valor bruto, ambos em por mil, em {steps, number} faixas do valor bruto. {measured, number} faixas têm amostras; as outras ficam vazias.",
+      "col_applied": "Valor aplicado (por mil)",
+      "col_raw": "Valor bruto (por mil)",
+      "legend": "Horizontal: valor bruto. Vertical: valor aplicado. Por mil, de 0 a 1000. A linha tracejada é onde o aplicado é igual ao bruto.",
+      "no_samples": "Sem amostras",
+      "step": "{from, number} a {to, number}",
+      "title": "Curva de transferência"
+    },
+    "curves": {
+      "heading": "Curvas de transferência"
+    },
     "device": "{id} ({kind}): {controls, plural, one {# controle} many {# de controles} other {# controles}}",
     "device_kind": {
       "gamepad": "Controle de jogo",
@@ -464,6 +479,14 @@
       "max_unanswered": "Maior proporção de acionamentos sem resposta (por mil)",
       "rest_noise": "Ruído de repouso (por mil)",
       "severe_dead_zone": "Zona morta grave (por mil)"
+    },
+    "timeline": {
+      "alt": "Linhas da entrada bruta ao longo da gravação. A fatia mais movimentada vai de {from, number} s a {to, number} s. Linhas nela: {count, number}.",
+      "alt_none": "Linhas da entrada bruta ao longo da gravação: não há nenhuma.",
+      "col_rows": "Linhas da entrada bruta",
+      "col_slice": "Fatia da gravação",
+      "slice": "{from, number} s a {to, number} s",
+      "title": "Atividade ao longo do tempo"
     },
     "totals": {
       "analyzed": "Gravações analisadas",

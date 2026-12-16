@@ -2,11 +2,12 @@
 // choice of the new-run form in the production build under the strict CSP of docs/desktop.md 5.3, in every shipped
 // language: zero CSP violations, WCAG 2.1 A and AA with axe in every state, keyboard use, no horizontal overflow at
 // 960 x 600, and text from the recordings shown as plain text. The API is the mocked one (the real one for
-// the statistics and the seven rule codes is B11); the charts of stage 2 add their own tests.
+// the statistics and the seven rule codes is B11); stage 2 adds the charts (timeline and curves, golden numbers of B11).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import {
+  goldenBroken,
   mixedSession,
   recordedSession,
   structureOnly,
@@ -175,10 +176,12 @@ test.describe('F4 acceptance: Input Sequence under the strict CSP', () => {
     await expect(page.locator('#findings-title ~ ul')).toContainText('the whole recording');
 
     const injected = await page.evaluate(
-      () =>
-        document.querySelectorAll('main script, main img, main iframe, main svg, main b').length,
+      () => document.querySelectorAll('main script, main img, main iframe, main b').length,
     );
     expect(injected).toBe(0);
+    // The only drawings are the charts the fixture has: one timeline and one curve, none from the text of a file.
+    expect(await page.locator('main svg').count()).toBe(2);
+    expect(await page.locator('main svg[data-chart]').count()).toBe(2);
     const isolated = await page.evaluate(() =>
       Array.from(document.querySelectorAll('main bdi')).every(
         (element) => getComputedStyle(element).unicodeBidi === 'isolate',
@@ -335,7 +338,7 @@ test.describe('F4 acceptance: keyboard use', () => {
     const { api, run } = sequenceApi();
     await start(page, server.origin, api, `/runs/${run.id}`);
     await expect(page.locator('li[data-recording]').first()).toBeVisible();
-    await tabTo(page, '#input-sequence [role="region"]');
+    await tabTo(page, '#input-sequence div.overflow-x-auto[role="region"]');
     expect(
       await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''),
     ).toContain('Measurements per control of');
@@ -382,5 +385,93 @@ test.describe('F4 acceptance: the desktop shell', () => {
     );
     const posts = api.requests.filter((request) => request.method === 'POST');
     expect(JSON.parse(posts[0]?.body ?? '').moduleIds).toEqual(['input_sequence']);
+  });
+});
+
+test.describe('F4 acceptance, stage 2: the charts of the Input Sequence panel', () => {
+  test('given the golden result of B11, when the panel shows, then each recording has its timeline and each axis its curve, as images with a text alternative, drawn without a CSP violation', async ({
+    page,
+    server,
+  }) => {
+    const observed = await observe(page);
+    const { api, run } = sequenceApi('en', goldenBroken());
+    await start(page, server.origin, api, `/runs/${run.id}`);
+    await expect(page.locator('svg[data-chart="timeline"]')).toHaveCount(2);
+    await expect(page.locator('svg[data-chart="curve"]')).toHaveCount(4);
+    for (const svg of await page.locator('svg[data-chart]').all()) {
+      await expect(svg).toHaveAttribute('role', 'img');
+      expect(((await svg.getAttribute('aria-label')) ?? '').length).toBeGreaterThan(20);
+      const box = await svg.boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThan(50);
+      expect(box?.height ?? 0).toBeGreaterThan(30);
+    }
+    // the hole of session-a, left_y: 12 dots, and the line stops where the data stops
+    const hole = page.locator('li[data-recording="0"] [data-curve]').nth(1);
+    await expect(hole.locator('circle')).toHaveCount(12);
+    await expect(hole.locator('polyline')).toHaveCount(1);
+    expect(observed.violations).toEqual([]);
+    expect(observed.failedRequests).toEqual([]);
+  });
+
+  test('given a chart, when the user uses only the keyboard, then the summary opens the table, Enter and Space both work and the table region can be scrolled by the keyboard', async ({
+    page,
+    server,
+  }) => {
+    await observe(page);
+    await page.setViewportSize({ width: 960, height: 600 });
+    const { api, run } = sequenceApi('en', goldenBroken());
+    await start(page, server.origin, api, `/runs/${run.id}`);
+    await tabTo(page, 'app-activity-timeline summary');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('app-activity-timeline details').first()).toHaveJSProperty(
+      'open',
+      true,
+    );
+    await tabTo(page, 'app-activity-timeline [role="region"]');
+    await expect(page.locator('app-activity-timeline [role="region"]').first()).toBeFocused();
+    await page.keyboard.press('PageDown');
+    await tabTo(page, 'app-curve-chart summary');
+    await page.keyboard.press('Space');
+    await expect(page.locator('app-curve-chart details').first()).toHaveJSProperty('open', true);
+  });
+
+  for (const tag of tags) {
+    test(`given the charts and their tables opened in ${tag}, when axe checks the page, then there is no violation, and at 960 x 600 nothing but the table regions overflows`, async ({
+      page,
+      server,
+    }) => {
+      await observe(page);
+      await page.setViewportSize({ width: 960, height: 600 });
+      const { api, run } = sequenceApi(tag, goldenBroken());
+      await start(page, server.origin, api, `/runs/${run.id}`);
+      await expect(page.locator('svg[data-chart="curve"]').first()).toBeVisible();
+      expect(await axe(page), 'closed').toEqual([]);
+      expect(await overflow(page), 'closed').toEqual({ page: 0, elements: [] });
+      for (const summary of await page.locator('#input-sequence summary').all()) {
+        await summary.click();
+      }
+      expect(await axe(page), 'open').toEqual([]);
+      expect(await overflow(page), 'open').toEqual({ page: 0, elements: [] });
+    });
+  }
+
+  test('given a user who prefers reduced motion, when the charts show, then nothing in them is animated', async ({
+    page,
+    server,
+  }) => {
+    await observe(page);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const { api, run } = sequenceApi('en', goldenBroken());
+    await start(page, server.origin, api, `/runs/${run.id}`);
+    await expect(page.locator('svg[data-chart]').first()).toBeVisible();
+    const animated = await page.evaluate(
+      () =>
+        Array.from(document.querySelectorAll('svg[data-chart], svg[data-chart] *')).filter(
+          (element) =>
+            getComputedStyle(element).animationName !== 'none' ||
+            element.getAnimations().length > 0,
+        ).length,
+    );
+    expect(animated).toBe(0);
   });
 });

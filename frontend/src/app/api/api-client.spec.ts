@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { API_EXAMPLES } from '../../testing/generated/api-examples';
 import {
+  goldenBroken,
   recordedSession,
   structureOnly,
   mixedSession,
@@ -683,6 +684,11 @@ describe('ApiClient Input Sequence and moduleIds (API 0.4.0)', () => {
     expect(await api.getModuleResult(run.id, 'input_sequence')).toMatchObject({ ok: true });
   });
 
+  it('accepts the document of the B11 golden file, number for number', async () => {
+    const { run, api } = setup(goldenBroken());
+    expect(await api.getModuleResult(run.id, 'input_sequence')).toMatchObject({ ok: true });
+  });
+
   it.each<[string, Doc]>([
     ['without the totals', { sequences: [] } as unknown as Doc],
     [
@@ -758,6 +764,8 @@ describe('ApiClient Input Sequence and moduleIds (API 0.4.0)', () => {
     ['with a curve that is not a list', broken((d) => (control(d).curve = {}))],
     ['with a curve of the wrong length', broken((d) => (control(d).curve = [1, 2, 3]))],
     ['with a curve point that is not a number', broken((d) => (control(d).curve[0] = 'a'))],
+    ['with a curve point above 1000', broken((d) => (control(d).curve[0] = 1001))],
+    ['with a curve point below 0', broken((d) => (control(d).curve[0] = -1))],
   ])(
     'answers a result %s as an unreadable answer, never as a broken template',
     async (_name, document) => {

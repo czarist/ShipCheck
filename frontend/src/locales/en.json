@@ -390,6 +390,9 @@
     }
   },
   "input_sequence": {
+    "chart": {
+      "show_table": "Show as a table"
+    },
     "control_type": {
       "axis": "Axis",
       "button": "Button",
@@ -413,6 +416,18 @@
       "unanswered_value": "{unanswered, number} of {onsets, number}"
     },
     "controls_omitted": "{count, plural, one {# more control is} other {# more controls are}} not listed here.",
+    "curve": {
+      "alt": "Transfer curve: the value the game applied against the raw value, both in per mille, in {steps, number} steps of the raw value. {measured, number} steps have samples; the others are left empty.",
+      "col_applied": "Applied value (per mille)",
+      "col_raw": "Raw value (per mille)",
+      "legend": "Horizontal: raw value. Vertical: applied value. Per mille, 0 to 1000. The dashed line is where applied equals raw.",
+      "no_samples": "No samples",
+      "step": "{from, number} to {to, number}",
+      "title": "Transfer curve"
+    },
+    "curves": {
+      "heading": "Transfer curves"
+    },
     "device": "{id} ({kind}): {controls, plural, one {# control} other {# controls}}",
     "device_kind": {
       "gamepad": "Gamepad",
@@ -464,6 +479,14 @@
       "max_unanswered": "Largest share of unanswered presses (per mille)",
       "rest_noise": "Resting noise (per mille)",
       "severe_dead_zone": "Severe dead zone (per mille)"
+    },
+    "timeline": {
+      "alt": "Rows of raw input over the recording. The busiest slice runs from {from, number} s to {to, number} s. Rows in it: {count, number}.",
+      "alt_none": "Rows of raw input over the recording: there are none.",
+      "col_rows": "Rows of raw input",
+      "col_slice": "Slice of the recording",
+      "slice": "{from, number} s to {to, number} s",
+      "title": "Activity over time"
     },
     "totals": {
       "analyzed": "Recordings analyzed",

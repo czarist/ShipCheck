@@ -33,7 +33,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 ## Phase 3 – Sequence / Input Module (1–2 weeks)
 - [x] Sequence format and ingestion (B10)
 - [x] Rules and AI summary (B11)
-- [ ] Timeline and curve UI (F4)
+- [x] Timeline and curve UI (F4)
 
 ## Phase 4 – Polish and Packaging
 - [ ] Installers for Linux and Windows with electron-builder (D3)

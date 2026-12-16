@@ -9,7 +9,7 @@ import en from '../locales/en.json';
 import ptBR from '../locales/pt-BR.json';
 import { API_EXAMPLES } from '../testing/generated/api-examples';
 import { startI18n } from '../testing/harness';
-import { mixedSession } from '../testing/input-sequence-fixtures';
+import { goldenBroken, mixedSession } from '../testing/input-sequence-fixtures';
 import { MockApi, type PlannedFinding } from '../testing/mock-api';
 import { all, check, idle, submit, text, type as typeInto, until } from '../testing/page-helpers';
 import { settle } from '../testing/harness';
@@ -156,6 +156,29 @@ describe('f4.acceptance: the module choice, the Input Sequence panel and its fin
     expect(list).not.toContain(en.findings.build_integrity.manifest_missing.title);
     // The position of an unreadable recording is "the whole recording", never an empty text.
     expect(list).toContain(en.input_sequence.pointer_root);
+  });
+
+  it('F4 stage 2: shows the charts of the B11 result (a timeline per recording, a curve per axis) and the AI report panel of the module, which does not draw anything from the report', async () => {
+    const api = backend();
+    const plan = api.runPlan.bind(api);
+    api.runPlan = (...args) => ({
+      ...plan(...args),
+      results: [
+        {
+          moduleId: 'input_sequence',
+          schema: 'input_sequence.summary/1',
+          document: goldenBroken(),
+        },
+      ],
+    });
+    const { fixture, router, el } = await boot(api);
+    await runWith(fixture, router, el, ['input_sequence']);
+    expect(all(el, 'svg[data-chart="timeline"]')).toHaveLength(2);
+    expect(all(el, 'svg[data-chart="curve"]')).toHaveLength(4);
+    expect(all(el, 'app-ai-report-panel')).toHaveLength(1);
+    expect(text(el.querySelector('app-ai-report-panel h2'))).toContain(
+      en.modules.name.input_sequence,
+    );
   });
 
   it('starts a run for every module when none is chosen, and shows both panels', async () => {

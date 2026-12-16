@@ -1005,7 +1005,7 @@ export interface components {
             controls: components["schemas"]["InputSequenceControl"][];
             controlsOmitted: number;
         };
-        /** @description The document `input_sequence.summary/1` (the schema name is not a member). Semantics: `docs/input-sequence.md` 5.2. `thresholds` is `null` until B11. */
+        /** @description The document `input_sequence.summary/1` (the schema name is not a member). Semantics: `docs/input-sequence.md` 5.2. `thresholds` holds the eight values in force (it was `null` in B10's commit). */
         InputSequenceSummary: {
             sequencesTotal: number;
             sequencesAnalyzed: number;

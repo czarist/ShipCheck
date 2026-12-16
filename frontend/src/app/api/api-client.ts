@@ -351,12 +351,12 @@ const isResponse = (value: unknown): boolean =>
     isIntOrNull(value['p50Ms']) &&
     isIntOrNull(value['p95Ms']));
 
-/** The transfer curve: 16 buckets, each a number or `null` (no sample fell in it). */
+/** The transfer curve: 16 buckets, each a permille from 0 to 1000 or `null` (no sample fell in it); anything else is not read. */
 const isCurve = (value: unknown): boolean =>
   value === null ||
   (Array.isArray(value) &&
     value.length === CURVE_BUCKETS &&
-    value.every((point) => point === null || isNumber(point)));
+    value.every((point) => point === null || (isNumber(point) && point >= 0 && point <= 1000)));
 
 const isRecordingLabels = (value: unknown): boolean =>
   value === null ||

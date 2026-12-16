@@ -10,13 +10,15 @@ import {
   signal,
 } from '@angular/core';
 import { ApiClient } from '../api/api-client';
-import type { InputSequenceSummary } from '../api/models';
+import type { InputSequenceEntry, InputSequenceSummary } from '../api/models';
 import { whenBackendReady } from '../desktop/backend-ready';
 import { isolate, neutralize } from '../i18n/bidi';
 import { EnumLabels } from '../i18n/enum-labels';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { FailureAlert } from '../shared/failure-alert';
 import type { Loadable } from '../shared/loadable';
+import { ActivityTimeline } from './activity-timeline';
+import { CurveChart } from './curve-chart';
 import { durationParts } from './series';
 
 /** The `schema` of the result document this panel understands (docs/api.md 0.4.0, `getModuleResult`). */
@@ -34,7 +36,7 @@ type Summary = InputSequenceSummary | null;
  */
 @Component({
   selector: 'app-input-sequence-panel',
-  imports: [FailureAlert, NgTemplateOutlet, TranslatePipe],
+  imports: [ActivityTimeline, CurveChart, FailureAlert, NgTemplateOutlet, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './input-sequence-panel.html',
 })
@@ -69,6 +71,15 @@ export class InputSequencePanel {
   ): boolean {
     if (type === 'button') return false;
     return !(type === 'trigger' && statistic === 'reachNegative');
+  }
+
+  /** The controls of a recording that have a transfer curve (B11 computes it from 20 pairs on; else `null`). */
+  protected curvesOf(entry: InputSequenceEntry) {
+    return entry.controls.flatMap((control) =>
+      control.curve !== null && control.curve.length > 0
+        ? [{ device: control.device, control: control.control, curve: control.curve }]
+        : [],
+    );
   }
 
   private latest = 0;

@@ -86,10 +86,7 @@ export function curvePoints(
     fromPermille: bucket * width,
     toPermille: (bucket + 1) * width,
     rawPermille: (bucket + 0.5) * width,
-    appliedPermille:
-      typeof value === 'number' && Number.isFinite(value)
-        ? Math.min(1000, Math.max(0, value))
-        : null,
+    appliedPermille: typeof value === 'number' && Number.isFinite(value) ? value : null,
   }));
 }
 

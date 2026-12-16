@@ -80,7 +80,7 @@ describe('InputSequencePanel what B10 writes (statistics and thresholds null)', 
 
   it('says "not measured" for every statistic and never writes 0 or a dash for it', async () => {
     const { el } = await open();
-    const cells = all(card(el, 0), 'tbody td').map((cell) => text(cell));
+    const cells = all(card(el, 0), '.overflow-x-auto tbody td').map((cell) => text(cell));
     // control, type, raw rows, answer rows, then the five measurements
     expect(cells.slice(0, 4)).toEqual(['left_x', en.input_sequence.control_type.axis, '91', '59']);
     expect(cells.slice(4)).toEqual(Array(5).fill(en.input_sequence.controls.not_measured));
@@ -112,7 +112,7 @@ describe('InputSequencePanel what B11 adds (statistics and thresholds)', () => {
       '100',
       '200',
     ]);
-    const cells = all(card(el, 0), 'tbody td').map((cell) => text(cell));
+    const cells = all(card(el, 0), '.overflow-x-auto tbody td').map((cell) => text(cell));
     // dead zone 200, reach 1000 and 800, no response measured
     expect(cells.slice(4, 7)).toEqual(['200', '1,000', '800']);
     expect(cells.slice(7)).toEqual(Array(2).fill(en.input_sequence.controls.not_measured));
@@ -120,7 +120,7 @@ describe('InputSequencePanel what B11 adds (statistics and thresholds)', () => {
 
   it('writes a response with its 95th percentile and the unanswered presses, and a response too short for a percentile as not measured', async () => {
     const { el } = await open(mixedSession());
-    const rows = all(card(el, 0), 'tbody tr');
+    const rows = all(card(el, 0), '.overflow-x-auto tbody tr');
     const cells = (row: HTMLElement) => all(row, 'th, td').map((cell) => text(cell));
     expect(cells(rows[0] as HTMLElement).slice(8)).toEqual(['140', '4 of 12']);
     // fewer than five answered onsets: the percentile is null, the count of presses is still shown
@@ -137,7 +137,7 @@ describe('InputSequencePanel not applicable versus not measured (docs/input-sequ
 
   it('says "not applicable" for what a type of control has no statistic for, and "not measured" only where it could not be computed', async () => {
     const { el } = await open(mixedSession());
-    const rows = all(card(el, 0), 'tbody tr').map((row) =>
+    const rows = all(card(el, 0), '.overflow-x-auto tbody tr').map((row) =>
       all(row, 'td')
         .map((cell) => text(cell))
         .slice(4),
@@ -155,7 +155,7 @@ describe('InputSequencePanel not applicable versus not measured (docs/input-sequ
 
   it('keeps an axis of a structure-only result as not measured, never as not applicable', async () => {
     const { el } = await open(structureOnly());
-    const cells = all(card(el, 0), 'tbody td').map((cell) => text(cell));
+    const cells = all(card(el, 0), '.overflow-x-auto tbody td').map((cell) => text(cell));
     expect(cells.slice(4)).toEqual(Array(5).fill(none));
     expect(cells.includes(na)).toBe(false);
   });
@@ -164,7 +164,7 @@ describe('InputSequencePanel not applicable versus not measured (docs/input-sequ
     const { el, fixture } = await open(mixedSession());
     await TestBed.inject(I18nService).activate('pt-BR', false);
     await settle(fixture);
-    const button = all(card(el, 0), 'tbody tr')[2] as HTMLElement;
+    const button = all(card(el, 0), '.overflow-x-auto tbody tr')[2] as HTMLElement;
     expect(all(button, 'td').map((cell) => text(cell))).toContain(
       ptBR.input_sequence.controls.not_applicable,
     );
@@ -179,9 +179,10 @@ describe('InputSequencePanel isolates untrusted text that becomes part of a sent
     const { el } = await open(mixedSession());
     const first = card(el, 0);
     const path = 'takes/\u202Egnp.input-sequence.json';
-    const label = first.querySelector('[role="region"]')?.getAttribute('aria-label') ?? '';
+    const label =
+      first.querySelector('div.overflow-x-auto[role="region"]')?.getAttribute('aria-label') ?? '';
     expect(label).toBe(`Measurements per control of \u2068${path}\u2069`);
-    expect(text(first.querySelector('caption'))).toBe(label);
+    expect(text(first.querySelector('.overflow-x-auto caption'))).toBe(label);
     // the isolate ends after the U+202E: nothing after the label can be reordered by it
     expect(label.indexOf('\u202E')).toBeLessThan(label.lastIndexOf('\u2069'));
   });
@@ -230,7 +231,9 @@ describe('InputSequencePanel states and limits', () => {
       '\u2068kb\u2069 (Keyboard): 1 control',
       '\u2068ms\u2069 (Mouse): 1 control',
     ]);
-    const types = all(first, 'tbody tr').map((row) => text(row.querySelectorAll('td')[1]));
+    const types = all(first, '.overflow-x-auto tbody tr').map((row) =>
+      text(row.querySelectorAll('td')[1]),
+    );
     expect(types).toEqual([
       en.input_sequence.control_type.axis,
       en.input_sequence.control_type.trigger,
@@ -345,7 +348,7 @@ describe('InputSequencePanel states and limits', () => {
     expect(text(el.querySelector('#input-sequence-scope-note'))).toBe(
       ptBR.input_sequence.scope_note,
     );
-    const cells = all(card(el, 0), 'tbody td').map((cell) => text(cell));
+    const cells = all(card(el, 0), '.overflow-x-auto tbody td').map((cell) => text(cell));
     expect(cells.slice(4, 7)).toEqual(['200', '1.000', '800']);
     expect(dd(card(el, 0), ptBR.input_sequence.recording.duration)).toBe('58,1 s');
     expect(text(card(el, 0).querySelector('[data-state]'))).toContain(ptBR.input_sequence.state.ok);
@@ -362,12 +365,14 @@ describe('InputSequencePanel states and limits', () => {
       'H4',
       'H4',
     ]);
-    for (const region of all(el, '[role="region"]')) {
+    for (const region of all(el, 'div.overflow-x-auto[role="region"]')) {
       expect(region.getAttribute('tabindex')).toBe('0');
       expect(region.getAttribute('aria-label')).toContain('gnp.input-sequence.json');
     }
-    for (const header of all(el, 'thead th')) expect(header.getAttribute('scope')).toBe('col');
-    for (const header of all(el, 'tbody th')) expect(header.getAttribute('scope')).toBe('row');
+    for (const header of all(el, '.overflow-x-auto thead th'))
+      expect(header.getAttribute('scope')).toBe('col');
+    for (const header of all(el, '.overflow-x-auto tbody th'))
+      expect(header.getAttribute('scope')).toBe('row');
     const doc: InputSequenceSummary = mixedSession();
     expect(all(el, 'li[data-recording]')).toHaveLength(doc.sequences.length);
   });

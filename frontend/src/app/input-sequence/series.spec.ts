@@ -76,8 +76,8 @@ describe('curvePoints and curveRuns', () => {
     expect(curvePoints([])).toEqual([]);
   });
 
-  it('keeps a value inside 0 to 1000 and a value that is not a number as a hole', () => {
-    const points = curvePoints([-5, 2000, Number.NaN, 400]);
+  it('keeps a value and treats a value that is not a number as a hole', () => {
+    const points = curvePoints([0, 1000, Number.NaN, 400]);
     expect(points.map((point) => point.appliedPermille)).toEqual([0, 1000, null, 400]);
   });
 

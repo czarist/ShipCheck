@@ -260,6 +260,19 @@
                           </dd>
                         </dl>
 
+                        @if (entry.activity.length > 0) {
+                          <section
+                            class="flex flex-col gap-2"
+                            [attr.aria-labelledby]="'input-sequence-timeline-' + i"
+                            data-section="timeline"
+                          >
+                            <h5 [id]="'input-sequence-timeline-' + i" class="font-semibold">
+                              {{ 'input_sequence.timeline.title' | t }}
+                            </h5>
+                            <app-activity-timeline [entry]="entry" />
+                          </section>
+                        }
+
                         @if (entry.controls.length > 0) {
                           <div
                             class="overflow-x-auto"
@@ -399,6 +412,29 @@
                               </tbody>
                             </table>
                           </div>
+                        }
+                        @let curves = curvesOf(entry);
+                        @if (curves.length > 0) {
+                          <section
+                            class="flex flex-col gap-3"
+                            [attr.aria-labelledby]="'input-sequence-curves-' + i"
+                            data-section="curves"
+                          >
+                            <h5 [id]="'input-sequence-curves-' + i" class="font-semibold">
+                              {{ 'input_sequence.curves.heading' | t }}
+                            </h5>
+                            <div class="grid gap-4 sm:grid-cols-2">
+                              @for (item of curves; track item.device + '/' + item.control) {
+                                <div class="flex min-w-0 flex-col gap-1" data-curve>
+                                  <p class="font-mono text-sm">
+                                    <bdi>{{ neutral(item.device) }}</bdi> /
+                                    <bdi>{{ neutral(item.control) }}</bdi>
+                                  </p>
+                                  <app-curve-chart [curve]="item.curve" />
+                                </div>
+                              }
+                            </div>
+                          </section>
                         }
                         @if (entry.controlsOmitted > 0) {
                           <p class="text-sm text-muted">
