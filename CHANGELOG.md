@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.2.1.0] - 2026-12-16
+
 ### Added
 
 - X7: the D5 Windows smoke runs on a GitHub runner. `release.yml` gets a `windows-smoke` job (`windows-2025`, `contents: read`) that downloads the installers built by the Linux job and runs `desktop/scripts/smoke-windows.ps1`; the draft Release `needs` it, so nothing is drafted unless Windows installs, runs and uninstalls the NSIS installer. On failure the redacted backend and app logs are uploaded. `windows-smoke.yml` (`workflow_dispatch`, `make release-windows`) runs the same job without a tag. The script is the one `run:` line that is not `make`, pinned in `infra/tests/test_workflows.py`.
