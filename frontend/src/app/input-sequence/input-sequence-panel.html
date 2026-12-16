@@ -1,0 +1,431 @@
+<ng-template #notApplicable>
+  <span class="text-muted">{{ 'input_sequence.controls.not_applicable' | t }}</span>
+</ng-template>
+
+<ng-template #measure let-value>
+  @if (value === null || value === undefined) {
+    <span class="text-muted">{{ 'input_sequence.controls.not_measured' | t }}</span>
+  } @else {
+    {{ 'input_sequence.number' | t: { value: value } }}
+  }
+</ng-template>
+
+@if (visible()) {
+  <section
+    class="flex flex-col gap-4"
+    aria-labelledby="input-sequence-title"
+    id="input-sequence"
+    data-aos="fade-up"
+  >
+    <h2 id="input-sequence-title" class="text-xl font-semibold">
+      {{ 'input_sequence.heading' | t }}
+    </h2>
+    <p id="input-sequence-scope-note" class="max-w-prose text-sm text-muted">
+      {{ 'input_sequence.scope_note' | t }}
+    </p>
+
+    @let state = result();
+    @switch (state.kind) {
+      @case ('loading') {
+        <p class="flex items-center gap-2 text-muted" role="status">
+          <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+          <span>{{ 'common.loading' | t }}</span>
+        </p>
+      }
+      @case ('failed') {
+        <app-failure-alert
+          [failure]="state.failure"
+          [heading]="'input_sequence.failed' | t"
+          [retryable]="true"
+          (retry)="reload()"
+        />
+      }
+      @case ('ready') {
+        @if (state.data; as summary) {
+          <div class="card flex flex-col gap-5">
+            <section class="flex flex-col gap-2" aria-labelledby="input-sequence-totals-title">
+              <h3 id="input-sequence-totals-title" class="text-lg font-semibold">
+                {{ 'input_sequence.totals.heading' | t }}
+              </h3>
+              <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
+                <dt class="text-muted">{{ 'input_sequence.totals.found' | t }}</dt>
+                <dd id="input-sequence-found">
+                  {{ 'input_sequence.number' | t: { value: summary.sequencesTotal } }}
+                </dd>
+                <dt class="text-muted">{{ 'input_sequence.totals.analyzed' | t }}</dt>
+                <dd id="input-sequence-analyzed">
+                  {{ 'input_sequence.number' | t: { value: summary.sequencesAnalyzed } }}
+                </dd>
+              </dl>
+              @if (summary.sequencesTotal > summary.sequencesAnalyzed) {
+                <div class="flex items-start gap-3 border-l-4 border-l-accent pl-3" role="note">
+                  <i class="fas fa-triangle-exclamation mt-1 text-accent" aria-hidden="true"></i>
+                  <p id="input-sequence-not-analyzed">
+                    {{
+                      'input_sequence.not_analyzed'
+                        | t
+                          : {
+                              analyzed: summary.sequencesAnalyzed,
+                              total: summary.sequencesTotal,
+                            }
+                    }}
+                  </p>
+                </div>
+              }
+            </section>
+
+            @if (summary.thresholds; as thresholds) {
+              <section
+                class="flex flex-col gap-2"
+                aria-labelledby="input-sequence-thresholds-title"
+              >
+                <h3 id="input-sequence-thresholds-title" class="text-lg font-semibold">
+                  {{ 'input_sequence.thresholds.heading' | t }}
+                </h3>
+                <dl
+                  id="input-sequence-thresholds"
+                  class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]"
+                >
+                  <dt class="text-muted">{{ 'input_sequence.thresholds.max_dead_zone' | t }}</dt>
+                  <dd>
+                    <ng-container
+                      [ngTemplateOutlet]="measure"
+                      [ngTemplateOutletContext]="{ $implicit: thresholds.maxDeadZonePermille }"
+                    />
+                  </dd>
+                  <dt class="text-muted">{{ 'input_sequence.thresholds.severe_dead_zone' | t }}</dt>
+                  <dd>
+                    <ng-container
+                      [ngTemplateOutlet]="measure"
+                      [ngTemplateOutletContext]="{ $implicit: thresholds.severeDeadZonePermille }"
+                    />
+                  </dd>
+                  <dt class="text-muted">{{ 'input_sequence.thresholds.rest_noise' | t }}</dt>
+                  <dd>
+                    <ng-container
+                      [ngTemplateOutlet]="measure"
+                      [ngTemplateOutletContext]="{ $implicit: thresholds.restNoisePermille }"
+                    />
+                  </dd>
+                  <dt class="text-muted">{{ 'input_sequence.thresholds.max_asymmetry' | t }}</dt>
+                  <dd>
+                    <ng-container
+                      [ngTemplateOutlet]="measure"
+                      [ngTemplateOutletContext]="{ $implicit: thresholds.maxAsymmetryPermille }"
+                    />
+                  </dd>
+                  <dt class="text-muted">{{ 'input_sequence.thresholds.max_axis_gap' | t }}</dt>
+                  <dd>
+                    <ng-container
+                      [ngTemplateOutlet]="measure"
+                      [ngTemplateOutletContext]="{ $implicit: thresholds.maxAxisGapPermille }"
+                    />
+                  </dd>
+                  <dt class="text-muted">
+                    {{ 'input_sequence.thresholds.max_dead_zone_gap' | t }}
+                  </dt>
+                  <dd>
+                    <ng-container
+                      [ngTemplateOutlet]="measure"
+                      [ngTemplateOutletContext]="{ $implicit: thresholds.maxDeadZoneGapPermille }"
+                    />
+                  </dd>
+                  <dt class="text-muted">{{ 'input_sequence.thresholds.max_response' | t }}</dt>
+                  <dd>
+                    <ng-container
+                      [ngTemplateOutlet]="measure"
+                      [ngTemplateOutletContext]="{ $implicit: thresholds.maxResponseMs }"
+                    />
+                  </dd>
+                  <dt class="text-muted">{{ 'input_sequence.thresholds.max_unanswered' | t }}</dt>
+                  <dd>
+                    <ng-container
+                      [ngTemplateOutlet]="measure"
+                      [ngTemplateOutletContext]="{ $implicit: thresholds.maxUnansweredPermille }"
+                    />
+                  </dd>
+                </dl>
+              </section>
+            }
+
+            @if (summary.sequences.length === 0) {
+              <p id="input-sequence-none" class="text-muted">{{ 'input_sequence.none' | t }}</p>
+            } @else {
+              <section class="flex flex-col gap-3" aria-labelledby="input-sequence-list-title">
+                <h3 id="input-sequence-list-title" class="text-lg font-semibold">
+                  {{ 'input_sequence.recordings.heading' | t }}
+                </h3>
+                <ul class="flex flex-col gap-4">
+                  @for (entry of summary.sequences; track entry.path; let i = $index) {
+                    <li
+                      class="flex flex-col gap-3 rounded-md border border-line bg-bg p-3"
+                      [attr.data-recording]="i"
+                      [attr.aria-labelledby]="'input-sequence-recording-' + i"
+                    >
+                      <div class="flex flex-wrap items-start justify-between gap-3">
+                        <h4
+                          [id]="'input-sequence-recording-' + i"
+                          class="min-w-0 break-all font-mono text-sm font-semibold"
+                        >
+                          <bdi>{{ neutral(entry.path) }}</bdi>
+                        </h4>
+                        <span
+                          class="inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-accent px-2.5 py-0.5 text-sm font-semibold"
+                          [attr.data-state]="entry.state"
+                        >
+                          @switch (entry.state) {
+                            @case ('ok') {
+                              <i class="fas fa-circle-check" aria-hidden="true"></i>
+                            }
+                            @case ('empty') {
+                              <i class="fas fa-circle-minus" aria-hidden="true"></i>
+                            }
+                            @case ('invalid') {
+                              <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                            }
+                            @default {
+                              <i class="fas fa-circle-question" aria-hidden="true"></i>
+                            }
+                          }
+                          <span>
+                            <span class="sr-only">{{ 'input_sequence.recording.state' | t }} </span>
+                            {{ labels.sequenceState(entry.state) }}
+                          </span>
+                        </span>
+                      </div>
+
+                      @if (entry.state === 'invalid') {
+                        <p class="max-w-prose" role="note">
+                          {{ 'input_sequence.recording.invalid_note' | t }}
+                        </p>
+                      } @else if (entry.state === 'empty') {
+                        <p class="max-w-prose" role="note">
+                          {{ 'input_sequence.recording.empty_note' | t }}
+                        </p>
+                      } @else {
+                        <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
+                          <dt class="text-muted">{{ 'input_sequence.recording.name' | t }}</dt>
+                          <dd>
+                            @if (entry.recording?.name; as name) {
+                              <bdi class="break-words">{{ neutral(name) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{
+                                'input_sequence.recording.not_given' | t
+                              }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'input_sequence.recording.profile' | t }}</dt>
+                          <dd>
+                            @if (entry.recording?.profile; as profile) {
+                              <bdi class="break-words">{{ neutral(profile) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{
+                                'input_sequence.recording.not_given' | t
+                              }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'input_sequence.recording.events' | t }}</dt>
+                          <dd>{{ 'input_sequence.number' | t: { value: entry.events } }}</dd>
+                          <dt class="text-muted">{{ 'input_sequence.recording.applied' | t }}</dt>
+                          <dd>{{ 'input_sequence.number' | t: { value: entry.applied } }}</dd>
+                          <dt class="text-muted">{{ 'input_sequence.recording.duration' | t }}</dt>
+                          <dd>
+                            @let span = durationParts(entry.durationMs);
+                            @if (span.minutes > 0) {
+                              {{
+                                'input_sequence.duration.minutes'
+                                  | t: { minutes: span.minutes, seconds: span.seconds }
+                              }}
+                            } @else {
+                              {{ 'input_sequence.duration.seconds' | t: { seconds: span.seconds } }}
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'input_sequence.recording.devices' | t }}</dt>
+                          <dd>
+                            <ul class="flex flex-col gap-1">
+                              @for (device of entry.devices; track device.id) {
+                                <li>
+                                  {{
+                                    'input_sequence.device'
+                                      | t
+                                        : {
+                                            id: isolate(device.id),
+                                            kind: labels.deviceKind(device.kind),
+                                            controls: device.controls,
+                                          }
+                                  }}
+                                </li>
+                              }
+                            </ul>
+                          </dd>
+                        </dl>
+
+                        @if (entry.controls.length > 0) {
+                          <div
+                            class="overflow-x-auto"
+                            role="region"
+                            tabindex="0"
+                            [attr.aria-label]="
+                              'input_sequence.controls.caption' | t: { path: isolate(entry.path) }
+                            "
+                          >
+                            <table class="w-full text-left text-sm">
+                              <caption class="sr-only">
+                                {{
+                                  'input_sequence.controls.caption'
+                                    | t: { path: isolate(entry.path) }
+                                }}
+                              </caption>
+                              <thead>
+                                <tr class="border-b border-line text-muted">
+                                  <th scope="col" class="py-2 pr-3 font-medium">
+                                    {{ 'input_sequence.controls.device' | t }}
+                                  </th>
+                                  <th scope="col" class="py-2 pr-3 font-medium">
+                                    {{ 'input_sequence.controls.control' | t }}
+                                  </th>
+                                  <th scope="col" class="py-2 pr-3 font-medium">
+                                    {{ 'input_sequence.controls.type' | t }}
+                                  </th>
+                                  <th scope="col" class="py-2 pr-3 font-medium">
+                                    {{ 'input_sequence.controls.raw' | t }}
+                                  </th>
+                                  <th scope="col" class="py-2 pr-3 font-medium">
+                                    {{ 'input_sequence.controls.applied' | t }}
+                                  </th>
+                                  <th scope="col" class="py-2 pr-3 font-medium">
+                                    {{ 'input_sequence.controls.dead_zone' | t }}
+                                  </th>
+                                  <th scope="col" class="py-2 pr-3 font-medium">
+                                    {{ 'input_sequence.controls.reach_positive' | t }}
+                                  </th>
+                                  <th scope="col" class="py-2 pr-3 font-medium">
+                                    {{ 'input_sequence.controls.reach_negative' | t }}
+                                  </th>
+                                  <th scope="col" class="py-2 pr-3 font-medium">
+                                    {{ 'input_sequence.controls.response' | t }}
+                                  </th>
+                                  <th scope="col" class="py-2 font-medium">
+                                    {{ 'input_sequence.controls.unanswered' | t }}
+                                  </th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                @for (
+                                  control of entry.controls;
+                                  track control.device + '/' + control.control
+                                ) {
+                                  <tr class="border-b border-line">
+                                    <th scope="row" class="py-2 pr-3 font-medium">
+                                      <bdi class="font-mono">{{ neutral(control.device) }}</bdi>
+                                    </th>
+                                    <td class="py-2 pr-3">
+                                      <bdi class="font-mono">{{ neutral(control.control) }}</bdi>
+                                    </td>
+                                    <td class="py-2 pr-3">
+                                      {{ labels.controlType(control.type) }}
+                                    </td>
+                                    <td class="py-2 pr-3">
+                                      {{ 'input_sequence.number' | t: { value: control.samples } }}
+                                    </td>
+                                    <td class="py-2 pr-3">
+                                      {{
+                                        'input_sequence.number'
+                                          | t: { value: control.appliedSamples }
+                                      }}
+                                    </td>
+                                    <td class="py-2 pr-3">
+                                      <ng-container
+                                        [ngTemplateOutlet]="
+                                          applies(control.type, 'deadZone')
+                                            ? measure
+                                            : notApplicable
+                                        "
+                                        [ngTemplateOutletContext]="{
+                                          $implicit: control.deadZonePermille,
+                                        }"
+                                      />
+                                    </td>
+                                    <td class="py-2 pr-3">
+                                      <ng-container
+                                        [ngTemplateOutlet]="
+                                          applies(control.type, 'reachPositive')
+                                            ? measure
+                                            : notApplicable
+                                        "
+                                        [ngTemplateOutletContext]="{
+                                          $implicit: control.reachPositivePermille,
+                                        }"
+                                      />
+                                    </td>
+                                    <td class="py-2 pr-3">
+                                      <ng-container
+                                        [ngTemplateOutlet]="
+                                          applies(control.type, 'reachNegative')
+                                            ? measure
+                                            : notApplicable
+                                        "
+                                        [ngTemplateOutletContext]="{
+                                          $implicit: control.reachNegativePermille,
+                                        }"
+                                      />
+                                    </td>
+                                    <td class="py-2 pr-3">
+                                      <ng-container
+                                        [ngTemplateOutlet]="measure"
+                                        [ngTemplateOutletContext]="{
+                                          $implicit: control.response?.p95Ms,
+                                        }"
+                                      />
+                                    </td>
+                                    <td class="py-2">
+                                      @if (control.response; as response) {
+                                        {{
+                                          'input_sequence.controls.unanswered_value'
+                                            | t
+                                              : {
+                                                  unanswered: response.unanswered,
+                                                  onsets: response.onsets,
+                                                }
+                                        }}
+                                      } @else {
+                                        <span class="text-muted">{{
+                                          'input_sequence.controls.not_measured' | t
+                                        }}</span>
+                                      }
+                                    </td>
+                                  </tr>
+                                }
+                              </tbody>
+                            </table>
+                          </div>
+                        }
+                        @if (entry.controlsOmitted > 0) {
+                          <p class="text-sm text-muted">
+                            {{
+                              'input_sequence.controls_omitted'
+                                | t: { count: entry.controlsOmitted }
+                            }}
+                          </p>
+                        }
+                      }
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+
+            <p class="max-w-prose text-sm text-muted">{{ 'input_sequence.limit_note' | t }}</p>
+
+            <div>
+              <button type="button" class="btn-secondary" (click)="showFindings.emit()">
+                <i class="fas fa-list" aria-hidden="true"></i>
+                <span>{{ 'input_sequence.show_findings' | t }}</span>
+              </button>
+            </div>
+          </div>
+        }
+      }
+    }
+  </section>
+}

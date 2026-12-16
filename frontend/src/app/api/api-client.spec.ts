@@ -2,6 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 import { API_EXAMPLES } from '../../testing/generated/api-examples';
 import {
+  recordedSession,
+  structureOnly,
+  mixedSession,
+} from '../../testing/input-sequence-fixtures';
+import {
   DESKTOP_BASE_URL,
   SESSION_TOKEN,
   configureHarness,
@@ -407,7 +412,13 @@ describe('ApiClient projects, runs, findings, artifacts and modules (API 0.3.0)'
     expect(Object.fromEntries(sent(h, 1).searchParams)).toEqual({ sort: '-sizeBytes', limit: '2' });
     expect(await api.listModules()).toMatchObject({
       ok: true,
-      data: { items: [{ id: 'build_integrity', aiReport: true }, { id: 'core' }] },
+      data: {
+        items: [
+          { id: 'build_integrity', aiReport: true },
+          { id: 'core' },
+          { id: 'input_sequence', aiReport: true },
+        ],
+      },
     });
     expect(await api.listFindings('nope')).toMatchObject({
       ok: false,
@@ -605,4 +616,153 @@ describe('ApiClient shape guards of the 0.3.0 answers (F3 review)', () => {
     expect(await api.getAiReportPreview(run.id, 'build_integrity')).toMatchObject({ ok: true });
     expect(await api.requestAiReport(run.id, 'build_integrity')).toMatchObject({ ok: true });
   });
+});
+
+describe('ApiClient Input Sequence and moduleIds (API 0.4.0)', () => {
+  const setup = (document: unknown = recordedSession()) => {
+    const h = configureHarness();
+    const project = h.api.addProject('Aurora');
+    const run = h.api.addRun(project.id, {});
+    h.api.setModuleResult(run.id, 'input_sequence', document, 'input_sequence.summary/1');
+    return { h, project, run, api: TestBed.inject(ApiClient) };
+  };
+  const unreadable = { ok: false, failure: { source: 'client', code: 'unreadable_response' } };
+
+  it('sends moduleIds when modules are chosen, and no member when none is', async () => {
+    const { h, project, api } = setup();
+    const input = { kind: 'folder', path: '/home/dev/recordings/racer' } as const;
+    expect(await api.startRun(project.id, input, ['input_sequence'])).toMatchObject({ ok: true });
+    expect(JSON.parse(h.api.requests.at(-1)?.body ?? '')).toEqual({
+      input,
+      moduleIds: ['input_sequence'],
+    });
+    expect(await api.startRun(project.id, input)).toMatchObject({ ok: true });
+    expect(JSON.parse(h.api.requests.at(-1)?.body ?? '')).toEqual({ input });
+    expect(await api.startRun(project.id, input, [])).toMatchObject({ ok: true });
+    expect(JSON.parse(h.api.requests.at(-1)?.body ?? '')).toEqual({ input });
+  });
+
+  it('shows the violation of a module that the backend does not have, at its position', async () => {
+    const { project, api } = setup();
+    const result = await api.startRun(project.id, { kind: 'folder', path: '/x' }, ['nope']);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(violationsOf(result.failure)).toEqual([
+        { field: '/moduleIds/0', code: 'validation.invalid_value', params: {} },
+      ]);
+    }
+  });
+
+  it('reads the result of the module, with and without the statistics of B11', async () => {
+    const { h, project, run, api } = setup();
+    const full = await api.getModuleResult(run.id, 'input_sequence');
+    expect(full).toMatchObject({
+      ok: true,
+      data: { schema: 'input_sequence.summary/1', document: { sequencesTotal: 1 } },
+    });
+    const second = h.api.addRun(project.id, {});
+    h.api.setModuleResult(second.id, 'input_sequence', structureOnly(), 'input_sequence.summary/1');
+    expect(await api.getModuleResult(second.id, 'input_sequence')).toMatchObject({
+      ok: true,
+      data: { document: { thresholds: null } },
+    });
+  });
+
+  type Doc = ReturnType<typeof mixedSession>;
+  /** A copy of the mixed session in which `change` has put one member of the document in a wrong type. */
+  const broken = (change: (document: Record<string, any>) => void): Doc => {
+    const document = structuredClone(mixedSession()) as unknown as Record<string, any>;
+    change(document);
+    return document as unknown as Doc;
+  };
+  const entry = (document: Record<string, any>) => document['sequences'][0];
+  const control = (document: Record<string, any>) => entry(document).controls[0];
+
+  it('accepts the mixed session, whose nulls are all documented', async () => {
+    const { run, api } = setup(mixedSession());
+    expect(await api.getModuleResult(run.id, 'input_sequence')).toMatchObject({ ok: true });
+  });
+
+  it.each<[string, Doc]>([
+    ['without the totals', { sequences: [] } as unknown as Doc],
+    [
+      'with a recording list that is not a list',
+      { ...structureOnly(), sequences: {} } as unknown as Doc,
+    ],
+    ['with a total that is not a number', broken((d) => (d['sequencesTotal'] = '8'))],
+    ['with a total that is not whole', broken((d) => (d['sequencesTotal'] = 1.5))],
+    ['with an analyzed count that is null', broken((d) => (d['sequencesAnalyzed'] = null))],
+    ['with thresholds that are not a record', broken((d) => (d['thresholds'] = 5))],
+    ['with a threshold that is missing', broken((d) => delete d['thresholds'].maxResponseMs)],
+    [
+      'with a threshold that is not whole',
+      broken((d) => (d['thresholds'].restNoisePermille = 2.5)),
+    ],
+    [
+      'with a threshold that is a string',
+      broken((d) => (d['thresholds'].maxAxisGapPermille = '9')),
+    ],
+    ['with a recording without its path', broken((d) => (entry(d).path = 1))],
+    ['with a state that is not text', broken((d) => (entry(d).state = 1))],
+    ['with a recording that is not a record', broken((d) => (entry(d).recording = 'x'))],
+    ['with a recording name that is a number', broken((d) => (entry(d).recording.name = 7))],
+    ['with a recording profile that is a number', broken((d) => (entry(d).recording.profile = 7))],
+    ['with devices that are not a list', broken((d) => (entry(d).devices = {}))],
+    ['with devices that are not records', broken((d) => (entry(d).devices = [1]))],
+    ['with a device id that is not text', broken((d) => (entry(d).devices[0].id = 1))],
+    ['with a device kind that is not text', broken((d) => (entry(d).devices[0].kind = null))],
+    ['with a device that has no control count', broken((d) => delete entry(d).devices[0].controls)],
+    [
+      'with a device control count that is not whole',
+      broken((d) => (entry(d).devices[0].controls = 0.5)),
+    ],
+    ['with events that are not a number', broken((d) => (entry(d).events = '3'))],
+    ['with applied rows that are not a number', broken((d) => (entry(d).applied = null))],
+    ['with a duration that is not a number', broken((d) => (entry(d).durationMs = '1'))],
+    ['with a duration that is not whole', broken((d) => (entry(d).durationMs = 1.5))],
+    ['with an activity that is not a list', broken((d) => (entry(d).activity = 5))],
+    ['with an activity that is not a list of numbers', broken((d) => (entry(d).activity[3] = 'a'))],
+    ['with an activity of the wrong length', broken((d) => (entry(d).activity = [1, 2, 3]))],
+    ['with an activity count that is not whole', broken((d) => (entry(d).activity[0] = 0.5))],
+    [
+      'with omitted controls that are not a number',
+      broken((d) => (entry(d).controlsOmitted = '3')),
+    ],
+    ['with controls that are not a list', broken((d) => (entry(d).controls = null))],
+    ['with a control that is not a record', broken((d) => (entry(d).controls = [null]))],
+    ['with a control device that is not text', broken((d) => (control(d).device = 1))],
+    ['with a control name that is not text', broken((d) => (control(d).control = 1))],
+    ['with a control type that is not text', broken((d) => (control(d).type = 1))],
+    ['with samples that are not a number', broken((d) => (control(d).samples = '9'))],
+    ['with applied samples that are missing', broken((d) => delete control(d).appliedSamples)],
+    ['with a reach that is a string', broken((d) => (control(d).reachPositivePermille = '9'))],
+    [
+      'with a negative reach that is not whole',
+      broken((d) => (control(d).reachNegativePermille = 9.5)),
+    ],
+    ['with steady samples that are a string', broken((d) => (control(d).steadySamples = '1'))],
+    ['with a dead zone that is a string', broken((d) => (control(d).deadZonePermille = '1'))],
+    ['with a dead zone that is missing', broken((d) => delete control(d).deadZonePermille)],
+    ['with a response that is not a record', broken((d) => (control(d).response = 1))],
+    [
+      'with response onsets that are not a number',
+      broken((d) => (control(d).response.onsets = '1')),
+    ],
+    [
+      'with unanswered onsets that are null',
+      broken((d) => (control(d).response.unanswered = null)),
+    ],
+    ['with a p50 that is a string', broken((d) => (control(d).response.p50Ms = '1'))],
+    ['with a p95 that is not whole', broken((d) => (control(d).response.p95Ms = 1.5))],
+    ['with a p95 that is missing', broken((d) => delete control(d).response.p95Ms)],
+    ['with a curve that is not a list', broken((d) => (control(d).curve = {}))],
+    ['with a curve of the wrong length', broken((d) => (control(d).curve = [1, 2, 3]))],
+    ['with a curve point that is not a number', broken((d) => (control(d).curve[0] = 'a'))],
+  ])(
+    'answers a result %s as an unreadable answer, never as a broken template',
+    async (_name, document) => {
+      const { run, api } = setup(document);
+      expect(await api.getModuleResult(run.id, 'input_sequence')).toMatchObject(unreadable);
+    },
+  );
 });

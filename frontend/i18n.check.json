@@ -12,6 +12,17 @@
       "prefix": "integrity.manifest_state",
       "extra": ["unknown"]
     },
+    { "schema": "InputSequenceState", "prefix": "input_sequence.state", "extra": ["unknown"] },
+    {
+      "schema": "InputSequenceDeviceKind",
+      "prefix": "input_sequence.device_kind",
+      "extra": ["unknown"]
+    },
+    {
+      "schema": "InputSequenceControlType",
+      "prefix": "input_sequence.control_type",
+      "extra": ["unknown"]
+    },
     { "schema": "AiReportStatus", "prefix": "ai_report.status", "extra": ["unknown"] },
     {
       "schema": "AiReportFailureStatus",

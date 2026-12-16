@@ -28,6 +28,10 @@ export type ModuleList = Schemas['ModuleList'];
 export type ModuleResult = Schemas['ModuleResult'];
 export type BuildIntegritySummary = Schemas['BuildIntegritySummary'];
 export type BuildIntegrityStatuses = Schemas['BuildIntegrityStatuses'];
+export type InputSequenceSummary = Schemas['InputSequenceSummary'];
+export type InputSequenceEntry = Schemas['InputSequenceEntry'];
+export type InputSequenceControl = Schemas['InputSequenceControl'];
+export type InputSequenceThresholds = Schemas['InputSequenceThresholds'];
 export type AiReportPreview = Schemas['AiReportPreview'];
 export type AiReport = Schemas['AiReport'];
 

@@ -104,8 +104,64 @@ export class EnumLabels {
         return this.i18n.t('modules.name.core');
       case 'build_integrity':
         return this.i18n.t('modules.name.build_integrity');
+      case 'input_sequence':
+        return this.i18n.t('modules.name.input_sequence');
       default:
         return id;
+    }
+  }
+
+  /** One line about what a module checks; `null` for a module this build has no text for (an open set). */
+  moduleDescription(id: string): string | null {
+    switch (id) {
+      case 'build_integrity':
+        return this.i18n.t('modules.description.build_integrity');
+      case 'input_sequence':
+        return this.i18n.t('modules.description.input_sequence');
+      default:
+        return null;
+    }
+  }
+
+  /** `state` of a recording in the Input Sequence result. */
+  sequenceState(value: string): string {
+    switch (value) {
+      case 'ok':
+        return this.i18n.t('input_sequence.state.ok');
+      case 'empty':
+        return this.i18n.t('input_sequence.state.empty');
+      case 'invalid':
+        return this.i18n.t('input_sequence.state.invalid');
+      default:
+        return this.i18n.t('input_sequence.state.unknown');
+    }
+  }
+
+  /** `kind` of a device of a recording. */
+  deviceKind(value: string): string {
+    switch (value) {
+      case 'gamepad':
+        return this.i18n.t('input_sequence.device_kind.gamepad');
+      case 'keyboard':
+        return this.i18n.t('input_sequence.device_kind.keyboard');
+      case 'mouse':
+        return this.i18n.t('input_sequence.device_kind.mouse');
+      default:
+        return this.i18n.t('input_sequence.device_kind.unknown');
+    }
+  }
+
+  /** `type` of a control of a recording. */
+  controlType(value: string): string {
+    switch (value) {
+      case 'axis':
+        return this.i18n.t('input_sequence.control_type.axis');
+      case 'trigger':
+        return this.i18n.t('input_sequence.control_type.trigger');
+      case 'button':
+        return this.i18n.t('input_sequence.control_type.button');
+      default:
+        return this.i18n.t('input_sequence.control_type.unknown');
     }
   }
 

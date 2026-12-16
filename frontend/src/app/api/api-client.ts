@@ -140,12 +140,17 @@ export class ApiClient {
   }
 
   /** 202: the run is `queued`; poll `getRun` until it is terminal. */
-  startRun(projectId: string, input: StartRunInput): Promise<ApiResult<Run>> {
+  /** `moduleIds` (0.4.0) limits the run to those modules; absent (or empty here) means every module. */
+  startRun(
+    projectId: string,
+    input: StartRunInput,
+    moduleIds: readonly string[] = [],
+  ): Promise<ApiResult<Run>> {
     return this.exec<Run>((o) =>
       this.client.POST('/projects/{projectId}/runs', {
         ...o,
         params: { path: { projectId } },
-        body: { input },
+        body: moduleIds.length > 0 ? { input, moduleIds: [...moduleIds] } : { input },
       }),
     );
   }
@@ -305,13 +310,104 @@ const isText = (value: unknown): value is string => typeof value === 'string';
  */
 function isModuleResult(value: unknown): boolean {
   if (!isRecord(value) || !isText(value['schema']) || !isRecord(value['document'])) return false;
-  if (value['schema'] !== 'build_integrity.summary/1') return true;
   const document = value['document'];
+  if (value['schema'] === 'input_sequence.summary/1') return isInputSequenceSummary(document);
+  if (value['schema'] !== 'build_integrity.summary/1') return true;
   return (
     isText(document['manifestState']) &&
     isRecord(document['statuses']) &&
     Array.isArray(document['groups']) &&
     typeof document['expected'] === 'number'
+  );
+}
+
+const isNumber = (value: unknown): value is number => typeof value === 'number';
+/** A whole number the backend wrote as a JSON integer (counts, permille, milliseconds). */
+const isInt = (value: unknown): value is number => Number.isSafeInteger(value);
+const isIntOrNull = (value: unknown): boolean => value === null || isInt(value);
+const isTextOrNull = (value: unknown): boolean => value === null || isText(value);
+
+const THRESHOLD_MEMBERS = [
+  'maxDeadZonePermille',
+  'severeDeadZonePermille',
+  'restNoisePermille',
+  'maxAsymmetryPermille',
+  'maxAxisGapPermille',
+  'maxDeadZoneGapPermille',
+  'maxResponseMs',
+  'maxUnansweredPermille',
+];
+const ACTIVITY_SLOTS = 48;
+const CURVE_BUCKETS = 16;
+
+const isThresholds = (value: unknown): boolean =>
+  value === null || (isRecord(value) && THRESHOLD_MEMBERS.every((member) => isInt(value[member])));
+
+const isResponse = (value: unknown): boolean =>
+  value === null ||
+  (isRecord(value) &&
+    isInt(value['onsets']) &&
+    isInt(value['unanswered']) &&
+    isIntOrNull(value['p50Ms']) &&
+    isIntOrNull(value['p95Ms']));
+
+/** The transfer curve: 16 buckets, each a number or `null` (no sample fell in it). */
+const isCurve = (value: unknown): boolean =>
+  value === null ||
+  (Array.isArray(value) &&
+    value.length === CURVE_BUCKETS &&
+    value.every((point) => point === null || isNumber(point)));
+
+const isRecordingLabels = (value: unknown): boolean =>
+  value === null ||
+  (isRecord(value) && isTextOrNull(value['name']) && isTextOrNull(value['profile']));
+
+const isDevice = (value: unknown): boolean =>
+  isRecord(value) && isText(value['id']) && isText(value['kind']) && isInt(value['controls']);
+
+const isControl = (value: unknown): boolean =>
+  isRecord(value) &&
+  isText(value['device']) &&
+  isText(value['control']) &&
+  isText(value['type']) &&
+  isInt(value['samples']) &&
+  isInt(value['appliedSamples']) &&
+  isIntOrNull(value['reachPositivePermille']) &&
+  isIntOrNull(value['reachNegativePermille']) &&
+  isIntOrNull(value['steadySamples']) &&
+  isIntOrNull(value['deadZonePermille']) &&
+  isResponse(value['response']) &&
+  isCurve(value['curve']);
+
+const isSequenceEntry = (entry: unknown): boolean =>
+  isRecord(entry) &&
+  isText(entry['path']) &&
+  isText(entry['state']) &&
+  isRecordingLabels(entry['recording']) &&
+  Array.isArray(entry['devices']) &&
+  entry['devices'].every(isDevice) &&
+  isInt(entry['events']) &&
+  isInt(entry['applied']) &&
+  isInt(entry['durationMs']) &&
+  Array.isArray(entry['activity']) &&
+  (entry['activity'].length === 0 || entry['activity'].length === ACTIVITY_SLOTS) &&
+  entry['activity'].every(isInt) &&
+  isInt(entry['controlsOmitted']) &&
+  Array.isArray(entry['controls']) &&
+  entry['controls'].every(isControl);
+
+/**
+ * What the Input Sequence panel and its charts dereference or format: the shape of `docs/input-sequence.md` 5.2
+ * and `InputSequenceControl` of the contract. Every member is checked, so the panel never meets a wrong type.
+ */
+function isInputSequenceSummary(document: Record<string, unknown>): boolean {
+  const sequences = document['sequences'];
+  return (
+    isInt(document['sequencesTotal']) &&
+    isInt(document['sequencesAnalyzed']) &&
+    isThresholds(document['thresholds']) &&
+    Array.isArray(sequences) &&
+    sequences.every(isSequenceEntry)
   );
 }
 

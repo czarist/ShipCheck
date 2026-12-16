@@ -43,7 +43,7 @@
       "unavailable": "the AI server could not be used",
       "unknown": "an error that this version does not know"
     },
-    "heading": "AI report",
+    "heading": "AI report: {module}",
     "intro": "An AI server that you set up can write a short report about these results. Nothing is sent until you confirm, and the AI never changes a severity.",
     "not_available": "AI is not available for this report.",
     "open_settings": "Open the settings",
@@ -335,6 +335,140 @@
         "remediation": "Check the input and start a new run. Details are in the logs.",
         "title": "The run failed"
       }
+    },
+    "input_sequence": {
+      "axes_dead_zone_mismatch": {
+        "description": "The stick {stickName} of the device {deviceId} has a dead zone of {xDeadZonePermille, number} per mille on its x axis and {yDeadZonePermille, number} on its y axis; the largest accepted difference is {maxDeadZoneGapPermille, number}.",
+        "remediation": "Use the same dead zone on both axes of the stick, or a round dead zone.",
+        "title": "The two axes of a stick have different dead zones"
+      },
+      "axes_range_mismatch": {
+        "description": "On the stick {stickName} of the device {deviceId} the x axis reaches {xReachPermille, number} per mille and the y axis {yReachPermille, number}; the largest accepted difference is {maxAxisGapPermille, number}. This is weak evidence: the player may not have pushed that way.",
+        "remediation": "Check the calibration of the device, and record again moving the stick fully on both axes.",
+        "title": "The two axes of a stick reach different distances"
+      },
+      "axis_asymmetric": {
+        "description": "The control {controlName} of the device {deviceId} reaches {reachPositivePermille, number} per mille in the positive direction and {reachNegativePermille, number} in the negative one; the largest accepted difference is {maxAsymmetryPermille, number}. This is weak evidence: the player may not have pushed that way.",
+        "remediation": "Check the calibration of the device, and record again pushing the control fully in both directions.",
+        "title": "An axis reaches farther one way than the other"
+      },
+      "dead_zone_large": {
+        "description": "The control {controlName} of the device {deviceId} ignored a steady input of {deadZonePermille, number} per mille of its range; the limit is {maxDeadZonePermille, number}.",
+        "remediation": "Reduce the dead zone of the game for this control.",
+        "title": "Dead zone is too large"
+      },
+      "dead_zone_small": {
+        "description": "The control {controlName} of the device {deviceId} turned resting noise into movement: the game answered inputs up to {leakPermille, number} per mille, while resting noise is expected up to {restNoisePermille, number}.",
+        "remediation": "Raise the dead zone of the game a little, so that a control at rest does not drift.",
+        "title": "Dead zone is too small"
+      },
+      "input_ignored": {
+        "description": "The game gave no answer to {unansweredOnsets, number} of the {onsets, number} presses of the control {controlName} of the device {deviceId}; the largest accepted share is {maxUnansweredPermille, number} per mille.",
+        "remediation": "Check that the input reaches the game while it is busy (loading, menus, focus changes).",
+        "title": "The game ignores some presses"
+      },
+      "response_slow": {
+        "description": "In 95 percent of the presses of the control {controlName} of the device {deviceId} the game answered within {responseP95Ms, number} milliseconds, which is above the limit of {maxResponseMs, number}.",
+        "remediation": "Look for input buffering or a frame delay between the device and the game.",
+        "title": "The game answers input slowly"
+      },
+      "sequence_empty": {
+        "description": "The recording is valid but has no row in either list of input, so nothing could be measured.",
+        "remediation": "Record a session with some input, or remove the file.",
+        "title": "Recording has no rows"
+      },
+      "sequence_invalid": {
+        "description": "The recording cannot be used: {sequenceProblem}. Position in the recording (JSON Pointer): {sequencePointer}",
+        "remediation": "Fix the recording; no rule runs on a recording that is not valid.",
+        "title": "Recording cannot be used"
+      },
+      "sequences_not_analyzed": {
+        "description": "The input has {sequencesTotal, plural, one {# recording} other {# recordings}}, but a run analyzes at most {maxSequences, number}: the first ones, in the order of their paths, were judged.",
+        "remediation": "Run the check again on a folder with fewer recordings to see the rest.",
+        "title": "Not all recordings were analyzed"
+      }
+    }
+  },
+  "input_sequence": {
+    "control_type": {
+      "axis": "Axis",
+      "button": "Button",
+      "trigger": "Trigger",
+      "unknown": "Unknown type"
+    },
+    "controls": {
+      "applied": "Answer rows",
+      "caption": "Measurements per control of {path}",
+      "control": "Control",
+      "dead_zone": "Dead zone (per mille)",
+      "device": "Device",
+      "not_applicable": "Not applicable",
+      "not_measured": "Not measured",
+      "raw": "Raw rows",
+      "reach_negative": "Negative reach (per mille)",
+      "reach_positive": "Positive reach (per mille)",
+      "response": "Response, 95th percentile (ms)",
+      "type": "Type",
+      "unanswered": "Unanswered presses",
+      "unanswered_value": "{unanswered, number} of {onsets, number}"
+    },
+    "controls_omitted": "{count, plural, one {# more control is} other {# more controls are}} not listed here.",
+    "device": "{id} ({kind}): {controls, plural, one {# control} other {# controls}}",
+    "device_kind": {
+      "gamepad": "Gamepad",
+      "keyboard": "Keyboard",
+      "mouse": "Mouse",
+      "unknown": "Unknown device"
+    },
+    "duration": {
+      "minutes": "{minutes, number} min {seconds, number} s",
+      "seconds": "{seconds, number} s"
+    },
+    "failed": "The Input Sequence result could not be loaded.",
+    "heading": "Input Sequence",
+    "limit_note": "A run analyzes at most 6 recordings and describes at most 8 controls of each. The findings list has the details.",
+    "none": "No recording was found in this input.",
+    "not_analyzed": "Only {analyzed, number} of {total, number} recordings were analyzed; the others, in the order of their paths, were left out.",
+    "number": "{value, number}",
+    "pointer_root": "the whole recording",
+    "recording": {
+      "applied": "Rows of the answer of the game",
+      "devices": "Devices",
+      "duration": "Duration",
+      "empty_note": "This recording is valid but has no rows, so nothing was measured.",
+      "events": "Rows of raw input",
+      "invalid_note": "This recording could not be used. The reason is in the findings, and no rule ran on it.",
+      "name": "Name",
+      "not_given": "Not given",
+      "profile": "Profile",
+      "state": "State"
+    },
+    "recordings": {
+      "heading": "Recording by recording"
+    },
+    "scope_note": "Recordings of controller, keyboard and mouse input (files named *.input-sequence.json) are read as data and never run. What is reported comes from those files and is not verified by ShipCheck.",
+    "show_findings": "Show the findings of this module",
+    "state": {
+      "empty": "Empty",
+      "invalid": "Not valid",
+      "ok": "Valid",
+      "unknown": "Unknown state"
+    },
+    "thresholds": {
+      "heading": "Thresholds in force",
+      "max_asymmetry": "Largest asymmetry (per mille)",
+      "max_axis_gap": "Largest gap between axes (per mille)",
+      "max_dead_zone": "Largest dead zone (per mille)",
+      "max_dead_zone_gap": "Largest dead zone gap between axes (per mille)",
+      "max_response": "Slowest response (ms)",
+      "max_unanswered": "Largest share of unanswered presses (per mille)",
+      "rest_noise": "Resting noise (per mille)",
+      "severe_dead_zone": "Severe dead zone (per mille)"
+    },
+    "totals": {
+      "analyzed": "Recordings analyzed",
+      "found": "Recordings found",
+      "heading": "Totals"
     }
   },
   "integrity": {
@@ -425,9 +559,14 @@
     }
   },
   "modules": {
+    "description": {
+      "build_integrity": "Compares the build with its manifest.",
+      "input_sequence": "Checks recordings of controller, keyboard and mouse input."
+    },
     "name": {
       "build_integrity": "Build Integrity",
-      "core": "Core"
+      "core": "Core",
+      "input_sequence": "Input Sequence"
     },
     "state": {
       "ready": "Ready",
@@ -616,6 +755,13 @@
       "failed": "The run could not be started.",
       "heading": "Start a run",
       "kind_label": "Kind of input",
+      "modules": {
+        "core_note": "The core checks always run.",
+        "failed": "The list of modules could not be loaded. The run will use every module.",
+        "hint": "Choose none to run every module.",
+        "legend": "Modules to run",
+        "unavailable": "{name} (unavailable)"
+      },
       "path_hint": "Type or paste the full path. Quotes around it are removed.",
       "path_label": "Path on this computer",
       "picker_hint": "A path chosen here fills the field and can still be edited.",
@@ -691,6 +837,7 @@
       "timeout": "it took longer than the time allowed"
     },
     "expected": {
+      "array": "a list",
       "boolean": "true or false",
       "integer": "a whole number",
       "object": "an object",
@@ -726,6 +873,25 @@
     "reason": {
       "disabled": "it is turned off in the settings",
       "not_configured": "it is turned on but the address, model or key is missing"
+    },
+    "sequence_problem": {
+      "duplicate_key": "a name is repeated in an object",
+      "duplicate_name": "a device or control name is used twice",
+      "encoding": "the text is not valid UTF-8",
+      "invalid_reference": "a row refers to a device or control that the recording does not declare",
+      "invalid_value": "a value is not allowed",
+      "missing_member": "a required member is missing",
+      "more_problems": "there are more problems than the 20 reported",
+      "syntax": "the JSON is malformed",
+      "time_order": "the times of the rows are not in order",
+      "too_deep": "the nesting is too deep",
+      "too_large": "the file is too large",
+      "too_long": "a text is too long",
+      "too_many_items": "there are too many items",
+      "unknown_member": "a member is not part of the format",
+      "unreadable": "the file could not be read",
+      "unsupported_version": "the format version is not supported",
+      "wrong_type": "a value has the wrong type"
     },
     "skip_reason": {
       "absolute_path": "its path is absolute instead of relative to the input",

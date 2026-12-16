@@ -11,6 +11,7 @@ import {
 } from '../../testing/harness';
 import { createGate, sleep } from '../../testing/gate';
 import { API_EXAMPLES } from '../../testing/generated/api-examples';
+import { structureOnly } from '../../testing/input-sequence-fixtures';
 import { MockApi, type PlannedFinding } from '../../testing/mock-api';
 import {
   all,
@@ -819,7 +820,9 @@ describe('RunPage Build Integrity and AI report (F3)', () => {
     const { el } = await open(run.id, { api });
     expect(text(el.querySelector('#integrity-title'))).toBe(en.integrity.heading);
     expect(text(el.querySelector('#integrity-state'))).toBe(en.integrity.manifest_state.ok);
-    expect(text(el.querySelector('#ai-report-title-build_integrity'))).toBe(en.ai_report.heading);
+    expect(text(el.querySelector('#ai-report-title-build_integrity'))).toBe(
+      en.ai_report.heading.replace('{module}', en.modules.name.build_integrity),
+    );
     expect(
       api.requests.some((request) => request.path.endsWith('/modules/build_integrity/result')),
     ).toBe(true);
@@ -1064,5 +1067,110 @@ describe('RunPage checks of the findings list (F3 review)', () => {
     await idle(fixture);
     expect((el.querySelector('#filter-module') as HTMLSelectElement).value).toBe('build_integrity');
     expect(titles(el)).toEqual([en.findings.build_integrity.unexpected_file.title]);
+  });
+});
+
+describe('RunPage Input Sequence (F4)', () => {
+  const sequence = (
+    code: string,
+    params: Record<string, unknown>,
+    path: string | null,
+    severity: PlannedFinding['severity'] = 'high',
+  ): PlannedFinding =>
+    finding({ moduleId: 'input_sequence', code, severity, params, location: { path, line: null } });
+
+  function sequenceRun(findings: readonly PlannedFinding[] = [], document = structureOnly()) {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('Aurora');
+    const run = api.addRun(project.id, { findings, artifacts: 4 });
+    api.setModuleResult(run.id, 'input_sequence', document, 'input_sequence.summary/1');
+    return { api, run };
+  }
+
+  it('shows the panel of the module, its findings from their codes, and the AI report of the module', async () => {
+    const { api, run } = sequenceRun([
+      sequence(
+        'input_sequence.sequence_invalid',
+        { sequenceProblem: 'time_order', sequencePointer: '/events/3/0' },
+        'takes/a.input-sequence.json',
+      ),
+      sequence(
+        'input_sequence.sequences_not_analyzed',
+        { maxSequences: 6, sequencesTotal: 9 },
+        null,
+        'medium',
+      ),
+    ]);
+    const { el } = await open(run.id, { api });
+    expect(text(el.querySelector('#input-sequence-title'))).toBe(en.input_sequence.heading);
+    expect(text(el.querySelector('#ai-report-title-input_sequence'))).toBe(
+      en.ai_report.heading.replace('{module}', en.modules.name.input_sequence),
+    );
+    expect(titles(el).sort()).toEqual(
+      [
+        en.findings.input_sequence.sequence_invalid.title,
+        en.findings.input_sequence.sequences_not_analyzed.title,
+      ].sort(),
+    );
+    const modules = text(el.querySelector('#modules-title ~ div table'));
+    expect(modules).toContain(en.modules.name.input_sequence);
+    expect(text(el.querySelector('main, body'))).not.toContain('findings.input_sequence');
+  });
+
+  it('shows the two panels of two modules, each AI report named for its module, with no id twice', async () => {
+    const { api, run } = sequenceRun();
+    api.setModuleResult(
+      run.id,
+      'build_integrity',
+      API_EXAMPLES.getModuleResult['200'].brokenBuild.document,
+    );
+    const { el } = await open(run.id, { api });
+    expect(text(el.querySelector('#ai-report-title-build_integrity'))).toContain(
+      en.modules.name.build_integrity,
+    );
+    expect(text(el.querySelector('#ai-report-title-input_sequence'))).toContain(
+      en.modules.name.input_sequence,
+    );
+    const ids = all(el, '[id]').map((node) => node.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('"Show the findings of this module" filters the list by the module and moves the focus to the filters', async () => {
+    const { api, run } = sequenceRun([
+      sequence('input_sequence.sequence_empty', {}, 'takes/a.input-sequence.json', 'medium'),
+      skipped('weird-name'),
+    ]);
+    const { el, fixture } = await open(run.id, { api });
+    expect(items(el)).toHaveLength(2);
+    (withText(el, 'button', en.input_sequence.show_findings) as HTMLButtonElement).click();
+    await idle(fixture);
+    expect((el.querySelector('#filter-module') as HTMLSelectElement).value).toBe('input_sequence');
+    expect(titles(el)).toEqual([en.findings.input_sequence.sequence_empty.title]);
+    expect(listQueries(api, run.id).at(-1)).toContain('moduleId=input_sequence');
+    expect(document.activeElement?.id).toBe('findings-filters');
+  });
+
+  it('shows no panel for a module that was left out of the run, and says so in the table of modules', async () => {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('Aurora');
+    const run = api.addRun(project.id, {
+      artifacts: 4,
+      modules: [
+        { moduleId: 'core', version: '0.1.0', status: 'completed', findings: 0, hasResult: false },
+        {
+          moduleId: 'input_sequence',
+          version: '0.1.0',
+          status: 'skipped',
+          findings: 0,
+          hasResult: false,
+        },
+      ],
+    });
+    const { el } = await open(run.id, { api });
+    expect(el.querySelector('#input-sequence-title')).toBeNull();
+    expect(el.querySelector('#ai-report-title-input_sequence')).toBeNull();
+    expect(text(el.querySelector('#modules-title ~ div table'))).toContain(
+      en.modules.status.skipped,
+    );
   });
 });

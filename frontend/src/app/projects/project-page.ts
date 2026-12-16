@@ -12,7 +12,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { ApiClient } from '../api/api-client';
 import { type ApiFailure, violationsOf } from '../api/api-result';
-import type { InputKind, Project, Run, RunList } from '../api/models';
+import type { InputKind, Module, Project, Run, RunList } from '../api/models';
 import { Announcer } from '../core/announcer';
 import { PageFocus } from '../core/page-focus';
 import { Poller } from '../core/poller';
@@ -32,6 +32,13 @@ import { RunStatusBadge } from '../shared/run-status-badge';
 
 /** A run that the backend is still working on or has not started: the page asks again about it every second. */
 export const isActive = (run: Run): boolean => run.status === 'queued' || run.status === 'running';
+
+/** `/moduleIds` or `/moduleIds/<i>`: a violation of the module choice. */
+const isModuleField = (field: string): boolean =>
+  field === '/moduleIds' || field.startsWith('/moduleIds/');
+
+/** The violations of the path and of the module choice are shown next to their fields, not in the alert of the form. */
+const isPlaced = (field: string): boolean => field === '/input/path' || isModuleField(field);
 
 /**
  * What a user pastes into the path field is often the path copied "as a path" from a file manager, with one
@@ -97,6 +104,33 @@ export class ProjectPage {
   protected readonly starting = signal(false);
   protected readonly startFailure = signal<ApiFailure | null>(null);
 
+  /** The modules of the backend (`GET /modules`), for the choice of what a run does (docs/api.md 0.4.0, `moduleIds`). */
+  protected readonly modules = signal<Loadable<readonly Module[]>>({ kind: 'loading' });
+  /** The modules that can be chosen: `core` always runs and is never named. */
+  protected readonly choices = computed((): readonly Module[] => {
+    const state = this.modules();
+    return state.kind === 'ready' ? state.data.filter((module) => module.id !== 'core') : [];
+  });
+  /** The modules the user ticked; none ticked means every module (the request has no `moduleIds`). */
+  protected readonly chosen = signal<ReadonlySet<string>>(new Set());
+  /** Every violation of `moduleIds` of the last start, shown next to the choice. */
+  protected readonly moduleProblems = signal<
+    readonly { readonly code: string; readonly params: Readonly<Record<string, unknown>> }[]
+  >([]);
+  protected readonly moduleProblemTexts = computed((): readonly string[] =>
+    this.moduleProblems().map((problem) => this.codes.violationText(problem.code, problem.params)),
+  );
+  /** The fields of the failed start that show their own violation, so the alert does not list them again. */
+  protected readonly placedFields = computed((): readonly string[] => {
+    const failure = this.startFailure();
+    return failure === null
+      ? []
+      : violationsOf(failure)
+          .map((violation) => violation.field)
+          .filter(isPlaced);
+  });
+  private latestModules = 0;
+
   protected readonly busyRuns = signal<ReadonlySet<string>>(new Set());
   protected readonly runFailure = signal<ApiFailure | null>(null);
   protected readonly deleting = signal<Run | null>(null);
@@ -134,6 +168,13 @@ export class ProjectPage {
         this.project.set({ kind: 'loading' });
       },
     });
+    inject(DestroyRef).onDestroy(() => (this.latestModules += 1));
+    whenBackendReady(() => void this.loadModules(), {
+      forget: () => {
+        this.latestModules += 1;
+        this.modules.set({ kind: 'loading' });
+      },
+    });
     whenBackendReady(() => void this.loadRuns(), {
       track: () => [this.projectId(), this.offset()],
       forget: () => {
@@ -152,6 +193,48 @@ export class ProjectPage {
   protected reloadRuns(): void {
     this.runs.set({ kind: 'loading' });
     void this.loadRuns();
+  }
+
+  protected reloadModules(): void {
+    this.modules.set({ kind: 'loading' });
+    void this.loadModules();
+  }
+
+  protected toggleModule(id: string, event: Event): void {
+    const on = (event.target as HTMLInputElement).checked;
+    this.moduleProblems.set([]);
+    this.chosen.update((ids) => {
+      const next = new Set(ids);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }
+
+  /**
+   * The modules a run would be limited to, in the order of the catalogue; none: every module. A module that is not
+   * `ready` (after a reload of the catalogue, say) is never named: the backend would refuse it.
+   */
+  private chosenIds(): readonly string[] {
+    return this.choices()
+      .filter((module) => module.state === 'ready' && this.chosen().has(module.id))
+      .map((module) => module.id);
+  }
+
+  private async loadModules(): Promise<void> {
+    const call = (this.latestModules += 1);
+    const result = await this.api.listModules();
+    if (call !== this.latestModules) return;
+    if (!result.ok) {
+      this.modules.set({ kind: 'failed', failure: result.failure });
+      return;
+    }
+    this.modules.set({ kind: 'ready', data: result.data.items });
+    // A module that is no longer offered, or no longer ready, cannot stay chosen.
+    const offered = new Set(
+      result.data.items.filter((module) => module.state === 'ready').map((module) => module.id),
+    );
+    this.chosen.update((ids) => new Set([...ids].filter((id) => offered.has(id))));
   }
 
   protected onKind(event: Event): void {
@@ -207,8 +290,10 @@ export class ProjectPage {
       return;
     }
     this.pathProblem.set(null);
+    this.moduleProblems.set([]);
     this.starting.set(true);
-    const result = await this.api.startRun(this.projectId(), { kind: this.kind(), path });
+    const sent = this.chosenIds();
+    const result = await this.api.startRun(this.projectId(), { kind: this.kind(), path }, sent);
     if (this.destroyed) return;
     this.starting.set(false);
     if (result.ok) {
@@ -222,13 +307,32 @@ export class ProjectPage {
     // A violation of the path goes next to its field; every other failure is the alert of the form.
     const violations = violationsOf(result.failure);
     const onPath = violations.find((violation) => violation.field === '/input/path');
-    if (onPath) {
-      this.pathProblem.set({ code: onPath.code, params: onPath.params });
-      this.pathInput()?.nativeElement.focus();
+    if (onPath) this.pathProblem.set({ code: onPath.code, params: onPath.params });
+    // Every violation of the module choice goes next to it (`/moduleIds` or `/moduleIds/<i>`).
+    const onModules = violations.filter((violation) => isModuleField(violation.field));
+    if (onModules.length > 0) {
+      this.moduleProblems.set(
+        onModules.map((violation) => ({ code: violation.code, params: violation.params })),
+      );
     }
-    if (!onPath || violations.some((violation) => violation.field !== '/input/path')) {
+    // The keyboard focus goes to the first field of the page that has a problem: the module choice comes before the path.
+    if (onModules.length > 0) this.focusModuleProblem(onModules[0]?.field ?? '', sent);
+    else if (onPath) this.pathInput()?.nativeElement.focus();
+    if ((!onPath && onModules.length === 0) || violations.some((v) => !isPlaced(v.field))) {
       this.startFailure.set(result.failure);
     }
+  }
+
+  /**
+   * `/moduleIds/<i>`: the checkbox of the i-th module of the request; `/moduleIds` (the list as a whole): the first
+   * module that can be chosen. A fieldset cannot take the focus, so a checkbox stands for it.
+   */
+  private focusModuleProblem(field: string, sent: readonly string[]): void {
+    const item = field.startsWith('/moduleIds/')
+      ? sent[Number(field.slice('/moduleIds/'.length))]
+      : null;
+    const target = item ?? this.choices().find((module) => module.state === 'ready')?.id ?? null;
+    if (target !== null) this.focus.byId('run-module-' + target);
   }
 
   /** A queued run is cancelled by deleting it: it never starts (docs/api.md). */

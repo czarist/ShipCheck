@@ -66,7 +66,9 @@ async function confirm(opened: Awaited<ReturnType<typeof open>>): Promise<void> 
 describe('AiReportPanel before a report', () => {
   it('offers only the preview, sends nothing, and asks once whether a report exists', async () => {
     const { el, api } = await open();
-    expect(text(el.querySelector('#ai-report-title-build_integrity'))).toBe(en.ai_report.heading);
+    expect(text(el.querySelector('#ai-report-title-build_integrity'))).toBe(
+      en.ai_report.heading.replace('{module}', en.modules.name.build_integrity),
+    );
     expect(text(el.querySelector('p.max-w-prose'))).toBe(en.ai_report.intro);
     expect(button(el, en.ai_report.preview.button)).toBeTruthy();
     expect(el.querySelector('#ai-report-result-build_integrity')).toBeNull();
@@ -557,7 +559,7 @@ describe('AiReportPanel in Portuguese', () => {
   it('writes the panel, the preview and the report in the language of the app, and the data as it is', async () => {
     const opened = await open({ ai: 'on' }, { hint: 'pt-BR' });
     expect(text(opened.el.querySelector('#ai-report-title-build_integrity'))).toBe(
-      ptBR.ai_report.heading,
+      ptBR.ai_report.heading.replace('{module}', ptBR.modules.name.build_integrity),
     );
     await preview(opened, ptBR.ai_report.preview.button);
     expect(text(opened.el.querySelector('#ai-report-preview-build_integrity h3'))).toBe(
@@ -577,7 +579,7 @@ describe('AiReportPanel in Portuguese', () => {
     await TestBed.inject(I18nService).activate('en', false);
     await settle(opened.fixture);
     expect(text(opened.el.querySelector('#ai-report-title-build_integrity'))).toBe(
-      en.ai_report.heading,
+      en.ai_report.heading.replace('{module}', en.modules.name.build_integrity),
     );
   });
 });

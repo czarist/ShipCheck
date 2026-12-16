@@ -241,7 +241,9 @@ describe('f3.acceptance: Build Integrity, AI report and choosers in the app', ()
     expect(text(el.querySelector('#findings-title ~ ul'))).toContain(
       ptBR.findings.build_integrity.file_missing.title,
     );
-    expect(text(el.querySelector('#ai-report-title-build_integrity'))).toBe(ptBR.ai_report.heading);
+    expect(text(el.querySelector('#ai-report-title-build_integrity'))).toBe(
+      ptBR.ai_report.heading.replace('{module}', ptBR.modules.name.build_integrity),
+    );
     const asked = api.requests.length;
     await TestBed.inject(I18nService).activate('en', false);
     await settle(fixture);

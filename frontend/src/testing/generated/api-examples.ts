@@ -97,7 +97,7 @@ export const API_EXAMPLES = {
     "200": {
       "versions": {
         "version": "0.1.0.0",
-        "apiVersion": "0.3.0"
+        "apiVersion": "0.4.0"
       }
     },
     "401": {
@@ -1596,6 +1596,15 @@ export const API_EXAMPLES = {
           "kind": "zip",
           "path": "C:\\Builds\\starfall-0.3.1.zip"
         }
+      },
+      "onlyInputSequence": {
+        "input": {
+          "kind": "folder",
+          "path": "/home/dev/recordings/racer"
+        },
+        "moduleIds": [
+          "input_sequence"
+        ]
       }
     }
   },
@@ -2469,6 +2478,24 @@ export const API_EXAMPLES = {
               "core.module_failed",
               "core.run_failed"
             ]
+          },
+          {
+            "id": "input_sequence",
+            "version": "0.1.0",
+            "state": "ready",
+            "aiReport": true,
+            "findingCodes": [
+              "input_sequence.axes_dead_zone_mismatch",
+              "input_sequence.axes_range_mismatch",
+              "input_sequence.axis_asymmetric",
+              "input_sequence.dead_zone_large",
+              "input_sequence.dead_zone_small",
+              "input_sequence.input_ignored",
+              "input_sequence.response_slow",
+              "input_sequence.sequence_empty",
+              "input_sequence.sequence_invalid",
+              "input_sequence.sequences_not_analyzed"
+            ]
           }
         ]
       }
@@ -2626,6 +2653,129 @@ export const API_EXAMPLES = {
           "brokenReferences": 0,
           "hashedBytes": 0,
           "groups": []
+        }
+      },
+      "recordedSession": {
+        "runId": "019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f",
+        "moduleId": "input_sequence",
+        "moduleVersion": "0.1.0",
+        "schema": "input_sequence.summary/1",
+        "document": {
+          "sequencesTotal": 1,
+          "sequencesAnalyzed": 1,
+          "thresholds": {
+            "maxDeadZonePermille": 150,
+            "severeDeadZonePermille": 250,
+            "restNoisePermille": 50,
+            "maxAsymmetryPermille": 100,
+            "maxAxisGapPermille": 150,
+            "maxDeadZoneGapPermille": 50,
+            "maxResponseMs": 100,
+            "maxUnansweredPermille": 200
+          },
+          "sequences": [
+            {
+              "path": "session-a.input-sequence.json",
+              "state": "ok",
+              "recording": {
+                "name": "Racer calibration",
+                "profile": "aggressive dead zone"
+              },
+              "devices": [
+                {
+                  "id": "pad",
+                  "kind": "gamepad",
+                  "controls": 1
+                }
+              ],
+              "events": 91,
+              "applied": 59,
+              "durationMs": 58132,
+              "activity": [
+                1,
+                1,
+                1,
+                1,
+                1,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2,
+                2
+              ],
+              "controls": [
+                {
+                  "device": "pad",
+                  "control": "left_x",
+                  "type": "axis",
+                  "samples": 91,
+                  "appliedSamples": 59,
+                  "reachPositivePermille": 1000,
+                  "reachNegativePermille": 800,
+                  "steadySamples": 130,
+                  "deadZonePermille": 200,
+                  "response": null,
+                  "curve": [
+                    0,
+                    0,
+                    0,
+                    15,
+                    93,
+                    171,
+                    249,
+                    327,
+                    406,
+                    484,
+                    562,
+                    640,
+                    718,
+                    796,
+                    874,
+                    968
+                  ]
+                }
+              ],
+              "controlsOmitted": 0
+            }
+          ]
         }
       },
       "noManifest": {

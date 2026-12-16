@@ -703,10 +703,12 @@ describe('ProjectPage choosers in the keyboard order and the descriptions (F3 re
     return { ...rendered, desktop };
   }
 
-  it('puts the choosers between the field and the Start button in the tab order', async () => {
+  it('puts the choosers between the field and the Start button (after the module choice) in the tab order', async () => {
     const { el } = await openDesktop();
     const order = all(el, 'form input, form button').map((control) => text(control) || control.id);
     expect(order).toEqual([
+      'run-module-build_integrity',
+      'run-module-input_sequence',
       'run-path',
       en.runs.start.choose_folder,
       en.runs.start.choose_file,

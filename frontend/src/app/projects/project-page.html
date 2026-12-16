@@ -48,6 +48,74 @@
             </option>
           </select>
         </div>
+        @let moduleList = modules();
+        @if (moduleList.kind === 'failed') {
+          <app-failure-alert
+            [failure]="moduleList.failure"
+            [heading]="'runs.start.modules.failed' | t"
+            [retryable]="true"
+            (retry)="reloadModules()"
+          />
+        }
+        @if (choices().length > 0) {
+          <fieldset
+            id="run-modules"
+            class="flex flex-col gap-2"
+            [attr.aria-describedby]="
+              moduleProblemTexts().length === 0
+                ? 'run-modules-hint'
+                : 'run-modules-hint run-modules-error'
+            "
+          >
+            <legend class="font-medium">{{ 'runs.start.modules.legend' | t }}</legend>
+            <p id="run-modules-hint" class="text-sm text-muted">
+              {{ 'runs.start.modules.hint' | t }} {{ 'runs.start.modules.core_note' | t }}
+            </p>
+            @for (module of choices(); track module.id) {
+              <div class="flex items-start gap-2">
+                <input
+                  type="checkbox"
+                  class="mt-1 size-4 accent-accent"
+                  [id]="'run-module-' + module.id"
+                  [checked]="chosen().has(module.id)"
+                  [disabled]="module.state !== 'ready'"
+                  [attr.aria-describedby]="
+                    labels.moduleDescription(module.id) === null
+                      ? null
+                      : 'run-module-description-' + module.id
+                  "
+                  (change)="toggleModule(module.id, $event)"
+                />
+                <div class="flex flex-col">
+                  <label [for]="'run-module-' + module.id">
+                    @if (module.state === 'ready') {
+                      {{ labels.moduleName(module.id) }}
+                    } @else {
+                      {{
+                        'runs.start.modules.unavailable' | t: { name: labels.moduleName(module.id) }
+                      }}
+                    }
+                  </label>
+                  @if (labels.moduleDescription(module.id); as description) {
+                    <span [id]="'run-module-description-' + module.id" class="text-sm text-muted">
+                      {{ description }}
+                    </span>
+                  }
+                </div>
+              </div>
+            }
+            @if (moduleProblemTexts().length > 0) {
+              <div id="run-modules-error" class="flex flex-col gap-1" role="alert">
+                @for (problem of moduleProblemTexts(); track $index) {
+                  <p class="flex items-start gap-2 text-sm font-semibold text-accent">
+                    <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+                    <span>{{ problem }}</span>
+                  </p>
+                }
+              </div>
+            }
+          </fieldset>
+        }
         <div class="flex flex-col gap-1">
           <label for="run-path" class="font-medium">{{ 'runs.start.path_label' | t }}</label>
           <div class="flex flex-wrap items-start gap-3">
@@ -117,7 +185,7 @@
           <app-failure-alert
             [failure]="failure"
             [heading]="'runs.start.failed' | t"
-            [placedFields]="['/input/path']"
+            [placedFields]="placedFields()"
           />
         }
       </form>

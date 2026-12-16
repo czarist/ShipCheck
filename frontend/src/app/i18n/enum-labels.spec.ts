@@ -41,7 +41,42 @@ describe.each([
     expect(l.moduleState('disabled')).toBe('disabled');
     expect(l.inputKind('tar')).toBe('tar');
     expect(l.engine('unity')).toBe('unity');
-    expect(l.moduleName('input_sequence')).toBe('input_sequence');
+    expect(l.moduleName('future_module')).toBe('future_module');
+    expect(l.moduleDescription('future_module')).toBeNull();
+  });
+});
+
+describe.each([
+  ['en', en],
+  ['pt-BR', ptBR],
+] as const)('EnumLabels of Input Sequence in %s', (tag, catalogue) => {
+  const labels = async (): Promise<EnumLabels> => {
+    await startI18n({ hint: tag });
+    return TestBed.inject(EnumLabels);
+  };
+
+  it('labels the module, what it checks, and every value of its enums from the locale file', async () => {
+    const l = await labels();
+    expect(l.moduleName('input_sequence')).toBe(catalogue.modules.name.input_sequence);
+    expect(l.moduleDescription('input_sequence')).toBe(
+      catalogue.modules.description.input_sequence,
+    );
+    expect(l.moduleDescription('build_integrity')).toBe(
+      catalogue.modules.description.build_integrity,
+    );
+    for (const value of ['ok', 'empty', 'invalid'] as const)
+      expect(l.sequenceState(value)).toBe(catalogue.input_sequence.state[value]);
+    for (const value of ['gamepad', 'keyboard', 'mouse'] as const)
+      expect(l.deviceKind(value)).toBe(catalogue.input_sequence.device_kind[value]);
+    for (const value of ['axis', 'trigger', 'button'] as const)
+      expect(l.controlType(value)).toBe(catalogue.input_sequence.control_type[value]);
+  });
+
+  it('writes a value this build does not know as a generic "unknown" text, never as the raw value', async () => {
+    const l = await labels();
+    expect(l.sequenceState('half')).toBe(catalogue.input_sequence.state.unknown);
+    expect(l.deviceKind('joystick')).toBe(catalogue.input_sequence.device_kind.unknown);
+    expect(l.controlType('dial')).toBe(catalogue.input_sequence.control_type.unknown);
   });
 });
 

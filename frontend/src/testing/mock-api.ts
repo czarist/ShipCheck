@@ -149,6 +149,8 @@ export class MockApi {
   aiReportText = 'The build is missing two files of the audio group.\nCheck the manifest first.';
 
   private readonly forced: Forced[] = [];
+  /** The `moduleIds` that a run was started with (absent: every module). */
+  private readonly runModuleIds = new Map<string, readonly string[]>();
   private readonly results = new Map<string, { schema: string; document: unknown }>();
   private readonly reports = new Map<string, { report: AiReport; remaining: number }>();
   private readonly projects = new Map<string, Pick<Project, 'id' | 'name' | 'createdAt'>>();
@@ -282,7 +284,12 @@ export class MockApi {
       run.summary = { ...run.summary, artifacts: plan.artifacts };
     } else if (run.status === 'running') {
       const failed = plan.outcome === 'failed';
-      const planned = [...plan.findings];
+      // `moduleIds`: a module that was not named is not run (a row `skipped`, no finding, no result).
+      const chosen = this.runModuleIds.get(runId);
+      const takes = (moduleId: string): boolean =>
+        chosen === undefined || moduleId === 'core' || chosen.includes(moduleId);
+      const planned = plan.findings.filter((finding) => takes(finding.moduleId));
+      const resultsPlanned = (plan.results ?? []).filter((result) => takes(result.moduleId));
       if (failed && !planned.some((finding) => finding.code === 'core.run_failed')) {
         planned.push({
           moduleId: 'core',
@@ -304,13 +311,28 @@ export class MockApi {
       run.phase = null;
       run.finishedAt = this.timestamp();
       run.summary = this.summaryOf(plan.artifacts, stored);
-      const others = (plan.results ?? []).map((result): RunModule => ({
+      const others = resultsPlanned.map((result): RunModule => ({
         moduleId: result.moduleId,
         version: result.version ?? '0.1.0',
         status: 'completed',
         findings: stored.filter((finding) => finding.moduleId === result.moduleId).length,
         hasResult: true,
       }));
+      const skipped =
+        chosen === undefined
+          ? []
+          : this.modules
+              .filter(
+                (module) =>
+                  module.id !== 'core' && !others.some((row) => row.moduleId === module.id),
+              )
+              .map((module): RunModule => ({
+                moduleId: module.id,
+                version: module.version,
+                status: 'skipped',
+                findings: 0,
+                hasResult: false,
+              }));
       run.modules = [
         {
           moduleId: 'core',
@@ -320,8 +342,9 @@ export class MockApi {
           hasResult: false,
         },
         ...others,
+        ...skipped,
       ];
-      for (const result of plan.results ?? []) {
+      for (const result of resultsPlanned) {
         this.results.set(`${runId}/${result.moduleId}`, {
           schema: result.schema ?? 'build_integrity.summary/1',
           document: clone(result.document),
@@ -661,9 +684,10 @@ export class MockApi {
       return failed([violation('', 'validation.invalid_type', { expected: 'object' })]);
     }
     const fields = body.value as Record<string, unknown>;
-    const violations: Violation[] = Object.keys(fields)
-      .filter((name) => name !== 'input')
-      .map((name) => violation(`/${name}`, 'validation.unknown_field'));
+    // The order of the real `StartRun.parse`: /input/kind, /input/path, the unknown /input members, /moduleIds,
+    // then the unknown members of the body.
+    const violations: Violation[] = [];
+    let moduleIds: readonly string[] | undefined;
     const input = fields['input'];
     let kind: string | undefined;
     let path: string | undefined;
@@ -672,8 +696,6 @@ export class MockApi {
       violations.push(violation('/input', 'validation.invalid_type', { expected: 'object' }));
     else {
       const members = input as Record<string, unknown>;
-      for (const name of Object.keys(members).filter((n) => n !== 'kind' && n !== 'path'))
-        violations.push(violation(`/input/${name}`, 'validation.unknown_field'));
       const rawKind = members['kind'];
       if (rawKind === undefined) violations.push(violation('/input/kind', 'validation.required'));
       else if (typeof rawKind !== 'string')
@@ -695,7 +717,16 @@ export class MockApi {
       else if (!isAbsolutePath(rawPath))
         violations.push(violation('/input/path', 'validation.invalid_path'));
       else path = rawPath;
+      for (const name of Object.keys(members).filter((n) => n !== 'kind' && n !== 'path'))
+        violations.push(violation(`/input/${name}`, 'validation.unknown_field'));
     }
+    if ('moduleIds' in fields) {
+      const checked = this.checkModuleIds(fields['moduleIds']);
+      violations.push(...checked.violations);
+      moduleIds = checked.ids;
+    }
+    for (const name of Object.keys(fields).filter((n) => n !== 'input' && n !== 'moduleIds'))
+      violations.push(violation(`/${name}`, 'validation.unknown_field'));
     if (violations.length > 0) return failed(violations);
     if (!this.projects.has(projectId)) return this.example('startRun', '404', 'projectNotFound');
     const refusal = this.checkInput(kind as string, path as string);
@@ -710,7 +741,46 @@ export class MockApi {
       modules: [],
       createdAt: this.timestamp(),
     });
+    if (moduleIds !== undefined) this.runModuleIds.set(run.id, moduleIds);
     return { status: 202, body: run };
+  }
+
+  /**
+   * `moduleIds` of `POST .../runs` (docs/api.md 0.4.0): 1 to 32 distinct module ids that the backend has, never
+   * `core`; the violations use the codes that exist (`validation.invalid_type` with `expected` `array` or `string`,
+   * `validation.empty`, `validation.too_long` with `max` 32, `validation.invalid_value` at `/moduleIds/<i>`).
+   */
+  private checkModuleIds(value: unknown): { violations: Violation[]; ids: readonly string[] } {
+    const problems: Violation[] = [];
+    if (!Array.isArray(value)) {
+      return {
+        violations: [violation('/moduleIds', 'validation.invalid_type', { expected: 'array' })],
+        ids: [],
+      };
+    }
+    if (value.length === 0)
+      return { violations: [violation('/moduleIds', 'validation.empty')], ids: [] };
+    if (value.length > 32) {
+      return {
+        violations: [violation('/moduleIds', 'validation.too_long', { max: 32 })],
+        ids: [],
+      };
+    }
+    const known = new Set(this.modules.map((module) => module.id));
+    const seen = new Set<string>();
+    const ids: string[] = [];
+    value.forEach((item: unknown, index) => {
+      const field = `/moduleIds/${index}`;
+      if (typeof item !== 'string') {
+        problems.push(violation(field, 'validation.invalid_type', { expected: 'string' }));
+      } else if (!MODULE_ID.test(item) || item === 'core' || !known.has(item) || seen.has(item)) {
+        problems.push(violation(field, 'validation.invalid_value'));
+      } else {
+        seen.add(item);
+        ids.push(item);
+      }
+    });
+    return { violations: problems, ids };
   }
 
   private checkInput(kind: string, path: string): Answer | undefined {
@@ -898,6 +968,7 @@ export class MockApi {
 
   private removeRun(id: string): void {
     this.runs.delete(id);
+    this.runModuleIds.delete(id);
     this.findings.delete(id);
     this.artifacts.delete(id);
     for (const key of [...this.results.keys(), ...this.reports.keys()]) {
@@ -972,7 +1043,10 @@ export class MockApi {
     const refusal = this.aiModule('getAiReportPreview', runId, moduleId);
     if (refusal) return refusal;
     const preview = example('getAiReportPreview', '200', 'preview') as AiReportPreview;
-    return { status: 200, body: { ...preview, runId, moduleId } };
+    return {
+      status: 200,
+      body: { ...preview, runId, moduleId, instructionId: `${moduleId}.report/1` },
+    };
   }
 
   private requestAiReport(runId: string, moduleId: string, request: MockRequest): Answer {
@@ -987,7 +1061,13 @@ export class MockApi {
     if (this.reports.get(key)?.report.status === 'pending')
       return this.example('requestAiReport', '409', 'reportInProgress');
     const started = example('requestAiReport', '202', 'started') as AiReport;
-    const report: AiReport = { ...started, runId, moduleId, createdAt: this.timestamp() };
+    const report: AiReport = {
+      ...started,
+      runId,
+      moduleId,
+      instructionId: `${moduleId}.report/1`,
+      createdAt: this.timestamp(),
+    };
     this.reports.set(key, { report, remaining: this.aiReportPolls });
     return {
       status: 202,
@@ -1027,6 +1107,7 @@ export class MockApi {
         ...ready,
         runId: pending.runId,
         moduleId: pending.moduleId,
+        instructionId: pending.instructionId,
         createdAt: pending.createdAt,
         finishedAt,
         text: this.aiReportText,
@@ -1041,6 +1122,7 @@ export class MockApi {
       ...failed,
       runId: pending.runId,
       moduleId: pending.moduleId,
+      instructionId: pending.instructionId,
       createdAt: pending.createdAt,
       finishedAt,
       failure,

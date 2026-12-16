@@ -43,7 +43,7 @@
       "unavailable": "não foi possível usar o servidor de IA",
       "unknown": "um erro que esta versão não conhece"
     },
-    "heading": "Relatório de IA",
+    "heading": "Relatório de IA: {module}",
     "intro": "Um servidor de IA que você configurou pode escrever um relatório curto sobre estes resultados. Nada é enviado até você confirmar, e a IA nunca muda uma gravidade.",
     "not_available": "A IA não está disponível para este relatório.",
     "open_settings": "Abrir as configurações",
@@ -335,6 +335,140 @@
         "remediation": "Confira a entrada e inicie uma nova execução. Os detalhes estão nos logs.",
         "title": "A execução falhou"
       }
+    },
+    "input_sequence": {
+      "axes_dead_zone_mismatch": {
+        "description": "O analógico {stickName} do dispositivo {deviceId} tem zona morta de {xDeadZonePermille, number} por mil no eixo x e de {yDeadZonePermille, number} no eixo y; a maior diferença aceita é {maxDeadZoneGapPermille, number}.",
+        "remediation": "Use a mesma zona morta nos dois eixos do analógico, ou uma zona morta circular.",
+        "title": "Os dois eixos de um analógico têm zonas mortas diferentes"
+      },
+      "axes_range_mismatch": {
+        "description": "No analógico {stickName} do dispositivo {deviceId}, o eixo x chega a {xReachPermille, number} por mil e o eixo y a {yReachPermille, number}; a maior diferença aceita é {maxAxisGapPermille, number}. É uma evidência fraca: o jogador pode não ter empurrado nessa direção.",
+        "remediation": "Verifique a calibração do dispositivo e grave de novo movendo o analógico por inteiro nos dois eixos.",
+        "title": "Os dois eixos de um analógico chegam a distâncias diferentes"
+      },
+      "axis_asymmetric": {
+        "description": "O controle {controlName} do dispositivo {deviceId} chega a {reachPositivePermille, number} por mil no sentido positivo e a {reachNegativePermille, number} no negativo; a maior diferença aceita é {maxAsymmetryPermille, number}. É uma evidência fraca: o jogador pode não ter empurrado nessa direção.",
+        "remediation": "Verifique a calibração do dispositivo e grave de novo empurrando o controle por inteiro nos dois sentidos.",
+        "title": "Um eixo chega mais longe para um lado do que para o outro"
+      },
+      "dead_zone_large": {
+        "description": "O controle {controlName} do dispositivo {deviceId} ignorou uma entrada constante de {deadZonePermille, number} por mil do seu curso; o limite é {maxDeadZonePermille, number}.",
+        "remediation": "Reduza a zona morta do jogo para este controle.",
+        "title": "A zona morta é grande demais"
+      },
+      "dead_zone_small": {
+        "description": "O controle {controlName} do dispositivo {deviceId} transformou ruído de repouso em movimento: o jogo respondeu a entradas de até {leakPermille, number} por mil, enquanto o ruído de repouso esperado vai até {restNoisePermille, number}.",
+        "remediation": "Aumente um pouco a zona morta do jogo, para que um controle em repouso não se mova sozinho.",
+        "title": "A zona morta é pequena demais"
+      },
+      "input_ignored": {
+        "description": "O jogo não respondeu a {unansweredOnsets, number} dos {onsets, number} acionamentos do controle {controlName} do dispositivo {deviceId}; a maior proporção aceita é {maxUnansweredPermille, number} por mil.",
+        "remediation": "Verifique se a entrada chega ao jogo enquanto ele está ocupado (carregamento, menus, troca de foco).",
+        "title": "O jogo ignora alguns acionamentos"
+      },
+      "response_slow": {
+        "description": "Em 95 por cento dos acionamentos do controle {controlName} do dispositivo {deviceId}, o jogo respondeu em até {responseP95Ms, number} milissegundos, acima do limite de {maxResponseMs, number}.",
+        "remediation": "Procure por buffer de entrada ou atraso de quadros entre o dispositivo e o jogo.",
+        "title": "O jogo responde devagar à entrada"
+      },
+      "sequence_empty": {
+        "description": "A gravação é válida, mas não tem nenhuma linha em nenhuma das duas listas de entrada, então não havia o que medir.",
+        "remediation": "Grave uma sessão com alguma entrada, ou remova o arquivo.",
+        "title": "A gravação não tem linhas"
+      },
+      "sequence_invalid": {
+        "description": "A gravação não pode ser usada: {sequenceProblem}. Posição na gravação (JSON Pointer): {sequencePointer}",
+        "remediation": "Corrija a gravação; nenhuma regra roda em uma gravação que não é válida.",
+        "title": "A gravação não pode ser usada"
+      },
+      "sequences_not_analyzed": {
+        "description": "A entrada tem {sequencesTotal, plural, one {# gravação} many {# de gravações} other {# gravações}}, mas uma execução analisa no máximo {maxSequences, number}: as primeiras, na ordem dos caminhos, foram julgadas.",
+        "remediation": "Execute a verificação de novo em uma pasta com menos gravações para ver o resto.",
+        "title": "Nem todas as gravações foram analisadas"
+      }
+    }
+  },
+  "input_sequence": {
+    "control_type": {
+      "axis": "Eixo",
+      "button": "Botão",
+      "trigger": "Gatilho",
+      "unknown": "Tipo desconhecido"
+    },
+    "controls": {
+      "applied": "Linhas de resposta",
+      "caption": "Medições por controle de {path}",
+      "control": "Controle",
+      "dead_zone": "Zona morta (por mil)",
+      "device": "Dispositivo",
+      "not_applicable": "Não se aplica",
+      "not_measured": "Não medido",
+      "raw": "Linhas brutas",
+      "reach_negative": "Alcance negativo (por mil)",
+      "reach_positive": "Alcance positivo (por mil)",
+      "response": "Resposta, percentil 95 (ms)",
+      "type": "Tipo",
+      "unanswered": "Acionamentos sem resposta",
+      "unanswered_value": "{unanswered, number} de {onsets, number}"
+    },
+    "controls_omitted": "{count, plural, one {# controle a mais não está listado} many {# de controles a mais não estão listados} other {# controles a mais não estão listados}} aqui.",
+    "device": "{id} ({kind}): {controls, plural, one {# controle} many {# de controles} other {# controles}}",
+    "device_kind": {
+      "gamepad": "Controle de jogo",
+      "keyboard": "Teclado",
+      "mouse": "Mouse",
+      "unknown": "Dispositivo desconhecido"
+    },
+    "duration": {
+      "minutes": "{minutes, number} min {seconds, number} s",
+      "seconds": "{seconds, number} s"
+    },
+    "failed": "Não foi possível carregar o resultado de Input Sequence.",
+    "heading": "Input Sequence",
+    "limit_note": "Uma execução analisa no máximo 6 gravações e descreve no máximo 8 controles de cada uma. A lista de achados tem os detalhes.",
+    "none": "Nenhuma gravação foi encontrada nesta entrada.",
+    "not_analyzed": "Só {analyzed, number} de {total, number} gravações foram analisadas; as outras, na ordem dos caminhos, ficaram de fora.",
+    "number": "{value, number}",
+    "pointer_root": "a gravação inteira",
+    "recording": {
+      "applied": "Linhas da resposta do jogo",
+      "devices": "Dispositivos",
+      "duration": "Duração",
+      "empty_note": "Esta gravação é válida, mas não tem linhas, então nada foi medido.",
+      "events": "Linhas da entrada bruta",
+      "invalid_note": "Esta gravação não pôde ser usada. O motivo está nos achados, e nenhuma regra rodou nela.",
+      "name": "Nome",
+      "not_given": "Não informado",
+      "profile": "Perfil",
+      "state": "Estado"
+    },
+    "recordings": {
+      "heading": "Gravação por gravação"
+    },
+    "scope_note": "Gravações de entrada de controle, teclado e mouse (arquivos chamados *.input-sequence.json) são lidas como dados e nunca executadas. O que é informado vem desses arquivos e não é verificado pelo ShipCheck.",
+    "show_findings": "Mostrar os achados deste módulo",
+    "state": {
+      "empty": "Vazia",
+      "invalid": "Inválida",
+      "ok": "Válida",
+      "unknown": "Estado desconhecido"
+    },
+    "thresholds": {
+      "heading": "Limites em vigor",
+      "max_asymmetry": "Maior assimetria (por mil)",
+      "max_axis_gap": "Maior diferença entre eixos (por mil)",
+      "max_dead_zone": "Maior zona morta (por mil)",
+      "max_dead_zone_gap": "Maior diferença de zona morta entre eixos (por mil)",
+      "max_response": "Resposta mais lenta (ms)",
+      "max_unanswered": "Maior proporção de acionamentos sem resposta (por mil)",
+      "rest_noise": "Ruído de repouso (por mil)",
+      "severe_dead_zone": "Zona morta grave (por mil)"
+    },
+    "totals": {
+      "analyzed": "Gravações analisadas",
+      "found": "Gravações encontradas",
+      "heading": "Totais"
     }
   },
   "integrity": {
@@ -425,9 +559,14 @@
     }
   },
   "modules": {
+    "description": {
+      "build_integrity": "Compara a build com o seu manifesto.",
+      "input_sequence": "Verifica gravações de entrada de controle, teclado e mouse."
+    },
     "name": {
       "build_integrity": "Integridade do build",
-      "core": "Núcleo"
+      "core": "Núcleo",
+      "input_sequence": "Input Sequence"
     },
     "state": {
       "ready": "Pronto",
@@ -616,6 +755,13 @@
       "failed": "Não foi possível iniciar a execução.",
       "heading": "Iniciar uma execução",
       "kind_label": "Tipo de entrada",
+      "modules": {
+        "core_note": "As verificações do núcleo sempre rodam.",
+        "failed": "Não foi possível carregar a lista de módulos. A execução usará todos os módulos.",
+        "hint": "Não escolha nenhum para rodar todos os módulos.",
+        "legend": "Módulos a executar",
+        "unavailable": "{name} (indisponível)"
+      },
       "path_hint": "Digite ou cole o caminho completo. Aspas ao redor dele são removidas.",
       "path_label": "Caminho neste computador",
       "picker_hint": "Um caminho escolhido aqui preenche o campo e ainda pode ser editado.",
@@ -691,6 +837,7 @@
       "timeout": "o tempo permitido foi excedido"
     },
     "expected": {
+      "array": "uma lista",
       "boolean": "verdadeiro ou falso",
       "integer": "um número inteiro",
       "object": "um objeto",
@@ -726,6 +873,25 @@
     "reason": {
       "disabled": "ela está desativada nas configurações",
       "not_configured": "ela está ativada, mas falta o endereço, o modelo ou a chave"
+    },
+    "sequence_problem": {
+      "duplicate_key": "um nome se repete em um objeto",
+      "duplicate_name": "o nome de um dispositivo ou controle é usado duas vezes",
+      "encoding": "o texto não é UTF-8 válido",
+      "invalid_reference": "uma linha se refere a um dispositivo ou controle que a gravação não declara",
+      "invalid_value": "um valor não é permitido",
+      "missing_member": "falta um membro obrigatório",
+      "more_problems": "há mais problemas do que os 20 informados",
+      "syntax": "o JSON está malformado",
+      "time_order": "os tempos das linhas não estão em ordem",
+      "too_deep": "o aninhamento é profundo demais",
+      "too_large": "o arquivo é grande demais",
+      "too_long": "um texto é longo demais",
+      "too_many_items": "há itens demais",
+      "unknown_member": "um membro não faz parte do formato",
+      "unreadable": "não foi possível ler o arquivo",
+      "unsupported_version": "a versão do formato não é suportada",
+      "wrong_type": "um valor tem o tipo errado"
     },
     "skip_reason": {
       "absolute_path": "o caminho é absoluto em vez de relativo à entrada",

@@ -30,6 +30,7 @@ import { EnumLabels } from '../i18n/enum-labels';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { AiReportPanel } from '../ai-report/ai-report-panel';
 import { BuildIntegrityPanel } from '../integrity/build-integrity-panel';
+import { InputSequencePanel } from '../input-sequence/input-sequence-panel';
 import { FailureAlert } from '../shared/failure-alert';
 import { BytesPipe } from '../shared/bytes.pipe';
 import type { Loadable } from '../shared/loadable';
@@ -66,6 +67,7 @@ const isActive = (run: Run): boolean => run.status === 'queued' || run.status ==
     AiReportPanel,
     BuildIntegrityPanel,
     BytesPipe,
+    InputSequencePanel,
     FailureAlert,
     Pager,
     RouterLink,
@@ -109,6 +111,16 @@ export class RunPage {
     return (
       state.data.modules.find(
         (row) => row.moduleId === 'build_integrity' && row.status === 'completed' && row.hasResult,
+      ) ?? null
+    );
+  });
+  /** The row of the module `input_sequence` when it has a result to show. */
+  protected readonly sequenceRow = computed(() => {
+    const state = this.run();
+    if (state.kind !== 'ready') return null;
+    return (
+      state.data.modules.find(
+        (row) => row.moduleId === 'input_sequence' && row.status === 'completed' && row.hasResult,
       ) ?? null
     );
   });

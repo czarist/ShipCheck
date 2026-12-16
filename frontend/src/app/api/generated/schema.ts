@@ -401,7 +401,7 @@ export interface components {
             version: string;
             /**
              * @description Equals `info.version` of this document.
-             * @example 0.3.0
+             * @example 0.4.0
              */
             apiVersion: string;
         };
@@ -499,9 +499,9 @@ export interface components {
          * @description Violation `params.expected` of `validation.invalid_type`: the JSON type the field must have, or `integer` for a query parameter that must be a whole number. Response-only enum; a new value is a minor change and clients tolerate unknown values.
          * @enum {string}
          */
-        ParamExpectedType: "string" | "boolean" | "object" | "integer";
+        ParamExpectedType: "string" | "boolean" | "object" | "integer" | "array";
         /**
-         * @description Violation `params.max`, the upper limit. For `validation.too_long` it is the limit of the field in characters (code points for the project name); for `validation.out_of_range` it is the largest accepted value, inclusive.
+         * @description Violation `params.max`, the upper limit. For `validation.too_long` it is the limit of the field in characters (code points for the project name), or of the items of an array (`moduleIds`, 32); for `validation.out_of_range` it is the largest accepted value, inclusive.
          * @example 200
          */
         ParamMaxLength: number;
@@ -634,6 +634,13 @@ export interface components {
                 kind: components["schemas"]["InputKind"];
                 path: components["schemas"]["InputPath"];
             };
+            /**
+             * @description Optional. The modules the run is for; absent means every module that applies, as in 0.3.0. A module that is not named gets a row `skipped`; a module that is named and does not apply gets a row `skipped` too. `core` always runs and is never named. `null` or a non-array is `validation.invalid_type` at `/moduleIds` with `expected` `array`; `[]` is `validation.empty`; more than 32 items is `validation.too_long` (`max` 32); an item that is not a string is `validation.invalid_type` at `/moduleIds/<i>`; a malformed id, `core`, a module that is not compiled in, or a repeated id (reported at the second occurrence) is `validation.invalid_value` at `/moduleIds/<i>`.
+             * @example [
+             *       "input_sequence"
+             *     ]
+             */
+            moduleIds?: components["schemas"]["ModuleId"][];
         };
         /** @description The input of a run as it was accepted. `path` is the normalized absolute path. */
         RunInput: {
@@ -769,6 +776,31 @@ export interface components {
                 maxHashedBytes?: components["schemas"]["FindingParamMaxHashedBytes"];
                 notChecked?: components["schemas"]["FindingParamNotChecked"];
                 limitedBy?: components["schemas"]["FindingParamLimitedBy"];
+                sequenceProblem?: components["schemas"]["FindingParamSequenceProblem"];
+                sequencePointer?: components["schemas"]["FindingParamSequencePointer"];
+                maxSequences?: components["schemas"]["FindingParamMaxSequences"];
+                sequencesTotal?: components["schemas"]["FindingParamSequencesTotal"];
+                deviceId?: components["schemas"]["FindingParamDeviceId"];
+                controlName?: components["schemas"]["FindingParamControlName"];
+                stickName?: components["schemas"]["FindingParamStickName"];
+                deadZonePermille?: components["schemas"]["FindingParamDeadZonePermille"];
+                maxDeadZonePermille?: components["schemas"]["FindingParamMaxDeadZonePermille"];
+                leakPermille?: components["schemas"]["FindingParamLeakPermille"];
+                restNoisePermille?: components["schemas"]["FindingParamRestNoisePermille"];
+                reachPositivePermille?: components["schemas"]["FindingParamReachPositivePermille"];
+                reachNegativePermille?: components["schemas"]["FindingParamReachNegativePermille"];
+                maxAsymmetryPermille?: components["schemas"]["FindingParamMaxAsymmetryPermille"];
+                xReachPermille?: components["schemas"]["FindingParamXReachPermille"];
+                yReachPermille?: components["schemas"]["FindingParamYReachPermille"];
+                maxAxisGapPermille?: components["schemas"]["FindingParamMaxAxisGapPermille"];
+                xDeadZonePermille?: components["schemas"]["FindingParamXDeadZonePermille"];
+                yDeadZonePermille?: components["schemas"]["FindingParamYDeadZonePermille"];
+                maxDeadZoneGapPermille?: components["schemas"]["FindingParamMaxDeadZoneGapPermille"];
+                responseP95Ms?: components["schemas"]["FindingParamResponseP95Ms"];
+                maxResponseMs?: components["schemas"]["FindingParamMaxResponseMs"];
+                onsets?: components["schemas"]["FindingParamOnsets"];
+                unansweredOnsets?: components["schemas"]["FindingParamUnansweredOnsets"];
+                maxUnansweredPermille?: components["schemas"]["FindingParamMaxUnansweredPermille"];
             } & {
                 [key: string]: unknown;
             };
@@ -792,7 +824,7 @@ export interface components {
          *     catalogue table of `docs/api.md`. The param naming rules are in the description of this document.
          * @enum {string}
          */
-        FindingCode: "core.files_limit_exceeded" | "core.bytes_limit_exceeded" | "core.entry_skipped" | "core.input_empty" | "core.run_failed" | "core.module_failed" | "core.findings_truncated" | "build_integrity.manifest_missing" | "build_integrity.manifest_ambiguous" | "build_integrity.manifest_invalid" | "build_integrity.file_missing" | "build_integrity.file_size_mismatch" | "build_integrity.file_hash_mismatch" | "build_integrity.file_case_mismatch" | "build_integrity.file_skipped" | "build_integrity.unexpected_file" | "build_integrity.broken_reference" | "build_integrity.hash_not_checked" | "build_integrity.hashing_limited" | "build_integrity.skip_list_truncated";
+        FindingCode: "core.files_limit_exceeded" | "core.bytes_limit_exceeded" | "core.entry_skipped" | "core.input_empty" | "core.run_failed" | "core.module_failed" | "core.findings_truncated" | "build_integrity.manifest_missing" | "build_integrity.manifest_ambiguous" | "build_integrity.manifest_invalid" | "build_integrity.file_missing" | "build_integrity.file_size_mismatch" | "build_integrity.file_hash_mismatch" | "build_integrity.file_case_mismatch" | "build_integrity.file_skipped" | "build_integrity.unexpected_file" | "build_integrity.broken_reference" | "build_integrity.hash_not_checked" | "build_integrity.hashing_limited" | "build_integrity.skip_list_truncated" | "input_sequence.sequence_invalid" | "input_sequence.sequence_empty" | "input_sequence.sequences_not_analyzed" | "input_sequence.dead_zone_large" | "input_sequence.dead_zone_small" | "input_sequence.axes_dead_zone_mismatch" | "input_sequence.axis_asymmetric" | "input_sequence.axes_range_mismatch" | "input_sequence.response_slow" | "input_sequence.input_ignored";
         /**
          * @description `params.maxFiles` of `core.files_limit_exceeded`: the limit on the number of entries of an input (files and skipped entries; directories are not counted) that stopped the ingestion.
          * @example 200000
@@ -899,8 +931,100 @@ export interface components {
             schema: "build_integrity.summary/1";
             document: components["schemas"]["BuildIntegritySummary"];
         };
+        /**
+         * @description `state` of a recording in `InputSequenceSummary`: `ok` (read, valid, at least one row), `empty` (valid, no row), `invalid` (a finding explains it). Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11).
+         * @enum {string}
+         */
+        InputSequenceState: "ok" | "empty" | "invalid";
+        /**
+         * @description `kind` of a device of a recording. Response-only enum, labelled by the frontend.
+         * @enum {string}
+         */
+        InputSequenceDeviceKind: "gamepad" | "keyboard" | "mouse";
+        /**
+         * @description `type` of a control. Response-only enum, labelled by the frontend.
+         * @enum {string}
+         */
+        InputSequenceControlType: "axis" | "trigger" | "button";
+        /** @description The eight `shipcheck.input-sequence.*` properties in force for the run (`docs/input-sequence.md` 4.7). */
+        InputSequenceThresholds: {
+            maxDeadZonePermille: number;
+            severeDeadZonePermille: number;
+            restNoisePermille: number;
+            maxAsymmetryPermille: number;
+            maxAxisGapPermille: number;
+            maxDeadZoneGapPermille: number;
+            maxResponseMs: number;
+            maxUnansweredPermille: number;
+        };
+        /** @description The response statistics of one control (`docs/input-sequence.md` 4.5). `p50Ms` and `p95Ms` are `null` under 5 answered onsets. */
+        InputSequenceResponse: {
+            onsets: number;
+            unanswered: number;
+            p50Ms: number | null;
+            p95Ms: number | null;
+        };
+        /** @description The summary of one control that has at least one row (`docs/input-sequence.md` 5.2). Statistics that were not computed are `null`, never 0. The module version 0.1.0 of B10 writes every `null`-able member except `samples` and `appliedSamples` as `null`. */
+        InputSequenceControl: {
+            device: string;
+            control: string;
+            type: components["schemas"]["InputSequenceControlType"];
+            /** @description Rows of the control in `events`. */
+            samples: number;
+            /** @description Rows of the control in `applied`. */
+            appliedSamples: number;
+            reachPositivePermille: number | null;
+            reachNegativePermille: number | null;
+            steadySamples: number | null;
+            deadZonePermille: number | null;
+            response: components["schemas"]["InputSequenceResponse"] | null;
+            /** @description The transfer curve: 16 buckets over the raw magnitude, each the integer mean applied permille or `null` when no sample fell in it. */
+            curve: (number | null)[] | null;
+        };
+        InputSequenceDevice: {
+            id: string;
+            kind: components["schemas"]["InputSequenceDeviceKind"];
+            /** @description The number of controls the recording declares for the device. */
+            controls: number;
+        };
+        /** @description One recording judged. For `empty` and `invalid` the lists are empty and the numbers 0 (`docs/input-sequence.md` 5.2). `path` and the labels are untrusted text. */
+        InputSequenceEntry: {
+            path: string;
+            state: components["schemas"]["InputSequenceState"];
+            /** @description `null` for an `invalid` recording. */
+            recording: {
+                name: string | null;
+                profile: string | null;
+            } | null;
+            devices: components["schemas"]["InputSequenceDevice"][];
+            events: number;
+            applied: number;
+            durationMs: number;
+            /** @description 48 counts of the rows of `events` per slot of the span, or `[]`. */
+            activity: number[];
+            controls: components["schemas"]["InputSequenceControl"][];
+            controlsOmitted: number;
+        };
+        /** @description The document `input_sequence.summary/1` (the schema name is not a member). Semantics: `docs/input-sequence.md` 5.2. `thresholds` is `null` until B11. */
+        InputSequenceSummary: {
+            sequencesTotal: number;
+            sequencesAnalyzed: number;
+            thresholds: components["schemas"]["InputSequenceThresholds"] | null;
+            sequences: components["schemas"]["InputSequenceEntry"][];
+        };
+        InputSequenceResult: {
+            runId: components["schemas"]["Id"];
+            moduleId: components["schemas"]["ModuleId"];
+            moduleVersion: components["schemas"]["SemVer"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            schema: "input_sequence.summary/1";
+            document: components["schemas"]["InputSequenceSummary"];
+        };
         /** @description The result document of a module, with the schema that names it. One named schema per known document; a client that does not know a `schema` shows nothing for the result. */
-        ModuleResult: components["schemas"]["BuildIntegrityResult"];
+        ModuleResult: components["schemas"]["BuildIntegrityResult"] | components["schemas"]["InputSequenceResult"];
         AiReportFact: {
             label: string;
             value: string;
@@ -1026,6 +1150,131 @@ export interface components {
          * @enum {string}
          */
         FindingParamLimitedBy: "bytes" | "time";
+        /**
+         * @description `params.sequenceProblem` of `input_sequence.sequence_invalid`: why the recording is not valid (`docs/input-sequence.md`, 3.8). `more_problems` says that the recording has more problems than the 20 reported; `unreadable` says that the file was skipped by the ingestion or could not be read. Response-only enum.
+         * @enum {string}
+         */
+        FindingParamSequenceProblem: "syntax" | "encoding" | "too_large" | "too_deep" | "too_many_items" | "too_long" | "duplicate_key" | "unknown_member" | "missing_member" | "wrong_type" | "invalid_value" | "duplicate_name" | "invalid_reference" | "time_order" | "unsupported_version" | "unreadable" | "more_problems";
+        /**
+         * @description `params.sequencePointer` of `input_sequence.sequence_invalid`: an RFC 6901 pointer to the wrong member of the recording, or to the member that should exist; `""` for the whole document. An invented member name is cut.
+         * @example /events/12
+         */
+        FindingParamSequencePointer: string;
+        /**
+         * @description `params.maxSequences` of `input_sequence.sequences_not_analyzed`: how many recordings a run judges (6).
+         * @example 6
+         */
+        FindingParamMaxSequences: number;
+        /**
+         * @description `params.sequencesTotal` of `input_sequence.sequences_not_analyzed`: how many recordings the input has, more than `maxSequences`.
+         * @example 9
+         */
+        FindingParamSequencesTotal: number;
+        /**
+         * @description `params.deviceId` of the rule findings of `input_sequence`: the id of the device in the recording. Data, shown as it is.
+         * @example pad
+         */
+        FindingParamDeviceId: string;
+        /**
+         * @description `params.controlName` of the rule findings of `input_sequence`: the name of the control. Data, shown as it is.
+         * @example left_x
+         */
+        FindingParamControlName: string;
+        /**
+         * @description `params.stickName` of `input_sequence.axes_dead_zone_mismatch` and `input_sequence.axes_range_mismatch`: the name of the stick that two axes declare. Data, shown as it is.
+         * @example left
+         */
+        FindingParamStickName: string;
+        /**
+         * @description `params.deadZonePermille` of `input_sequence.dead_zone_large`: the dead zone that the recording proved, in permille of full scale (a lower bound, `docs/input-sequence.md` 4.4).
+         * @example 200
+         */
+        FindingParamDeadZonePermille: number;
+        /**
+         * @description `params.maxDeadZonePermille` of `input_sequence.dead_zone_large`: the limit in force (`shipcheck.input-sequence.max-dead-zone-permille`, 150 by default).
+         * @example 150
+         */
+        FindingParamMaxDeadZonePermille: number;
+        /**
+         * @description `params.leakPermille` of `input_sequence.dead_zone_small`: the largest resting input, in permille, that the game turned into movement.
+         * @example 40
+         */
+        FindingParamLeakPermille: number;
+        /**
+         * @description `params.restNoisePermille` of `input_sequence.dead_zone_small`: the resting noise limit in force (50 by default).
+         * @example 50
+         */
+        FindingParamRestNoisePermille: number;
+        /**
+         * @description `params.reachPositivePermille` of `input_sequence.axis_asymmetric`: how far the control went in the positive direction, in permille of full scale.
+         * @example 1000
+         */
+        FindingParamReachPositivePermille: number;
+        /**
+         * @description `params.reachNegativePermille` of `input_sequence.axis_asymmetric`: how far the control went in the negative direction, in permille of full scale.
+         * @example 780
+         */
+        FindingParamReachNegativePermille: number;
+        /**
+         * @description `params.maxAsymmetryPermille` of `input_sequence.axis_asymmetric`: the limit in force of the difference between the two reaches (100 by default).
+         * @example 100
+         */
+        FindingParamMaxAsymmetryPermille: number;
+        /**
+         * @description `params.xReachPermille` of `input_sequence.axes_range_mismatch`: how far the X axis of the stick went (the larger of its two directions).
+         * @example 1000
+         */
+        FindingParamXReachPermille: number;
+        /**
+         * @description `params.yReachPermille` of `input_sequence.axes_range_mismatch`: how far the Y axis of the stick went (the larger of its two directions).
+         * @example 800
+         */
+        FindingParamYReachPermille: number;
+        /**
+         * @description `params.maxAxisGapPermille` of `input_sequence.axes_range_mismatch`: the limit in force of the difference between the reach of the two axes (150 by default).
+         * @example 150
+         */
+        FindingParamMaxAxisGapPermille: number;
+        /**
+         * @description `params.xDeadZonePermille` of `input_sequence.axes_dead_zone_mismatch`: the dead zone of the X axis, in permille.
+         * @example 100
+         */
+        FindingParamXDeadZonePermille: number;
+        /**
+         * @description `params.yDeadZonePermille` of `input_sequence.axes_dead_zone_mismatch`: the dead zone of the Y axis, in permille.
+         * @example 200
+         */
+        FindingParamYDeadZonePermille: number;
+        /**
+         * @description `params.maxDeadZoneGapPermille` of `input_sequence.axes_dead_zone_mismatch`: the limit in force of the difference between the two dead zones (50 by default).
+         * @example 50
+         */
+        FindingParamMaxDeadZoneGapPermille: number;
+        /**
+         * @description `params.responseP95Ms` of `input_sequence.response_slow`: the 95th percentile (nearest rank) of the game's response time to a press or step, in milliseconds.
+         * @example 140
+         */
+        FindingParamResponseP95Ms: number;
+        /**
+         * @description `params.maxResponseMs` of `input_sequence.response_slow`: the limit in force, in milliseconds (100 by default).
+         * @example 100
+         */
+        FindingParamMaxResponseMs: number;
+        /**
+         * @description `params.onsets` of `input_sequence.input_ignored`: how many presses or steps were measured.
+         * @example 12
+         */
+        FindingParamOnsets: number;
+        /**
+         * @description `params.unansweredOnsets` of `input_sequence.input_ignored`: how many of them the game did not answer within 500 ms.
+         * @example 4
+         */
+        FindingParamUnansweredOnsets: number;
+        /**
+         * @description `params.maxUnansweredPermille` of `input_sequence.input_ignored`: the share of unanswered presses, in permille, from which the finding is raised (200 by default).
+         * @example 200
+         */
+        FindingParamMaxUnansweredPermille: number;
     };
     responses: {
         /** @description An invalid query parameter (`validation.failed`, every violation at once, `field` is `/query/<name>`). */

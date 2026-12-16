@@ -1,5 +1,7 @@
 <section class="flex flex-col gap-4" [attr.aria-labelledby]="id('title')" data-aos="fade-up">
-  <h2 [id]="id('title')" class="text-xl font-semibold">{{ 'ai_report.heading' | t }}</h2>
+  <h2 [id]="id('title')" class="text-xl font-semibold">
+    {{ 'ai_report.heading' | t: { module: labels.moduleName(moduleId()) } }}
+  </h2>
   <p class="max-w-prose text-muted">{{ 'ai_report.intro' | t }}</p>
 
   @let current = report();

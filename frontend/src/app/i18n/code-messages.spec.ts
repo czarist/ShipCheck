@@ -51,6 +51,14 @@ describe.each(['en', 'pt-BR'])('CodeMessages in %s', (tag) => {
     return { codes: TestBed.inject(CodeMessages), i18n: TestBed.inject(I18nService) };
   };
 
+  it('names every type that validation.invalid_type can expect, `array` (moduleIds, 0.4.0) included', async () => {
+    const { codes, i18n } = await messages();
+    for (const expected of ['string', 'boolean', 'object', 'integer', 'array']) {
+      const text = codes.violationText('validation.invalid_type', { expected });
+      expect(text, expected).toContain(i18n.format(`values.expected.${expected}`));
+    }
+  });
+
   it('has real text for every ErrorCode of the contract, never the fallback', async () => {
     const { codes, i18n } = await messages();
     expect(ERROR_CODES.length).toBeGreaterThan(5);
@@ -248,8 +256,95 @@ const BUILD_INTEGRITY_CASES: readonly (readonly [string, Record<string, unknown>
   ],
   ['build_integrity.skip_list_truncated', {}],
 ];
+/** `sequenceProblem` of `input_sequence.sequence_invalid` (docs/api.md 0.4.0). */
+const SEQUENCE_PROBLEMS = [
+  'syntax',
+  'encoding',
+  'too_large',
+  'too_deep',
+  'too_many_items',
+  'too_long',
+  'duplicate_key',
+  'unknown_member',
+  'missing_member',
+  'wrong_type',
+  'invalid_value',
+  'duplicate_name',
+  'invalid_reference',
+  'time_order',
+  'unsupported_version',
+  'unreadable',
+  'more_problems',
+] as const;
+/** The codes of the module `input_sequence` with params that complete every message (docs/api.md 0.4.0). */
+const INPUT_SEQUENCE_CASES: readonly (readonly [string, Record<string, unknown>])[] = [
+  ...SEQUENCE_PROBLEMS.map(
+    (sequenceProblem) =>
+      [
+        'input_sequence.sequence_invalid',
+        { sequenceProblem, sequencePointer: '/events/12/3' },
+      ] as const,
+  ),
+  ['input_sequence.sequence_invalid', { sequenceProblem: 'unreadable', sequencePointer: '' }],
+  ['input_sequence.sequence_empty', {}],
+  ['input_sequence.sequences_not_analyzed', { maxSequences: 6, sequencesTotal: 9 }],
+  ['input_sequence.sequences_not_analyzed', { maxSequences: 6, sequencesTotal: 1 }],
+  [
+    'input_sequence.dead_zone_large',
+    { deviceId: 'pad', controlName: 'left_x', deadZonePermille: 300, maxDeadZonePermille: 150 },
+  ],
+  [
+    'input_sequence.dead_zone_small',
+    { deviceId: 'pad', controlName: 'left_x', leakPermille: 80, restNoisePermille: 50 },
+  ],
+  [
+    'input_sequence.axes_dead_zone_mismatch',
+    {
+      deviceId: 'pad',
+      stickName: 'left',
+      xDeadZonePermille: 200,
+      yDeadZonePermille: 100,
+      maxDeadZoneGapPermille: 50,
+    },
+  ],
+  [
+    'input_sequence.axis_asymmetric',
+    {
+      deviceId: 'pad',
+      controlName: 'left_x',
+      reachPositivePermille: 1000,
+      reachNegativePermille: 700,
+      maxAsymmetryPermille: 100,
+    },
+  ],
+  [
+    'input_sequence.axes_range_mismatch',
+    {
+      deviceId: 'pad',
+      stickName: 'left',
+      xReachPermille: 1000,
+      yReachPermille: 700,
+      maxAxisGapPermille: 150,
+    },
+  ],
+  [
+    'input_sequence.response_slow',
+    { deviceId: 'pad', controlName: 'a', responseP95Ms: 180, maxResponseMs: 100 },
+  ],
+  [
+    'input_sequence.input_ignored',
+    {
+      deviceId: 'pad',
+      controlName: 'a',
+      onsets: 20,
+      unansweredOnsets: 8,
+      maxUnansweredPermille: 200,
+    },
+  ],
+];
 const FINDING_CASES: readonly (readonly [string, Record<string, unknown>])[] = [
   ...BUILD_INTEGRITY_CASES,
+  ...INPUT_SEQUENCE_CASES,
   ['core.files_limit_exceeded', { maxFiles: 200000 }],
   ['core.bytes_limit_exceeded', { maxBytes: 21474836480 }],
   ...SKIP_REASONS.map((skipReason) => ['core.entry_skipped', { skipReason }] as const),
@@ -519,6 +614,39 @@ describe.each(['en', 'pt-BR'])(
       });
       expect(at.description).toContain('/files/0');
       expect(at.description).not.toContain(i18n.format('integrity.pointer_root'));
+    });
+
+    it('never ends the sentence of an invalid recording with an empty position, and writes the problem and the units as words', async () => {
+      await startI18n({ hint: tag });
+      const codes = TestBed.inject(CodeMessages);
+      const i18n = TestBed.inject(I18nService);
+      const whole = codes.findingText('input_sequence.sequence_invalid', {
+        sequenceProblem: 'unreadable',
+        sequencePointer: '',
+      });
+      expect(whole.description).toContain(i18n.format('input_sequence.pointer_root'));
+      expect(whole.description).toContain(i18n.format('values.sequence_problem.unreadable'));
+      expect(whole.description).not.toMatch(/[:] *$/);
+      const at = codes.findingText('input_sequence.sequence_invalid', {
+        sequenceProblem: 'time_order',
+        sequencePointer: '/events/12/3',
+      });
+      expect(at.description).toContain('/events/12/3');
+      expect(at.description).not.toContain(i18n.format('input_sequence.pointer_root'));
+    });
+
+    it('isolates the device and control names of a finding, which come from the recording, in the sentence', async () => {
+      await startI18n({ hint: tag });
+      const codes = TestBed.inject(CodeMessages);
+      const text = codes.findingText('input_sequence.dead_zone_large', {
+        deviceId: 'pad',
+        controlName: 'left_x',
+        deadZonePermille: 1200,
+        maxDeadZonePermille: 150,
+      });
+      expect(text.description).toContain('⁨left_x⁩');
+      expect(text.description).toContain('⁨pad⁩');
+      expect(text.description).toContain(tag === 'en' ? '1,200' : '1.200');
     });
   },
 );

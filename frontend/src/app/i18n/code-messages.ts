@@ -185,9 +185,12 @@ export class CodeMessages {
    * Pointer `""` is the whole document) gets words, so the sentence never ends in "Position: ".
    */
   private readable(code: string, params: Params): Params {
-    return code === 'build_integrity.manifest_invalid' && params['manifestPointer'] === ''
-      ? { ...params, manifestPointer: this.i18n.t('integrity.pointer_root') }
-      : params;
+    if (code === 'build_integrity.manifest_invalid' && params['manifestPointer'] === '')
+      return { ...params, manifestPointer: this.i18n.t('integrity.pointer_root') };
+    // The API sends "" for the whole recording and for an unreadable one (docs/api.md 0.4.0).
+    if (code === 'input_sequence.sequence_invalid' && params['sequencePointer'] === '')
+      return { ...params, sequencePointer: this.i18n.t('input_sequence.pointer_root') };
+    return params;
   }
 
   private args(params: Params, isolateStrings = false): MessageArgs {

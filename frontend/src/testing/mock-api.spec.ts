@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { API_CONTRACT_VERSION } from '../app/api/generated/api-meta';
 import { API_EXAMPLES } from './generated/api-examples';
+import { structureOnly } from './input-sequence-fixtures';
 import { MockApi, type MockRequest, createMockFetch, exampleFindings } from './mock-api';
 
 const request = (method: string, path: string, init: Partial<MockRequest> = {}): MockRequest => ({
@@ -555,6 +556,7 @@ describe('MockApi findings, artifacts and modules', () => {
     expect(get(api, '/modules').data.items.map((m: { id: string }) => m.id)).toEqual([
       'build_integrity',
       'core',
+      'input_sequence',
     ]);
     expect(exampleFindings('page').length).toBeGreaterThan(0);
     expect(() => exampleFindings('nope')).toThrow('The contract has no example');
@@ -602,7 +604,7 @@ describe('MockApi and the examples of API 0.3.0', () => {
   it('serves the version example with the contract version of the generated client', () => {
     const version = get(new MockApi(), '/version').data;
     expect(version).toEqual(API_EXAMPLES.getVersion['200'].versions);
-    expect(API_CONTRACT_VERSION).toBe('0.3.0');
+    expect(API_CONTRACT_VERSION).toBe('0.4.0');
   });
 });
 
@@ -1104,5 +1106,189 @@ describe('MockApi module results and AI reports (API 0.3.0)', () => {
       expect.objectContaining({ moduleId: 'build_integrity', findings: 1, hasResult: true }),
     ]);
     expect(get(api, path(started.id, 'build_integrity', 'result')).status).toBe(200);
+  });
+});
+
+describe('MockApi moduleIds and the Input Sequence module (API 0.4.0)', () => {
+  const path = (runId: string, moduleId: string, tail: string): string =>
+    `/runs/${runId}/modules/${moduleId}/${tail}`;
+  const start = (api: MockApi, projectId: string, extra: Record<string, unknown>) =>
+    api.handle(
+      json('POST', `/projects/${projectId}/runs`, {
+        input: { kind: 'folder', path: '/home/dev/recordings/racer' },
+        ...extra,
+      }),
+    );
+  const violations = (answer: ReturnType<MockApi['handle']>) =>
+    (body(answer) as { params: { violations: unknown[] } }).params.violations;
+
+  it('lists the module with its ten codes, and an AI report', () => {
+    const api = new MockApi({ empty: true });
+    const module = (
+      get(api, '/modules').data.items as {
+        id: string;
+        findingCodes: string[];
+        aiReport: boolean;
+        state: string;
+      }[]
+    ).find((item) => item.id === 'input_sequence') as {
+      findingCodes: string[];
+      aiReport: boolean;
+      state: string;
+    };
+    expect(module.state).toBe('ready');
+    expect(module.aiReport).toBe(true);
+    expect(module.findingCodes).toHaveLength(10);
+  });
+
+  it('accepts a list of modules and a run without it', () => {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('Aurora');
+    expect(start(api, project.id, {}).status).toBe(202);
+    expect(start(api, project.id, { moduleIds: ['input_sequence'] }).status).toBe(202);
+    expect(
+      start(api, project.id, { moduleIds: ['build_integrity', 'input_sequence'] }).status,
+    ).toBe(202);
+  });
+
+  it.each([
+    [
+      null,
+      [{ field: '/moduleIds', code: 'validation.invalid_type', params: { expected: 'array' } }],
+    ],
+    [
+      'input_sequence',
+      [{ field: '/moduleIds', code: 'validation.invalid_type', params: { expected: 'array' } }],
+    ],
+    [[], [{ field: '/moduleIds', code: 'validation.empty', params: {} }]],
+    [
+      Array.from({ length: 33 }, (_, i) => `m${i}`),
+      [{ field: '/moduleIds', code: 'validation.too_long', params: { max: 32 } }],
+    ],
+    [
+      [7],
+      [{ field: '/moduleIds/0', code: 'validation.invalid_type', params: { expected: 'string' } }],
+    ],
+    [['core'], [{ field: '/moduleIds/0', code: 'validation.invalid_value', params: {} }]],
+    [['Input_Sequence'], [{ field: '/moduleIds/0', code: 'validation.invalid_value', params: {} }]],
+    [['no_such_module'], [{ field: '/moduleIds/0', code: 'validation.invalid_value', params: {} }]],
+    [
+      ['input_sequence', 'input_sequence'],
+      [{ field: '/moduleIds/1', code: 'validation.invalid_value', params: {} }],
+    ],
+  ])('refuses moduleIds %j with the violations of the contract', (moduleIds, expected) => {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('Aurora');
+    const answer = start(api, project.id, { moduleIds });
+    expect(answer.status).toBe(400);
+    expect(violations(answer)).toEqual(expected);
+  });
+
+  it('lists the violations in the order of the real parser: input kind, input path, unknown input members, moduleIds, unknown body members', () => {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('Aurora');
+    const answer = api.handle(
+      json('POST', `/projects/${project.id}/runs`, {
+        extra: 1,
+        moduleIds: ['nope'],
+        input: { odd: true, path: 'relative', kind: 'tape' },
+      }),
+    );
+    expect(answer.status).toBe(400);
+    expect((violations(answer) as { field: string }[]).map((entry) => entry.field)).toEqual([
+      '/input/kind',
+      '/input/path',
+      '/input/odd',
+      '/moduleIds/0',
+      '/extra',
+    ]);
+  });
+
+  it('gives a module that was not named a skipped row with no finding and no result, and keeps the named one', () => {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('Aurora');
+    api.runPlan = () => ({
+      artifacts: 3,
+      findings: [
+        {
+          moduleId: 'build_integrity',
+          code: 'build_integrity.manifest_missing',
+          severity: 'high',
+          params: {},
+          location: { path: null, line: null },
+          evidence: { excerpt: null },
+        } as never,
+      ],
+      outcome: 'completed',
+      results: [
+        { moduleId: 'build_integrity', document: { anything: true } },
+        {
+          moduleId: 'input_sequence',
+          schema: 'input_sequence.summary/1',
+          document: structureOnly(),
+        },
+      ],
+    });
+    api.autoAdvance = false;
+    const started = body(start(api, project.id, { moduleIds: ['input_sequence'] })) as {
+      id: string;
+    };
+    for (let step = 0; step < 4; step++) api.advance(started.id);
+    const run = get(api, `/runs/${started.id}`).data;
+    expect(run.modules).toEqual([
+      expect.objectContaining({ moduleId: 'core', status: 'completed' }),
+      expect.objectContaining({ moduleId: 'input_sequence', status: 'completed', hasResult: true }),
+      expect.objectContaining({
+        moduleId: 'build_integrity',
+        status: 'skipped',
+        findings: 0,
+        hasResult: false,
+      }),
+    ]);
+    expect(get(api, `/runs/${started.id}/findings`).data.total).toBe(0);
+    expect(get(api, path(started.id, 'build_integrity', 'result')).status).toBe(404);
+    expect(get(api, path(started.id, 'input_sequence', 'result')).data.schema).toBe(
+      'input_sequence.summary/1',
+    );
+    // A module that was named and has nothing to judge keeps a skipped row too.
+    const empty = body(
+      start(api, project.id, { moduleIds: ['build_integrity', 'input_sequence'] }),
+    ) as {
+      id: string;
+    };
+    api.runPlan = () => ({ artifacts: 1, findings: [], outcome: 'completed' });
+    for (let step = 0; step < 4; step++) api.advance(empty.id);
+    expect(
+      (get(api, `/runs/${empty.id}`).data.modules as { moduleId: string; status: string }[]).filter(
+        (row) => row.status === 'skipped',
+      ),
+    ).toHaveLength(2);
+  });
+
+  it('names the instruction of the module in the AI report and its preview', () => {
+    const api = new MockApi({ empty: true });
+    const project = api.addProject('Aurora');
+    const added = api.addRun(project.id, {});
+    api.setModuleResult(added.id, 'input_sequence', structureOnly(), 'input_sequence.summary/1');
+    api.settings = structuredClone(API_EXAMPLES.getSettings['200'].aiEnabled) as never;
+    api.aiReportPolls = 0;
+    const target = path(added.id, 'input_sequence', 'ai-report');
+    expect(get(api, `${target}/preview`).data.instructionId).toBe('input_sequence.report/1');
+    const started = api.handle(request('POST', target));
+    expect(started.status).toBe(202);
+    expect(body(started)).toMatchObject({
+      moduleId: 'input_sequence',
+      instructionId: 'input_sequence.report/1',
+    });
+    expect(get(api, target).data).toMatchObject({
+      status: 'ready',
+      instructionId: 'input_sequence.report/1',
+    });
+    api.aiReportOutcome = 'failed';
+    api.handle(request('POST', target));
+    expect(get(api, target).data).toMatchObject({
+      status: 'failed',
+      instructionId: 'input_sequence.report/1',
+    });
   });
 });
