@@ -58,6 +58,8 @@ The owner approved wave 0 and asked the coordinator to choose these points.
 | 41 | Input Sequence format (B10) | One strict JSON document per recording (`*.input-sequence.json`, 8 MiB) read with the existing `SafeJson`, rows as arrays, integer units only (microseconds, millionths, permille, milliseconds); no new parser or dependency; recordings are untrusted and never executed, and nothing in them is used as a path. At most 6 recordings are judged per run. `docs/input-sequence.md` 0.1.0, decisions IS-1 to IS-15 settled as recommended; ratify at the end of wave 5. |
 | 42 | Module choice by `moduleIds` (B10, REST 0.4.0) | `POST .../runs` takes an optional `moduleIds`; NULL means every module; a named module that finds nothing to judge keeps a `skipped` row; the module choice in the new-run form belongs to F4. Module thresholds that may differ per machine are `shipcheck.input-sequence.*` backend properties, so determinism is stated "for the same input, module version and configuration" (`docs/module-interface.md` 0.1.6). |
 | 43 | Basic replay is deferred | `docs/SPEC.md` lists "basic replay" under the Input Sequence analyzer; B10 to B11 and F4 deliver the analysis and the charts, not a replay of the recording in a game. It is a possible later task (IS-13). |
+| 44 | Bundled Java runtime is Azul Zulu (amends #16) | Temurin 27 ships no jmods and jlink refuses jmods of another vendor build, so both packaged runtimes (Linux and Windows) are jlink'd from the Azul Zulu Community JDK 27.0.1.1 (same OpenJDK update and build as Temurin 27.0.1.1+4), pinned by SHA-256; Temurin stays the backend's development and test JDK. The runtime is unmodified and its `legal/` texts ship with it. |
+| 45 | Java runtime under the Classpath exception | The bundled JRE is `GPL-2.0-only WITH Classpath-exception-2.0`, the standard terms for shipping Java with an application; it is allowed for the listed JRE packages only (rows in "License approvals"), never plain GPL or AGPL, and `make license-check` enforces exactly that (X6c). Old libraries inside the zonky Linux PostgreSQL archive (OpenSSL 1.1.1, zlib 1.2.11, xz 5.2.2, ICU 60.2) are accepted because the server listens only on 127.0.0.1 without TLS; recorded in `SECURITY.md`, re-checked at the next zonky release. |
 
 ### Approvals
 
@@ -104,6 +106,8 @@ Read by `make license-check` (decision #24): approval is per package (`*` allowe
 | `axe-core` | MPL-2.0 | #28 |
 | `@axe-core/playwright` | MPL-2.0 | #28 |
 | `lightningcss` | MPL-2.0 | #28 |
+| azul-zulu-jre-linux | GPL-2.0-only WITH Classpath-exception-2.0 | #45 |
+| azul-zulu-jre-windows | GPL-2.0-only WITH Classpath-exception-2.0 | #45 |
 
 ## Open questions (answer before the wave that needs them)
 

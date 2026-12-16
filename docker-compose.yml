@@ -47,6 +47,9 @@ services:
     security_opt: ["no-new-privileges:true"]
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
+    environment:
+      # The pushed tag, for `make release-check` and `release-notes` (X4); empty everywhere else.
+      RELEASE_TAG: ${RELEASE_TAG:-}
     volumes:
       - type: bind
         source: ./infra
@@ -108,6 +111,19 @@ services:
       - type: bind
         source: ./Makefile
         target: /repo/Makefile
+        read_only: true
+        bind:
+          create_host_path: false
+      # `make release-check` and `release-notes` (X4) compare the tag with VERSION and read the CHANGELOG section.
+      - type: bind
+        source: ./VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./CHANGELOG.md
+        target: /repo/CHANGELOG.md
         read_only: true
         bind:
           create_host_path: false

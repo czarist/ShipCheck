@@ -35,7 +35,7 @@ WORKFLOWS := $(wildcard .github/workflows/*.yml .github/workflows/*.yaml)
 .PHONY: help info config lint-workflows check-compose check-stack check-infra test-infra \
         test test-all ci-test $(addprefix test-,$(LANES)) version check-version up down smoke \
         preflight port-check-backend port-check-frontend up-run up-failed \
-        smoke-checks smoke-build-integrity smoke-ports smoke-logs env check-stack-external \
+        smoke-checks smoke-build-integrity smoke-ports smoke-logs env check-stack-external release-check release-build release-notes \
         test-infra-python test-infra-probe test-infra-stack test-infra-security license-check notices notices-check
 
 help:
@@ -43,6 +43,7 @@ help:
 	@echo Integrated environment: env up smoke down - the dev server is included, FRONTEND=0 for the backend only
 	@echo Electron external run: frontend-build desktop-image, then make up smoke smoke-external EXTERNAL=1
 	@echo Sample builds: samples samples-verify samples-clean - generated into the Docker volume samples, never committed
+	@echo Release: release-check release-build release-notes - what .github/workflows/release.yml runs for a v-tag, never run it to publish
 	@echo Licenses: license-check notices notices-check inventory
 	@echo Security scanners: security security-selftest - LANES=frontend narrows the run, SECURITY_FAIL_ON=high|medium|low|critical sets the threshold
 	@echo Lane targets: test-backend test-frontend test-desktop delegate to the lane Makefile
@@ -281,6 +282,7 @@ include infra/external.mk
 
 # --- X3 stage 1: the sample builds of docs/manifest.md (make samples) ---------------------------------------------
 include infra/samples.mk
+include infra/release.mk
 
 # --- X6: security scanners (make security, make security-selftest) ------------------------------------------
 include infra/security.mk

@@ -1,0 +1,87 @@
+# The release (task X4): a tag `v<version>` builds the installers and puts them on a DRAFT GitHub Release.
+# The owner creates the tag (the coordinator, when asked; nothing here creates one) and publishes the draft.
+#
+# Two jobs, so the job that runs the repository's code and Docker has a read-only token:
+#   build    contents: read. Checks that the tag equals VERSION and that CHANGELOG.md has the section of that version
+#            (`make release-check`), builds the AppImage, the deb, the NSIS installer and SHA256SUMS.txt in Docker and
+#            runs the content checks and the smoke of the Linux packages (`make release-build`, which is
+#            `make -C desktop package package-test`), writes the release text from the CHANGELOG section
+#            (`make release-notes`), and hands the files over as one artifact.
+#   publish  contents: write, the only job that has it. No checkout and no repository code: it takes the artifact and
+#            creates the draft Release. It uses no secret but the job's GITHUB_TOKEN.
+# A tag also starts every other workflow (path filters do not apply to tags): this one does not wait for them, so
+# publish the draft only when Backend, Frontend, Desktop, Infra, Licenses, Security and Stack are green on the tag.
+# Linux and Windows installers only, unsigned, no auto-update (docs/desktop.md section 14).
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: make release-check release-build release-notes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tool versions
+        run: make info
+      - name: The tag equals VERSION and the CHANGELOG has its section
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: make release-check
+      - name: Installers, checksums and the checks of the packages
+        run: make release-build
+      - name: Release text from the CHANGELOG section
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: make release-notes
+      - name: Hand the files over
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: |
+            desktop/release/*.AppImage
+            desktop/release/*.deb
+            desktop/release/*-setup.exe
+            desktop/release/SHA256SUMS.txt
+            desktop/release/RELEASE_NOTES.md
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Draft release
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Fetch the files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: release-files
+      - name: Create the draft Release
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
+        with:
+          draft: true
+          name: ShipCheck ${{ github.ref_name }}
+          body_path: release-files/RELEASE_NOTES.md
+          fail_on_unmatched_files: true
+          files: |
+            release-files/*.AppImage
+            release-files/*.deb
+            release-files/*-setup.exe
+            release-files/SHA256SUMS.txt

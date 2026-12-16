@@ -319,6 +319,41 @@ class Expressions(unittest.TestCase):
         self.assertFalse(self.verdict("GPL-2.0-only WITH Classpath-exception-2.0"))
         self.assertTrue(self.verdict("MIT OR GPL-2.0-only WITH Classpath-exception-2.0"))
 
+    CP = "GPL-2.0-only WITH Classpath-exception-2.0"
+    CP_ROW = "### License approvals\n\n| `azul-zulu-jre-linux` | GPL-2.0-only WITH Classpath-exception-2.0 | #45 |\n"
+
+    def test_classpath_exception_is_allowed_for_the_exactly_listed_package_only(self):
+        self.assertTrue(self.verdict(self.CP, "azul-zulu-jre-linux", self.CP_ROW))
+        self.assertTrue(self.verdict("gpl-2.0-only   WITH   classpath-exception-2.0", "azul-zulu-jre-linux", self.CP_ROW))
+        self.assertFalse(self.verdict("GPL-2.0-only with Classpath-exception-2.0", "azul-zulu-jre-linux", self.CP_ROW))  # operators are upper case
+        self.assertFalse(self.verdict(self.CP, "azul-zulu-jre-windows", self.CP_ROW))  # another package
+        self.assertFalse(self.verdict(self.CP, "azul-zulu-jre-linux"))  # no approval at all
+        self.assertFalse(self.verdict("GPL-2.0-only", "azul-zulu-jre-linux", self.CP_ROW))  # plain GPL stays denied
+        self.assertFalse(self.verdict("GPL-3.0-only WITH Classpath-exception-2.0", "azul-zulu-jre-linux", self.CP_ROW))  # not the listed expression
+        self.assertFalse(self.verdict("GPL-2.0-only WITH GCC-exception-3.1", "azul-zulu-jre-linux", self.CP_ROW))  # another exception
+
+    def test_known_limit_an_approval_names_the_package_only_not_its_version_or_lane(self):
+        # Pinned on purpose (DECISIONS.md #24): a row approves a package name for every version and every lane.
+        # The inventories are produced by the lane targets, so the lane controls the names it reports (infra/README.md).
+        for version in ("27.0.1.1", "99.0", "0"):
+            dep = licenses.Dependency("azul-zulu-jre-linux", version, self.CP)
+            self.assertTrue(licenses.evaluate_dependency(dep, licenses.parse_approvals(self.CP_ROW)).ok, version)
+
+    def test_classpath_exception_does_not_make_agpl_or_a_wildcard_approvable(self):
+        for row in ("| `x` | AGPL-3.0-only WITH Classpath-exception-2.0 | #1 |", "| `x` | GPL-2.0-only | #1 |",
+                    "| `x` | GPL-2.0-only WITH GCC-exception-3.1 | #1 |", "| `*` | GPL-2.0-only WITH Classpath-exception-2.0 | #1 |",
+                    "| `azul-*` | GPL-2.0-only WITH Classpath-exception-2.0 | #1 |"):
+            with self.subTest(row=row):
+                with self.assertRaises(licenses.InputError):
+                    licenses.parse_approvals("### License approvals\n\n" + row + "\n")
+
+    def test_the_classpath_approval_travels_through_the_check_and_is_reported(self):
+        ws = Workspace(self, decisions=self.CP_ROW, backend=inventory(("azul-zulu-jre-linux", "27.0.1.1", self.CP)))
+        status, out, _ = ws.run("check")
+        self.assertEqual(status, licenses.EXIT_OK)
+        ws = Workspace(self, decisions=self.CP_ROW, backend=inventory(("other-jre", "1", self.CP)))
+        self.assertEqual(ws.run("check")[0], licenses.EXIT_POLICY)
+
     def test_plus_does_not_hide_gpl(self):
         self.assertFalse(self.verdict("GPL-2.0+"))
         self.assertFalse(self.verdict("AGPL-3.0"))

@@ -43,6 +43,11 @@ DENIED = re.compile(r"^(a?gpl|sspl)(-|$)")
 # Weak copyleft: allowed only for a package approved in DECISIONS.md (decision 13).
 WEAK_COPYLEFT = re.compile(r"^(lgpl|mpl|epl|cddl|cpl|eupl|osl|cecill|ms-rl)(-|$)")
 
+# The one GPL-family expression that can be approved (DECISIONS.md #45): GPL-2.0 or GPL-3.0 (never AGPL) with the
+# Classpath exception, the terms of the Java runtime that ships with the desktop app, per exact package only.
+CLASSPATH_APPROVABLE = re.compile(r"^gpl-[23]\.0(-only|-or-later)? with classpath-exception-2\.0$")
+CLASSPATH_EXCEPTION = "classpath-exception-2.0"
+
 # SPDX operators are upper case only: `MIT or GPL-3.0-only` is not a valid expression.
 OPERATORS = frozenset({"AND", "OR", "WITH"})
 MAX_DEPTH = 16  # parentheses nesting; the parser is recursive
@@ -333,7 +338,10 @@ def parse_approvals(text: str) -> Approvals:
                 f"DECISIONS.md line {number}: a license approval row needs package, license and decision"
             )
         package, lic, decision = cells[:3]
-        if classify(lic) == "denied" or GPL_SPELLING.search(lic):
+        if CLASSPATH_APPROVABLE.match(normalize_id(lic)):
+            if "*" in package or "?" in package or "[" in package:
+                raise InputError(f"DECISIONS.md line {number}: {lic} can be approved for one exact package, not for '{package}'")
+        elif classify(lic) == "denied" or GPL_SPELLING.search(lic):
             raise InputError(f"DECISIONS.md line {number}: {lic} (GPL/AGPL family) can never be approved")
         rows.append(Approval(package, lic, decision))
     return Approvals(rows)
@@ -361,6 +369,12 @@ def evaluate_node(node, package: str, approvals: Approvals) -> Verdict:
     if kind == "leaf":
         identifier = node[1]
         category = classify(identifier)
+        if category == "denied" and node[2].lower() == CLASSPATH_EXCEPTION:
+            expression = f"{identifier} WITH {node[2]}"
+            approval = approvals.find(package, expression) if CLASSPATH_APPROVABLE.match(normalize_id(expression)) else None
+            if approval:
+                return Verdict(True, approvals=[f"{package}: {expression} approved by {approval.decision}"])
+            return Verdict(False, [f"{expression} is allowed only for a package listed with exactly that expression in DECISIONS.md (#45); {package} is not"])
         if category == "allowed":
             return Verdict(True)
         if category == "denied":

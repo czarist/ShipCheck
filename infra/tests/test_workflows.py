@@ -10,7 +10,9 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.y*ml"))
+RELEASE = ROOT / ".github" / "workflows" / "release.yml"
+# The release workflow (X4) is the one that differs on purpose: tags only, and a job with write access. It has its own tests.
+WORKFLOWS = sorted(path for path in (ROOT / ".github" / "workflows").glob("*.y*ml") if path != RELEASE)
 LANES = {"backend": "test-backend", "frontend": "test-frontend", "desktop": "test-desktop"}
 COMMON_PATHS = {"VERSION", "Makefile", "docker-compose*.yml", ".env.example"}
 # Folders, contracts (AGENTS.md "Contracts") and shared inputs each lane's tests depend on.
@@ -183,6 +185,72 @@ class WorkflowRules(unittest.TestCase):
                 self.assertTrue({"backend/**", "frontend/**", "desktop/**", "docs/**", "infra/**", ".github/**"} <= paths, paths)
                 self.assertTrue(COMMON_PATHS <= paths, COMMON_PATHS - paths)
         self.assertNotIn("schedule:", text)  # no advisory database is read here, so nothing changes without a commit
+
+    def test_the_release_workflow_runs_on_version_tags_only_and_only_the_publish_job_can_write(self):
+        text = RELEASE.read_text(encoding="utf-8")
+        self.assertNotIn("\r", text)
+        self.assertIn(f"on:\n  push:\n    tags: ['{TAG_PATTERN}']\n\npermissions:", text)  # nothing but the tag push
+        for event in ("pull_request", "branches:", "workflow_dispatch", "schedule", "pull_request_target", "workflow_run"):
+            self.assertNotIn(event, text, event)
+        self.assertIn("\npermissions:\n  contents: read\n", text)
+        self.assertEqual(re.findall(r"(?m)^\s*([a-z-]+: write)\b", text), ["contents: write"])  # one write, and it is this one
+        self.assertEqual(len(re.findall(r"^\s*permissions:", text, re.M)), 2)
+        self.assertRegex(text, r"(?ms)^  publish:\n.*^    permissions:\n      contents: write\n")
+        parts = jobs(text)
+        self.assertEqual(sorted(parts), ["build", "publish"])
+        self.assertNotIn("write", parts["build"])
+        self.assertNotIn("permissions:", parts["build"])
+        self.assertIn("    needs: build\n", parts["publish"])
+        self.assertNotIn("actions/checkout", parts["publish"], "the job with the write token runs no repository code")
+        self.assertNotRegex(parts["publish"], r"(?m)^\s*(?:- )?run:", "and no command at all")
+        for job_id, body in parts.items():
+            self.assertRegex(body, r"(?m)^    timeout-minutes: \d+$", job_id)
+            self.assertRegex(body, r"(?m)^    runs-on: ubuntu-24\.04$", job_id)
+        self.assertRegex(text, r"\nconcurrency:\n  group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}\n")
+        self.assertNotIn("cancel-in-progress: true", text)  # a second tag must not cancel a release being built
+
+    def test_the_release_workflow_pins_its_actions_and_calls_only_make_targets_with_no_secret(self):
+        text = RELEASE.read_text(encoding="utf-8")
+        uses = re.findall(r"^\s*(?:- )?uses: (.*)$", text, re.M)
+        self.assertEqual([u.split("@")[0] for u in uses],
+                         ["actions/checkout", "actions/upload-artifact", "actions/download-artifact", "softprops/action-gh-release"])
+        for line in re.findall(r"^\s*(?:- )?uses: .*$", text, re.M):
+            self.assertRegex(line, r"uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)+$")
+        runs = re.findall(r"^\s*(?:- )?run: (.*)$", text, re.M)
+        self.assertEqual(runs, ["make info", "make release-check", "make release-build", "make release-notes"])
+        for line in re.findall(r"^\s*(?:- )?run: .*$", text, re.M):
+            self.assertRegex(line, RUN_LINE)
+        self.assertNotRegex(text, r"run: [|>]")
+        self.assertNotIn("secrets.", text)
+        code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+        self.assertNotRegex(code, r"(?i)\b(?:token|password|api[_-]?key)\s*:")  # GITHUB_TOKEN is the action's default, never passed
+        self.assertIn("persist-credentials: false", text)
+        # The tag reaches the commands through `env:`, never inside a command line (it is text a pusher chooses).
+        self.assertEqual(text.count("${{ github.ref_name }}"), 3)  # two env entries and the name of the Release
+        for step in re.split(r"(?m)^      - name:", text)[1:]:
+            if "RELEASE_TAG: ${{ github.ref_name }}" in step:
+                self.assertRegex(step, r"(?m)^        env:\n          RELEASE_TAG: \$\{\{ github\.ref_name \}\}\n        run: make release-")
+
+    def test_the_release_workflow_checks_first_builds_in_docker_and_makes_a_draft_of_the_four_kinds_of_file(self):
+        text = RELEASE.read_text(encoding="utf-8")
+        runs = re.findall(r"^\s*run: (.*)$", text, re.M)
+        self.assertLess(runs.index("make release-check"), runs.index("make release-build"))
+        self.assertLess(runs.index("make release-build"), runs.index("make release-notes"))
+        self.assertIn("draft: true", text)
+        self.assertIn("fail_on_unmatched_files: true", text)
+        self.assertIn("if-no-files-found: error", text)
+        for pattern in ("*.AppImage", "*.deb", "*-setup.exe", "SHA256SUMS.txt"):
+            self.assertEqual(len(re.findall(rf"(?m)^            .*{re.escape(pattern)}$", text)), 2, pattern)  # uploaded and released
+        self.assertIn("body_path: release-files/RELEASE_NOTES.md", text)
+        make = (ROOT / "infra" / "release.mk").read_text(encoding="utf-8")
+        self.assertIn("$(MAKE) --no-print-directory -C desktop package package-test", make)
+        self.assertNotIn("docker ", text)
+
+    def test_no_other_workflow_publishes_or_runs_on_the_release_tag_alone(self):
+        for path in WORKFLOWS:
+            text = path.read_text(encoding="utf-8")
+            self.assertNotIn("release-build", text, path.name)
+            self.assertNotIn("action-gh-release", text, path.name)
 
     def test_the_run_line_rule_accepts_make_targets_and_refuses_everything_else(self):
         accepted = [
