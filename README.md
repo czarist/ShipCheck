@@ -18,20 +18,21 @@
   <img alt="Electron 45.7.0" src="https://img.shields.io/badge/Electron-45.7.0-47848F?logo=electron&logoColor=white">
   <img alt="PostgreSQL 19 embedded" src="https://img.shields.io/badge/PostgreSQL-19%20embedded-4169E1?logo=postgresql&logoColor=white">
   <br>
-  <img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-F47C20?logo=githubactions&logoColor=white">
+  <img alt="Status: early development" src="https://img.shields.io/badge/status-early%20development-F47C20?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIyIDYuNWE1LjUgNS41IDAgMCAxLTcuNiA1LjFMNS42IDIwLjRhMiAyIDAgMCAxLTIuOC0yLjhsOC44LTguOEE1LjUgNS41IDAgMCAxIDE3LjUgMWwtMy4yIDMuMi45IDMuNCAzLjQuOUwyMS44IDUuM2MuMS40LjIuOC4yIDEuMnoiLz48L3N2Zz4=">
   <a href="https://github.com/czarist/ShipCheck/actions"><img alt="Tests" src="https://img.shields.io/github/check-runs/czarist/ShipCheck/main?label=tests&logo=github"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="Packages" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=packages&logo=electron&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/windows-smoke.yml"><img alt="Windows smoke" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/windows-smoke.yml?label=windows%20smoke&logo=github"></a>
   <img alt="Tailwind CSS 4.3.5" src="https://img.shields.io/badge/Tailwind%20CSS-4.3.5-06B6D4?logo=tailwindcss&logoColor=white">
   <img alt="Font Awesome 7.3.1" src="https://img.shields.io/badge/Font%20Awesome-7.3.1-538DD7?logo=fontawesome&logoColor=white">
-  <img alt="AOS 2.3.4" src="https://img.shields.io/badge/AOS-2.3.4-1E88E5">
+  <img alt="AOS 2.3.4" src="https://img.shields.io/badge/AOS-2.3.4-1E88E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTEyIDJsNyA3aC00djdIOVY5SDV6TTQgMTloMTZ2M0g0eiIvPjwvc3ZnPg==">
   <img alt="electron-builder 26.18.0" src="https://img.shields.io/badge/electron--builder-26.18.0-47848F?logo=electron&logoColor=white">
   <br>
+  <img alt="Docker 29.10.1" src="https://img.shields.io/badge/Docker-29.10.1-2496ED?logo=docker&logoColor=white">
+  <img alt="Platforms: Windows and Linux" src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux-2EA44F?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTQgNGgxNnYxMUg0ek02IDZ2N2gxMlY2ek0xIDE3aDIydjNIMXoiLz48L3N2Zz4=">
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
   <img alt="Linux x64" src="https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&logoColor=black">
-  <img alt="Docker for development" src="https://img.shields.io/badge/dev-Docker-2496ED?logo=docker&logoColor=white">
   <img alt="Languages: English and Portuguese" src="https://img.shields.io/badge/i18n-en%20%7C%20pt--BR-6E40C9?logo=googletranslate&logoColor=white">
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/czarist/ShipCheck?label=release&color=8957E5&logo=github"></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Version 0.2.0.1" src="https://img.shields.io/badge/version-0.2.0.1-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?logo=opensourceinitiative&logoColor=white">
 </p>
 
