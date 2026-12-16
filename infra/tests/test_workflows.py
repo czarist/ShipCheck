@@ -226,13 +226,14 @@ class WorkflowRules(unittest.TestCase):
         text = RELEASE.read_text(encoding="utf-8")
         uses = re.findall(r"^\s*(?:- )?uses: (.*)$", text, re.M)
         self.assertEqual([u.split("@")[0] for u in uses],
-                         ["actions/checkout", "actions/upload-artifact",
+                         ["actions/checkout", "actions/cache/restore", "actions/cache/save", "actions/upload-artifact",
                           "actions/checkout", "actions/download-artifact", "actions/upload-artifact",
                           "actions/download-artifact", "softprops/action-gh-release"])
         for line in re.findall(r"^\s*(?:- )?uses: .*$", text, re.M):
             self.assertRegex(line, r"uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)+$")
         runs = re.findall(r"^\s*(?:- )?run: (.*)$", text, re.M)
-        self.assertEqual(runs, ["make info", "make release-check", "make release-build", "make release-notes", SMOKE_RUN])
+        self.assertEqual(runs, ["make info", "make release-check", "make cache-buildkit-seed", "make release-build",
+                                "make cache-buildkit-save", "make release-notes", SMOKE_RUN])
         for line in re.findall(r"^\s*(?:- )?run: .*$", text, re.M):
             if "smoke-windows.ps1" in line:
                 self.assertRegex(line, SMOKE_RUN_LINE)  # the one exception, narrowly
@@ -356,7 +357,9 @@ class WorkflowRules(unittest.TestCase):
     def test_the_workflows_that_build_the_backend_image_carry_the_buildkit_maven_mount(self):
         # X1d: `docker build` of backend/Dockerfile resolves Maven into a BuildKit cache mount, which the volume cache
         # of X1c never reaches. Seed it before the build, dump it after (also after a failure), save it to actions/cache.
-        for name, build in (("stack", r"^make -k up smoke"), ("security", r"^make -k security")):
+        # X4b: the release build job is the third one (its packaging stage builds the backend `package` stage, run 49859899663).
+        for name, build in (("stack", r"^make -k up smoke"), ("security", r"^make -k security"),
+                            ("release", r"^make release-build$")):
             text = (ROOT / ".github" / "workflows" / f"{name}.yml").read_text(encoding="utf-8")
             with self.subTest(workflow=name):
                 steps = re.split(r"(?m)^      - name:", text)[1:]
@@ -376,6 +379,20 @@ class WorkflowRules(unittest.TestCase):
                 self.assertEqual(text.count("if: always() && steps.bk.outputs.cache-hit != 'true'\n"), 2)
                 self.assertEqual(text.count("path: infra/reports/m2-buildkit-cache\n"), 2)
                 self.assertRegex(text, r"(?m)^permissions:\n  contents: read\n")
+
+    def test_the_release_build_restores_the_maven_cache_after_the_tag_check_and_before_the_packaging(self):
+        # X4b: the v0.2.1.0 release build resolved the whole Quarkus tree cold and got HTTP 429 from Maven Central.
+        text = RELEASE.read_text(encoding="utf-8")
+        build = jobs(text)["build"]
+        for needle in ("actions/cache/restore@", "make cache-buildkit-seed", "make cache-buildkit-save", "actions/cache/save@"):
+            self.assertIn(needle, build, "the cache belongs to the job that packages")
+        self.assertEqual(text.count("uses: actions/cache/"), 2, "and to no other job")
+        self.assertLess(build.index("make release-check"), build.index("actions/cache/restore@"))
+        self.assertLess(build.index("make cache-buildkit-seed"), build.index("make release-build"))
+        self.assertLess(build.index("make release-build"), build.index("make cache-buildkit-save"))
+        # A tag reads only its own caches and the default branch's: the Stack and Security ones are the fallback.
+        self.assertIn("          restore-keys: |\n            m2-buildkit-release-\n            m2-buildkit-stack-\n            m2-buildkit-security-\n            m2-buildkit-\n", build)
+        self.assertNotIn("permissions:", build)  # the cache needs no token permission; the build job stays read-only
 
     def test_the_buildkit_cache_builds_never_reset_the_cache_mount(self):
         # --no-cache starts a fresh, empty cache mount that then replaces the real one (found while writing X1d).

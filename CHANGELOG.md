@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Fixed
 
+- X4b: the release build of v0.2.1.0 failed (run 49859899663) because the backend fast-jar build inside the packaging stage resolved Maven cold and got HTTP 429 from Maven Central for nine minutes. The release `build` job now restores the BuildKit Maven mount from the cache before packaging (`actions/cache/restore`, key `m2-buildkit-release-<hash of the poms>`, falling back to the Stack and Security caches of the default branch; `make cache-buildkit-seed`) and dumps and saves it afterwards, also after a failed run, so a re-run of the tag resumes from what was downloaded. The job keeps its read-only token; `infra/tests/test_workflows.py` requires the cache steps and their order.
 - B12g: the Backend workflow failed building the `test-tools` image with apt exit code 100 (run 49859903358, "File has unexpected size ... Mirror sync in progress?"), a mirror mid-sync that apt's own retry of B12f does not cover. Every `apt-get update` and `apt-get install` of that stage now runs in a bounded shell retry (`apt_retry`: 5 attempts, 15, 30, 45 and 60 s pauses, partial downloads cleared and, after a failed update, the lists cleared; the last failure names the step). The pinned PostgreSQL package version and the "no longer in the repository" check stay outside any retry. Pinned by `ComposeFileTest`.
 
 ## [0.2.1.0] - 2026-12-16

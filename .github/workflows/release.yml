@@ -5,7 +5,8 @@
 #   build    contents: read. Checks that the tag equals VERSION and that CHANGELOG.md has the section of that version
 #            (`make release-check`), builds the AppImage, the deb, the NSIS installer and SHA256SUMS.txt in Docker and
 #            runs the content checks and the smoke of the Linux packages (`make release-build`, which is
-#            `make -C desktop package package-test`), writes the release text from the CHANGELOG section
+#            `make -C desktop package package-test`; X4b: the BuildKit Maven mount is restored and seeded from the cache
+#            before it, and dumped and saved after it, also after a failure), writes the release text from the CHANGELOG section
 #            (`make release-notes`), and hands the files over as one artifact.
 #   publish  contents: write, the only job that has it. No checkout and no repository code: it takes the artifact and
 #            creates the draft Release. It uses no secret but the job's GITHUB_TOKEN.
@@ -41,8 +42,35 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: make release-check
+      # X4b: the packaging stage builds the backend fast-jar from the image build of backend/Dockerfile (stage
+      # `package`), whose BuildKit Maven mount starts cold on a runner; Maven Central answered it HTTP 429 for nine minutes
+      # (run of v0.2.1.0). Same cache as the Stack workflow (X1d). A tag run reads its own caches and the default
+      # branch's, so the restore falls back to the Stack and Security caches made on main; the save keeps what a failed
+      # build did download for a re-run of this tag. Caches need no token permission: the job stays contents: read.
+      - name: BuildKit Maven mount from the cache (Maven Central rate-limits the runners; the image build does not see the volume cache)
+        id: bk
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: infra/reports/m2-buildkit-cache
+          key: m2-buildkit-release-${{ hashFiles('backend/pom.xml', 'backend/**/pom.xml') }}
+          restore-keys: |
+            m2-buildkit-release-
+            m2-buildkit-stack-
+            m2-buildkit-security-
+            m2-buildkit-
+      - name: Load the cached Maven repository into the BuildKit cache mount of backend/Dockerfile
+        run: make cache-buildkit-seed
       - name: Installers, checksums and the checks of the packages
         run: make release-build
+      - name: Dump the BuildKit Maven mount, also after a failed run, so a re-run resumes from what was downloaded
+        if: always() && steps.bk.outputs.cache-hit != 'true'
+        run: make cache-buildkit-save
+      - name: Save the BuildKit Maven mount to the cache
+        if: always() && steps.bk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: infra/reports/m2-buildkit-cache
+          key: ${{ steps.bk.outputs.cache-primary-key }}
       - name: Release text from the CHANGELOG section
         env:
           RELEASE_TAG: ${{ github.ref_name }}
