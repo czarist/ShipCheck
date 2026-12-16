@@ -108,7 +108,7 @@ As versões são fixadas quando cada parte entra: JDK 27.0.1.1 e a última vers�
 
 ### Usar o app
 
-Os instaladores para Windows (NSIS) e Linux (AppImage, deb) são gerados no Docker por `make -C desktop package` e, a partir de uma tag `v<versão>`, pelo workflow de release como um rascunho de release; eles são publicados na [página de releases](https://github.com/czarist/ShipCheck/releases), com checksums SHA-256 (primeira release publicada: 0.2.2.0). São gratuitos e sem assinatura digital, então o Windows pode mostrar um aviso do SmartScreen; não há atualização automática, baixe as novas versões manualmente.
+Os instaladores para Windows (NSIS) e Linux (AppImage, deb) são gerados no Docker por `make -C desktop package` e, a partir de uma tag `v<versão>`, pelo workflow de release como um rascunho de release; eles são publicados na [página de releases](https://github.com/czarist/ShipCheck/releases), com checksums SHA-256 (primeira release publicada: 0.2.0.1). São gratuitos e sem assinatura digital, então o Windows pode mostrar um aviso do SmartScreen; não há atualização automática, baixe as novas versões manualmente.
 
 ### Rodar pelo código-fonte (planejado)
 

@@ -108,7 +108,7 @@ Versions are pinned when each part is introduced: JDK 27.0.1.1, and the latest s
 
 ### Use the app
 
-Installers for Windows (NSIS) and Linux (AppImage, deb) are built in Docker by `make -C desktop package` and, from a `v<version>` tag, by the release workflow as a draft release; they are published on the [releases page](https://github.com/czarist/ShipCheck/releases) with SHA-256 checksums (first published release: 0.2.2.0). They are free and unsigned, so Windows may show a SmartScreen warning; there is no auto-update, download new versions by hand.
+Installers for Windows (NSIS) and Linux (AppImage, deb) are built in Docker by `make -C desktop package` and, from a `v<version>` tag, by the release workflow as a draft release; they are published on the [releases page](https://github.com/czarist/ShipCheck/releases) with SHA-256 checksums (first published release: 0.2.0.1). They are free and unsigned, so Windows may show a SmartScreen warning; there is no auto-update, download new versions by hand.
 
 ### Run from source (planned)
 
