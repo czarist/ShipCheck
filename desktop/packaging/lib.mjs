@@ -27,24 +27,105 @@ export async function verifyFile(file, pin) {
   }
 }
 
-/**
- * Downloads `url` to `dest` through a temporary file that is renamed only after `verifyFile` passed,
- * so a wrong or half-written download never sits under the final name. `fetchImpl` is injectable.
- */
-export async function download(url, dest, pin, fetchImpl = fetch) {
-  if (!url.startsWith('https://')) throw new Error(`refusing a download that is not https: ${url}`);
-  const part = `${dest}.part`;
-  rmSync(part, { force: true });
-  const response = await fetchImpl(url, { redirect: 'follow' });
-  if (!response.ok || response.body === null) throw new Error(`${url}: HTTP ${response.status}`);
-  await pipeline(Readable.fromWeb(response.body), createWriteStream(part));
+const MAVEN_CENTRAL = 'https://repo1.maven.org/maven2/';
+/** Same list as the backend image (backend/Dockerfile): Maven Central, its Apache alias and Google's mirror. */
+export const MAVEN_MIRRORS = [
+  MAVEN_CENTRAL,
+  'https://repo.maven.apache.org/maven2/',
+  'https://maven-central.storage-download.googleapis.com/maven2/',
+];
+export const RETRY_DELAYS_MS = [5000, 10000, 20000, 40000, 60000];
+export const MAX_WAIT_MS = 60000;
+export const ATTEMPT_TIMEOUT_MS = 5 * 60 * 1000;
+
+/** The URL itself, plus the same path on every other Maven mirror when it is a Maven Central URL. */
+export function candidateUrls(url) {
+  if (!url.startsWith(MAVEN_CENTRAL)) return [url];
+  const path = url.slice(MAVEN_CENTRAL.length);
+  return MAVEN_MIRRORS.map((base) => base + path);
+}
+
+/** Retry-After (seconds or an HTTP date) in milliseconds, capped at MAX_WAIT_MS; null when absent or unusable. */
+export function retryAfterMs(value, now = Date.now()) {
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  const seconds = Number(value);
+  const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(value) - now;
+  if (!Number.isFinite(ms)) return null;
+  return Math.min(Math.max(ms, 0), MAX_WAIT_MS);
+}
+
+class TryError extends Error {
+  constructor(message, { retry, waitMs = null }) {
+    super(message);
+    this.retry = retry;
+    this.waitMs = waitMs;
+  }
+}
+
+async function tryOnce(url, part, pin, fetchImpl, timeoutMs) {
+  let response;
+  try {
+    response = await fetchImpl(url, { redirect: 'follow', signal: AbortSignal.timeout(timeoutMs) });
+  } catch (error) {
+    throw new TryError(`${url}: ${error?.message ?? error}`, { retry: true });
+  }
+  if (!response.ok || response.body === null) {
+    const retry = response.status === 429 || response.status >= 500;
+    const waitMs = retry ? retryAfterMs(response.headers?.get?.('retry-after')) : null;
+    throw new TryError(`${url}: HTTP ${response.status}`, { retry, waitMs });
+  }
+  try {
+    await pipeline(Readable.fromWeb(response.body), createWriteStream(part));
+  } catch (error) {
+    rmSync(part, { force: true });
+    throw new TryError(`${url}: ${error?.message ?? error}`, { retry: true });
+  }
   try {
     await verifyFile(part, pin);
   } catch (error) {
     rmSync(part, { force: true });
-    throw error;
+    // wrong bytes from this host: it is not asked again, the next mirror may serve the right file
+    throw new TryError(`${url}: ${error.message}`, { retry: false });
   }
-  renameSync(part, dest);
+}
+
+/**
+ * Downloads `url` to `dest` through a temporary file that is renamed only after `verifyFile` passed,
+ * so a wrong or half-written download never sits under the final name; every mirror is untrusted until
+ * its bytes match the pin. 429, 5xx and network errors are retried with backoff (Retry-After honoured,
+ * capped at 60 s) over the Maven mirrors; 404 and a hash mismatch drop that URL. `fetchImpl`, `sleep`
+ * and the timings are injectable.
+ */
+export async function download(url, dest, pin, fetchImpl = fetch, options = {}) {
+  if (!url.startsWith('https://')) throw new Error(`refusing a download that is not https: ${url}`);
+  const delays = options.delays ?? RETRY_DELAYS_MS;
+  const timeoutMs = options.timeoutMs ?? ATTEMPT_TIMEOUT_MS;
+  const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const part = `${dest}.part`;
+  rmSync(part, { force: true });
+  let urls = candidateUrls(url);
+  const log = [];
+  for (let attempt = 0; attempt <= delays.length && urls.length > 0; attempt++) {
+    let waitMs = null;
+    const next = [];
+    for (const candidate of urls) {
+      try {
+        await tryOnce(candidate, part, pin, fetchImpl, timeoutMs);
+        renameSync(part, dest);
+        return;
+      } catch (error) {
+        if (!(error instanceof TryError)) throw error;
+        log.push(`attempt ${attempt + 1}: ${error.message}`);
+        if (error.retry) {
+          next.push(candidate);
+          if (error.waitMs !== null) waitMs = Math.max(waitMs ?? 0, error.waitMs);
+        }
+      }
+    }
+    urls = next;
+    if (urls.length > 0 && attempt < delays.length) await sleep(waitMs ?? delays[attempt]);
+  }
+  throw new Error(`download failed for ${url}; tried ${candidateUrls(url).join(', ')}: ${log.join('; ')}`);
 }
 
 /** The `DLL Name:` lines of `objdump -p`. */

@@ -8,8 +8,17 @@ export function download(
   url: string,
   dest: string,
   pin: Pin,
-  fetchImpl?: (url: string, init?: unknown) => Promise<{ ok: boolean; status: number; body: ReadableStream | null }>,
+  fetchImpl?: (
+    url: string,
+    init?: unknown,
+  ) => Promise<{ ok: boolean; status: number; body: ReadableStream | null; headers?: { get(name: string): string | null } }>,
+  options?: { delays?: number[]; timeoutMs?: number; sleep?: (ms: number) => Promise<void> },
 ): Promise<void>;
+export const MAVEN_MIRRORS: string[];
+export const RETRY_DELAYS_MS: number[];
+export const MAX_WAIT_MS: number;
+export function candidateUrls(url: string): string[];
+export function retryAfterMs(value: unknown, now?: number): number | null;
 export function parseDllNames(objdumpOutput: string): string[];
 export const SYSTEM_DLL: RegExp;
 export const SUPPLIED_DLL: RegExp;
