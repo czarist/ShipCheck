@@ -115,6 +115,20 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # The English and Brazilian Portuguese texts of the screens, read by the scenario of X9 (infra/scripts/scenario.py).
+      - type: bind
+        source: ./frontend/src/locales
+        target: /repo/frontend/src/locales
+        read_only: true
+        bind:
+          create_host_path: false
+      # The tester subagent of X9, whose tool list infra/tests/test_e2e_mcp.py pins.
+      - type: bind
+        source: ./.claude/agents/ui-tester.md
+        target: /repo/.claude/agents/ui-tester.md
+        read_only: true
+        bind:
+          create_host_path: false
       # The BuildKit cache mount of the CI Maven cache (X1d) must name exactly this mount.
       - type: bind
         source: ./backend/Dockerfile

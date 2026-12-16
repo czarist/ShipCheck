@@ -1,0 +1,113 @@
+# Task X9 (`make e2e-mcp`, infra/e2e.mk, infra/scripts/e2e-mcp.sh): a TEST-ONLY way to drive the real screens by hand or by an AI
+# agent. Not part of the integrated stack, the packaged app, the desktop lane or any default configuration; loaded only by the
+# targets above and by infra/e2e/mcp.json.
+#
+#   e2e-app  long-running: Xvfb and the real Electron app (app://shipcheck, as in `make e2e`) against the real backend, with Chromium
+#            remote debugging on 127.0.0.1:9222 INSIDE this container. The only port it publishes is the view-only live view on 127.0.0.1:6080 of the host; the debugging port is never published.
+#   e2e-mcp  one per MCP client (`docker compose run --rm -i -T e2e-mcp`, stdio): the official Playwright MCP server, attached to the
+#            app with --cdp-endpoint. It shares the network namespace of e2e-app (network_mode), so it reaches the debugging port on
+#            loopback and nothing else can: the port is never on the Compose network either. It never gets the session token.
+# Screenshots and traces go to infra/reports/e2e-mcp (git-ignored).
+name: shipcheck
+
+x-hardening: &hardening
+  image: shipcheck-infra-e2e-mcp:playwright-mcp-0.0.87
+  build:
+    context: .
+    dockerfile: Dockerfile.mcp
+    args:
+      BASE: shipcheck-infra-e2e:playwright-1
+  init: true
+  # The host user (E2E_UID and E2E_GID, set by the make target), so the reports are not root-owned.
+  user: "${E2E_UID:-1000}:${E2E_GID:-1000}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp:mode=1777
+    - /work:mode=1777,size=1g
+
+services:
+  e2e-app:
+    <<: *hardening
+    entrypoint: ["sh", "/e2e/mcp-app.sh"]
+    shm_size: "1gb"
+    restart: "no"
+    # The view-only live view (infra/e2e/viewer.mjs, MJPEG of the app page, not noVNC): the only published port, on loopback of the host.
+    ports:
+      - "127.0.0.1:6080:6080"
+    environment:
+      HOME: /work/home
+      SHIPCHECK_DESKTOP_BACKEND_URL: ${SHIPCHECK_DESKTOP_BACKEND_URL:-http://backend:8080}
+      # The token the backend runs with, from the environment file; read by Compose, never on a command line, never printed.
+      SHIPCHECK_SESSION_TOKEN: "${SHIPCHECK_SESSION_TOKEN:-}"
+      SHIPCHECK_DESKTOP_LOG_LEVEL: ${SHIPCHECK_DESKTOP_LOG_LEVEL:-info}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9222/json/version').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+      start_period: 5s
+    volumes:
+      # The desktop lane folder (the app), these files, the frontend production build and the samples volume, all read-only.
+      - type: bind
+        source: ../../desktop
+        target: /src
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: .
+        target: /e2e
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../../frontend/dist/shipcheck/browser
+        target: /frontend-build
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: volume
+        source: samples
+        target: /samples
+        read_only: true
+      - type: bind
+        source: ../reports/e2e-mcp
+        target: /reports
+        bind:
+          create_host_path: false
+
+  e2e-mcp:
+    <<: *hardening
+    entrypoint: ["sh", "/e2e/mcp-server.sh"]
+    network_mode: "service:e2e-app"
+    stdin_open: true
+    depends_on:
+      e2e-app:
+        condition: service_healthy
+    environment:
+      HOME: /work/home
+      SHIPCHECK_DESKTOP_BACKEND_URL: ${SHIPCHECK_DESKTOP_BACKEND_URL:-http://backend:8080}
+    volumes:
+      - type: bind
+        source: .
+        target: /e2e
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../reports/e2e-mcp
+        target: /reports
+        bind:
+          create_host_path: false
+
+# The network and the samples volume of the integrated stack, which this joins and never creates.
+networks:
+  default:
+    name: ${SHIPCHECK_EXTERNAL_NETWORK:-shipcheck_default}
+    external: true
+volumes:
+  samples:
+    name: ${E2E_SAMPLES_VOLUME:-shipcheck_samples}
+    external: true

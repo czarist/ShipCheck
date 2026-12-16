@@ -359,6 +359,7 @@ Nothing is excluded except tests, generated code (API client generated from `doc
 | GNU make (host) | make | 4.4.1 (needs 4.2+ for `$(file <)`) |
 | Database (dev, tests) | `postgres` image | `19.0-alpine3.25` |
 | End-to-end image (X8) | `shipcheck-infra-e2e:playwright-1`: the desktop test image (Playwright 1.66.0, Electron 45.7.0, Node 26.15.0, Xvfb) plus the ffmpeg build Playwright downloads for its video recorder (build 1013, FFmpeg n7.0.1, VP9 via libvpx, LGPL-2.1-or-later, #50); throwaway database `postgres-e2e` (same `postgres` image, tmpfs, `E2E_DB=1`) | `playwright-1` (X8) |
+| Test-only MCP (X9) | `@playwright/mcp` (Apache-2.0; pins `playwright` and `playwright-core` `1.66.0-alpha-2026-12-10`, Apache-2.0, lockfile `infra/e2e/mcp/package-lock.json`, `npm ci --ignore-scripts`) in the image `shipcheck-infra-e2e-mcp:playwright-mcp-0.0.87` on top of `shipcheck-infra-e2e:playwright-1`; live view: own MJPEG viewer (`infra/e2e/viewer.mjs`), no VNC server | `0.0.87` (X9) |
 | Workflow lint | `rhysd/actionlint` image | `1.7.12` |
 | Infra tooling (license check, notices, infra tests) | `python` image, standard library only (`infra-tools` service, X1) | `3.15.3-alpine3.25` |
 | Integrated environment tooling (`make up`, `smoke`, `env`, `check-stack`) | The same `python` image, standard library only, in the services `infra-preflight`, `infra-smoke`, `infra-portprobe-backend`, `infra-portprobe-frontend` and (`make env`, `infra/scripts/mkenv.py`) `infra-tools` (X2); no new image, no new dependency | `3.15.3-alpine3.25` |

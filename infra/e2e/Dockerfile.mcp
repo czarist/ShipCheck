@@ -1,0 +1,17 @@
+# syntax=docker/dockerfile:1
+#
+# The image of `make e2e-mcp` (task X9): the X8 end-to-end image (the real Electron, Xvfb, Node) plus the official Playwright MCP
+# server (`@playwright/mcp`, the exact version and dependency tree of mcp/package-lock.json, installed with `npm ci`; it attaches to
+# the running app over the Chrome DevTools Protocol and downloads no browser). Test-only: never copied into the app, a package, an
+# installer or a release. Built once (`make e2e-mcp-image`); the base is `make e2e-image`.
+ARG BASE=shipcheck-infra-e2e:playwright-1
+FROM ${BASE}
+
+USER root
+COPY mcp/package.json mcp/package-lock.json /opt/mcp/
+RUN set -eu; \
+    cd /opt/mcp; \
+    npm ci --ignore-scripts --no-audit --no-fund; \
+    chmod -R a+rX /opt/mcp; \
+    test -x /opt/mcp/node_modules/.bin/playwright-mcp
+USER node

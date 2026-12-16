@@ -1,0 +1,10 @@
+{
+  "name": "shipcheck-e2e-mcp",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Test-only tool image of task X9: the official Playwright MCP server, pinned. Never part of the app, a package or a release.",
+  "license": "MIT",
+  "dependencies": {
+    "@playwright/mcp": "0.0.87"
+  }
+}

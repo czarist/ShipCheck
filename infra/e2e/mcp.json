@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "shipcheck-e2e": {
+      "command": "docker",
+      "args": [
+        "compose",
+        "-p", "shipcheck",
+        "--env-file", ".env",
+        "--project-directory", "infra/e2e",
+        "-f", "infra/e2e/docker-compose.mcp.yml",
+        "run", "--rm", "-i", "-T", "--quiet-pull",
+        "e2e-mcp"
+      ],
+      "env": {
+        "COMPOSE_IGNORE_ORPHANS": "true"
+      }
+    }
+  }
+}

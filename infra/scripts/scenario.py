@@ -1,0 +1,272 @@
+"""The scenario of task X9 (`infra/e2e/scenarios/full-flow.md`): the steps an AI tester follows through the Playwright MCP to drive the
+real screens as a user would, with the expected values GENERATED from `samples.e2e_plan()` (the plan that `make e2e` of X8 asserts)
+and the visible labels read from the English locale file of the frontend, so the scenario, the X8 test and the UI share their sources.
+
+    scenario.py                                 print the scenario to standard output, texts from the snapshot labels.json
+    scenario.py --check FILE                    exit 0 only when FILE is exactly what the line above prints (the infra tests do it)
+    scenario.py --source DIR [--emit-labels]    texts from the locale folder of the frontend (frontend/src/locales); with --emit-labels
+                                                print the snapshot labels.json (the keys used and their text) instead of the scenario
+
+`make e2e-scenario` writes both files from the real locale files; `make e2e-scenario-check` compares both with what the frontend says now.
+Standard library only; nothing here touches Docker, the network or the stack.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import samples  # noqa: E402
+
+LABELS = Path(__file__).resolve().parents[1] / "e2e" / "scenarios" / "labels.json"
+PROJECT = "e2e-mcp-flow"
+SAMPLES_ROOT = "/samples"
+MODULES = ("build_integrity", "input_sequence")
+SEVERITIES = ("critical", "high", "medium", "low", "info")
+STATUS_ORDER = ("ok", "missing", "optional_missing", "size_mismatch", "hash_mismatch", "case_mismatch", "skipped", "unverified")
+# The samples of the scenario, and which runs of the plan are walked: the folder form of each, the runs that choose the modules, and
+# the run of the zip form with every module (none ticked), so a zip, each module alone and all of them are all seen once.
+REPRESENTATIVE = ("starfall-complete", "starfall-broken", "racer-complete", "racer-broken", "racer-structure")
+AI_RUNS = (("starfall-broken", "folder", ("build_integrity",), "build_integrity"), ("racer-broken", "folder", ("input_sequence",), "input_sequence"))
+
+
+class Locale:
+    """The texts of the screens: from the locale files of the frontend (and then every key read is recorded, for `--emit-labels`), or from
+    the snapshot `labels.json` of the keys the scenario uses, so the scenario can be checked where the frontend folder is not mounted."""
+
+    def __init__(self, source):
+        source = Path(source)
+        self.used = {"en": {}, "pt-BR": {}}
+        if source.is_dir():
+            self.tables = {tag: json.loads((source / f"{tag}.json").read_text(encoding="utf-8")) for tag in self.used}
+            self.flat = None
+        else:
+            self.tables = None
+            self.flat = json.loads(source.read_text(encoding="utf-8"))
+
+    def get(self, key, tag="en"):
+        if self.flat is not None:
+            return self.flat[tag][key]
+        value = self.tables[tag]
+        for part in key.split("."):
+            value = value[part]
+        if not isinstance(value, str):
+            raise KeyError(key)
+        self.used[tag][key] = value
+        return value
+
+
+def selected_runs():
+    runs = []
+    for run in samples.e2e_plan():
+        if run["sample"] in REPRESENTATIVE and (run["kind"] == "folder" or not run["modules"]):
+            runs.append(run)
+    return runs
+
+
+def location(run):
+    sample = next(entry for entry in samples.build_samples() if entry.name == run["sample"])
+    return f"{SAMPLES_ROOT}/folders/{sample.name}" if run["kind"] == "folder" else f"{SAMPLES_ROOT}/zips/{sample.name}.zip"
+
+
+def slug(*parts):
+    return "-".join("".join(c if c.isalnum() else "-" for c in str(p).lower()).strip("-") for p in parts)
+
+
+class Writer:
+    def __init__(self, locale):
+        self.locale = locale
+        self.lines = []
+        self.step = 0
+        self.indent = ""
+
+    def label(self, key):
+        return f"**{self.locale.get(key)}**"
+
+    def add(self, text=""):
+        self.lines.append(self.indent + text if text else text)
+
+    def heading(self, text):
+        self.add()
+        self.add(f"## {text}")
+        self.add()
+
+    def begin(self, title, shot):
+        self.step += 1
+        self.add(f"### Step {self.step}. {title}")
+        self.add()
+        self.shot = f"{self.step:02d}-{shot}"
+
+    def screenshot(self):
+        self.add(f"- Screenshot: `browser_take_screenshot` with filename `{self.shot}.png`.")
+        self.add()
+
+
+def findings_lines(w, run):
+    L = w.locale
+    found = {}
+    for item in run["findings"]:
+        key = (item["code"], item["severity"], item["path"])
+        found[key] = found.get(key, 0) + 1
+    if not found:
+        w.add(f"- The findings list shows the title \"{L.get('results.findings.empty_title')}\" and no finding.")
+    else:
+        w.add(f"- The {w.label('results.findings.heading')} list has exactly {len(run['findings'])} finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):")
+        for (code, severity, path), count in sorted(found.items(), key=lambda item: (item[0][0], item[0][1], item[0][2] or "")):
+            times = f" [x{count}]" if count > 1 else ""
+            where = path if path is not None else f"{L.get('results.finding.location_run')} (the whole run)"
+            w.add(f"  - `{code}` | {L.get('results.severity.' + severity)} | `{where}`{times}")
+    counts = [sum(1 for item in run["findings"] if item["severity"] == severity) for severity in SEVERITIES]
+    shown = ", ".join(f"{L.get('results.severity.' + severity)} {count}" for severity, count in zip(SEVERITIES, counts))
+    w.add(f"- The bar of findings by severity reads: {shown}.")
+
+
+def modules_lines(w, run):
+    L = w.locale
+    rows = [("core", "completed")] + list(run["moduleStatus"].items())
+    w.add(f"- The table {w.label('runs.modules.heading')} has {len(rows)} rows ({w.label('runs.modules.module')} / {w.label('runs.modules.status')}):")
+    for module, status in rows:
+        w.add(f"  - {L.get('modules.name.' + module)}: {L.get('modules.status.' + status)}")
+
+
+def integrity_lines(w, run):
+    L = w.locale
+    bi = run["bi"]
+    if bi is None:
+        w.add(f"- There is no {L.get('integrity.heading')} panel on the page.")
+        return
+    w.add(f"- The {w.label('integrity.heading')} panel shows {w.label('integrity.state_label')}: \"{L.get('integrity.manifest_state.' + bi['state'])}\".")
+    if bi["state"] != "ok":
+        w.add("- It shows a note saying nothing was compared, and no totals or groups.")
+        return
+    w.add(f"- {w.label('integrity.totals.heading')}: {L.get('integrity.totals.expected')} {bi['expected']}; {L.get('integrity.totals.unexpected')} {bi['unexpected']}; "
+          f"{L.get('integrity.totals.broken_references')} {bi['broken']}; {L.get('integrity.totals.hashed_bytes')} {bi['hashedBytes']} bytes.")
+    statuses = ", ".join(f"{L.get('integrity.status.' + status)} {bi['statuses'][status]}" for status in STATUS_ORDER)
+    w.add(f"- {w.label('integrity.status.heading')} (every status is listed, with its count): {statuses}.")
+    w.add(f"- {w.label('integrity.groups.heading')}: {len(bi['groups'])} groups. A group lists only the statuses it has:")
+    for group, counts in sorted(bi["groups"].items()):
+        have = ", ".join(f"{L.get('integrity.status.' + status)} {counts[status]}" for status in STATUS_ORDER if counts[status])
+        w.add(f"  - `{group}`: {have}")
+
+
+def sequence_lines(w, run):
+    L = w.locale
+    result = run["is"]
+    if result is None:
+        w.add(f"- There is no {L.get('input_sequence.heading')} panel on the page.")
+        return
+    w.add(f"- The {w.label('input_sequence.heading')} panel shows {L.get('input_sequence.totals.found')} {result['found']} and {L.get('input_sequence.totals.analyzed')} {result['analyzed']}"
+          f"{' (and a note that only some of them were analyzed)' if result['found'] > result['analyzed'] else ''}.")
+    w.add(f"- It lists {len(result['recordings'])} recording(s) under {w.label('input_sequence.recordings.heading')}:")
+    for recording in result["recordings"]:
+        state = L.get("input_sequence.state." + recording["state"])
+        if recording["state"] != "ok":
+            w.add(f"  - `{recording['path']}`: {L.get('input_sequence.recording.state')} \"{state}\"; no chart and no curve.")
+            continue
+        w.add(f"  - `{recording['path']}`: \"{state}\"; {L.get('input_sequence.recording.name')} \"{recording['name']}\", {L.get('input_sequence.recording.profile')} \"{recording['profile']}\", "
+              f"{L.get('input_sequence.recording.events')} {recording['events']}, {L.get('input_sequence.recording.applied')} {recording['applied']}; "
+              f"the {L.get('input_sequence.timeline.title')} chart and {recording['curves']} transfer curves.")
+
+
+def run_step(w, run, ai):
+    L = w.locale
+    ticked = [L.get("modules.name." + module) for module in run["modules"]]
+    ticks = ", ".join(ticked) if ticked else "none (leave every box unticked: " + L.get("runs.start.modules.hint") + ")"
+    kind = L.get("runs.input_kind." + run["kind"])
+    tag = ",".join(run["modules"]) or "all"
+    w.begin(f"Run `{run['sample']}` as a {kind.lower()} (modules: {', '.join(ticked) or 'all'})", slug(run["sample"], run["kind"], tag.replace("_", "-")))
+    w.add(f"1. Open the project \"{PROJECT}\" (click it in the list of {w.label('nav.projects')}). In {w.label('runs.start.heading')}:")
+    w.add(f"   - {w.label('runs.start.kind_label')}: choose \"{kind}\".")
+    w.add(f"   - {w.label('runs.start.modules.legend')}: tick exactly: {ticks}.")
+    w.add(f"   - {w.label('runs.start.path_label')}: type `{location(run)}`.")
+    w.add(f"2. Click {w.label('runs.start.submit')}. A new line appears at the top of {w.label('runs.list.heading')} with that path.")
+    w.add(f"3. Click {w.label('runs.item.open')} on that line. Wait until the status of the run reads \"{L.get('runs.status.completed')}\" (a run takes a few seconds; never \"{L.get('runs.status.failed')}\").")
+    w.add("4. The page must show:")
+    w.indent = "   "
+    modules_lines(w, run)
+    findings_lines(w, run)
+    integrity_lines(w, run)
+    sequence_lines(w, run)
+    w.indent = ""
+    if ai is not None:
+        w.add(f"5. Scroll to {w.label('ai_report.heading').replace('{module}', L.get('modules.name.' + ai))} and click {w.label('ai_report.preview.button')}:")
+        w.add(f"   - The heading \"{L.get('ai_report.preview.heading')}\" appears with an {L.get('ai_report.preview.instruction')} that is not empty. (screenshot `{w.shot}-ai-preview.png`)")
+        w.add(f"   - Click {w.label('ai_report.confirm')}: the page says \"{L.get('ai_report.not_available')}\" (AI is off; nothing is sent). (screenshot `{w.shot}-ai-refused.png`)")
+    w.screenshot()
+
+
+def render(source=LABELS):
+    L = Locale(source)
+    w = Writer(L)
+    plan = selected_runs()
+    w.add("<!-- Generated by infra/scripts/scenario.py from samples.e2e_plan() and the English locale file of the frontend (make e2e-scenario). Do not edit: a test fails when this file is stale. -->")
+    w.add("# ShipCheck, full flow through the screens (task X9)")
+    w.add()
+    w.add("A scenario for a tester who works as a user: it looks at the screen (screenshots and the accessibility snapshot of the Playwright MCP), clicks")
+    w.add("visible labels, types into the form fields and reads the results. It never calls the API, never runs script in the page and never opens an")
+    w.add("address of its own: the app is already open at `app://shipcheck`. Labels are the English texts of the screen, written in **bold**.")
+    w.add()
+    w.add("Before the first step: the stack is up with `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`, the samples exist (`make samples`) and the app is started")
+    w.add("(`make e2e-mcp FRONTEND=0 EXTERNAL=1 E2E_DB=1`). Language: English. AI: off. The database is throwaway.")
+    w.add()
+    w.add("Report one line per step, `PASS` or `FAIL`, with the screenshot file name and, for a FAIL, what the screen showed and what it should have shown.")
+    w.add("Screenshots are written under `infra/reports/e2e-mcp/`.")
+
+    w.heading("A. The projects page and a new project")
+    w.begin("The projects page", "projects-start")
+    w.add(f"- The heading reads \"{L.get('projects.title')}\"; the status line in the header reads \"{L.get('app.health.up')}\" (wait for it, up to a minute).")
+    w.add(f"- The language selector {w.label('app.language.label')} shows English.")
+    w.screenshot()
+    w.begin("Create a project", "project-created")
+    w.add(f"- In {w.label('projects.create.heading')}, type `{PROJECT}` into {w.label('projects.create.name_label')} and click {w.label('projects.create.submit')}.")
+    w.add(f"- The project page opens; its heading contains `{PROJECT}`; the form {w.label('runs.start.heading')} is there.")
+    w.add(f"- Under {w.label('runs.start.modules.legend')} there are exactly {len(MODULES)} choices: {L.get('modules.name.build_integrity')}, {L.get('modules.name.input_sequence')}.")
+    w.screenshot()
+
+    w.heading("B. Runs with each module on representative samples")
+    for run in plan:
+        ai = next((module for sample, kind, modules, module in AI_RUNS if (sample, kind, tuple(run['modules'])) == (run["sample"], run["kind"], modules)), None)
+        run_step(w, run, ai)
+
+    w.heading("C. Settings, language, cleanup")
+    w.begin("Settings with AI off", "settings-ai-off")
+    w.add(f"- Click {w.label('nav.settings')} in the header. The heading reads \"{L.get('settings.title')}\".")
+    w.add(f"- The box {w.label('settings.ai.enabled')} is NOT ticked.")
+    w.add(f"- Under {w.label('settings.modules.heading')} three modules are listed: {L.get('modules.name.core')}, {L.get('modules.name.build_integrity')}, {L.get('modules.name.input_sequence')}.")
+    w.screenshot()
+    w.begin("Language switch to Brazilian Portuguese and back", "language")
+    w.add(f"- Click {w.label('nav.projects')}. In the selector {w.label('app.language.label')} choose \"Português (Brasil)\".")
+    w.add(f"- The heading now reads \"{L.get('projects.title', 'pt-BR')}\" and the two links of the header read \"{L.get('nav.projects', 'pt-BR')}\" and \"{L.get('nav.settings', 'pt-BR')}\". (screenshot `{w.shot}-projects-pt-br.png`)")
+    w.add(f"- Click \"{L.get('nav.settings', 'pt-BR')}\": the heading reads \"{L.get('settings.title', 'pt-BR')}\". (screenshot `{w.shot}-settings-pt-br.png`)")
+    w.add(f"- On that page, in the language selector choose \"English\": the heading reads \"{L.get('settings.title')}\" again.")
+    w.screenshot()
+    w.begin("Delete the project", "project-deleted")
+    w.add(f"- Click {w.label('nav.projects')}. On the card of `{PROJECT}` click the button \"{L.get('projects.item.delete_label').replace('{name}', PROJECT)}\".")
+    w.add(f"- A dialog titled \"{L.get('projects.delete.title')}\" opens. (screenshot `{w.shot}-confirm.png`) Click {w.label('common.delete')} in it.")
+    w.add(f"- `{PROJECT}` is gone from the list of projects.")
+    w.screenshot()
+    w.add("End of the scenario. Close nothing: leave the app as it is.")
+    w.add()
+    return "\n".join(w.lines), L
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--source", default=str(LABELS), help="the locale folder of the frontend, or the labels.json snapshot (default)")
+    parser.add_argument("--emit-labels", action="store_true", help="print the snapshot of the keys the scenario reads (needs the locale folder)")
+    parser.add_argument("--check", metavar="FILE", help="exit 0 only when FILE is what is printed")
+    args = parser.parse_args(argv)
+    text, locale = render(args.source)
+    if args.emit_labels:
+        out = json.dumps({tag: dict(sorted(table.items())) for tag, table in locale.used.items()}, indent=2, ensure_ascii=False) + "\n"
+    else:
+        out = text
+    if args.check:
+        return 0 if Path(args.check).read_bytes() == out.encode("utf-8") else 1
+    sys.stdout.buffer.write(out.encode("utf-8"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
