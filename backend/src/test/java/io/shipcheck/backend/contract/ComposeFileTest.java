@@ -86,6 +86,25 @@ class ComposeFileTest {
     }
 
     @Test
+    void givenTheDockerfile_whenAStageUsesApt_thenItWritesTheRetrySettingBeforeTheFirstAptGetAndKeepsThePackageCheck() {
+        String dockerfile = Contract.text("backend/Dockerfile");
+        int stages = 0;
+        for (String stage : dockerfile.split("(?m)^FROM ")) {
+            if (!stage.contains("apt-get ")) {
+                continue;
+            }
+            stages++;
+            int firstApt = stage.indexOf("apt-get ");
+            int retries = stage.indexOf("Acquire::Retries \"5\"");
+            assertTrue(retries >= 0 && retries < firstApt, "retry setting before the first apt-get: " + stage.lines().findFirst().orElse(""));
+            assertTrue(stage.contains("/etc/apt/apt.conf.d/80-retries"), "written as an apt.conf.d file");
+            assertTrue(stage.contains("Acquire::http::Timeout \"30\"") && stage.contains("Acquire::https::Timeout \"30\""), "timeouts");
+            assertTrue(stage.contains("apt-cache madison postgresql-19 | grep -F") && stage.contains("exit 1"), "the pinned-package check still fails clearly");
+        }
+        assertTrue(stages >= 1, "at least the test-tools stage uses apt");
+    }
+
+    @Test
     void givenTheMavenConfig_whenItIsRead_thenTheResolverRetriesRateLimitsLongerAndBothBuildsCarryIt() {
         String config = Contract.text("backend/.mvn/maven.config");
         String dockerfile = Contract.text("backend/Dockerfile");

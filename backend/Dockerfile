@@ -131,7 +131,11 @@ ARG PG_PACKAGE_VERSION=19.0-2.pgdg26.04+1
 
 USER root
 # /usr/share/keyrings/pgdg.asc comes from build-tools (downloaded and verified there with the same downloader).
+# apt's own retry and timeouts (mirror hiccups made the index update exit 100 on CI); written before the first call.
+# The "no longer in the repository" check below is not an apt download, so it is never retried.
 RUN set -eux; \
+    printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' \
+        > /etc/apt/apt.conf.d/80-retries; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates; \
     mkdir -p /etc/postgresql-common; \
