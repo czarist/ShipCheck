@@ -144,7 +144,10 @@ licenses:
 PKG := docker compose -p shipcheck --profile package -f docker-compose.yml -f docker-compose.package.yml
 PKGRUN := $(PKG) run --rm -T --quiet-pull
 
-.PHONY: package-image package-init package-stage package-linux package-windows package package-check package-smoke package-test package-clean
+.PHONY: package-image package-test-image package-init package-stage package-linux package-windows package package-check package-smoke package-test package-clean
+
+package-test-image:
+	@$(PKG) build pkg-test
 
 package-image:
 	@$(PKG) build pkg-stage pkg-backend
@@ -169,10 +172,12 @@ package-windows: package-stage
 
 package: package-linux package-windows
 
-package-check:
+# The test image is built here (a cached no-op when it exists): a clean runner has none and the
+# service has no registry to pull it from (D3c).
+package-check: package-test-image
 	@$(PKGRUN) pkg-test check
 
-package-smoke:
+package-smoke: package-test-image
 	@$(PKGRUN) pkg-test smoke unpacked
 	@$(PKGRUN) pkg-test smoke appimage
 	@$(PKGRUN) pkg-test smoke deb

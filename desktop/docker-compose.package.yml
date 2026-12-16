@@ -79,6 +79,10 @@ services:
   # electron-builder for one platform (`container-package.sh linux|windows`); the tool downloads (Electron
   # for Windows, NSIS, AppImage and deb tooling, winCodeSign) go to build/cache.
   pkg-build:
+    # Same build as pkg-stage: a clean machine (CI) has no local image, and it is never pulled.
+    build:
+      context: .
+      dockerfile: Dockerfile.package
     image: shipcheck-desktop-package
     entrypoint: ["sh", "/src/packaging/container-package.sh"]
     profiles: ["package"]
@@ -115,6 +119,10 @@ services:
   # test image (Xvfb and Chromium's libraries), no network, the installers read-only, a memory-backed
   # /tmp where the run's data folder lives (initdb fsyncs: a disk made it take minutes in B12).
   pkg-test:
+    # Same build as desktop-test: a clean machine (CI) has no local image, and it is never pulled.
+    build:
+      context: .
+      dockerfile: Dockerfile
     image: shipcheck-desktop-test
     profiles: ["package"]
     entrypoint: ["sh", "/packaging/smoke-entry.sh"]
