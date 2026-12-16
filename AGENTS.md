@@ -114,6 +114,8 @@ Change to an approved contract: the implementer **stops** and tells the coordina
 | D3 | desktop | Packaging with electron-builder in Docker: Linux (AppImage, deb) and Windows (NSIS) with jlink'd JRE 27, backend fast-jar and embedded PostgreSQL binaries; unsigned, no auto-update, SHA-256 checksums; version from `VERSION`; the package ships Electron's `LICENSES.chromium.html` and credits Chromium and its bundled components in `THIRD_PARTY_NOTICES.md` | Phase 4 |
 | X4 | infra | Release workflow (tag → installers) | Phase 4 |
 | F5 | frontend | UX polish and accessibility pass | Phase 4 |
+| D5 | desktop | Windows smoke of the NSIS installer: `desktop/scripts/smoke-windows.ps1` (Windows PowerShell 5.1) installs per-user into its own work folder, checks the layout, runs the bundled backend and the real `ShipCheck.exe` against the API, checks loopback-only listening and a clean stop and uninstall; refuses to run beside an existing install | Phase 4 |
+| X7 | infra | A `windows-latest` job that runs the D5 smoke against the NSIS installer of the Linux packaging job (release and on demand), logs uploaded on failure | Phase 4 |
 
 New tasks get the next free ID in their lane and are added here by the coordinator.
 
@@ -130,6 +132,7 @@ Within a cell, tasks run sequentially in the order written. Cells in the same wa
 | 4 | B7, B8, B9 | F3 | D4 | X3 |
 | 5 | B10, B11 | F4 | — | — |
 | 6 | — | F5 | D3 | X4 |
+| 7 | — | — | D5 | X7 (after D5) |
 
 Dependencies not visible in the table:
 

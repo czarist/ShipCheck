@@ -17,7 +17,7 @@ lane. Everything runs in Docker: no Node, npm or Electron on the host.
 | Logging to `<userData>/logs/desktop.log` with redaction and rotation | done, tested |
 | Backend lifecycle: token, free port, spawn (`packaged`, `spawn-dev`), two-phase health wait, early-exit retry, crash restart, `external` mode, stdin lifeline and stop ladder, `backend.log` | done (D2), tested against a **fake backend**: the embedded PostgreSQL (B12) and the real backend are not started by any test of this lane |
 | Headless `external` entry for the integrated stack: the real Electron, under Xvfb, against the Compose backend (`make -C desktop external`, [below](#the-headless-external-entry-for-the-integrated-stack-d2b)) | done (D2b), proved against the fake backend; the run against the real backend is X2's |
-| Packaging with electron-builder (AppImage, deb, NSIS), fuses, `SHA256SUMS.txt` ([`docs/desktop.md`](../docs/desktop.md) 14, [below](#the-installers-d3)) | done (D3). The three Linux products start under Xvfb with the real backend and the embedded PostgreSQL 19 (`make package-smoke`); the Windows installer is built and inspected, **never started** |
+| Packaging with electron-builder (AppImage, deb, NSIS), fuses, `SHA256SUMS.txt` ([`docs/desktop.md`](../docs/desktop.md) 14, [below](#the-installers-d3)) | done (D3). The three Linux products start under Xvfb with the real backend and the embedded PostgreSQL 19 (`make package-smoke`); the Windows installer is built, inspected and, by `scripts/smoke-windows.ps1`, was installed and run once on a Windows 11 machine (2026-12-16, 0.2.0.1); no runner has run it yet |
 
 ## Targets
 
@@ -156,8 +156,60 @@ parts; the npm version of the deb is the first three). Unsigned, no auto-update.
 `packaging/`: `versions.json` (the pins), `components.json` (what the installers carry that is not an npm
 package, read by `make licenses`), `stage.mjs`, `make-runtime.sh`, `build.mjs`, `check.mjs`, `smoke.mjs`,
 `smoke-entry.sh`, `container-package.sh`, `lib.mjs` (the helpers that `tests/unit/packaging.test.ts` runs),
-`legal/` (the PostgreSQL license and the notice shipped in `resources/legal`). The Windows runtime and PostgreSQL
-are unproved until someone runs the installer on Windows.
+`legal/` (the PostgreSQL license and the notice shipped in `resources/legal`). The Windows installer
+was run once by hand on Windows 11 (the Windows smoke below); no GitHub runner has run it yet (task X7).
+
+### The Windows smoke script (D5)
+
+`scripts/smoke-windows.ps1` is the Windows twin of `packaging/smoke.mjs`. **It passed once, by hand, on a Windows 11
+developer machine on 2026-12-16 against `ShipCheck-0.2.0.1-win-x64-setup.exe`** (47 `ok`, 0 `FAIL`; backend healthy in
+16.8 s, stdin EOF stop in 1.1 s, `ShipCheck.exe` ready in 11.2 s (started without `--no-sandbox`; the sandbox itself is not checked), window close exit 0 in 0.9 s,
+clean uninstall). It has **not yet run on a GitHub runner**: that is the `windows-latest` job of task X7, which
+downloads the NSIS installer built by the Linux job and calls the script. The container tests only parse and inspect it
+(`tests/unit/smoke-windows.test.ts`). Windows PowerShell 5.1, nothing to install. On 2026-12-16 the reviewed script (every check below, with `-RequireNonElevated`) passed again on that machine against 0.2.0.1: 68 `ok` (the preflight line included), 0 `FAIL`, exit 0 (with `-WorkDir C:\sc-smoke`; see the path limit below). A run with a deep work folder was refused by the path-length preflight (step 0): `FAIL` and exit 2 before anything was installed.
+
+```powershell
+# On a Windows machine, with release\ShipCheck-<version>-win-x64-setup.exe from `make package-windows`:
+powershell -NoProfile -ExecutionPolicy Bypass -File desktop\scripts\smoke-windows.ps1 `
+  -Installer C:\path\to\ShipCheck-0.2.0.1-win-x64-setup.exe
+# -ReleaseDir <dir>       look for the single installer there instead (default desktop\release)
+# -WorkDir <dir>          a PARENT folder: the script makes one new child shipcheck-smoke-<guid> in it for the install
+#                         folder, data and logs, and deletes only that child (default parent: RUNNER_TEMP or %TEMP%)
+# -KeepWorkDir            keep the child (backend-direct.log, app-userdata\logs) instead of removing it
+# -RequireNonElevated     fail when the script runs elevated (otherwise the elevation is only reported)
+# -ReadyTimeoutSec <n>    wait for the backend or the app (default 240; the first start builds the database)
+# -SkipApp                skip step 6, the start of ShipCheck.exe itself
+```
+
+It prints one `ok` or `FAIL` line per check, runs every check it can, never prints the session token, and exits 0
+(`PASS smoke-windows`), 1 (a check failed) or 2 (no installer, nothing installed, or a ShipCheck is already on the machine). The steps:
+
+0. before anything is touched it refuses to run (exit 2) when a ShipCheck uninstall key exists under HKCU or HKLM
+   or a `ShipCheck.exe` is running: the uninstall at the end would remove somebody's real install; it also computes the install folder's path length plus the longest path of the package (`$MaxPackagePath`, 144, measured 128 on the staged files) and exits 2 with the computed length when that exceeds 259 (see the path limit below);
+1. install with `/S /D=<work>\install` (NSIS: silent, folder given on the command line); *added:* the per-user claim is checked
+   (the folder is under the work folder, the uninstall key is in HKCU and not in HKLM; the elevation of the script is reported, and a
+   run that is elevated, as a CI runner's user is, does not prove that no administrator rights are needed);
+2. the installed layout: `ShipCheck.exe` (four-part file version), Java runtime, PostgreSQL programs, the fast-jar, the legal files, no `app-update.yml`;
+3. the bundled `java.exe -jar quarkus-run.jar` in `resources\backend`, with the environment of the Electron main
+   (`docs/desktop.md` 2.5): `QUARKUS_PROFILE=desktop`, `SHIPCHECK_PORT` (a free loopback port),
+   `SHIPCHECK_SESSION_TOKEN` (43-character base64url), `SHIPCHECK_ALLOWED_ORIGINS=app://shipcheck`,
+   `SHIPCHECK_DATA_DIR=<work>\backend-data`, `SHIPCHECK_ALLOWED_HOSTS` absent, the rest an allowlist of the user's
+   environment, stdin piped and kept open as the lifeline;
+4. `GET /api/v1/health` 200, then a project and three runs (folder, plain zip, zip with a Latin-1 entry name; the
+   zips are embedded in the script as the Linux smoke builds them) each `completed`; one `java.exe` and a `postgres.exe` on the data folder run from the install; *added:* every listening TCP socket of those processes is on `127.0.0.1` (`Get-NetTCPConnection`);
+5. stdin EOF: exit 0 within 10 s, no `java.exe` or `postgres.exe` of the install left, the log shows PostgreSQL 19 and the Flyway migrations;
+6. `ShipCheck.exe --user-data-dir=<work>\app-userdata --disable-gpu`: `desktop.log` reaches `state=ready`, the same process and socket checks, then the
+   window is closed (`CloseMainWindow`): exit 0, nothing left, the graceful shutdown in `desktop.log`. This is the part with the
+   most unknowns (a window on a CI desktop session; the app is started without `--no-sandbox`, and the script does not check that the sandbox is active); a failure there is a real finding or a runner quirk, and `-SkipApp` turns the step off;
+7. silent uninstall (`Uninstall ShipCheck.exe /S _?=<install>`): the program and `resources\backend` are gone (polled for up to 30 s; what is left is listed, at most 20 paths); the backend and app runs are checked to have written nothing into the install folder (their working directory is `resources\backend`, as in the Electron main); *added:* no ShipCheck uninstall key is left, no new Start Menu or Desktop shortcut is left, nothing of the install runs.
+
+Other behavior: every HTTP call goes to `127.0.0.1` with the default proxy switched off, so the token never reaches a proxy;
+a missing field in an API answer is a `FAIL`, not a stop; the output that can carry the token is redacted.
+
+**Known limit, a path longer than 259 characters.** The NSIS uninstaller cannot delete a file whose full path is 260 characters or more: it leaves that file and the folders above it. With a work folder deep enough that the longest file of the package (`resources\backend\quarkus-app\lib\main\...`, 128 characters below the install folder at most today) passed that length, a by-hand run left 69 files of `quarkus-app` behind; with `-WorkDir C:\sc-smoke` the same run was clean. Installing ShipCheck into a custom folder that deep has the same effect. The default per-user folder (`%LOCALAPPDATA%\Programs\ShipCheck`, about 40 characters) is far below it. The script refuses such a work folder before installing.
+
+What it cannot prove: SmartScreen and antivirus, the per-machine install, an upgrade over an older version, that the
+shortcuts work, that Chromium's OS sandbox is active, or a machine without the Visual C++ runtime (a runner has it installed system-wide, so a DLL missing from the package would not show).
 
 ## Environment variables
 

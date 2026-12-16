@@ -52,7 +52,7 @@ describe('image-sync.mjs: a version bump must not demand `make image`', () => {
     const bumped = { packageJson: updatePackageJson(baked.packageJson, '0.2.3.4'), lock: lockText('0.2.3') };
     expect((JSON.parse(bumped.packageJson) as { version: string }).version).toBe('0.2.3');
     expect(compareInstall(bumped, baked)).toEqual({ same: true });
-    // Also when only package.json moved and the lock was left alone (what version.mjs does).
+    // Also when the lock root version was left behind: only the dependency sections matter (version.mjs now bumps both files, D3b).
     expect(compareInstall({ packageJson: bumped.packageJson, lock: baked.lock }, baked)).toEqual({ same: true });
   });
 

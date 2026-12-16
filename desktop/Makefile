@@ -130,7 +130,7 @@ licenses:
 #
 #   package-image    build the packaging image (electron-builder, Wine, xz, objdump) and the backend image
 #   package-linux    AppImage and deb into release/ (with the SHA-256 sums)
-#   package-windows  the NSIS installer into release/ (unsigned; built with Wine's rcedit, never run)
+#   package-windows  the NSIS installer into release/ (unsigned; built with Wine's rcedit; run once by hand on Windows 11, desktop/scripts/smoke-windows.ps1)
 #   package          both, and release/SHA256SUMS.txt for every installer
 #   package-check    content checks of release/ (layout, asar, fuses, versions, licenses, checksums)
 #   package-smoke    starts the Linux packages under Xvfb with the real backend and PostgreSQL
