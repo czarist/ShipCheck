@@ -12,6 +12,7 @@ FROM eclipse-temurin:27.0.1.1_4-jdk-resolute AS build-tools
 ARG MAVEN_VERSION=3.10.3
 # SHA-512 as published by Apache (downloads.apache.org) and Maven Central; SHA-256 computed from the same file.
 ARG MAVEN_SHA512=7d3df2acfb4fd2a6e0e2bd19509e336484cc7c205e6c26bdba4cf5656a6513ee64d97e8de0350eb484b8e905c9b4b0058b9a14086293fed788599b593a3c16ff
+ARG PGDG_KEY_SHA256=0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76
 ARG MAVEN_SHA256=b1700e1b386c37af31b844749c33b478b7074646af6bd7f399eede47538176a1
 
 # The base image has no curl or wget, and a single mirror sometimes serves other bytes on CI: the JDK itself
@@ -31,6 +32,8 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.HexFormat;
+import java.util.Timer;
+import java.util.TimerTask;
 
 public class Fetch {
     public static void main(String[] args) throws Exception {
@@ -45,7 +48,20 @@ public class Fetch {
                             .header("Cache-Control", "no-cache").build();
                     HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
                     MessageDigest digest = MessageDigest.getInstance("SHA-256");
-                    try (InputStream in = response.body()) {
+                    InputStream body = response.body();
+                    // a stalled body must not hang the build: past the deadline the stream is closed, the read fails,
+                    // and the next mirror is tried
+                    Timer deadline = new Timer(true);
+                    deadline.schedule(new TimerTask() {
+                        public void run() {
+                            try {
+                                body.close();
+                            } catch (Exception ignored) {
+                                // the read fails anyway
+                            }
+                        }
+                    }, 5 * 60 * 1000L);
+                    try (InputStream in = body) {
                         byte[] buffer = new byte[65536];
                         Files.deleteIfExists(target);
                         try (var out = Files.newOutputStream(target)) {
@@ -55,8 +71,10 @@ public class Fetch {
                                 out.write(buffer, 0, n);
                             }
                         }
+                    } finally {
+                        deadline.cancel();
                     }
-                    String actual = HexFormat.of().formatHex(digest.digest());
+                    String actual =HexFormat.of().formatHex(digest.digest());
                     if (response.statusCode() == 200 && actual.equals(expected)) {
                         System.out.println("downloaded from " + args[i]);
                         return;
@@ -80,6 +98,10 @@ java /tmp/Fetch.java "${MAVEN_SHA256}" /tmp/maven.tar.gz \
     "https://dlcdn.apache.org/maven/maven-3/${V}/binaries/apache-maven-${V}-bin.tar.gz" \
     "https://archive.apache.org/dist/maven/maven-3/${V}/binaries/apache-maven-${V}-bin.tar.gz" \
     "https://downloads.apache.org/maven/maven-3/${V}/binaries/apache-maven-${V}-bin.tar.gz"
+# The PostgreSQL project's signing key for the test-tools stage (one source: retries only; SHA-256 pinned).
+java /tmp/Fetch.java "${PGDG_KEY_SHA256}" /usr/share/keyrings/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+chmod 0644 /usr/share/keyrings/pgdg.asc
+rm -f /tmp/Fetch.java
 DOWNLOAD
 
 RUN set -eux; \
@@ -105,15 +127,10 @@ ENV MAVEN_OPTS="-Dmaven.repo.local=/home/build/.m2/repository"
 #                The binaries are in /usr/lib/postgresql/19/bin (PostgreSQL License).
 FROM build-tools AS test-tools
 
-ARG PGDG_KEY_SHA256=0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76
 ARG PG_PACKAGE_VERSION=19.0-2.pgdg26.04+1
 
 USER root
-# Same downloader as Maven (retries with backoff, SHA-256 kept); the key has a single source.
-RUN set -eux; \
-    java /tmp/Fetch.java "${PGDG_KEY_SHA256}" /usr/share/keyrings/pgdg.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc; \
-    chmod 0644 /usr/share/keyrings/pgdg.asc; \
-    rm /tmp/Fetch.java
+# /usr/share/keyrings/pgdg.asc comes from build-tools (downloaded and verified there with the same downloader).
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates; \

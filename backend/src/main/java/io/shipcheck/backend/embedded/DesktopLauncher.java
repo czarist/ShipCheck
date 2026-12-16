@@ -37,6 +37,11 @@ import java.util.function.IntConsumer;
  * SIGTERM: the hook waits 5 s for the application and gives the database 3.5 s, 8.5 s at most, and arms the same
  * watchdog (halt at 9 s) in case another hook never returns. A database that did not stop in its budget is left
  * to the next start, which stops it (and a halt at 9 s may leave one that was still stopping).
+ * A stop that ends {@code pg_ctl start} waits up to 1.5 s more for the pid file of a server that was forked while the
+ * tool was killed (so that it is found and stopped, never left running); that wait is inside the same 3.5 s budget: 1.5 s
+ * of waiting, then a fast stop of 2 s at most when the server is found. The bound is 5 s + 3.5 s = 8.5 s, under the halt
+ * at 9 s and the 10 s grace; a slower stop (the immediate step of 1 s after a fast stop that did not finish) is cut
+ * by the halt and finished by the next start.
  *
  * <p>The password of the database goes to Quarkus as system properties of this process: in no argument and no
  * environment variable, and never printed.
