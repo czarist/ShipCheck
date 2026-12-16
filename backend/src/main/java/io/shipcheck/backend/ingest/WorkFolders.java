@@ -1,5 +1,6 @@
 package io.shipcheck.backend.ingest;
 
+import io.shipcheck.backend.core.ProcessUser;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.io.IOException;
@@ -265,14 +266,18 @@ public class WorkFolders {
         if (view == null) {
             return;
         }
-        UserPrincipal owner = view.getOwner();
         AclEntry entry = AclEntry.newBuilder()
                 .setType(AclEntryType.ALLOW)
-                .setPrincipal(owner)
+                .setPrincipal(processUser(folder, view.getOwner()))
                 .setPermissions(EnumSet.allOf(AclEntryPermission.class))
                 .setFlags(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT)
                 .build();
         view.setAcl(List.of(entry));
+    }
+
+    /** The account the access list names: the user of the process, not the owner (Administrators when elevated). A seam. */
+    UserPrincipal processUser(Path folder, UserPrincipal owner) {
+        return ProcessUser.of(folder, owner);
     }
 
     /** The access list view of a folder, or null where there is none (a seam: tests give a view). */

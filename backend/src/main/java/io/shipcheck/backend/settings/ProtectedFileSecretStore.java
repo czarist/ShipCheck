@@ -1,5 +1,6 @@
 package io.shipcheck.backend.settings;
 
+import io.shipcheck.backend.core.ProcessUser;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.io.IOException;
@@ -270,6 +271,7 @@ public class ProtectedFileSecretStore implements SecretStore {
         }
         UserPrincipal owner = Files.getOwner(path, LinkOption.NOFOLLOW_LINKS);
         UserPrincipal user = currentUser();
+        UserPrincipal account = processUser(path, owner);
         for (AclEntry entry : view.getAcl()) {
             if (entry.type() != AclEntryType.ALLOW) {
                 continue;
@@ -277,6 +279,7 @@ public class ProtectedFileSecretStore implements SecretStore {
             UserPrincipal principal = entry.principal();
             if (!principal.equals(owner)
                     && !principal.equals(user)
+                    && !principal.equals(account)
                     && !TRUSTED_PRINCIPALS.contains(principal.getName().toLowerCase(Locale.ROOT))) {
                 throw new SecretStoreException(what + " of the key store has an access entry for another user or group");
             }
@@ -294,11 +297,19 @@ public class ProtectedFileSecretStore implements SecretStore {
         }
         AclEntry entry = AclEntry.newBuilder()
                 .setType(AclEntryType.ALLOW)
-                .setPrincipal(view.getOwner())
+                .setPrincipal(processUser(folder, view.getOwner()))
                 .setPermissions(EnumSet.allOf(AclEntryPermission.class))
                 .setFlags(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT)
                 .build();
         view.setAcl(List.of(entry));
+    }
+
+    /**
+     * The account the access list names: the user of the process, not the owner of the folder (BUILTIN\Administrators
+     * when the process runs elevated). A seam: tests give another user.
+     */
+    UserPrincipal processUser(Path path, UserPrincipal owner) {
+        return ProcessUser.of(path, owner);
     }
 
     /** The access list view of a folder, or null where there is none (a seam: tests give none). */

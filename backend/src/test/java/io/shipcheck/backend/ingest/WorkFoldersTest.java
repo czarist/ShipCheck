@@ -425,6 +425,11 @@ class WorkFoldersTest {
             AclFileAttributeView aclViewOf(Path folder) {
                 return acl;
             }
+
+            @Override
+            UserPrincipal processUser(Path folder, UserPrincipal owner) {
+                return owner;
+            }
         };
         Files.createDirectories(work.resolve("runs"));
         Files.setPosixFilePermissions(work.resolve("runs"), PosixFilePermissions.fromString("rwxrwxrwx"));
@@ -438,6 +443,28 @@ class WorkFoldersTest {
         assertEquals(acl.owner, entry.principal());
         assertEquals(EnumSet.allOf(AclEntryPermission.class), entry.permissions());
         assertEquals(EnumSet.of(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT), entry.flags());
+    }
+
+    @Test
+    void regression_elevatedAdministratorOwnsTheFolderSoTheAccessListNamesTheUserAccount() throws IOException {
+        RecordingAcl acl = new RecordingAcl();
+        UserPrincipal runner = () -> "RUNNER\\runneradmin";
+        WorkFolders elevated = new WorkFolders(work, false) {
+            @Override
+            AclFileAttributeView aclViewOf(Path folder) {
+                return acl;
+            }
+
+            @Override
+            UserPrincipal processUser(Path folder, UserPrincipal owner) {
+                return runner;
+            }
+        };
+
+        elevated.create(RUN);
+
+        assertEquals(1, acl.set.size());
+        assertEquals(runner, acl.set.get(0).principal());
     }
 
     @Test

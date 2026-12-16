@@ -2,6 +2,7 @@ package io.shipcheck.backend.settings;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -378,6 +379,11 @@ class ProtectedFileSecretStoreTest {
             AclFileAttributeView aclViewOf(Path path) {
                 return acl;
             }
+
+            @Override
+            UserPrincipal processUser(Path path, UserPrincipal owner) {
+                return owner;
+            }
         };
 
         windows.put(KEY);
@@ -605,6 +611,93 @@ class ProtectedFileSecretStoreTest {
         assertEquals(Optional.of(KEY), fine.read());
         fine.clear();
         assertEquals(Optional.empty(), fine.read());
+    }
+
+    @Test
+    void regression_elevatedAdministratorOwnsTheFolderSoTheAccessListNamesTheUserAccount() {
+        RecordingAcl acl = new RecordingAcl();
+        UserPrincipal runner = () -> "RUNNER\\runneradmin";
+        ProtectedFileSecretStore elevated = new ProtectedFileSecretStore(folder, false) {
+            @Override
+            AclFileAttributeView aclViewOf(Path path) {
+                return acl;
+            }
+
+            @Override
+            UserPrincipal processUser(Path path, UserPrincipal owner) {
+                return runner;
+            }
+        };
+
+        elevated.put(KEY);
+
+        assertEquals(1, acl.set.size());
+        assertEquals(runner, acl.set.get(0).principal());
+        assertNotEquals(acl.owner, acl.set.get(0).principal());
+    }
+
+    @Test
+    void regression_elevatedAdministratorLayoutIsAcceptedOnReadWhenTheListGrantsOnlyTheUserAccount() throws IOException {
+        withAcl(List.of()).put(KEY);
+        UserPrincipal runner = () -> "RUNNER\\runneradmin";
+        // the owner is Administrators (what the file system reports); the list grants the user account alone
+        ProtectedFileSecretStore elevated = new ProtectedFileSecretStore(folder, false) {
+            @Override
+            AclFileAttributeView aclViewOf(Path path) {
+                return new FakeAcl(List.of(entry(AclEntryType.ALLOW, runner)));
+            }
+
+            @Override
+            UserPrincipal processUser(Path path, UserPrincipal owner) {
+                return runner;
+            }
+        };
+
+        assertEquals(Optional.of(KEY), elevated.read());
+    }
+
+    @Test
+    void regression_elevatedLayoutWithAnExtraEveryoneOrUsersEntryIsRefused() throws IOException {
+        withAcl(List.of()).put(KEY);
+        UserPrincipal runner = () -> "RUNNER\\runneradmin";
+        for (String extra : List.of("Everyone", "BUILTIN\\Users")) {
+            ProtectedFileSecretStore loose = new ProtectedFileSecretStore(folder, false) {
+                @Override
+                AclFileAttributeView aclViewOf(Path path) {
+                    return new FakeAcl(List.of(
+                            entry(AclEntryType.ALLOW, runner),
+                            entry(AclEntryType.ALLOW, () -> extra)));
+                }
+
+                @Override
+                UserPrincipal processUser(Path path, UserPrincipal owner) {
+                    return runner;
+                }
+            };
+
+            assertEquals(
+                    "the folder of the key store has an access entry for another user or group",
+                    assertThrows(SecretStoreException.class, loose::read).getMessage(),
+                    extra);
+        }
+    }
+
+    @Test
+    void regression_aListForTheUserAccountIsRefusedWhenThatIsNotTheUserOfTheProcess() throws IOException {
+        withAcl(List.of()).put(KEY);
+        ProtectedFileSecretStore other = new ProtectedFileSecretStore(folder, false) {
+            @Override
+            AclFileAttributeView aclViewOf(Path path) {
+                return new FakeAcl(List.of(entry(AclEntryType.ALLOW, () -> "RUNNER\\someone-else")));
+            }
+
+            @Override
+            UserPrincipal processUser(Path path, UserPrincipal owner) {
+                return () -> "RUNNER\\runneradmin";
+            }
+        };
+
+        assertThrows(SecretStoreException.class, other::read);
     }
 
     @Test

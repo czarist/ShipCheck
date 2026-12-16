@@ -1,5 +1,6 @@
 package io.shipcheck.backend.embedded;
 
+import io.shipcheck.backend.core.ProcessUser;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -182,11 +183,20 @@ class PrivateFolder {
         }
         AclEntry entry = AclEntry.newBuilder()
                 .setType(AclEntryType.ALLOW)
-                .setPrincipal(view.getOwner())
+                .setPrincipal(processUser(directory, view.getOwner()))
                 .setPermissions(EnumSet.allOf(AclEntryPermission.class))
                 .setFlags(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT)
                 .build();
         view.setAcl(List.of(entry));
+    }
+
+    /**
+     * The account the access list names: the user of the process, not the owner of the folder (which is
+     * BUILTIN\Administrators when the process runs elevated, a group the restricted token of PostgreSQL cannot use).
+     * A seam: tests give another user.
+     */
+    UserPrincipal processUser(Path directory, UserPrincipal owner) {
+        return ProcessUser.of(directory, owner);
     }
 
     /** The access list view of a folder, or null where there is none (a seam: tests give none). */

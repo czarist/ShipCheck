@@ -152,6 +152,11 @@ class PrivateFolderTest {
             AclFileAttributeView aclViewOf(Path directory) {
                 return view;
             }
+
+            @Override
+            UserPrincipal processUser(Path directory, UserPrincipal folderOwner) {
+                return folderOwner;
+            }
         };
 
         windows.ensure(root.resolve("postgres"));
@@ -162,6 +167,30 @@ class PrivateFolderTest {
         assertEquals(owner, entry.principal());
         assertTrue(entry.flags().contains(AclEntryFlag.FILE_INHERIT));
         assertTrue(entry.flags().contains(AclEntryFlag.DIRECTORY_INHERIT));
+    }
+
+    @Test
+    void regression_elevatedAdministratorFolderIsOwnedByAdministratorsSoTheAccessListMustNameTheUserNotTheOwner() throws IOException {
+        UserPrincipal administrators = () -> "BUILTIN\\Administrators";
+        UserPrincipal runner = () -> "RUNNER\\runneradmin";
+        RecordingAcl view = new RecordingAcl(administrators);
+        PrivateFolder elevated = new PrivateFolder(false) {
+            @Override
+            AclFileAttributeView aclViewOf(Path directory) {
+                return view;
+            }
+
+            @Override
+            UserPrincipal processUser(Path directory, UserPrincipal folderOwner) {
+                return runner;
+            }
+        };
+
+        elevated.ensure(root.resolve("postgres"));
+
+        assertEquals(1, view.set.get(0).size(), "one entry: no Administrators, Users or Everyone");
+        assertEquals(runner, view.set.get(0).get(0).principal());
+        assertEquals(java.util.EnumSet.allOf(java.nio.file.attribute.AclEntryPermission.class), view.set.get(0).get(0).permissions());
     }
 
     @Test

@@ -11,6 +11,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Fixed
 
+- B12e: on Windows the owner-only access lists (embedded database folder, key store, run work folders) named the owner of the folder, which is `BUILTIN\Administrators` when the backend runs elevated; PostgreSQL's `initdb` drops administrator rights with a restricted token in which that group is deny-only, so it got "Permission denied" on its own `admin-password` and the backend exited 69 (seen on the windows-2025 runner). The lists now name the account of the process (`ProcessUser`, looked up by `user.name`; the owner only if the lookup fails), and the key store check accepts that account. Real Windows proof is the runner smoke.
 - X1d: the Stack and Security (`security-sast-java`) workflows still met Maven Central HTTP 429 because `docker build` of `backend/Dockerfile` resolves Maven in a BuildKit cache mount that the X1c volume cache never reaches (run 49798454066). `make cache-buildkit-seed` and `make cache-buildkit-save` (`infra/cache.mk`, `infra/buildkit-m2/`) fill that mount from, and dump it to, `infra/reports/m2-buildkit-cache/m2.tar` (same tar checks as X1c), carried by `actions/cache` (pinned by SHA) in both workflows. No backend change.
 
 ## [0.2.0.1] - 2026-12-16
