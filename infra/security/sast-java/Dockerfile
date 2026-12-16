@@ -21,14 +21,19 @@ ARG SPOTBUGS_SHA256=cce3244900cc215ccd9f5a8db29ed9468fc47824faf662f4fad005343d96
 ARG FINDSECBUGS_VERSION=1.14.0
 ARG FINDSECBUGS_SHA256=6fa340344fa433ff46c2985dab1010e8bc739f9395c983594a5240095e92abc8
 
-ADD --checksum=sha256:${SPOTBUGS_SHA256} \
-    https://github.com/spotbugs/spotbugs/releases/download/${SPOTBUGS_VERSION}/spotbugs-${SPOTBUGS_VERSION}.tgz \
-    /tmp/spotbugs.tgz
-ADD --checksum=sha256:${FINDSECBUGS_SHA256} --chmod=0444 \
-    https://repo1.maven.org/maven2/com/h3xstream/findsecbugs/findsecbugs-plugin/${FINDSECBUGS_VERSION}/findsecbugs-plugin-${FINDSECBUGS_VERSION}.jar \
-    /opt/findsecbugs-plugin.jar
+# Downloads go through Fetch.java, a single-file Java program (the JDK is the only tool of the base image):
+# retry with backoff, mirrors, pinned SHA-256 on the bytes kept. `ADD --checksum` has no retry, and Maven Central
+# answers GitHub runners with HTTP 429 now and then (task X6e).
+COPY Fetch.java /opt/Fetch.java
 
 RUN set -eux; \
+    java /opt/Fetch.java "${SPOTBUGS_SHA256}" /tmp/spotbugs.tgz \
+        "https://github.com/spotbugs/spotbugs/releases/download/${SPOTBUGS_VERSION}/spotbugs-${SPOTBUGS_VERSION}.tgz"; \
+    java /opt/Fetch.java "${FINDSECBUGS_SHA256}" /opt/findsecbugs-plugin.jar \
+        "https://repo1.maven.org/maven2/com/h3xstream/findsecbugs/findsecbugs-plugin/${FINDSECBUGS_VERSION}/findsecbugs-plugin-${FINDSECBUGS_VERSION}.jar" \
+        "https://repo.maven.apache.org/maven2/com/h3xstream/findsecbugs/findsecbugs-plugin/${FINDSECBUGS_VERSION}/findsecbugs-plugin-${FINDSECBUGS_VERSION}.jar" \
+        "https://maven-central.storage-download.googleapis.com/maven2/com/h3xstream/findsecbugs/findsecbugs-plugin/${FINDSECBUGS_VERSION}/findsecbugs-plugin-${FINDSECBUGS_VERSION}.jar"; \
+    chmod 0444 /opt/findsecbugs-plugin.jar; \
     mkdir -p /opt/spotbugs; \
     tar -xzf /tmp/spotbugs.tgz -C /opt/spotbugs --strip-components=1; \
     rm /tmp/spotbugs.tgz; \

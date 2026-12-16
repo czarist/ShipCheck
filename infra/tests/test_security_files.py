@@ -118,12 +118,45 @@ class Dockerfiles(unittest.TestCase):
         self.assertEqual(bases[0], "shipcheck-backend:dev")  # the backend's own image, from the local store
         self.assertIn("FROM shipcheck-backend:dev AS app\n", text)
         self.assertRegex(bases[1], r"^eclipse-temurin:27\.0\.1\.1_4-jdk-resolute@sha256:[0-9a-f]{64}$")
-        self.assertEqual(len(re.findall(r"ADD --checksum=sha256:\$\{\w+_SHA256\}", text)), 2)
+        self.assertEqual(len(re.findall(r'java /opt/Fetch\.java "\$\{\w+_SHA256\}" ', text)), 2)  # every download is hash-checked
         for name in ("SPOTBUGS_SHA256", "FINDSECBUGS_SHA256"):
             self.assertRegex(text, rf"ARG {name}=[0-9a-f]{{64}}\n")
         self.assertIn("COPY --from=app /app/app /scan/app\n", text)
         self.assertIn("COPY --from=app /app/lib /scan/lib\n", text)
         self.assertNotIn(":latest", text)
+
+    def test_every_download_of_the_infra_images_retries_and_checks_its_digest(self):
+        # X6e: Maven Central rate-limits GitHub runners (HTTP 429) and `ADD --checksum` cannot retry.
+        mirrors = (
+            "https://repo1.maven.org/maven2/",
+            "https://repo.maven.apache.org/maven2/",
+            "https://maven-central.storage-download.googleapis.com/maven2/",
+        )
+        for dockerfile in sorted((ROOT / "infra").rglob("Dockerfile*")):
+            if "reports" in dockerfile.parts or "tests" in dockerfile.parts:
+                continue
+            text = read(dockerfile)
+            self.assertNotRegex(text, r"(?mi)^\s*ADD\s+(--\S+\s+)*https?://", str(dockerfile))
+            self.assertNotRegex(text, r"\b(curl|wget)\b", str(dockerfile))  # only Fetch.java downloads
+        java = read(SECURITY / "sast-java" / "Dockerfile").replace("\\\n", " ")
+        self.assertIn("COPY Fetch.java /opt/Fetch.java\n", java)
+        fetches = re.findall(r"java /opt/Fetch\.java \"\$\{(\w+)\}\" (\S+)((?:\s+\"https://[^\"]+\")+)", java)
+        self.assertEqual([f[0] for f in fetches], ["SPOTBUGS_SHA256", "FINDSECBUGS_SHA256"])
+        urls = re.findall(r'"(https://[^"]+)"', fetches[1][2])
+        for mirror in mirrors:
+            self.assertEqual(sum(u.startswith(mirror) for u in urls), 1, mirror)
+        self.assertTrue(all(u.startswith("https://") for u in re.findall(r'"(https?://[^"]+)"', fetches[0][2])))
+
+    def test_the_fetch_program_retries_checks_the_digest_and_names_every_url_tried(self):
+        text = read(SECURITY / "sast-java" / "Fetch.java")
+        self.assertIn('startsWith("https://")', text)
+        self.assertIn("HttpResponse.BodyHandlers", text)
+        self.assertIn("response.statusCode() != 200", text)  # 429 and 5xx are failures that move on and retry
+        self.assertIn('MessageDigest.getInstance("SHA-256")', text)
+        self.assertRegex(text, r"(?s)!actual\.equals\(expected\).*?Files\.move\(part, dest")  # kept only after the check
+        self.assertIn("Thread.sleep(pause * round * 1000)", text)  # backoff between rounds
+        self.assertIn('" rounds. URLs tried: " + String.join(" ", tried)', text)
+        self.assertIn("System.exit(1)", text)
 
     def test_the_java_image_uses_the_same_jdk_as_the_backend_build(self):
         # The digest of docs/testing.md "Backend JDK": the analysis reads class files of this JDK's version (27).
