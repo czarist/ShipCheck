@@ -267,7 +267,7 @@ class Makefile(unittest.TestCase):
                     for forbidden in ("docker", "$(STACK)", "$(COMPOSE)", "$(PREFLIGHT)", "$(PORT_PROBE)", "$(SMOKE)", "$(TOOLS)", ";", "&&"):
                         self.assertNotIn(forbidden, line)
                     self.assertRegex(line, r"^\t@\$\(MAKE\) [^|]*( \|\| \$\(MAKE\) [^|]*)?$")
-        for target in ("up-run", "up-failed", "port-check-backend", "port-check-frontend", "preflight", "smoke-checks", "smoke-build-integrity", "smoke-performance-budget", "smoke-ports", "smoke-logs", "down", "env"):
+        for target in ("up-run", "up-failed", "port-check-backend", "port-check-frontend", "preflight", "smoke-checks", "smoke-build-integrity", "smoke-performance-budget", "smoke-audio-cues", "smoke-ports", "smoke-logs", "down", "env"):
             self.assertNotIn("$(MAKE)", recipe(self.text, target), target)
 
     def test_a_busy_port_is_reported_by_the_preflight_tool(self):
@@ -276,9 +276,9 @@ class Makefile(unittest.TestCase):
 
     def test_smoke_runs_every_step_to_the_end_and_fails_when_one_failed(self):
         self.assertRegex(self.text, r"(?m)^smoke: up$")
-        self.assertEqual(recipe(self.text, "smoke").splitlines(), ["\t@$(MAKE) -k --no-print-directory smoke-checks smoke-build-integrity smoke-performance-budget smoke-ports smoke-logs"])
+        self.assertEqual(recipe(self.text, "smoke").splitlines(), ["\t@$(MAKE) -k --no-print-directory smoke-checks smoke-build-integrity smoke-performance-budget smoke-audio-cues smoke-ports smoke-logs"])
         # No `;`, `||` or `-` prefix that would swallow a status, anywhere in the smoke steps.
-        for target in ("smoke-checks", "smoke-build-integrity", "smoke-performance-budget", "smoke-ports", "smoke-logs"):
+        for target in ("smoke-checks", "smoke-build-integrity", "smoke-performance-budget", "smoke-audio-cues", "smoke-ports", "smoke-logs"):
             body = recipe(self.text, target)
             self.assertEqual(len(body.splitlines()), 1, target)
             for swallowed in (";", "||", "\t-"):
@@ -286,6 +286,7 @@ class Makefile(unittest.TestCase):
         self.assertIn("checks$(if $(FRONTEND_UP), --frontend)", recipe(self.text, "smoke-checks"))
         self.assertEqual(recipe(self.text, "smoke-build-integrity"), "\t@$(SMOKE) build-integrity\n")
         self.assertEqual(recipe(self.text, "smoke-performance-budget"), "\t@$(SMOKE) performance-budget\n")
+        self.assertEqual(recipe(self.text, "smoke-audio-cues"), "\t@$(SMOKE) audio-cues\n")
         self.assertIn("ps --all --format json | $(SMOKE) ports", recipe(self.text, "smoke-ports"))
         logs = recipe(self.text, "smoke-logs")
         self.assertIn("logs --no-color --no-log-prefix backend$(if $(FRONTEND_UP), frontend-dev) | $(SMOKE) logs", logs)
@@ -319,7 +320,7 @@ class Makefile(unittest.TestCase):
         self.assertNotIn("$(shell", body)
         self.assertNotIn("$(MKENV)", say)
         phony = re.search(r"(?ms)^\.PHONY:(.*?)\n\n", self.text).group(1).replace("\\\n", " ").split()
-        for target in ("env", "up-run", "up-failed", "smoke-checks", "smoke-build-integrity", "smoke-performance-budget", "smoke-ports", "smoke-logs"):
+        for target in ("env", "up-run", "up-failed", "smoke-checks", "smoke-build-integrity", "smoke-performance-budget", "smoke-audio-cues", "smoke-ports", "smoke-logs"):
             self.assertIn(target, phony)
 
     def test_the_project_name_is_fixed(self):

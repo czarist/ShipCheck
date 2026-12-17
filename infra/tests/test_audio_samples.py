@@ -1,11 +1,11 @@
-"""Tests of the Audio Cues samples of infra/scripts/samples.py (task X15, stage 1): `make samples`.
+"""Tests of the Audio Cues samples of infra/scripts/samples.py (task X15): `make samples`.
 
 The logs are generated, never committed, so the tests prove that the bytes the script builds are the sessions of
 docs/audio-cues.md 8.2 (size and SHA-256 read from the document itself, the layout paragraph, the event tables), that the
 numbers of 8.4 follow from them (the rules of section 4 are worked again here, on the generated rows, by a few lines of
 independent code), that the output is deterministic, and that the expectations written next to the samples are the findings of the
-document. Stage 2 (the smoke, the e2e test and the MCP scenario) is switched on by `samples.AC_WIRED`; this file pins that it is off
-and what it adds to the plan once on. Everything runs in a temporary folder; nothing needs Docker. Run with `make test-infra`.
+document. Stage 2 (the smoke, the e2e test and the MCP scenario) is switched on by `samples.AC_WIRED`; this file pins that it is on
+and what it adds to the plan; the off case is pinned by test_turned_off_the_plan_goes_back_to_the_three_older_modules. Everything runs in a temporary folder; nothing needs Docker. Run with `make test-infra`.
 """
 import hashlib
 import io
@@ -283,7 +283,7 @@ class GeneratedFiles(unittest.TestCase):
     def test_the_25_problems_are_the_row_of_8_6(self):
         data = self.by["hostile-audio-25-problems"].tree["problems.audio-cues.json"]
         self.assertEqual(json.loads(data)["audioEvents"], [["a", 0, 0]] * 25)
-        self.assertIn("| 25 audio rows `[\"a\",0,0]` | 20 x `wrong_type`, then 1 x `more_problems` |", DOC)
+        self.assertIn("| 25 audio rows `[\"a\",0,0]` | 20 x `wrong_type`, then 1 x `more_problems`", DOC)
         expected = self.by["hostile-audio-25-problems"].expected
         # The core stores findings that tie on path, line and code sorted by their params as canonical JSON (RunFindingSink.CANONICAL_ORDER).
         keys = [json.dumps({"logPointer": q, "logProblem": p}, separators=(",", ":")) for p, q in zip(expected["problems"], expected["pointers"])]
@@ -306,8 +306,9 @@ class GeneratedFiles(unittest.TestCase):
             for name in ("hostile-audio-too-large", "hostile-audio-too-many-audio-events", "hostile-audio-too-many-visual-events"):
                 self.assertEqual(zipfile.ZipFile(Path(folder) / "zips" / f"{name}.zip").infolist()[0].compress_type, zipfile.ZIP_DEFLATED, name)
             index = json.loads((Path(folder) / "samples.json").read_text(encoding="utf-8"))
-            self.assertEqual(index["audioCues"], {"wired": False, "plan": json.loads(json.dumps(samples.ac_plan()))})
-            self.assertEqual([r for r in index["e2e"] if r["sample"].startswith("audio-")], [])  # not asked for until stage 2
+            self.assertEqual(index["audioCues"], {"wired": True})
+            self.assertEqual([r for r in index["e2e"] if r["sample"].startswith("audio-")],
+                             json.loads(json.dumps([r for r in samples.e2e_plan() if r["sample"].startswith("audio-")])))
 
 
 class TheExpectations(unittest.TestCase):
@@ -373,24 +374,73 @@ class TheExpectations(unittest.TestCase):
         skipped = next(r for r in self.plan if r["sample"] == "audio-not-candidates")
         self.assertEqual((skipped["findings"], skipped["moduleStatus"]["audio_cues"]), ([], "skipped"))
 
-    def test_the_switch_is_off_so_the_ui_plan_and_the_smoke_do_not_ask_for_these_runs(self):
-        self.assertIs(samples.AC_WIRED, False)
-        self.assertEqual([r for r in samples.e2e_plan() if r["sample"].startswith("audio-")], [])
-        self.assertTrue(all("audio_cues" not in r["moduleStatus"] for r in samples.e2e_plan()))
+    def test_the_switch_is_on_so_the_ui_plan_and_the_smoke_ask_for_these_runs(self):
+        self.assertIs(samples.AC_WIRED, True)
+        plan = samples.e2e_plan()
+        added = [r for r in plan if r["sample"].startswith("audio-")]
+        self.assertEqual(len(added), len(self.plan))
+        self.assertEqual(plan[len(plan) - len(added):], added)  # appended after the runs of the other modules
+        for run in plan[:len(plan) - len(added)]:
+            self.assertEqual(run["moduleStatus"]["audio_cues"], "skipped", run)  # no log in those inputs, and the module is not ticked
+        self.assertTrue(all(r["bi"] is None and r["is"] is None and r["pb"] is None for r in added))
+        self.assertEqual([r["ac"] for r in added], [r["ac"] for r in self.plan])
+        self.assertTrue(all("ac" not in r for r in plan[:len(plan) - len(added)]))
         smoke = (ROOT / "infra" / "scripts" / "smoke_bi.py").read_text(encoding="utf-8")
         self.assertIn('if sample.get("module", MODULE) != MODULE:', smoke)
 
-    def test_turned_on_it_appends_the_plan_after_the_older_runs_and_adds_the_fourth_row(self):
-        before = samples.e2e_plan()
-        with mock.patch.object(samples, "AC_WIRED", True):
+    def test_turned_off_the_plan_goes_back_to_the_three_older_modules(self):
+        with mock.patch.object(samples, "AC_WIRED", False):
             plan = samples.e2e_plan()
-        added = [r for r in plan if r["sample"].startswith("audio-")]
-        self.assertEqual(len(added), len(self.plan))
-        self.assertEqual(plan[len(plan) - len(added):], added)
-        self.assertEqual(len(plan), len(before) + len(added))
-        for run in plan[:len(before)]:
-            self.assertEqual(run["moduleStatus"]["audio_cues"], "skipped")
-        self.assertTrue(all(r["bi"] is None and r["is"] is None and r["pb"] is None for r in added))
+        self.assertEqual([r for r in plan if r["sample"].startswith("audio-")], [])
+        self.assertTrue(all("audio_cues" not in r["moduleStatus"] for r in plan))
+
+    def test_the_panel_of_the_complete_sample_is_8_3(self):
+        panel = samples.ac_complete_result()
+        self.assertEqual((panel["logsTotal"], panel["logsAnalyzed"]), (1, 1))
+        log = panel["logs"][0]
+        self.assertEqual((log["durationMs"], log["audioEvents"], log["visualEvents"], log["declaredCues"], log["declaredVisuals"], log["flavorOccurrences"]),
+                         (55000, 13, 11, 5, 5, 4))
+        self.assertEqual([c["id"] for c in log["cues"]], ["enemy_footstep_near", "objective_complete", "door_open", "timer_expired"])
+        self.assertEqual([(c["occurrences"], c["covered"], c["directionLost"], c["missed"], c["windowMs"]) for c in log["cues"]],
+                         [(4, 4, 0, 0, 200), (2, 2, 0, 0, 200), (2, 2, 0, 0, 500), (1, 1, 0, 0, 200)])
+        self.assertEqual((log["marks"], log["gapSlots"]), (0, 0))  # `timeline.uncovered` is sixteen zeros
+
+    def test_the_panel_of_the_broken_sample_is_8_4_and_agrees_with_its_findings(self):
+        panel = samples.ac_broken_result()
+        log = panel["logs"][0]
+        self.assertEqual((log["durationMs"], log["audioEvents"], log["visualEvents"], log["declaredCues"], log["declaredVisuals"], log["flavorOccurrences"]),
+                         (58000, 20, 11, 7, 6, 4))
+        self.assertEqual([c["id"] for c in log["cues"]],
+                         ["enemy_footstep_near", "objective_complete", "timer_expired", "low_health_beep", "boss_roar", "door_open"])
+        for cue in log["cues"]:
+            self.assertEqual(cue["covered"] + cue["directionLost"] + cue["missed"], cue["occurrences"], cue)
+            self.assertLessEqual(len(cue["uncoveredMs"]), 8)
+        by_id = {c["id"]: c for c in log["cues"]}
+        for f in samples.ac_broken_findings():  # the counts of a card are the params of its finding
+            cue = by_id[f["params"]["cueId"]]
+            for param, member in (("occurrences", "occurrences"), ("directionLost", "directionLost"), ("missed", "missed"), ("windowMs", "windowMs")):
+                if param in f["params"]:
+                    self.assertEqual(f["params"][param], cue[member], f)
+            if "firstOccurrenceMs" in f["params"]:
+                self.assertIn(f["params"]["firstOccurrenceMs"], cue["uncoveredMs"], f)
+        # 8.4: ten uncovered occurrences, at ten distinct times, in the eight slices where `timeline.uncovered` is not zero.
+        self.assertEqual((log["marks"], log["gapSlots"]), (10, 8))
+        self.assertEqual(sum(c["missed"] + c["directionLost"] for c in log["cues"]), 10)
+        self.assertEqual(samples.ac_broken_result("Dungeon-0.3/")["logs"][0]["path"], "Dungeon-0.3/session.audio-cues.json")
+
+    def test_the_panels_of_the_other_samples(self):
+        by = {(r["sample"], r["kind"]): r for r in self.plan}
+        structure = by[("audio-structure", "folder")]["ac"]
+        self.assertEqual([(l["path"], l["state"]) for l in structure["logs"]],
+                         [("cut.audio-cues.json", "invalid"), ("empty.audio-cues.json", "empty"), ("version2.audio-cues.json", "invalid"), ("wrongtype.audio-cues.json", "invalid")])
+        self.assertTrue(all(l["cues"] == [] and l["timeline"] is False for l in structure["logs"]))
+        self.assertEqual([(l["declaredCues"], l["declaredVisuals"]) for l in structure["logs"]], [(0, 0), (1, 1), (0, 0), (0, 0)])  # 8.6: the empty log declares `C` and `V`
+        many = by[("audio-many", "folder")]["ac"]
+        self.assertEqual((many["logsTotal"], many["logsAnalyzed"], len(many["logs"])), (7, 6, 6))
+        self.assertEqual(many["logs"][0]["cues"][0]["uncoveredMs"], [2000])  # 8.1: the second footstep, at 2000 ms, is missed
+        self.assertEqual((many["logs"][0]["durationMs"], many["logs"][0]["flavorOccurrences"]), (2000, 1))
+        self.assertIsNone(by[("audio-not-candidates", "folder")]["ac"])
+        self.assertEqual(by[("audio-broken", "zip")]["ac"], by[("audio-broken", "folder")]["ac"])
 
 
 if __name__ == "__main__":

@@ -161,7 +161,8 @@ def fake_backend(faults=frozenset(), calls=None, bodies=None):
                 rows = [{"moduleId": "core", "status": "completed", "findings": 0, "hasResult": False},
                         {"moduleId": "performance_budget", "status": status, "findings": 0, "hasResult": status == "completed"},
                         {"moduleId": "build_integrity", "status": "completed" if "others_run" in faults else "skipped", "findings": 0, "hasResult": False},
-                        {"moduleId": "input_sequence", "status": "skipped", "findings": 0, "hasResult": False}]
+                        {"moduleId": "input_sequence", "status": "skipped", "findings": 0, "hasResult": False},
+                        {"moduleId": "audio_cues", "status": "completed" if "audio_runs" in faults else "skipped", "findings": 0, "hasResult": False}]
                 return self.send(200, {"id": run_id, "status": "completed", "modules": rows, "summary": {"findings": len(items_of(entry, run_id, faults))}})
             if method == "GET" and rest == "/findings":
                 items = items_of(entry, run_id, faults)
@@ -265,6 +266,7 @@ class Flow(unittest.TestCase):
 
     def test_a_module_that_runs_without_being_asked_for_fails(self):
         self.assert_fails({"others_run"}, "pb.run[perf-complete/folder]")
+        self.assert_fails({"audio_runs"}, "pb.run[perf-complete/folder]")
 
     def test_the_module_listing_needs_eleven_codes_and_the_ai_report(self):
         self.assert_fails({"few_codes"}, "pb.module")

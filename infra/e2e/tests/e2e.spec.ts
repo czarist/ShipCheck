@@ -2,7 +2,7 @@
 // app://shipcheck, exactly as D2b's `external` run opens it) against the real backend of the integrated stack, through every
 // screen. Everything the run page must show comes from the plan next to the sample generator (infra/scripts/samples.py, written to
 // `samples.json` of the samples volume): the findings (code, severity, path), the Build Integrity panel, the Input Sequence panel and the
-// Performance Budget panel (X14).
+// Performance Budget panel (X14) and the Audio Cues panel (X15).
 // The texts that are compared come from the locale files of the build the page runs; nothing is copied here.
 import { _electron, expect, test, type ConsoleMessage, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import * as fs from 'node:fs';
@@ -299,6 +299,70 @@ async function checkPerformance(run: PlannedRun): Promise<void> {
   }
 }
 
+/** The panel of the Audio Cues module (docs/audio-cues.md 5.2, 8.3, 8.4, 8.6): the totals, the two properties, each log and each cue card. */
+async function checkAudio(run: PlannedRun): Promise<void> {
+  const panel = page.locator('section#audio-cues');
+  if (run.ac === null || run.ac === undefined) {
+    await expect(panel, 'no Audio Cues panel').toHaveCount(0);
+    return;
+  }
+  const result = run.ac;
+  await expect(panel.locator('#audio-cues-title')).toHaveText(t('en', 'audio_cues.heading'));
+  await expectNumber(panel.locator('#audio-cues-found'), result.logsTotal, 'logs found');
+  await expectNumber(panel.locator('#audio-cues-analyzed'), result.logsAnalyzed, 'logs analyzed');
+  await expect(panel.locator('#audio-cues-not-analyzed')).toHaveCount(result.logsTotal > result.logsAnalyzed ? 1 : 0);
+  await expect(panel.locator('#audio-cues-thresholds dd'), 'the two properties in force').toHaveCount(2);
+  expect(groupedNumber(await panel.locator('#audio-cues-thresholds dd').first().textContent()), 'the window in force').toBe(200);
+  const logs = panel.locator('li[data-log]');
+  await expect(logs).toHaveCount(result.logs.length);
+  for (const [position, log] of result.logs.entries()) {
+    const box = logs.nth(position);
+    await expectText(box.locator('h4'), log.path, `log ${position}`);
+    await expect(box.locator('[data-state]').first()).toHaveAttribute('data-state', log.state);
+    await expect(box.locator('[data-state]').first()).toContainText(t('en', `audio_cues.state.${log.state}`));
+    const cards = box.locator('li[data-cue]');
+    await expect(box.locator('svg[data-chart="audio-timeline"]'), `${log.path}: the timeline`).toHaveCount(log.timeline ? 1 : 0);
+    if (log.state !== 'ok') {
+      await expect(cards, `${log.path}: no cue card`).toHaveCount(0);
+      await expect(box.locator(':scope > dl'), `${log.path}: no facts`).toHaveCount(0);
+      continue;
+    }
+    const facts = box.locator(':scope > dl > dd');
+    await expectText(facts.nth(0), log.name ?? t('en', 'audio_cues.log.not_given'), `${log.path}: name`);
+    const counts: [number, number, string][] = [
+      [3, log.declaredCues, 'cues declared'], [4, log.declaredVisuals, 'visuals declared'], [5, log.audioEvents, 'audio events'],
+      [6, log.visualEvents, 'visual events'], [7, log.flavorOccurrences, 'flavor occurrences'],
+    ];
+    for (const [nth, want, what] of counts) expect(groupedNumber(await facts.nth(nth).textContent()), `${log.path}: ${what}`).toBe(want);
+    await expectText(facts.nth(8), `${Math.round(log.durationMs / 100) / 10} s`, `${log.path}: duration`);
+    // The highlighted bands and the ticks under the timeline come from the uncovered occurrences (8.3, 8.4): none in a clean session.
+    await expect(box.locator('[data-chart-part="gap-band"]'), `${log.path}: the bands of the uncovered slices`).toHaveCount(log.gapSlots);
+    await expect(box.locator('[data-chart-part="gap-mark"]'), `${log.path}: the ticks of the uncovered times`).toHaveCount(log.marks);
+    await expect(cards, `${log.path}: the cue cards`).toHaveCount(log.cues.length);
+    for (const [c, cue] of log.cues.entries()) {
+      const card = cards.nth(c);
+      const part = (name: string): Locator => card.locator(`[data-part="${name}"]`);
+      await expect.poll(async () => clean(await card.locator('h6').first().textContent()), { message: `${log.path}: cue ${c}` }).toContain(cue.id);
+      await expect(card.locator('[data-part="cue-not-judged"]'), `${cue.id}: judged`).toHaveCount(0);
+      await expect(part('cue-window'), `${cue.id}: its window`).toContainText(`${english(cue.windowMs)} ms`);
+      await expectText(part('cue-direction'), t('en', cue.directional ? 'audio_cues.cue.directional' : 'audio_cues.cue.not_directional'), `${cue.id}: direction setting`);
+      expect(firstNumber(await part('cue-alternatives').textContent()), `${cue.id}: alternatives`).toBe(cue.alternatives);
+      expect(groupedNumber(await part('cue-occurrences').textContent()), `${cue.id}: occurrences`).toBe(cue.occurrences);
+      expect(groupedNumber(await part('cue-covered').textContent()), `${cue.id}: covered`).toBe(cue.covered);
+      expect(groupedNumber(await part('cue-missed').textContent()), `${cue.id}: missed`).toBe(cue.missed);
+      // The row of the lost direction exists only for a directional cue.
+      await expect(part('cue-direction-lost'), `${cue.id}: direction lost row`).toHaveCount(cue.directional ? 1 : 0);
+      if (cue.directional) expect(groupedNumber(await part('cue-direction-lost').textContent()), `${cue.id}: direction lost`).toBe(cue.directionLost);
+      if (cue.uncoveredMs.length === 0) {
+        await expect(part('cue-times'), `${cue.id}: no uncovered time`).toContainText(t('en', 'audio_cues.cue.times_none'));
+        await expect(part('cue-times').locator('li')).toHaveCount(0);
+      } else {
+        await expect(part('cue-times').locator('li'), `${cue.id}: the uncovered times`).toHaveText(cue.uncoveredMs.map((ms) => `${english(ms)} ms`));
+      }
+    }
+  }
+}
+
 /** With AI off: the preview is built without a server, the confirmation is refused and no report exists afterwards. */
 async function checkAiOff(runId: string, moduleId: string, step: string): Promise<void> {
   const id = (name: string): string => `#ai-report-${name}-${moduleId}`;
@@ -385,6 +449,7 @@ for (const [position, run] of plan.entries()) {
     await checkIntegrity(run);
     await checkSequences(run);
     await checkPerformance(run);
+    await checkAudio(run);
     await snap(page, `${name}-result`);
 
     // The buttons that lead from a panel to its findings.
@@ -400,12 +465,19 @@ for (const [position, run] of plan.entries()) {
       await expect(page.locator('section[aria-labelledby="findings-title"] ul[aria-busy] > li')).toHaveCount(run.findings.length);
       await snap(page, `${name}-filtered-to-module`);
     }
+    if (run.ac != null && run.findings.length > 0 && run.sample === 'audio-broken' && run.kind === 'folder') {
+      await page.locator('#audio-cues-show-findings').click();
+      await expect(page.locator('#filter-module')).toHaveValue('audio_cues');
+      await expect(page.locator('section[aria-labelledby="findings-title"] ul[aria-busy] > li')).toHaveCount(run.findings.length);
+      await snap(page, `${name}-filtered-to-module`);
+    }
     // AI is off by default: the AI report is previewed locally and refused, and no call is made.
     if (run.sample === 'starfall-broken' && run.kind === 'folder' && run.modules.length === 1 && run.bi !== null) {
       await checkAiOff(runId, 'build_integrity', name);
     }
     if (run.sample === 'racer-broken' && run.kind === 'folder') await checkAiOff(runId, 'input_sequence', name);
     if (run.sample === 'perf-broken' && run.kind === 'folder') await checkAiOff(runId, 'performance_budget', name);
+    if (run.sample === 'audio-broken' && run.kind === 'folder') await checkAiOff(runId, 'audio_cues', name);
   });
 }
 

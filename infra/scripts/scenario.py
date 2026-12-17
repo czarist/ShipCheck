@@ -22,14 +22,15 @@ import samples  # noqa: E402
 LABELS = Path(__file__).resolve().parents[1] / "e2e" / "scenarios" / "labels.json"
 PROJECT = "e2e-mcp-flow"
 SAMPLES_ROOT = "/samples"
-MODULES = ("build_integrity", "input_sequence", "performance_budget")
+MODULES = ("audio_cues", "build_integrity", "input_sequence", "performance_budget")  # the order of the form: by id
 SEVERITIES = ("critical", "high", "medium", "low", "info")
 STATUS_ORDER = ("ok", "missing", "optional_missing", "size_mismatch", "hash_mismatch", "case_mismatch", "skipped", "unverified")
 # The samples of the scenario, and which runs of the plan are walked: the folder form of each, the runs that choose the modules, and
 # the run of the zip form with every module (none ticked), so a zip, each module alone and all of them are all seen once.
-REPRESENTATIVE = ("starfall-complete", "starfall-broken", "racer-complete", "racer-broken", "racer-structure", "perf-complete", "perf-broken", "perf-structure")
+REPRESENTATIVE = ("starfall-complete", "starfall-broken", "racer-complete", "racer-broken", "racer-structure", "perf-complete", "perf-broken", "perf-structure",
+                  "audio-complete", "audio-broken", "audio-structure")
 AI_RUNS = (("starfall-broken", "folder", ("build_integrity",), "build_integrity"), ("racer-broken", "folder", ("input_sequence",), "input_sequence"),
-           ("perf-broken", "folder", ("performance_budget",), "performance_budget"))
+           ("perf-broken", "folder", ("performance_budget",), "performance_budget"), ("audio-broken", "folder", ("audio_cues",), "audio_cues"))
 
 
 class Locale:
@@ -193,6 +194,32 @@ def performance_lines(w, run):
               f"{capture['frames']:,}, {L.get('performance_budget.capture.markers')} {capture['markers']}; {len(capture['scenes'])} scene card(s), in this order: {scenes}{charts}.")
 
 
+def audio_lines(w, run):
+    L = w.locale
+    result = run.get("ac")
+    if result is None:
+        w.add(f"- There is no {L.get('audio_cues.heading')} panel on the page.")
+        return
+    w.add(f"- The {w.label('audio_cues.heading')} panel shows {L.get('audio_cues.totals.found')} {result['logsTotal']} and "
+          f"{L.get('audio_cues.totals.analyzed')} {result['logsAnalyzed']}"
+          f"{' (and a note that only some of them were analyzed)' if result['logsTotal'] > result['logsAnalyzed'] else ''}, "
+          f"and {w.label('audio_cues.thresholds.heading')} with two values (the first, {L.get('audio_cues.thresholds.window')}, is 200 ms).")
+    w.add(f"- It lists {len(result['logs'])} log(s) under {w.label('audio_cues.logs.heading')}:")
+    for log in result["logs"]:
+        state = L.get("audio_cues.state." + log["state"])
+        if log["state"] != "ok":
+            w.add(f"  - `{log['path']}`: {L.get('audio_cues.log.state')} \"{state}\"; no timeline and no cue card.")
+            continue
+        w.add(f"  - `{log['path']}`: \"{state}\"; {L.get('audio_cues.log.name')} \"{log['name']}\", {L.get('audio_cues.log.declared_cues')} {log['declaredCues']}, "
+              f"{L.get('audio_cues.log.audio_events')} {log['audioEvents']}, {L.get('audio_cues.log.visual_events')} {log['visualEvents']}; "
+              f"the {L.get('audio_cues.timeline.title')} chart with {log['marks']} tick(s) of uncovered times; {len(log['cues'])} cue card(s) under {w.label('audio_cues.cues.heading')}:")
+        for cue in log["cues"]:
+            lost = f", {L.get('audio_cues.cue.direction_lost')} {cue['directionLost']}" if cue["directional"] else ""
+            times = ", ".join(f"{time:,} ms" for time in cue["uncoveredMs"]) or L.get("audio_cues.cue.times_none")
+            w.add(f"    - `{cue['id']}`: {L.get('audio_cues.cue.occurrences')} {cue['occurrences']}, {L.get('audio_cues.cue.covered')} {cue['covered']}{lost}, "
+                  f"{L.get('audio_cues.cue.missed')} {cue['missed']}; {L.get('audio_cues.cue.uncovered_times')}: {times}.")
+
+
 def run_step(w, run, ai):
     L = w.locale
     ticked = [L.get("modules.name." + module) for module in run["modules"]]
@@ -213,6 +240,7 @@ def run_step(w, run, ai):
     integrity_lines(w, run)
     sequence_lines(w, run)
     performance_lines(w, run)
+    audio_lines(w, run)
     w.indent = ""
     if ai is not None:
         w.add(f"5. Scroll to {w.label('ai_report.heading').replace('{module}', L.get('modules.name.' + ai))} and click {w.label('ai_report.preview.button')}:")

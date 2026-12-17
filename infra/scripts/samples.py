@@ -794,11 +794,12 @@ def pb_plan():
 
 
 # --- docs/audio-cues.md 8.3 to 8.6: what the Audio Cues samples must give (task X15) -----------------------------------------
-# THE SWITCH. False in stage 1 of X15: the backend module (B20, B21) and the UI (F13) do not exist, so e2e_plan(), the smoke and
-# scenario.py do not ask for these runs. Stage 2 sets it to True: ac_plan() is then appended to e2e_plan() and the module rows of
-# the older runs gain `audio_cues`. samples.json carries the plan either way (`audioCues.plan`) and says whether it is wired.
-AC_WIRED = False
-AC_DOC_VERSION = "0.1.0"
+# THE SWITCH. True since stage 2 of X15: the backend module (B20, B21) and the UI (F13) exist, so e2e_plan() appends ac_plan() and the
+# module rows of the older runs gain `audio_cues`; the e2e spec, the smoke and scenario.py read the same plan, and samples.json says so
+# (`audioCues.wired`). The version of the document is a constant here (the samples container has no docs/ folder); a test compares it
+# with the document's own version row.
+AC_WIRED = True
+AC_DOC_VERSION = "0.1.2"
 
 
 def ac_finding(code, severity, path, **params):
@@ -822,29 +823,73 @@ def ac_broken_findings(prefix=""):
     ]
 
 
+def ac_cue(cue, directional, window, alternatives, occurrences, covered, lost, missed, times):
+    """One cue card of the page (5.2): the counts of its classes and the first uncovered times (whole ms from the origin)."""
+    return {"id": cue, "directional": directional, "windowMs": window, "alternatives": alternatives, "occurrences": occurrences,
+            "covered": covered, "directionLost": lost, "missed": missed, "uncoveredMs": times}
+
+
+def ac_log(path, state, cues=(), name=None, declared=(0, 0), events=(0, 0), flavor=0, duration=0):
+    """One entry of the result's `logs` (5.2). `marks`: the distinct uncovered times of the cards (the lines under the timeline) and `gapSlots`:
+    the slices of the timeline that hold an uncovered occurrence (the bands behind it); both are counted on the page."""
+    times = sorted({ms for cue in cues for ms in cue["uncoveredMs"]})
+    slots = {min(15, ms * 16 // duration) for ms in times} if duration else set()
+    return {"path": path, "state": state, "name": name, "declaredCues": declared[0], "declaredVisuals": declared[1], "audioEvents": events[0],
+            "visualEvents": events[1], "flavorOccurrences": flavor, "durationMs": duration, "cues": list(cues),
+            "timeline": state == "ok", "marks": len(times), "gapSlots": len(slots) if state == "ok" else 0}
+
+
+def ac_result(found, analyzed, logs):
+    return {"logsTotal": found, "logsAnalyzed": analyzed, "logs": logs}
+
+
+def ac_complete_result():
+    """8.3: four cards, in the order of the log (no finding), every occurrence covered."""
+    cues = [ac_cue("enemy_footstep_near", True, 200, 1, 4, 4, 0, 0, []), ac_cue("objective_complete", False, 200, 2, 2, 2, 0, 0, []),
+            ac_cue("door_open", False, 500, 1, 2, 2, 0, 0, []), ac_cue("timer_expired", False, 200, 1, 1, 1, 0, 0, [])]
+    return ac_result(1, 1, [ac_log(AC_FILE, "ok", cues, "Dungeon run", (5, 5), (13, 11), 4, 55000)])
+
+
+def ac_broken_result(prefix=""):
+    """8.4: the five cues with a finding in the order of the log, then door_open."""
+    cues = [ac_cue("enemy_footstep_near", True, 200, 1, 6, 3, 2, 1, [20000, 30000, 40000]),
+            ac_cue("objective_complete", False, 200, 2, 3, 1, 0, 2, [45000, 58000]),
+            ac_cue("timer_expired", False, 200, 1, 1, 0, 0, 1, [55000]),
+            ac_cue("low_health_beep", False, 200, 0, 4, 0, 0, 4, [12000, 22000, 33000, 43000]),
+            ac_cue("boss_roar", False, 200, 1, 0, 0, 0, 0, []),
+            ac_cue("door_open", False, 500, 1, 2, 2, 0, 0, [])]
+    return ac_result(1, 1, [ac_log(prefix + AC_FILE, "ok", cues, "Dungeon run", (7, 6), (20, 11), 4, 58000)])
+
+
 def ac_plan():
-    """The runs for the Audio Cues samples, in the shape of e2e_plan() (the same keys, plus `ac`, the panel, which stage 2 pins from 8.3 and 8.4
-    once the UI exists): the sample and how it is given, the modules ticked, the findings (code, severity, path, params) and the status of each
-    module row."""
+    """The runs for the Audio Cues samples, in the shape of e2e_plan() (the same keys, plus `ac`, the panel): the sample and how it is given, the
+    modules ticked, the findings (code, severity, path, params), the numbers the page shows and the status of each module row."""
     only_ac = ["audio_cues"]
     others = {"build_integrity": "skipped", "input_sequence": "skipped", "performance_budget": "skipped"}  # not ticked: they do not run
     rows = {**others, "audio_cues": "completed"}
     invalid = lambda path, problem, pointer: ac_finding("log_invalid", "high", path, logProblem=problem, logPointer=pointer)  # noqa: E731
     structure = [invalid("cut" + AC_SUFFIX, "syntax", ""), ac_finding("log_empty", "medium", "empty" + AC_SUFFIX),
                  invalid("version2" + AC_SUFFIX, "unsupported_version", "/formatVersion"), invalid("wrongtype" + AC_SUFFIX, "wrong_type", "")]
+    # The empty log is valid: it declares its catalogue (8.6 `C` and `V`: one cue, one visual) and has no audio event.
+    structure_result = ac_result(4, 4, [ac_log("cut" + AC_SUFFIX, "invalid"), ac_log("empty" + AC_SUFFIX, "empty", declared=(1, 1)),
+                                        ac_log("version2" + AC_SUFFIX, "invalid"), ac_log("wrongtype" + AC_SUFFIX, "invalid")])
     not_analyzed = [ac_finding("logs_not_analyzed", "medium", None, logsTotal=7, maxLogs=6)]
+    # 8.1: the smallest log is ok with no finding; the second footstep is missed (a statistic, not a finding: two occurrences).
+    small = [ac_cue("enemy_footstep_near", True, 200, 1, 2, 1, 0, 1, [2000])]
+    many = ac_result(7, 6, [ac_log(f"log-{n}{AC_SUFFIX}", "ok", small, "Tutorial, first try", (2, 1), (3, 1), 1, 2000) for n in range(1, 7)])
     runs = [
-        ("audio-complete", "folder", [], rows),
-        ("audio-complete", "zip", [], rows),
-        ("audio-broken", "folder", ac_broken_findings(), rows),
-        ("audio-broken", "zip", ac_broken_findings(), rows),
-        ("audio-wrapped", "zip", ac_broken_findings(AC_WRAPPER + "/"), rows),
-        ("audio-structure", "folder", structure, rows),
-        ("audio-many", "folder", not_analyzed, rows),
-        ("audio-many", "zip", not_analyzed, rows),
-        ("audio-not-candidates", "folder", [], {**others, "audio_cues": "skipped"}),
+        ("audio-complete", "folder", [], ac_complete_result(), rows),
+        ("audio-complete", "zip", [], ac_complete_result(), rows),
+        ("audio-broken", "folder", ac_broken_findings(), ac_broken_result(), rows),
+        ("audio-broken", "zip", ac_broken_findings(), ac_broken_result(), rows),
+        ("audio-wrapped", "zip", ac_broken_findings(AC_WRAPPER + "/"), ac_broken_result(AC_WRAPPER + "/"), rows),
+        ("audio-structure", "folder", structure, structure_result, rows),
+        ("audio-many", "folder", not_analyzed, many, rows),
+        ("audio-many", "zip", not_analyzed, many, rows),
+        ("audio-not-candidates", "folder", [], None, {**others, "audio_cues": "skipped"}),
     ]
-    return [{"sample": sample, "kind": kind, "modules": only_ac, "findings": found, "ac": None, "moduleStatus": status} for sample, kind, found, status in runs]
+    return [{"sample": sample, "kind": kind, "modules": only_ac, "findings": found, "ac": panel, "moduleStatus": status}
+            for sample, kind, found, panel, status in runs]
 
 
 def e2e_plan():
@@ -952,7 +997,7 @@ def index_of(samples, zip_hashes):
             "performanceBudgetDocument": f"docs/performance-budget.md {PB_DOC_VERSION}",
             "performanceBudget": {"wired": PB_WIRED},
             "audioCuesDocument": f"docs/audio-cues.md {AC_DOC_VERSION}",
-            "audioCues": {"wired": AC_WIRED, "plan": ac_plan()}}
+            "audioCues": {"wired": AC_WIRED}}
 
 
 def render_index(samples, zip_hashes):

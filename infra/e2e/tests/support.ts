@@ -52,6 +52,43 @@ export interface PbResult {
   capturesAnalyzed: number;
   captures: PbCapture[];
 }
+export interface AcCue {
+  id: string;
+  directional: boolean;
+  /** The window in force, in ms. */
+  windowMs: number;
+  alternatives: number;
+  occurrences: number;
+  covered: number;
+  directionLost: number;
+  missed: number;
+  /** The first uncovered times in ms, in time order (at most eight). */
+  uncoveredMs: number[];
+}
+export interface AcLog {
+  path: string;
+  state: string;
+  name: string | null;
+  declaredCues: number;
+  declaredVisuals: number;
+  audioEvents: number;
+  visualEvents: number;
+  flavorOccurrences: number;
+  durationMs: number;
+  /** The essential cues in the order the page lists them. */
+  cues: AcCue[];
+  /** The log has a timeline chart (state ok). */
+  timeline: boolean;
+  /** The distinct uncovered times of the cards: the ticks under the timeline. */
+  marks: number;
+  /** The slices of the timeline that hold an uncovered occurrence: the highlighted bands. */
+  gapSlots: number;
+}
+export interface AcResult {
+  logsTotal: number;
+  logsAnalyzed: number;
+  logs: AcLog[];
+}
 export interface PlannedRun {
   sample: string;
   kind: 'folder' | 'zip';
@@ -61,6 +98,8 @@ export interface PlannedRun {
   is: IsResult | null;
   /** Absent in the runs of the other two modules. */
   pb?: PbResult | null;
+  /** Absent in the runs of the older modules. */
+  ac?: AcResult | null;
   moduleStatus: Record<string, string>;
 }
 export interface SampleIndex {
@@ -68,7 +107,7 @@ export interface SampleIndex {
   e2e: PlannedRun[];
 }
 
-export const MODULES = ['build_integrity', 'input_sequence', 'performance_budget'] as const;
+export const MODULES = ['audio_cues', 'build_integrity', 'input_sequence', 'performance_budget'] as const;
 export const SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'] as const;
 
 function required(name: string): string {

@@ -20,6 +20,7 @@ on:
       - 'frontend/docker-compose.yml'
       - 'docs/manifest.md'
       - 'docs/performance-budget.md'
+      - 'docs/audio-cues.md'
       - 'desktop/README.md'
       - '.env.example'
   pull_request:
@@ -33,6 +34,7 @@ on:
       - 'frontend/docker-compose.yml'
       - 'docs/manifest.md'
       - 'docs/performance-budget.md'
+      - 'docs/audio-cues.md'
       - 'desktop/README.md'
       - '.env.example'
   workflow_dispatch:

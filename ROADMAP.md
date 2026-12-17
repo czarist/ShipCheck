@@ -56,7 +56,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] Performance Budget: format approved (B13), module with rules and AI summary (B14, B15), results screen (F11), samples, smoke and end-to-end (X14)
 - [x] Three flaky tests fixed at the root: the desktop stop log line (B16, a real shutdown race), a frontend announcer test (F12) and a parser memory test (B18, the parser held more memory than needed)
 - [x] A highly compressed zip entry over a module's size limit is read and judged `too_large`, not skipped as `unreadable` (B17, a zip reader bug)
-- [ ] Audio Cues: format approved (B19), module with rules and AI summary (B20, B21), results screen (F13), samples, smoke and end-to-end (X15)
+- [x] Audio Cues: format approved (B19), module with rules and AI summary (B20, B21), results screen (F13), samples, smoke and end-to-end (X15)
 - New modules from `docs/modules.md` (UI contrast, layout stress, long-session stability)
 
 **Internal MVP**: Phase 2 complete
