@@ -93,8 +93,15 @@ module.exports = {
   },
   deb: {
     packageName: 'shipcheck',
-    // Chromium needs the same libraries as in any Electron app; the defaults of electron-builder
-    // already name them. The backend needs none: it brings its own Java runtime and PostgreSQL.
+    // Chromium needs the same libraries as in any Electron app: the defaults of electron-builder plus
+    // ALSA, which the defaults omit (bug: deb declares the ALSA library). Ubuntu 24.04 renamed
+    // libasound2 to libasound2t64; Debian 12 still has libasound2. The backend needs none: it brings
+    // its own Java runtime and PostgreSQL.
+    depends: [
+      'libgtk-3-0', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils', 'libatspi2.0-0',
+      'libuuid1', 'libsecret-1-0', 'libasound2t64 | libasound2',
+    ],
+    recommends: ['libappindicator3-1'],
     priority: 'optional',
   },
 

@@ -129,6 +129,14 @@ if (linux) {
     check(/^Package: shipcheck$/m.test(control), 'deb: package name shipcheck');
     check(new RegExp(`^Version: ${version.split('.').slice(0, 3).join('\\.')}`, 'm').test(control), 'deb: version is the npm version');
     check(/^Architecture: amd64$/m.test(control), 'deb: amd64');
+    const depends = (/^Depends: (.*)$/m.exec(control)?.[1] ?? '').split(', ');
+    for (const dep of [
+      'libgtk-3-0', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils', 'libatspi2.0-0', 'libuuid1',
+      'libsecret-1-0', 'libasound2t64 | libasound2',
+    ]) {
+      check(depends.includes(dep), `deb: Depends has ${dep}`);
+    }
+    check(/^Recommends:.*\blibappindicator3-1\b/m.test(control), 'deb: recommends libappindicator3-1');
   }
 }
 

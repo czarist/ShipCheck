@@ -172,6 +172,15 @@ describe('D3 acceptance: electron-builder.config.cjs (unsigned, no auto-update, 
     expect(JSON.stringify(win)).not.toMatch(/certificate|signtool|signingHash/i);
   });
 
+  it('deb declares the ALSA library (regression: libasound.so.2 missing on a clean Ubuntu 24.04)', () => {
+    const deb = config('linux').deb;
+    expect(deb.depends).toEqual([
+      'libgtk-3-0', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils', 'libatspi2.0-0', 'libuuid1',
+      'libsecret-1-0', 'libasound2t64 | libasound2',
+    ]);
+    expect(deb.recommends).toEqual(['libappindicator3-1']);
+  });
+
   it('puts the backend where docs/desktop.md 2.6 expects it', () => {
     const resources = (platform: 'linux' | 'win') =>
       (config(platform === 'linux' ? 'linux' : 'windows')[platform].extraResources as Array<{ from: string; to: string }>).map((r) => r.to);
