@@ -62,7 +62,7 @@ export function timelineSlots(
   return { slots, scale };
 }
 
-/** The slot with the most uncovered occurrences (the first on a tie), or `null` when there is none. */
+/** The first slot, in time order, that has any uncovered occurrence, or `null` when there is none. */
 export function firstUncoveredSlot(slots: readonly TimelineSlot[]): TimelineSlot | null {
   return slots.find((slot) => slot.uncovered > 0) ?? null;
 }
