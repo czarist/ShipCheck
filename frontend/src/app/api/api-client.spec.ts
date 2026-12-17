@@ -418,6 +418,7 @@ describe('ApiClient projects, runs, findings, artifacts and modules (API 0.3.0)'
           { id: 'build_integrity', aiReport: true },
           { id: 'core' },
           { id: 'input_sequence', aiReport: true },
+          { id: 'performance_budget', aiReport: true },
         ],
       },
     });

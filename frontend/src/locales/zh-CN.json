@@ -387,6 +387,63 @@
         "remediation": "请对录制文件较少的文件夹再次运行检查，以查看其余文件。",
         "title": "并非所有录制文件都已分析"
       }
+    },
+    "performance_budget": {
+      "capture_empty": {
+        "description": "捕获文件有效，但没有任何帧，因此无法测量任何内容。",
+        "remediation": "请重新录制包含帧的会话，或删除该文件。",
+        "title": "捕获文件没有帧"
+      },
+      "capture_gap": {
+        "description": "在场景 {sceneId} 中，捕获的帧之间有 {gaps, plural, other {# 处}}超过 250 ms 的空缺，最长为 {longestGapMs, number} ms。第一处在第 {firstFrameIndex, number} 帧（{startMs, number} ms）结束。空缺期间发生的情况未被测量。",
+        "remediation": "请检查捕获工具是否暂停过（加载、失去焦点），然后重新录制。",
+        "title": "捕获中有空缺"
+      },
+      "capture_invalid": {
+        "description": "捕获文件无法使用：{captureProblem}。在捕获文件中的位置 (JSON Pointer)：{capturePointer}",
+        "remediation": "请修复捕获文件；不会对无效的捕获文件运行任何规则。",
+        "title": "捕获文件无法使用"
+      },
+      "captures_not_analyzed": {
+        "description": "输入中有 {capturesTotal, plural, other {# 个捕获文件}}，但一次运行最多分析 {maxCaptures, number} 个：按路径顺序只判定了前面的文件。",
+        "remediation": "请对捕获文件更少的文件夹重新运行检查，以查看其余部分。",
+        "title": "并非所有捕获文件都已分析"
+      },
+      "draw_calls_over": {
+        "description": "在场景 {sceneId} 中，每帧绘制调用的第 95 百分位为 {drawCallsP95, number}，超过了 {maxDrawCalls, number} 的上限；峰值为 {peakDrawCalls, number}。第一个超过上限的帧是第 {firstFrameIndex, number} 帧（{startMs, number} ms）。",
+        "remediation": "通过合批、实例化或减少独立对象来降低绘制调用。",
+        "title": "绘制调用过多"
+      },
+      "frame_spikes": {
+        "description": "在场景 {sceneId} 中，有 {spikeFrames, plural, other {# 帧}}耗时超过 {spikeMs, number} ms；最多允许 {maxSpikes, number} 帧。最差的一帧耗时 {worstFrameMs, number} ms。第一个是第 {firstFrameIndex, number} 帧（{startMs, number} ms）。",
+        "remediation": "找出集中在单帧内完成的工作（加载、垃圾回收、着色器编译），并将其分散到多帧。",
+        "title": "帧时间卡顿"
+      },
+      "frames_without_scene": {
+        "description": "有 {unscopedFrames, plural, other {# 帧}}位于第一个场景标记之前，因此没有对它们应用场景预算。",
+        "remediation": "请在捕获文件的开头放置一个场景标记。",
+        "title": "部分帧不属于任何场景"
+      },
+      "low_fps_sustained": {
+        "description": "在场景 {sceneId} 中，按 500 ms 窗口计算的平均帧率连续 {longestLowFpsMs, number} ms 低于 {minFps, number} FPS，超过了允许的 {sustainMs, number} ms。这种情况出现了 {lowFpsRuns, plural, other {# 次}}，最低帧率为 {lowestFps, number} FPS。第一个时段从第 {firstFrameIndex, number} 帧（{startMs, number} ms）开始。",
+        "remediation": "请用性能分析器查看场景从该帧起在做什么（加载、特效、大量对象）。",
+        "title": "帧率持续低于预算"
+      },
+      "memory_growth": {
+        "description": "在场景 {sceneId} 中，一次进入期间内存每分钟增长 {growthBytesPerMinute, number} 字节，超过了 {maxGrowthBytesPerMinute, number} 的上限：从 {memoryStartBytes, number} 字节增长到 {memoryEndBytes, number} 字节。这次进入的第一帧是第 {firstFrameIndex, number} 帧（{startMs, number} ms）。",
+        "remediation": "查找被创建后从未释放的对象。",
+        "title": "内存持续增长"
+      },
+      "memory_over": {
+        "description": "在场景 {sceneId} 中，内存达到 {peakMemoryBytes, number} 字节，超过了 {maxMemoryBytes, number} 字节的上限。第一个超过上限的帧是第 {firstFrameIndex, number} 帧（{startMs, number} ms）。",
+        "remediation": "减少场景在内存中保留的内容（纹理大小、流式加载、对象池）。",
+        "title": "内存超出预算"
+      },
+      "scene_not_captured": {
+        "description": "捕获文件声明了场景 {sceneId}，但其中没有任何帧，因此未检查它的预算。",
+        "remediation": "请在会话中游玩该场景，或将其从捕获文件的场景列表中移除。",
+        "title": "有场景没有帧"
+      }
     }
   },
   "input_sequence": {
@@ -584,12 +641,14 @@
   "modules": {
     "description": {
       "build_integrity": "将构建与其清单进行比较。",
-      "input_sequence": "检查控制器、键盘和鼠标输入的录制文件。"
+      "input_sequence": "检查控制器、键盘和鼠标输入的录制文件。",
+      "performance_budget": "对照预算检查游玩会话的帧时间、绘制调用和内存。"
     },
     "name": {
       "build_integrity": "构建完整性",
       "core": "核心",
-      "input_sequence": "Input Sequence"
+      "input_sequence": "Input Sequence",
+      "performance_budget": "性能预算"
     },
     "state": {
       "ready": "就绪",
@@ -618,6 +677,139 @@
     "settings": "设置",
     "starting": "正在启动",
     "template": "{page} - ShipCheck"
+  },
+  "performance_budget": {
+    "budget": {
+      "draw_calls": "最多 {max, number}（第 95 百分位）",
+      "low_fps": "至少 {minFps, number} FPS，低于它的时间连续不超过 {sustainMs, number} ms",
+      "memory": "最多 {size}",
+      "memory_growth": "每分钟最多 {size}",
+      "none": "没有自己的上限",
+      "off": "未设置上限",
+      "spikes": "超过 {spikeMs, number} ms 的帧最多 {maxSpikes, number} 个"
+    },
+    "capture": {
+      "duration": "时长",
+      "empty_note": "此捕获文件有效，但没有帧，因此未测量任何内容。",
+      "engine": "引擎",
+      "frames": "帧数",
+      "hardware": "硬件",
+      "invalid_note": "此捕获文件无法使用。原因见检查结果，且未对其运行任何规则。",
+      "markers": "场景标记",
+      "metrics": "记录的指标",
+      "name": "名称",
+      "no_metrics": "仅帧时间",
+      "not_given": "未提供",
+      "state": "状态",
+      "unscoped": "第一个场景之前的帧"
+    },
+    "captures": {
+      "heading": "逐个捕获文件"
+    },
+    "chart": {
+      "show_table": "以表格显示"
+    },
+    "duration": {
+      "seconds": "{seconds, number} 秒"
+    },
+    "failed": "无法加载性能预算的结果。",
+    "heading": "性能预算",
+    "heatmap": {
+      "alt": "本次会话中低于 FPS 预算的时段：共 {runs, plural, other {# 个}}，已绘制 {shown, number} 个。第一个从 {from, number} 秒开始，持续 {length, number} 秒。",
+      "alt_none": "本次会话中没有低于 FPS 预算的时段。",
+      "col_length": "时长 (ms)",
+      "col_start": "开始（距开头的 ms）",
+      "heading": "帧率低于预算的位置",
+      "more": "共计入 {runs, plural, other {# 个时段}}；显示前 {shown, number} 个。",
+      "none": "没有低于预算的时段：帧率没有持续足够长的时间而被计入。",
+      "title": "低于 FPS 预算的时段"
+    },
+    "limit_note": "一次运行最多分析 {maxCaptures, number} 个捕获文件，每个文件最多描述 {maxScenes, number} 个场景。详细信息见检查结果列表。",
+    "measure": {
+      "draw_calls": "每帧绘制调用",
+      "ft_max": "帧时间，最差的帧",
+      "ft_p50": "帧时间，中位数",
+      "ft_p95": "帧时间，第 95 百分位",
+      "ft_p99": "帧时间，第 99 百分位",
+      "gaps": "捕获中的空缺",
+      "low_fps": "低于 FPS 预算的时段",
+      "memory_growth": "一次进入内的内存增长",
+      "memory_peak": "内存，峰值",
+      "spikes": "帧时间卡顿"
+    },
+    "metric": {
+      "draw_calls": "绘制调用",
+      "memory_bytes": "内存"
+    },
+    "none": "在此输入中未找到捕获文件。",
+    "not_analyzed": "{total, number} 个捕获文件中只分析了 {analyzed, number} 个；其余的按路径顺序被略过。",
+    "not_measured": "未测量",
+    "number": "{value, number}",
+    "pointer_root": "整个捕获文件",
+    "scene": {
+      "caption": "场景 {id} 的测量值，每项旁边为其预算",
+      "facts": "{visits, plural, other {# 次进入}}，{frames, plural, other {# 帧}}，游玩 {seconds, number} 秒。",
+      "not_judged": "未判定：此场景未应用任何预算，也未计算任何统计数据，因此没有可显示的数字。这不代表通过。",
+      "title": "场景 {id}"
+    },
+    "scenes": {
+      "heading": "场景",
+      "omitted": "此处还有 {count, plural, other {# 个场景}}未列出。"
+    },
+    "scope_note": "性能捕获文件（名为 *.perf-capture.json 的文件）仅作为数据读取，绝不会被执行。报告的内容来自这些文件，ShipCheck 不会对其进行验证。",
+    "show_findings": "显示此模块的检查结果",
+    "state": {
+      "empty": "空",
+      "invalid": "无效",
+      "ok": "有效",
+      "unknown": "未知状态"
+    },
+    "table": {
+      "budget": "当前生效的预算",
+      "measure": "测量项",
+      "value": "值"
+    },
+    "thresholds": {
+      "heading": "当前生效的预算",
+      "max_spikes": "每个场景允许的卡顿数",
+      "min_fps": "最低 FPS",
+      "not_judged": "未判定：预算规则尚未对此结果运行，因此没有生效的预算，也没有计算任何统计数据。这不代表通过。",
+      "note": "这四个值是所有未设置自身预算的场景的预算。每个场景的表格会在各个数字旁边显示适用于它的预算。",
+      "spike": "视为卡顿的帧时间 (ms 起)",
+      "sustain": "低于该 FPS 的最长允许时间 (ms)"
+    },
+    "timeline": {
+      "alt": "场景每十六分之一部分的最差帧时间。最差的是第 {slice, number} 部分（共 {total, number} 部分）：{ms, number} ms（{fps, number} FPS）。",
+      "alt_none": "场景的任何部分都没有帧。",
+      "budget_line": "虚线：{ms, number} ms（{fps, number} FPS）",
+      "col_fps": "最差时的 FPS",
+      "col_mean": "平均帧时间 (ms)",
+      "col_slice": "场景的部分",
+      "col_worst": "最差帧时间 (ms)",
+      "empty_slice": "没有帧",
+      "end": "场景结束",
+      "slice": "第 {n, number} 部分，共 {total, number} 部分",
+      "start": "场景开始",
+      "title": "整个场景的帧时间"
+    },
+    "totals": {
+      "analyzed": "已分析的捕获文件",
+      "found": "找到的捕获文件",
+      "heading": "捕获文件"
+    },
+    "value": {
+      "draw_calls": "中位数 {p50, number}，第 95 百分位 {p95, number}，峰值 {peak, number}",
+      "frame_time": "{ms, number} ms（{fps, number} FPS）",
+      "gaps": "{count, plural, other {# 处空缺}}；最长 {longestMs, number} ms",
+      "gaps_none": "没有空缺",
+      "low_fps": "{runs, plural, other {# 个时段}}；最长 {longestMs, number} ms，最低 {lowestFps, number} FPS；第一个在第 {firstFrameIndex, number} 帧（{startMs, number} ms）",
+      "low_fps_none": "没有低于预算的时段",
+      "memory_growth": "每分钟 {rate}，从 {from} 到 {to}",
+      "memory_growth_none": "未测得增长",
+      "memory_peak": "{size}",
+      "spikes": "{frames, plural, other {# 帧}}；最差 {worstMs, number} ms",
+      "spikes_none": "没有卡顿"
+    }
   },
   "projects": {
     "back": "所有项目",
@@ -861,6 +1053,25 @@
       "file": "文件",
       "folder": "文件夹",
       "other": "其他内容（不是普通文件或文件夹）"
+    },
+    "capture_problem": {
+      "duplicate_key": "对象中有重复的名称",
+      "duplicate_name": "场景或指标的名称被使用了两次",
+      "encoding": "文本不是有效的 UTF-8",
+      "invalid_reference": "某一行引用了捕获文件中未声明的场景或指标",
+      "invalid_value": "有不允许的值",
+      "missing_member": "缺少必需的成员",
+      "more_problems": "问题多于所报告的 20 个",
+      "syntax": "JSON 格式不正确",
+      "time_order": "帧的时间顺序不正确",
+      "too_deep": "嵌套层级太深",
+      "too_large": "文件太大",
+      "too_long": "某段文本太长",
+      "too_many_items": "项目太多",
+      "unknown_member": "有不属于该格式的成员",
+      "unreadable": "无法读取该文件",
+      "unsupported_version": "不支持该格式版本",
+      "wrong_type": "某个值的类型不正确"
     },
     "cause": {
       "input_unavailable": "无法再访问该输入",

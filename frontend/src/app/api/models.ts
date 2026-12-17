@@ -32,6 +32,10 @@ export type InputSequenceSummary = Schemas['InputSequenceSummary'];
 export type InputSequenceEntry = Schemas['InputSequenceEntry'];
 export type InputSequenceControl = Schemas['InputSequenceControl'];
 export type InputSequenceThresholds = Schemas['InputSequenceThresholds'];
+export type PerformanceBudgetSummary = Schemas['PerformanceBudgetSummary'];
+export type PerformanceBudgetEntry = Schemas['PerformanceBudgetEntry'];
+export type PerformanceBudgetScene = Schemas['PerformanceBudgetScene'];
+export type PerformanceBudgetBudget = Schemas['PerformanceBudgetBudget'];
 export type AiReportPreview = Schemas['AiReportPreview'];
 export type AiReport = Schemas['AiReport'];
 

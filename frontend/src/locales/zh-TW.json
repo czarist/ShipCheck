@@ -387,6 +387,63 @@
         "remediation": "請在錄製較少的資料夾上再次執行檢查，以查看其餘內容。",
         "title": "並非所有錄製都已分析"
       }
+    },
+    "performance_budget": {
+      "capture_empty": {
+        "description": "擷取檔有效，但沒有任何影格，因此無法測量任何內容。",
+        "remediation": "請重新錄製包含影格的工作階段，或刪除該檔案。",
+        "title": "擷取檔沒有影格"
+      },
+      "capture_gap": {
+        "description": "在場景 {sceneId} 中，擷取的影格之間有 {gaps, plural, other {# 處}}超過 250 ms 的空缺，最長為 {longestGapMs, number} ms。第一處在第 {firstFrameIndex, number} 個影格（{startMs, number} ms）結束。空缺期間發生的情況未被測量。",
+        "remediation": "請檢查擷取工具是否暫停過（載入、失去焦點），然後重新錄製。",
+        "title": "擷取中有空缺"
+      },
+      "capture_invalid": {
+        "description": "擷取檔無法使用：{captureProblem}。在擷取檔中的位置 (JSON Pointer)：{capturePointer}",
+        "remediation": "請修正擷取檔；不會對無效的擷取檔執行任何規則。",
+        "title": "擷取檔無法使用"
+      },
+      "captures_not_analyzed": {
+        "description": "輸入中有 {capturesTotal, plural, other {# 個擷取檔}}，但一次執行最多分析 {maxCaptures, number} 個：依路徑順序只判定了前面的檔案。",
+        "remediation": "請對擷取檔較少的資料夾重新執行檢查，以查看其餘部分。",
+        "title": "並非所有擷取檔都已分析"
+      },
+      "draw_calls_over": {
+        "description": "在場景 {sceneId} 中，每個影格繪製呼叫的第 95 百分位為 {drawCallsP95, number}，超過了 {maxDrawCalls, number} 的上限；峰值為 {peakDrawCalls, number}。第一個超過上限的影格是第 {firstFrameIndex, number} 個（{startMs, number} ms）。",
+        "remediation": "透過合批、實例化或減少獨立物件來降低繪製呼叫。",
+        "title": "繪製呼叫過多"
+      },
+      "frame_spikes": {
+        "description": "在場景 {sceneId} 中，有 {spikeFrames, plural, other {# 個影格}}耗時超過 {spikeMs, number} ms；最多允許 {maxSpikes, number} 個。最差的一個耗時 {worstFrameMs, number} ms。第一個是第 {firstFrameIndex, number} 個影格（{startMs, number} ms）。",
+        "remediation": "找出集中在單一影格內完成的工作（載入、垃圾回收、著色器編譯），並將其分散到多個影格。",
+        "title": "影格時間卡頓"
+      },
+      "frames_without_scene": {
+        "description": "有 {unscopedFrames, plural, other {# 個影格}}位於第一個場景標記之前，因此沒有對它們套用場景預算。",
+        "remediation": "請在擷取檔的開頭放置一個場景標記。",
+        "title": "部分影格不屬於任何場景"
+      },
+      "low_fps_sustained": {
+        "description": "在場景 {sceneId} 中，以 500 ms 視窗計算的平均影格率連續 {longestLowFpsMs, number} ms 低於 {minFps, number} FPS，超過了允許的 {sustainMs, number} ms。這種情況出現了 {lowFpsRuns, plural, other {# 次}}，最低影格率為 {lowestFps, number} FPS。第一個時段從第 {firstFrameIndex, number} 個影格（{startMs, number} ms）開始。",
+        "remediation": "請用效能分析工具查看場景從該影格起在做什麼（載入、特效、大量物件）。",
+        "title": "影格率持續低於預算"
+      },
+      "memory_growth": {
+        "description": "在場景 {sceneId} 中，一次進入期間記憶體每分鐘成長 {growthBytesPerMinute, number} 位元組，超過了 {maxGrowthBytesPerMinute, number} 的上限：從 {memoryStartBytes, number} 位元組成長到 {memoryEndBytes, number} 位元組。這次進入的第一個影格是第 {firstFrameIndex, number} 個（{startMs, number} ms）。",
+        "remediation": "查找被建立後從未釋放的物件。",
+        "title": "記憶體持續成長"
+      },
+      "memory_over": {
+        "description": "在場景 {sceneId} 中，記憶體達到 {peakMemoryBytes, number} 位元組，超過了 {maxMemoryBytes, number} 位元組的上限。第一個超過上限的影格是第 {firstFrameIndex, number} 個（{startMs, number} ms）。",
+        "remediation": "減少場景在記憶體中保留的內容（紋理大小、串流載入、物件池）。",
+        "title": "記憶體超出預算"
+      },
+      "scene_not_captured": {
+        "description": "擷取檔宣告了場景 {sceneId}，但其中沒有任何影格，因此未檢查它的預算。",
+        "remediation": "請在工作階段中遊玩該場景，或將其從擷取檔的場景清單中移除。",
+        "title": "有場景沒有影格"
+      }
     }
   },
   "input_sequence": {
@@ -584,12 +641,14 @@
   "modules": {
     "description": {
       "build_integrity": "將建置與其資訊清單進行比對。",
-      "input_sequence": "檢查控制器、鍵盤與滑鼠輸入的錄製。"
+      "input_sequence": "檢查控制器、鍵盤與滑鼠輸入的錄製。",
+      "performance_budget": "對照預算檢查遊玩工作階段的影格時間、繪製呼叫與記憶體。"
     },
     "name": {
       "build_integrity": "建置完整性",
       "core": "核心",
-      "input_sequence": "Input Sequence"
+      "input_sequence": "Input Sequence",
+      "performance_budget": "效能預算"
     },
     "state": {
       "ready": "就緒",
@@ -618,6 +677,139 @@
     "settings": "設定",
     "starting": "啟動中",
     "template": "{page} - ShipCheck"
+  },
+  "performance_budget": {
+    "budget": {
+      "draw_calls": "最多 {max, number}（第 95 百分位）",
+      "low_fps": "至少 {minFps, number} FPS，低於它的時間連續不超過 {sustainMs, number} ms",
+      "memory": "最多 {size}",
+      "memory_growth": "每分鐘最多 {size}",
+      "none": "沒有自己的上限",
+      "off": "未設定上限",
+      "spikes": "超過 {spikeMs, number} ms 的影格最多 {maxSpikes, number} 個"
+    },
+    "capture": {
+      "duration": "時間長度",
+      "empty_note": "此擷取檔有效，但沒有影格，因此未測量任何內容。",
+      "engine": "引擎",
+      "frames": "影格數",
+      "hardware": "硬體",
+      "invalid_note": "此擷取檔無法使用。原因見檢查結果，且未對其執行任何規則。",
+      "markers": "場景標記",
+      "metrics": "記錄的指標",
+      "name": "名稱",
+      "no_metrics": "僅影格時間",
+      "not_given": "未提供",
+      "state": "狀態",
+      "unscoped": "第一個場景之前的影格"
+    },
+    "captures": {
+      "heading": "逐個擷取檔"
+    },
+    "chart": {
+      "show_table": "以表格顯示"
+    },
+    "duration": {
+      "seconds": "{seconds, number} 秒"
+    },
+    "failed": "無法載入效能預算的結果。",
+    "heading": "效能預算",
+    "heatmap": {
+      "alt": "本次工作階段中低於 FPS 預算的時段：共 {runs, plural, other {# 個}}，已繪製 {shown, number} 個。第一個從 {from, number} 秒開始，持續 {length, number} 秒。",
+      "alt_none": "本次工作階段中沒有低於 FPS 預算的時段。",
+      "col_length": "時間長度 (ms)",
+      "col_start": "開始（距開頭的 ms）",
+      "heading": "影格率低於預算的位置",
+      "more": "共計入 {runs, plural, other {# 個時段}}；顯示前 {shown, number} 個。",
+      "none": "沒有低於預算的時段：影格率沒有持續足夠長的時間而被計入。",
+      "title": "低於 FPS 預算的時段"
+    },
+    "limit_note": "一次執行最多分析 {maxCaptures, number} 個擷取檔，每個檔案最多描述 {maxScenes, number} 個場景。詳細資訊請見檢查結果清單。",
+    "measure": {
+      "draw_calls": "每個影格的繪製呼叫",
+      "ft_max": "影格時間，最差的影格",
+      "ft_p50": "影格時間，中位數",
+      "ft_p95": "影格時間，第 95 百分位",
+      "ft_p99": "影格時間，第 99 百分位",
+      "gaps": "擷取中的空缺",
+      "low_fps": "低於 FPS 預算的時段",
+      "memory_growth": "一次進入內的記憶體成長",
+      "memory_peak": "記憶體，峰值",
+      "spikes": "影格時間卡頓"
+    },
+    "metric": {
+      "draw_calls": "繪製呼叫",
+      "memory_bytes": "記憶體"
+    },
+    "none": "在此輸入中找不到擷取檔。",
+    "not_analyzed": "{total, number} 個擷取檔中只分析了 {analyzed, number} 個；其餘的依路徑順序被略過。",
+    "not_measured": "未測量",
+    "number": "{value, number}",
+    "pointer_root": "整個擷取檔",
+    "scene": {
+      "caption": "場景 {id} 的測量值，每項旁邊為其預算",
+      "facts": "{visits, plural, other {# 次進入}}，{frames, plural, other {# 個影格}}，遊玩 {seconds, number} 秒。",
+      "not_judged": "未判定：此場景未套用任何預算，也未計算任何統計資料，因此沒有可顯示的數字。這不代表通過。",
+      "title": "場景 {id}"
+    },
+    "scenes": {
+      "heading": "場景",
+      "omitted": "此處還有 {count, plural, other {# 個場景}}未列出。"
+    },
+    "scope_note": "效能擷取檔（名為 *.perf-capture.json 的檔案）僅作為資料讀取，絕不會被執行。回報的內容來自這些檔案，ShipCheck 不會加以驗證。",
+    "show_findings": "顯示此模組的檢查結果",
+    "state": {
+      "empty": "空",
+      "invalid": "無效",
+      "ok": "有效",
+      "unknown": "未知狀態"
+    },
+    "table": {
+      "budget": "目前生效的預算",
+      "measure": "測量項目",
+      "value": "值"
+    },
+    "thresholds": {
+      "heading": "目前生效的預算",
+      "max_spikes": "每個場景允許的卡頓數",
+      "min_fps": "最低 FPS",
+      "not_judged": "未判定：預算規則尚未對此結果執行，因此沒有生效的預算，也沒有計算任何統計資料。這不代表通過。",
+      "note": "這四個值是所有未設定自身預算的場景的預算。每個場景的表格會在各個數字旁邊顯示適用於它的預算。",
+      "spike": "視為卡頓的影格時間 (ms 起)",
+      "sustain": "低於該 FPS 的最長允許時間 (ms)"
+    },
+    "timeline": {
+      "alt": "場景每十六分之一部分的最差影格時間。最差的是第 {slice, number} 部分（共 {total, number} 部分）：{ms, number} ms（{fps, number} FPS）。",
+      "alt_none": "場景的任何部分都沒有影格。",
+      "budget_line": "虛線：{ms, number} ms（{fps, number} FPS）",
+      "col_fps": "最差時的 FPS",
+      "col_mean": "平均影格時間 (ms)",
+      "col_slice": "場景的部分",
+      "col_worst": "最差影格時間 (ms)",
+      "empty_slice": "沒有影格",
+      "end": "場景結束",
+      "slice": "第 {n, number} 部分，共 {total, number} 部分",
+      "start": "場景開始",
+      "title": "整個場景的影格時間"
+    },
+    "totals": {
+      "analyzed": "已分析的擷取檔",
+      "found": "找到的擷取檔",
+      "heading": "擷取檔"
+    },
+    "value": {
+      "draw_calls": "中位數 {p50, number}，第 95 百分位 {p95, number}，峰值 {peak, number}",
+      "frame_time": "{ms, number} ms（{fps, number} FPS）",
+      "gaps": "{count, plural, other {# 處空缺}}；最長 {longestMs, number} ms",
+      "gaps_none": "沒有空缺",
+      "low_fps": "{runs, plural, other {# 個時段}}；最長 {longestMs, number} ms，最低 {lowestFps, number} FPS；第一個在第 {firstFrameIndex, number} 個影格（{startMs, number} ms）",
+      "low_fps_none": "沒有低於預算的時段",
+      "memory_growth": "每分鐘 {rate}，從 {from} 到 {to}",
+      "memory_growth_none": "未測得成長",
+      "memory_peak": "{size}",
+      "spikes": "{frames, plural, other {# 個影格}}；最差 {worstMs, number} ms",
+      "spikes_none": "沒有卡頓"
+    }
   },
   "projects": {
     "back": "所有專案",
@@ -861,6 +1053,25 @@
       "file": "檔案",
       "folder": "資料夾",
       "other": "其他項目（不是一般檔案或資料夾）"
+    },
+    "capture_problem": {
+      "duplicate_key": "物件中有重複的名稱",
+      "duplicate_name": "場景或指標的名稱被使用了兩次",
+      "encoding": "文字不是有效的 UTF-8",
+      "invalid_reference": "某一列引用了擷取檔中未宣告的場景或指標",
+      "invalid_value": "有不允許的值",
+      "missing_member": "缺少必要的成員",
+      "more_problems": "問題多於所回報的 20 個",
+      "syntax": "JSON 格式不正確",
+      "time_order": "影格的時間順序不正確",
+      "too_deep": "巢狀層級太深",
+      "too_large": "檔案太大",
+      "too_long": "某段文字太長",
+      "too_many_items": "項目太多",
+      "unknown_member": "有不屬於該格式的成員",
+      "unreadable": "無法讀取該檔案",
+      "unsupported_version": "不支援該格式版本",
+      "wrong_type": "某個值的類型不正確"
     },
     "cause": {
       "input_unavailable": "無法再存取輸入",

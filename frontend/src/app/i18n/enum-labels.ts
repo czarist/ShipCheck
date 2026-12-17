@@ -106,6 +106,8 @@ export class EnumLabels {
         return this.i18n.t('modules.name.build_integrity');
       case 'input_sequence':
         return this.i18n.t('modules.name.input_sequence');
+      case 'performance_budget':
+        return this.i18n.t('modules.name.performance_budget');
       default:
         return id;
     }
@@ -118,6 +120,8 @@ export class EnumLabels {
         return this.i18n.t('modules.description.build_integrity');
       case 'input_sequence':
         return this.i18n.t('modules.description.input_sequence');
+      case 'performance_budget':
+        return this.i18n.t('modules.description.performance_budget');
       default:
         return null;
     }
@@ -289,6 +293,32 @@ export class EnumLabels {
         return this.i18n.t('ai_report.failure_cause.internal');
       default:
         return this.i18n.t('ai_report.failure_cause.unknown');
+    }
+  }
+
+  /** `state` of a capture in the Performance Budget result. */
+  captureState(value: string): string {
+    switch (value) {
+      case 'ok':
+        return this.i18n.t('performance_budget.state.ok');
+      case 'empty':
+        return this.i18n.t('performance_budget.state.empty');
+      case 'invalid':
+        return this.i18n.t('performance_budget.state.invalid');
+      default:
+        return this.i18n.t('performance_budget.state.unknown');
+    }
+  }
+
+  /** A metric a capture declares (`drawCalls`, `memoryBytes`); another is shown as it is. */
+  captureMetric(value: string): string {
+    switch (value) {
+      case 'drawCalls':
+        return this.i18n.t('performance_budget.metric.draw_calls');
+      case 'memoryBytes':
+        return this.i18n.t('performance_budget.metric.memory_bytes');
+      default:
+        return value;
     }
   }
 }

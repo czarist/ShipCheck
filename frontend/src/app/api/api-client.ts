@@ -312,6 +312,8 @@ function isModuleResult(value: unknown): boolean {
   if (!isRecord(value) || !isText(value['schema']) || !isRecord(value['document'])) return false;
   const document = value['document'];
   if (value['schema'] === 'input_sequence.summary/1') return isInputSequenceSummary(document);
+  if (value['schema'] === 'performance_budget.summary/1')
+    return isPerformanceBudgetSummary(document);
   if (value['schema'] !== 'build_integrity.summary/1') return true;
   return (
     isText(document['manifestState']) &&
@@ -408,6 +410,92 @@ function isInputSequenceSummary(document: Record<string, unknown>): boolean {
     isThresholds(document['thresholds']) &&
     Array.isArray(sequences) &&
     sequences.every(isSequenceEntry)
+  );
+}
+
+const isIntList = (value: unknown, length: number): boolean =>
+  Array.isArray(value) && value.length === length && value.every(isIntOrNull);
+
+const isBudgetMembers = (value: unknown): boolean =>
+  value === null ||
+  (isRecord(value) &&
+    [
+      'minFps',
+      'sustainMs',
+      'spikeMs',
+      'maxSpikes',
+      'maxDrawCalls',
+      'maxMemoryBytes',
+      'maxGrowthBytesPerMinute',
+    ].every((member) => isIntOrNull(value[member])));
+
+const hasInts = (value: unknown, members: readonly string[]): boolean =>
+  value === null || (isRecord(value) && members.every((member) => isInt(value[member])));
+
+const isLowFps = (value: unknown): boolean =>
+  value === null ||
+  (isRecord(value) &&
+    hasInts(value, ['runs', 'longestMs', 'lowestFps', 'firstFrameIndex', 'startMs']) &&
+    Array.isArray(value['spans']) &&
+    value['spans'].every((pair) => Array.isArray(pair) && pair.length === 2 && pair.every(isInt)));
+
+const isPerformanceMemory = (value: unknown): boolean =>
+  value === null ||
+  (isRecord(value) &&
+    isInt(value['peakBytes']) &&
+    isIntOrNull(value['startBytes']) &&
+    isIntOrNull(value['endBytes']) &&
+    isIntOrNull(value['growthBytesPerMinute']));
+
+const isStrip = (value: unknown): boolean =>
+  value === null ||
+  (isRecord(value) && isIntList(value['avgUs'], 16) && isIntList(value['maxUs'], 16));
+
+/** What the Performance Budget panel and its charts read: `docs/performance-budget.md` 5.2, every member checked. */
+const isPerformanceScene = (scene: unknown): boolean =>
+  isRecord(scene) &&
+  isText(scene['id']) &&
+  isInt(scene['visits']) &&
+  isInt(scene['frames']) &&
+  isInt(scene['durationMs']) &&
+  isBudgetMembers(scene['budget']) &&
+  hasInts(scene['frameTimeUs'], ['p50', 'p95', 'p99', 'max']) &&
+  isLowFps(scene['lowFps']) &&
+  (scene['spikes'] === null ||
+    (isRecord(scene['spikes']) &&
+      isInt(scene['spikes']['frames']) &&
+      isIntOrNull(scene['spikes']['worstMs']))) &&
+  hasInts(scene['drawCalls'], ['p50', 'p95', 'peak']) &&
+  isPerformanceMemory(scene['memory']) &&
+  hasInts(scene['gaps'], ['count', 'longestMs']) &&
+  isStrip(scene['strip']);
+
+const isPerformanceEntry = (entry: unknown): boolean =>
+  isRecord(entry) &&
+  isText(entry['path']) &&
+  isText(entry['state']) &&
+  (entry['capture'] === null ||
+    (isRecord(entry['capture']) &&
+      isTextOrNull(entry['capture']['name']) &&
+      isTextOrNull(entry['capture']['engine']) &&
+      isTextOrNull(entry['capture']['hardware']))) &&
+  Array.isArray(entry['metrics']) &&
+  entry['metrics'].every(isText) &&
+  isInt(entry['frames']) &&
+  isInt(entry['markers']) &&
+  isInt(entry['unscopedFrames']) &&
+  isInt(entry['durationMs']) &&
+  isInt(entry['scenesOmitted']) &&
+  Array.isArray(entry['scenes']) &&
+  entry['scenes'].every(isPerformanceScene);
+
+function isPerformanceBudgetSummary(document: Record<string, unknown>): boolean {
+  return (
+    isInt(document['capturesTotal']) &&
+    isInt(document['capturesAnalyzed']) &&
+    hasInts(document['thresholds'], ['minFps', 'sustainMs', 'spikeMs', 'maxSpikes']) &&
+    Array.isArray(document['captures']) &&
+    document['captures'].every(isPerformanceEntry)
   );
 }
 

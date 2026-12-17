@@ -51,6 +51,7 @@ describe('ProjectPage module choice (F4, REST 0.4.0 moduleIds)', () => {
     expect(all(group, 'input[type="checkbox"]').map((input) => input.id)).toEqual([
       'run-module-build_integrity',
       'run-module-input_sequence',
+      'run-module-performance_budget',
     ]);
     for (const input of all<HTMLInputElement>(group, 'input[type="checkbox"]')) {
       expect(input.checked).toBe(false);

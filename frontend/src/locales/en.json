@@ -387,6 +387,63 @@
         "remediation": "Run the check again on a folder with fewer recordings to see the rest.",
         "title": "Not all recordings were analyzed"
       }
+    },
+    "performance_budget": {
+      "capture_empty": {
+        "description": "The capture is valid but has no frame, so nothing could be measured.",
+        "remediation": "Record a session with some frames, or remove the file.",
+        "title": "Capture has no frames"
+      },
+      "capture_gap": {
+        "description": "In the scene {sceneId} the capture has {gaps, plural, one {# gap} other {# gaps}} of more than 250 ms between frames; the longest is {longestGapMs, number} ms. The first one ends at frame {firstFrameIndex, number}, at {startMs, number} ms. What happened in the gap was not measured.",
+        "remediation": "Check that the capture tool did not pause (loading, focus loss) and record again.",
+        "title": "The capture has gaps"
+      },
+      "capture_invalid": {
+        "description": "The capture cannot be used: {captureProblem}. Position in the capture (JSON Pointer): {capturePointer}",
+        "remediation": "Fix the capture; no rule runs on a capture that is not valid.",
+        "title": "Capture cannot be used"
+      },
+      "captures_not_analyzed": {
+        "description": "The input has {capturesTotal, plural, one {# capture} other {# captures}}, but a run analyzes at most {maxCaptures, number}: the first ones, in the order of their paths, were judged.",
+        "remediation": "Run the check again on a folder with fewer captures to see the rest.",
+        "title": "Not all captures were analyzed"
+      },
+      "draw_calls_over": {
+        "description": "In the scene {sceneId} the 95th percentile of the draw calls per frame is {drawCallsP95, number}, over the limit of {maxDrawCalls, number}; the peak is {peakDrawCalls, number}. The first frame over the limit is frame {firstFrameIndex, number}, at {startMs, number} ms.",
+        "remediation": "Reduce the draw calls with batching, instancing or fewer separate objects.",
+        "title": "Too many draw calls"
+      },
+      "frame_spikes": {
+        "description": "In the scene {sceneId}, {spikeFrames, plural, one {# frame took} other {# frames took}} more than {spikeMs, number} ms; at most {maxSpikes, number} are allowed. The worst took {worstFrameMs, number} ms. The first one is frame {firstFrameIndex, number}, at {startMs, number} ms.",
+        "remediation": "Look for work done in a single frame (loading, garbage collection, shader compilation) and spread it over several frames.",
+        "title": "Frame-time spikes"
+      },
+      "frames_without_scene": {
+        "description": "{unscopedFrames, plural, one {# frame comes} other {# frames come}} before the first scene marker, so no scene budget was applied to them.",
+        "remediation": "Put a scene marker at the start of the capture.",
+        "title": "Some frames belong to no scene"
+      },
+      "low_fps_sustained": {
+        "description": "In the scene {sceneId} the frame rate averaged under {minFps, number} FPS over a 500 ms window for {longestLowFpsMs, number} ms in a row, more than the {sustainMs, number} ms allowed. This happened {lowFpsRuns, plural, one {# time} other {# times}}, and the lowest rate was {lowestFps, number} FPS. The first one starts at frame {firstFrameIndex, number}, at {startMs, number} ms.",
+        "remediation": "Look at what the scene does from that frame on (loading, effects, many objects) with a profiler.",
+        "title": "The frame rate stays under the budget"
+      },
+      "memory_growth": {
+        "description": "In the scene {sceneId} the memory grew by {growthBytesPerMinute, number} bytes per minute within one visit, over the limit of {maxGrowthBytesPerMinute, number}: from {memoryStartBytes, number} to {memoryEndBytes, number} bytes. The first frame of the visit is frame {firstFrameIndex, number}, at {startMs, number} ms.",
+        "remediation": "Look for objects that are created and never released.",
+        "title": "Memory keeps growing"
+      },
+      "memory_over": {
+        "description": "In the scene {sceneId} the memory reached {peakMemoryBytes, number} bytes, over the limit of {maxMemoryBytes, number} bytes. The first frame over the limit is frame {firstFrameIndex, number}, at {startMs, number} ms.",
+        "remediation": "Reduce what the scene keeps in memory (texture size, streaming, pooling).",
+        "title": "Memory over the budget"
+      },
+      "scene_not_captured": {
+        "description": "The capture declares the scene {sceneId} but has no frame in it, so its budget was not checked.",
+        "remediation": "Play the scene during the session, or remove it from the list of scenes of the capture.",
+        "title": "A scene has no frames"
+      }
     }
   },
   "input_sequence": {
@@ -584,12 +641,14 @@
   "modules": {
     "description": {
       "build_integrity": "Compares the build with its manifest.",
-      "input_sequence": "Checks recordings of controller, keyboard and mouse input."
+      "input_sequence": "Checks recordings of controller, keyboard and mouse input.",
+      "performance_budget": "Checks frame time, draw calls and memory of play sessions against a budget."
     },
     "name": {
       "build_integrity": "Build Integrity",
       "core": "Core",
-      "input_sequence": "Input Sequence"
+      "input_sequence": "Input Sequence",
+      "performance_budget": "Performance Budget"
     },
     "state": {
       "ready": "Ready",
@@ -618,6 +677,139 @@
     "settings": "Settings",
     "starting": "Starting",
     "template": "{page} - ShipCheck"
+  },
+  "performance_budget": {
+    "budget": {
+      "draw_calls": "At most {max, number} (95th percentile)",
+      "low_fps": "At least {minFps, number} FPS, for no longer than {sustainMs, number} ms in a row",
+      "memory": "At most {size}",
+      "memory_growth": "At most {size} per minute",
+      "none": "No limit of its own",
+      "off": "No limit set",
+      "spikes": "At most {maxSpikes, number} frames over {spikeMs, number} ms"
+    },
+    "capture": {
+      "duration": "Duration",
+      "empty_note": "This capture is valid but has no frames, so nothing was measured.",
+      "engine": "Engine",
+      "frames": "Frames",
+      "hardware": "Hardware",
+      "invalid_note": "This capture could not be used. The reason is in the findings, and no rule ran on it.",
+      "markers": "Scene markers",
+      "metrics": "Metrics recorded",
+      "name": "Name",
+      "no_metrics": "Frame time only",
+      "not_given": "Not given",
+      "state": "State",
+      "unscoped": "Frames before the first scene"
+    },
+    "captures": {
+      "heading": "Capture by capture"
+    },
+    "chart": {
+      "show_table": "Show as a table"
+    },
+    "duration": {
+      "seconds": "{seconds, number} s"
+    },
+    "failed": "The Performance Budget result could not be loaded.",
+    "heading": "Performance Budget",
+    "heatmap": {
+      "alt": "Stretches under the FPS budget in the session: {runs, plural, one {# stretch} other {# stretches}}, {shown, number} drawn. The first starts at {from, number} s and lasts {length, number} s.",
+      "alt_none": "No stretch under the FPS budget in the session.",
+      "col_length": "Length (ms)",
+      "col_start": "Start (ms from the beginning)",
+      "heading": "Where the frame rate falls under the budget",
+      "more": "{runs, plural, one {# stretch was} other {# stretches were}} counted; the first {shown, number} are shown.",
+      "none": "No stretch under the budget: the frame rate did not stay low long enough to count.",
+      "title": "Stretches under the FPS budget"
+    },
+    "limit_note": "A run analyzes at most {maxCaptures, number} captures and describes at most {maxScenes, number} scenes of each. The findings list has the details.",
+    "measure": {
+      "draw_calls": "Draw calls per frame",
+      "ft_max": "Frame time, worst frame",
+      "ft_p50": "Frame time, median",
+      "ft_p95": "Frame time, 95th percentile",
+      "ft_p99": "Frame time, 99th percentile",
+      "gaps": "Gaps in the capture",
+      "low_fps": "Stretches under the FPS budget",
+      "memory_growth": "Memory growth within a visit",
+      "memory_peak": "Memory, peak",
+      "spikes": "Frame-time spikes"
+    },
+    "metric": {
+      "draw_calls": "Draw calls",
+      "memory_bytes": "Memory"
+    },
+    "none": "No capture was found in this input.",
+    "not_analyzed": "Only {analyzed, number} of {total, number} captures were analyzed; the others, in the order of their paths, were left out.",
+    "not_measured": "Not measured",
+    "number": "{value, number}",
+    "pointer_root": "the whole capture",
+    "scene": {
+      "caption": "Measurements of the scene {id}, each beside its budget",
+      "facts": "{visits, plural, one {# visit} other {# visits}}, {frames, plural, one {# frame} other {# frames}}, {seconds, number} s of play.",
+      "not_judged": "Not judged: no budget was applied to this scene and no statistic was computed, so there are no numbers to show. This is not a pass.",
+      "title": "Scene {id}"
+    },
+    "scenes": {
+      "heading": "Scenes",
+      "omitted": "{count, plural, one {# more scene is} other {# more scenes are}} not listed here."
+    },
+    "scope_note": "Performance captures (files named *.perf-capture.json) are read as data and never run. What is reported comes from those files and is not verified by ShipCheck.",
+    "show_findings": "Show the findings of this module",
+    "state": {
+      "empty": "Empty",
+      "invalid": "Not valid",
+      "ok": "Valid",
+      "unknown": "Unknown state"
+    },
+    "table": {
+      "budget": "Budget in force",
+      "measure": "Measurement",
+      "value": "Value"
+    },
+    "thresholds": {
+      "heading": "Budget in force",
+      "max_spikes": "Spikes allowed per scene",
+      "min_fps": "Minimum FPS",
+      "not_judged": "Not judged: the budget rules have not run on this result yet, so no budget is in force and no statistic was computed. This is not a pass.",
+      "note": "These four values are the budget of every scene that does not set its own. The table of a scene shows the budget that applies to it, beside each number.",
+      "spike": "A frame is a spike from (ms)",
+      "sustain": "Longest time under that FPS (ms)"
+    },
+    "timeline": {
+      "alt": "Worst frame time of each sixteenth of the scene. The worst is in part {slice, number} of {total, number}: {ms, number} ms ({fps, number} FPS).",
+      "alt_none": "No part of the scene has frames.",
+      "budget_line": "Dashed line: {ms, number} ms ({fps, number} FPS)",
+      "col_fps": "FPS at the worst",
+      "col_mean": "Mean frame time (ms)",
+      "col_slice": "Part of the scene",
+      "col_worst": "Worst frame time (ms)",
+      "empty_slice": "No frames",
+      "end": "End of the scene",
+      "slice": "{n, number} of {total, number}",
+      "start": "Start of the scene",
+      "title": "Frame time over the scene"
+    },
+    "totals": {
+      "analyzed": "Captures analyzed",
+      "found": "Captures found",
+      "heading": "Captures"
+    },
+    "value": {
+      "draw_calls": "Median {p50, number}, 95th percentile {p95, number}, peak {peak, number}",
+      "frame_time": "{ms, number} ms ({fps, number} FPS)",
+      "gaps": "{count, plural, one {# gap} other {# gaps}}; longest {longestMs, number} ms",
+      "gaps_none": "No gap",
+      "low_fps": "{runs, plural, one {# stretch} other {# stretches}}; longest {longestMs, number} ms, lowest {lowestFps, number} FPS; first at frame {firstFrameIndex, number}, {startMs, number} ms",
+      "low_fps_none": "No stretch under the budget",
+      "memory_growth": "{rate} per minute, from {from} to {to}",
+      "memory_growth_none": "No growth measured",
+      "memory_peak": "{size}",
+      "spikes": "{frames, plural, one {# frame} other {# frames}}; worst {worstMs, number} ms",
+      "spikes_none": "No spike"
+    }
   },
   "projects": {
     "back": "All projects",
@@ -861,6 +1053,25 @@
       "file": "a file",
       "folder": "a folder",
       "other": "something else (not a regular file or a folder)"
+    },
+    "capture_problem": {
+      "duplicate_key": "a name is repeated in an object",
+      "duplicate_name": "a scene or metric name is used twice",
+      "encoding": "the text is not valid UTF-8",
+      "invalid_reference": "a row refers to a scene or metric that the capture does not declare",
+      "invalid_value": "a value is not allowed",
+      "missing_member": "a required member is missing",
+      "more_problems": "there are more problems than the 20 reported",
+      "syntax": "the JSON is malformed",
+      "time_order": "the times of the frames are not in order",
+      "too_deep": "the nesting is too deep",
+      "too_large": "the file is too large",
+      "too_long": "a text is too long",
+      "too_many_items": "there are too many items",
+      "unknown_member": "a member is not part of the format",
+      "unreadable": "the file could not be read",
+      "unsupported_version": "the format version is not supported",
+      "wrong_type": "a value has the wrong type"
     },
     "cause": {
       "input_unavailable": "the input could not be reached any more",

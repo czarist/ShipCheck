@@ -387,6 +387,63 @@
         "remediation": "나머지를 확인하려면 기록이 더 적은 폴더로 검사를 다시 실행하세요.",
         "title": "모든 기록을 분석하지는 않았습니다"
       }
+    },
+    "performance_budget": {
+      "capture_empty": {
+        "description": "캡처는 유효하지만 프레임이 없어 아무것도 측정할 수 없었습니다.",
+        "remediation": "프레임이 있는 세션을 다시 기록하거나 파일을 삭제하세요.",
+        "title": "캡처에 프레임이 없음"
+      },
+      "capture_gap": {
+        "description": "장면 {sceneId}의 캡처에는 프레임 사이에 250 ms를 넘는 공백이 {gaps, plural, other {#개}} 있으며 가장 긴 공백은 {longestGapMs, number} ms입니다. 첫 번째 공백은 프레임 {firstFrameIndex, number}({startMs, number} ms)에서 끝납니다. 공백 동안 일어난 일은 측정되지 않았습니다.",
+        "remediation": "캡처 도구가 멈추지(로딩, 포커스 상실) 않았는지 확인하고 다시 기록하세요.",
+        "title": "캡처에 공백이 있음"
+      },
+      "capture_invalid": {
+        "description": "캡처를 사용할 수 없습니다: {captureProblem}. 캡처 내 위치(JSON Pointer): {capturePointer}",
+        "remediation": "캡처를 수정하세요. 유효하지 않은 캡처에는 규칙이 실행되지 않습니다.",
+        "title": "캡처를 사용할 수 없음"
+      },
+      "captures_not_analyzed": {
+        "description": "입력에는 {capturesTotal, plural, other {캡처 #개}}가 있지만 한 번의 실행에서는 최대 {maxCaptures, number}개를 분석합니다. 경로 순서에 따라 앞의 캡처만 판정했습니다.",
+        "remediation": "나머지를 보려면 캡처가 더 적은 폴더로 검사를 다시 실행하세요.",
+        "title": "일부 캡처는 분석되지 않음"
+      },
+      "draw_calls_over": {
+        "description": "장면 {sceneId}에서 프레임당 드로 콜의 95번째 백분위수는 {drawCallsP95, number}로 한도 {maxDrawCalls, number}를 넘었고 최댓값은 {peakDrawCalls, number}입니다. 한도를 처음 넘은 프레임은 프레임 {firstFrameIndex, number}({startMs, number} ms)입니다.",
+        "remediation": "배칭, 인스턴싱을 쓰거나 개별 오브젝트를 줄여 드로 콜을 줄이세요.",
+        "title": "드로 콜이 너무 많음"
+      },
+      "frame_spikes": {
+        "description": "장면 {sceneId}에서 {spikeFrames, plural, other {프레임 #개}}가 {spikeMs, number} ms보다 오래 걸렸습니다. 허용되는 수는 최대 {maxSpikes, number}개입니다. 가장 오래 걸린 프레임은 {worstFrameMs, number} ms였습니다. 첫 번째는 프레임 {firstFrameIndex, number}({startMs, number} ms)입니다.",
+        "remediation": "한 프레임에 몰린 작업(로딩, 가비지 컬렉션, 셰이더 컴파일)을 찾아 여러 프레임에 나누세요.",
+        "title": "프레임 시간 스파이크"
+      },
+      "frames_without_scene": {
+        "description": "{unscopedFrames, plural, other {프레임 #개}}가 첫 번째 장면 마커보다 앞에 있어 장면 예산이 적용되지 않았습니다.",
+        "remediation": "캡처의 시작 부분에 장면 마커를 넣으세요.",
+        "title": "어느 장면에도 속하지 않는 프레임이 있음"
+      },
+      "low_fps_sustained": {
+        "description": "장면 {sceneId}에서 500 ms 구간으로 평균 낸 프레임 레이트가 {minFps, number} FPS 미만인 상태가 연속 {longestLowFpsMs, number} ms 동안 이어져 허용된 {sustainMs, number} ms를 넘었습니다. 이런 일이 {lowFpsRuns, plural, other {#번}} 있었고 가장 낮은 값은 {lowestFps, number} FPS였습니다. 첫 구간은 프레임 {firstFrameIndex, number}({startMs, number} ms)에서 시작합니다.",
+        "remediation": "프로파일러로 해당 프레임 이후 장면이 무엇을 하는지(로딩, 효과, 많은 오브젝트) 확인하세요.",
+        "title": "프레임 레이트가 예산 아래에 머묾"
+      },
+      "memory_growth": {
+        "description": "장면 {sceneId}에서 한 번의 방문 동안 메모리가 분당 {growthBytesPerMinute, number}바이트씩 늘어 한도 {maxGrowthBytesPerMinute, number}를 넘었습니다({memoryStartBytes, number}에서 {memoryEndBytes, number}바이트까지). 방문의 첫 프레임은 프레임 {firstFrameIndex, number}({startMs, number} ms)입니다.",
+        "remediation": "생성만 되고 해제되지 않는 오브젝트를 찾아보세요.",
+        "title": "메모리가 계속 증가함"
+      },
+      "memory_over": {
+        "description": "장면 {sceneId}에서 메모리가 {peakMemoryBytes, number}바이트에 이르러 한도 {maxMemoryBytes, number}바이트를 넘었습니다. 한도를 처음 넘은 프레임은 프레임 {firstFrameIndex, number}({startMs, number} ms)입니다.",
+        "remediation": "장면이 메모리에 보관하는 것(텍스처 크기, 스트리밍, 풀링)을 줄이세요.",
+        "title": "메모리가 예산을 초과함"
+      },
+      "scene_not_captured": {
+        "description": "캡처가 장면 {sceneId}을(를) 선언했지만 해당 장면에 프레임이 없어 예산을 확인하지 못했습니다.",
+        "remediation": "세션 중에 해당 장면을 플레이하거나 캡처의 장면 목록에서 제거하세요.",
+        "title": "프레임이 없는 장면이 있음"
+      }
     }
   },
   "input_sequence": {
@@ -584,12 +641,14 @@
   "modules": {
     "description": {
       "build_integrity": "빌드를 매니페스트와 비교합니다.",
-      "input_sequence": "컨트롤러, 키보드, 마우스 입력의 기록을 검사합니다."
+      "input_sequence": "컨트롤러, 키보드, 마우스 입력의 기록을 검사합니다.",
+      "performance_budget": "플레이 세션의 프레임 시간, 드로 콜, 메모리를 예산과 비교해 검사합니다."
     },
     "name": {
       "build_integrity": "빌드 무결성",
       "core": "코어",
-      "input_sequence": "Input Sequence"
+      "input_sequence": "Input Sequence",
+      "performance_budget": "성능 예산"
     },
     "state": {
       "ready": "준비됨",
@@ -618,6 +677,139 @@
     "settings": "설정",
     "starting": "시작하는 중",
     "template": "{page} - ShipCheck"
+  },
+  "performance_budget": {
+    "budget": {
+      "draw_calls": "최대 {max, number} (95번째 백분위수)",
+      "low_fps": "{minFps, number} FPS 이상 (미만으로 허용되는 시간은 연속 {sustainMs, number} ms까지)",
+      "memory": "최대 {size}",
+      "memory_growth": "분당 최대 {size}",
+      "none": "자체 한도 없음",
+      "off": "설정된 한도 없음",
+      "spikes": "{spikeMs, number} ms를 넘는 프레임은 최대 {maxSpikes, number}개"
+    },
+    "capture": {
+      "duration": "길이",
+      "empty_note": "이 캡처는 유효하지만 프레임이 없어 아무것도 측정하지 않았습니다.",
+      "engine": "엔진",
+      "frames": "프레임",
+      "hardware": "하드웨어",
+      "invalid_note": "이 캡처를 사용할 수 없습니다. 이유는 결과에 있으며 규칙은 실행되지 않았습니다.",
+      "markers": "장면 마커",
+      "metrics": "기록된 지표",
+      "name": "이름",
+      "no_metrics": "프레임 시간만",
+      "not_given": "지정되지 않음",
+      "state": "상태",
+      "unscoped": "첫 장면 이전의 프레임"
+    },
+    "captures": {
+      "heading": "캡처별 결과"
+    },
+    "chart": {
+      "show_table": "표로 보기"
+    },
+    "duration": {
+      "seconds": "{seconds, number}초"
+    },
+    "failed": "성능 예산 결과를 불러오지 못했습니다.",
+    "heading": "성능 예산",
+    "heatmap": {
+      "alt": "세션의 FPS 예산 미만 구간: {runs, plural, other {#개}} 중 {shown, number}개를 그렸습니다. 첫 구간은 {from, number}초에 시작해 {length, number}초 동안 이어집니다.",
+      "alt_none": "세션에 FPS 예산 미만 구간이 없습니다.",
+      "col_length": "길이 (ms)",
+      "col_start": "시작 (처음부터 ms)",
+      "heading": "프레임 레이트가 예산 아래로 떨어지는 곳",
+      "more": "구간 {runs, plural, other {#개}}가 집계되었으며 처음 {shown, number}개를 표시합니다.",
+      "none": "예산 미만 구간 없음: 프레임 레이트가 집계될 만큼 오래 낮게 유지되지 않았습니다.",
+      "title": "FPS 예산 미만 구간"
+    },
+    "limit_note": "한 번의 실행에서 최대 {maxCaptures, number}개의 캡처를 분석하고, 각 캡처에서 최대 {maxScenes, number}개의 장면을 설명합니다. 자세한 내용은 결과 목록에 있습니다.",
+    "measure": {
+      "draw_calls": "프레임당 드로 콜",
+      "ft_max": "프레임 시간, 최악의 프레임",
+      "ft_p50": "프레임 시간, 중앙값",
+      "ft_p95": "프레임 시간, 95번째 백분위수",
+      "ft_p99": "프레임 시간, 99번째 백분위수",
+      "gaps": "캡처의 공백",
+      "low_fps": "FPS 예산 미만 구간",
+      "memory_growth": "한 번의 방문 중 메모리 증가",
+      "memory_peak": "메모리, 최댓값",
+      "spikes": "프레임 시간 스파이크"
+    },
+    "metric": {
+      "draw_calls": "드로 콜",
+      "memory_bytes": "메모리"
+    },
+    "none": "이 입력에서 캡처를 찾지 못했습니다.",
+    "not_analyzed": "캡처 {total, number}개 중 {analyzed, number}개만 분석했습니다. 나머지는 경로 순서에 따라 제외되었습니다.",
+    "not_measured": "측정 안 됨",
+    "number": "{value, number}",
+    "pointer_root": "캡처 전체",
+    "scene": {
+      "caption": "장면 {id}의 측정값, 각 값 옆에 예산 표시",
+      "facts": "{visits, plural, other {방문 #회}}, {frames, plural, other {프레임 #개}}, 플레이 시간 {seconds, number}초.",
+      "not_judged": "판정 안 됨: 이 장면에는 예산이 적용되지 않았고 통계도 계산되지 않아 표시할 숫자가 없습니다. 통과를 의미하지 않습니다.",
+      "title": "장면 {id}"
+    },
+    "scenes": {
+      "heading": "장면",
+      "omitted": "여기에 표시되지 않은 장면이 {count, plural, other {#개}} 더 있습니다."
+    },
+    "scope_note": "성능 캡처(*.perf-capture.json 파일)는 데이터로만 읽으며 실행되지 않습니다. 보고되는 내용은 해당 파일에서 가져온 것이며 ShipCheck가 검증하지 않습니다.",
+    "show_findings": "이 모듈의 결과 보기",
+    "state": {
+      "empty": "비어 있음",
+      "invalid": "유효하지 않음",
+      "ok": "유효",
+      "unknown": "알 수 없는 상태"
+    },
+    "table": {
+      "budget": "적용 중인 예산",
+      "measure": "측정 항목",
+      "value": "값"
+    },
+    "thresholds": {
+      "heading": "적용 중인 예산",
+      "max_spikes": "장면당 허용되는 스파이크 수",
+      "min_fps": "최소 FPS",
+      "not_judged": "판정 안 됨: 예산 규칙이 아직 이 결과에 실행되지 않아 적용 중인 예산도 없고 계산된 통계도 없습니다. 통과를 의미하지 않습니다.",
+      "note": "이 네 값은 자체 예산이 없는 모든 장면에 적용되는 예산입니다. 각 장면의 표에는 해당 장면에 적용되는 예산이 각 숫자 옆에 표시됩니다.",
+      "spike": "스파이크로 보는 프레임 시간 (ms 이상)",
+      "sustain": "해당 FPS 미만으로 허용되는 최장 시간 (ms)"
+    },
+    "timeline": {
+      "alt": "장면을 16등분한 각 부분의 최악 프레임 시간. 최악은 {total, number}개 중 {slice, number}번째 부분이며 {ms, number} ms({fps, number} FPS)입니다.",
+      "alt_none": "프레임이 있는 부분이 없습니다.",
+      "budget_line": "점선: {ms, number} ms ({fps, number} FPS)",
+      "col_fps": "최악일 때의 FPS",
+      "col_mean": "평균 프레임 시간 (ms)",
+      "col_slice": "장면의 부분",
+      "col_worst": "최악 프레임 시간 (ms)",
+      "empty_slice": "프레임 없음",
+      "end": "장면 끝",
+      "slice": "{total, number}개 중 {n, number}번째",
+      "start": "장면 시작",
+      "title": "장면 전체의 프레임 시간"
+    },
+    "totals": {
+      "analyzed": "분석한 캡처",
+      "found": "찾은 캡처",
+      "heading": "캡처"
+    },
+    "value": {
+      "draw_calls": "중앙값 {p50, number}, 95번째 백분위수 {p95, number}, 최댓값 {peak, number}",
+      "frame_time": "{ms, number} ms ({fps, number} FPS)",
+      "gaps": "{count, plural, other {공백 #개}}, 가장 긴 공백 {longestMs, number} ms",
+      "gaps_none": "공백 없음",
+      "low_fps": "{runs, plural, other {#개 구간}}, 가장 긴 구간 {longestMs, number} ms, 최저 {lowestFps, number} FPS, 첫 구간은 프레임 {firstFrameIndex, number}({startMs, number} ms)",
+      "low_fps_none": "예산 미만 구간 없음",
+      "memory_growth": "분당 {rate}, {from}에서 {to}까지",
+      "memory_growth_none": "측정된 증가 없음",
+      "memory_peak": "{size}",
+      "spikes": "{frames, plural, other {#개 프레임}}, 최악 {worstMs, number} ms",
+      "spikes_none": "스파이크 없음"
+    }
   },
   "projects": {
     "back": "모든 프로젝트",
@@ -861,6 +1053,25 @@
       "file": "파일",
       "folder": "폴더",
       "other": "기타 항목(일반 파일이나 폴더가 아님)"
+    },
+    "capture_problem": {
+      "duplicate_key": "객체에서 이름이 반복됩니다",
+      "duplicate_name": "장면 또는 지표의 이름이 두 번 사용되었습니다",
+      "encoding": "텍스트가 올바른 UTF-8이 아닙니다",
+      "invalid_reference": "캡처에 선언되지 않은 장면 또는 지표를 행이 참조합니다",
+      "invalid_value": "허용되지 않는 값이 있습니다",
+      "missing_member": "필수 멤버가 없습니다",
+      "more_problems": "보고된 20개보다 많은 문제가 있습니다",
+      "syntax": "JSON 형식이 올바르지 않습니다",
+      "time_order": "프레임의 시각이 순서대로 되어 있지 않습니다",
+      "too_deep": "중첩이 너무 깊습니다",
+      "too_large": "파일이 너무 큽니다",
+      "too_long": "텍스트가 너무 깁니다",
+      "too_many_items": "항목이 너무 많습니다",
+      "unknown_member": "형식에 없는 멤버가 있습니다",
+      "unreadable": "파일을 읽을 수 없습니다",
+      "unsupported_version": "지원되지 않는 형식 버전입니다",
+      "wrong_type": "값의 형식이 올바르지 않습니다"
     },
     "cause": {
       "input_unavailable": "입력에 더 이상 접근할 수 없습니다",

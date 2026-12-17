@@ -401,7 +401,7 @@ export interface components {
             version: string;
             /**
              * @description Equals `info.version` of this document.
-             * @example 0.4.0
+             * @example 0.5.0
              */
             apiVersion: string;
         };
@@ -801,6 +801,34 @@ export interface components {
                 onsets?: components["schemas"]["FindingParamOnsets"];
                 unansweredOnsets?: components["schemas"]["FindingParamUnansweredOnsets"];
                 maxUnansweredPermille?: components["schemas"]["FindingParamMaxUnansweredPermille"];
+                captureProblem?: components["schemas"]["FindingParamCaptureProblem"];
+                capturePointer?: components["schemas"]["FindingParamCapturePointer"];
+                sceneId?: components["schemas"]["FindingParamSceneId"];
+                maxCaptures?: components["schemas"]["FindingParamMaxCaptures"];
+                capturesTotal?: components["schemas"]["FindingParamCapturesTotal"];
+                unscopedFrames?: components["schemas"]["FindingParamUnscopedFrames"];
+                minFps?: components["schemas"]["FindingParamMinFps"];
+                sustainMs?: components["schemas"]["FindingParamSustainMs"];
+                lowFpsRuns?: components["schemas"]["FindingParamLowFpsRuns"];
+                longestLowFpsMs?: components["schemas"]["FindingParamLongestLowFpsMs"];
+                lowestFps?: components["schemas"]["FindingParamLowestFps"];
+                firstFrameIndex?: components["schemas"]["FindingParamFirstFrameIndex"];
+                startMs?: components["schemas"]["FindingParamStartMs"];
+                spikeMs?: components["schemas"]["FindingParamSpikeMs"];
+                maxSpikes?: components["schemas"]["FindingParamMaxSpikes"];
+                spikeFrames?: components["schemas"]["FindingParamSpikeFrames"];
+                worstFrameMs?: components["schemas"]["FindingParamWorstFrameMs"];
+                maxDrawCalls?: components["schemas"]["FindingParamMaxDrawCalls"];
+                drawCallsP95?: components["schemas"]["FindingParamDrawCallsP95"];
+                peakDrawCalls?: components["schemas"]["FindingParamPeakDrawCalls"];
+                maxMemoryBytes?: components["schemas"]["FindingParamMaxMemoryBytes"];
+                peakMemoryBytes?: components["schemas"]["FindingParamPeakMemoryBytes"];
+                maxGrowthBytesPerMinute?: components["schemas"]["FindingParamMaxGrowthBytesPerMinute"];
+                growthBytesPerMinute?: components["schemas"]["FindingParamGrowthBytesPerMinute"];
+                memoryStartBytes?: components["schemas"]["FindingParamMemoryStartBytes"];
+                memoryEndBytes?: components["schemas"]["FindingParamMemoryEndBytes"];
+                gaps?: components["schemas"]["FindingParamGaps"];
+                longestGapMs?: components["schemas"]["FindingParamLongestGapMs"];
             } & {
                 [key: string]: unknown;
             };
@@ -824,7 +852,7 @@ export interface components {
          *     catalogue table of `docs/api.md`. The param naming rules are in the description of this document.
          * @enum {string}
          */
-        FindingCode: "core.files_limit_exceeded" | "core.bytes_limit_exceeded" | "core.entry_skipped" | "core.input_empty" | "core.run_failed" | "core.module_failed" | "core.findings_truncated" | "build_integrity.manifest_missing" | "build_integrity.manifest_ambiguous" | "build_integrity.manifest_invalid" | "build_integrity.file_missing" | "build_integrity.file_size_mismatch" | "build_integrity.file_hash_mismatch" | "build_integrity.file_case_mismatch" | "build_integrity.file_skipped" | "build_integrity.unexpected_file" | "build_integrity.broken_reference" | "build_integrity.hash_not_checked" | "build_integrity.hashing_limited" | "build_integrity.skip_list_truncated" | "input_sequence.sequence_invalid" | "input_sequence.sequence_empty" | "input_sequence.sequences_not_analyzed" | "input_sequence.dead_zone_large" | "input_sequence.dead_zone_small" | "input_sequence.axes_dead_zone_mismatch" | "input_sequence.axis_asymmetric" | "input_sequence.axes_range_mismatch" | "input_sequence.response_slow" | "input_sequence.input_ignored";
+        FindingCode: "core.files_limit_exceeded" | "core.bytes_limit_exceeded" | "core.entry_skipped" | "core.input_empty" | "core.run_failed" | "core.module_failed" | "core.findings_truncated" | "build_integrity.manifest_missing" | "build_integrity.manifest_ambiguous" | "build_integrity.manifest_invalid" | "build_integrity.file_missing" | "build_integrity.file_size_mismatch" | "build_integrity.file_hash_mismatch" | "build_integrity.file_case_mismatch" | "build_integrity.file_skipped" | "build_integrity.unexpected_file" | "build_integrity.broken_reference" | "build_integrity.hash_not_checked" | "build_integrity.hashing_limited" | "build_integrity.skip_list_truncated" | "input_sequence.sequence_invalid" | "input_sequence.sequence_empty" | "input_sequence.sequences_not_analyzed" | "input_sequence.dead_zone_large" | "input_sequence.dead_zone_small" | "input_sequence.axes_dead_zone_mismatch" | "input_sequence.axis_asymmetric" | "input_sequence.axes_range_mismatch" | "input_sequence.response_slow" | "input_sequence.input_ignored" | "performance_budget.capture_invalid" | "performance_budget.capture_empty" | "performance_budget.captures_not_analyzed" | "performance_budget.frames_without_scene" | "performance_budget.low_fps_sustained" | "performance_budget.frame_spikes" | "performance_budget.draw_calls_over" | "performance_budget.memory_over" | "performance_budget.memory_growth" | "performance_budget.capture_gap" | "performance_budget.scene_not_captured";
         /**
          * @description `params.maxFiles` of `core.files_limit_exceeded`: the limit on the number of entries of an input (files and skipped entries; directories are not counted) that stopped the ingestion.
          * @example 200000
@@ -1023,8 +1051,123 @@ export interface components {
             schema: "input_sequence.summary/1";
             document: components["schemas"]["InputSequenceSummary"];
         };
+        /**
+         * @description `state` of a capture in `PerformanceBudgetSummary`: `ok` (read, valid, at least one frame), `empty` (valid, no frame), `invalid` (a finding explains it). Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11).
+         * @enum {string}
+         */
+        PerformanceBudgetState: "ok" | "empty" | "invalid";
+        /** @description The four `shipcheck.performance-budget.*` properties in force for the run (`docs/performance-budget.md` 3.3). */
+        PerformanceBudgetThresholds: {
+            minFps: number;
+            sustainMs: number;
+            spikeMs: number;
+            maxSpikes: number;
+        };
+        /** @description The labels of the capture (`docs/performance-budget.md` 2.3): untrusted text, at most 120 code points each. */
+        PerformanceBudgetCaptureLabels: {
+            name: string | null;
+            engine: string | null;
+            hardware: string | null;
+        };
+        /** @description The budget in force of a scene (`docs/performance-budget.md` 3.2 and 3.3): each member an integer, or `null` when the rule is off. The memory members are in bytes. */
+        PerformanceBudgetBudget: {
+            minFps: number | null;
+            sustainMs: number | null;
+            spikeMs: number | null;
+            maxSpikes: number | null;
+            maxDrawCalls: number | null;
+            maxMemoryBytes: number | null;
+            maxGrowthBytesPerMinute: number | null;
+        };
+        /** @description Nearest-rank percentiles and the maximum of the frame time of a scene, in microseconds. */
+        PerformanceBudgetFrameTime: {
+            p50: number;
+            p95: number;
+            p99: number;
+            max: number;
+        };
+        /** @description The counting low-FPS stretches of a scene (`docs/performance-budget.md` 4.3). `spans` are the first four in time order, each `[startMs, durationMs]`; `runs` is the full count. */
+        PerformanceBudgetLowFps: {
+            runs: number;
+            longestMs: number;
+            lowestFps: number;
+            firstFrameIndex: number;
+            startMs: number;
+            spans: number[][];
+        };
+        PerformanceBudgetSpikes: {
+            frames: number;
+            worstMs: number | null;
+        };
+        PerformanceBudgetDrawCalls: {
+            p50: number;
+            p95: number;
+            peak: number;
+        };
+        /** @description Without evidence or without growth the last three are `null` (`docs/performance-budget.md` 4.6). */
+        PerformanceBudgetMemory: {
+            peakBytes: number;
+            startBytes: number | null;
+            endBytes: number | null;
+            growthBytesPerMinute: number | null;
+        };
+        PerformanceBudgetGaps: {
+            count: number;
+            longestMs: number;
+        };
+        /** @description The frames of the scene in order, over all its visits, in 16 slots: the integer mean and the maximum of the frame time in microseconds; `null` for an empty slot. */
+        PerformanceBudgetStrip: {
+            avgUs: (number | null)[];
+            maxUs: (number | null)[];
+        };
+        /** @description The summary of one scene that has at least one frame (`docs/performance-budget.md` 5.2). Every member after `durationMs` is `null` only where the evidence is missing or the metric is absent; the document never says 0 or fine for a statistic that was not computed. */
+        PerformanceBudgetScene: {
+            id: string;
+            visits: number;
+            frames: number;
+            durationMs: number;
+            budget: components["schemas"]["PerformanceBudgetBudget"] | null;
+            frameTimeUs: components["schemas"]["PerformanceBudgetFrameTime"] | null;
+            lowFps: components["schemas"]["PerformanceBudgetLowFps"] | null;
+            spikes: components["schemas"]["PerformanceBudgetSpikes"] | null;
+            drawCalls: components["schemas"]["PerformanceBudgetDrawCalls"] | null;
+            memory: components["schemas"]["PerformanceBudgetMemory"] | null;
+            gaps: components["schemas"]["PerformanceBudgetGaps"] | null;
+            strip: components["schemas"]["PerformanceBudgetStrip"] | null;
+        };
+        /** @description One capture judged. For `invalid` the labels are `null`, the lists empty and the numbers 0; for `empty` there is no scene and `durationMs` is 0 (`docs/performance-budget.md` 5.2). `path` and the labels are untrusted text. */
+        PerformanceBudgetEntry: {
+            path: string;
+            state: components["schemas"]["PerformanceBudgetState"];
+            capture: components["schemas"]["PerformanceBudgetCaptureLabels"] | null;
+            metrics: ("drawCalls" | "memoryBytes")[];
+            frames: number;
+            markers: number;
+            unscopedFrames: number;
+            durationMs: number;
+            scenes: components["schemas"]["PerformanceBudgetScene"][];
+            scenesOmitted: number;
+        };
+        /** @description The document `performance_budget.summary/1` (the schema name is not a member). Semantics: `docs/performance-budget.md` 5.2. `thresholds` holds the four values in force. */
+        PerformanceBudgetSummary: {
+            capturesTotal: number;
+            capturesAnalyzed: number;
+            thresholds: components["schemas"]["PerformanceBudgetThresholds"] | null;
+            captures: components["schemas"]["PerformanceBudgetEntry"][];
+        };
+        PerformanceBudgetResult: {
+            runId: components["schemas"]["Id"];
+            moduleId: components["schemas"]["ModuleId"];
+            moduleVersion: components["schemas"]["SemVer"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            schema: "performance_budget.summary/1";
+            document: components["schemas"]["PerformanceBudgetSummary"];
+        };
         /** @description The result document of a module, with the schema that names it. One named schema per known document; a client that does not know a `schema` shows nothing for the result. */
-        ModuleResult: components["schemas"]["BuildIntegrityResult"] | components["schemas"]["InputSequenceResult"];
+        ModuleResult: components["schemas"]["BuildIntegrityResult"] | components["schemas"]["InputSequenceResult"] | components["schemas"]["PerformanceBudgetResult"];
         AiReportFact: {
             label: string;
             value: string;
@@ -1275,6 +1418,146 @@ export interface components {
          * @example 200
          */
         FindingParamMaxUnansweredPermille: number;
+        /**
+         * @description `params.captureProblem` of `performance_budget.capture_invalid`: why the capture is not valid (`docs/performance-budget.md`, 2.9). The values are those of `sequenceProblem`, declared apart because a param name has one meaning. `more_problems` says that the capture has more problems than the 20 reported; `unreadable` says that the file was skipped by the ingestion or could not be read. Response-only enum.
+         * @enum {string}
+         */
+        FindingParamCaptureProblem: "syntax" | "encoding" | "too_large" | "too_deep" | "too_many_items" | "too_long" | "duplicate_key" | "unknown_member" | "missing_member" | "wrong_type" | "invalid_value" | "duplicate_name" | "invalid_reference" | "time_order" | "unsupported_version" | "unreadable" | "more_problems";
+        /**
+         * @description `params.capturePointer` of `performance_budget.capture_invalid`: an RFC 6901 pointer to the wrong member of the capture, or to the member that should exist; `""` for the whole document. An invented member name is cut.
+         * @example /frames/12/0
+         */
+        FindingParamCapturePointer: string;
+        /**
+         * @description `params.sceneId` of the rule findings of `performance_budget`: the id of the scene in the capture. Data, shown as it is.
+         * @example boss_arena
+         */
+        FindingParamSceneId: string;
+        /**
+         * @description `params.maxCaptures` of `performance_budget.captures_not_analyzed`: how many captures a run judges (6).
+         * @example 6
+         */
+        FindingParamMaxCaptures: number;
+        /**
+         * @description `params.capturesTotal` of `performance_budget.captures_not_analyzed`: how many captures the input has, more than `maxCaptures`.
+         * @example 9
+         */
+        FindingParamCapturesTotal: number;
+        /**
+         * @description `params.unscopedFrames` of `performance_budget.frames_without_scene`: how many frames start before the first marker.
+         * @example 12
+         */
+        FindingParamUnscopedFrames: number;
+        /**
+         * @description `params.minFps` of `performance_budget.low_fps_sustained`: the FPS budget in force for the scene.
+         * @example 45
+         */
+        FindingParamMinFps: number;
+        /**
+         * @description `params.sustainMs` of `performance_budget.low_fps_sustained`: how long a stretch under the budget may last, in milliseconds.
+         * @example 2000
+         */
+        FindingParamSustainMs: number;
+        /**
+         * @description `params.lowFpsRuns` of `performance_budget.low_fps_sustained`: how many stretches under the budget counted.
+         * @example 1
+         */
+        FindingParamLowFpsRuns: number;
+        /**
+         * @description `params.longestLowFpsMs` of `performance_budget.low_fps_sustained`: the duration of the longest counting stretch, in milliseconds.
+         * @example 6320
+         */
+        FindingParamLongestLowFpsMs: number;
+        /**
+         * @description `params.lowestFps` of `performance_budget.low_fps_sustained`: the lowest FPS (a whole number, the floor) over the counting stretches.
+         * @example 25
+         */
+        FindingParamLowestFps: number;
+        /**
+         * @description `params.firstFrameIndex` of the rule findings of `performance_budget`: the 0-based index in `frames` of the first frame of the stretch or event the finding is about.
+         * @example 2652
+         */
+        FindingParamFirstFrameIndex: number;
+        /**
+         * @description `params.startMs` of the rule findings of `performance_budget`: the time of that frame from the origin of the capture, in milliseconds.
+         * @example 53340
+         */
+        FindingParamStartMs: number;
+        /**
+         * @description `params.spikeMs` of `performance_budget.frame_spikes`: the frame time over which a frame is a spike, in milliseconds.
+         * @example 100
+         */
+        FindingParamSpikeMs: number;
+        /**
+         * @description `params.maxSpikes` of `performance_budget.frame_spikes`: how many spike frames a scene may have.
+         * @example 0
+         */
+        FindingParamMaxSpikes: number;
+        /**
+         * @description `params.spikeFrames` of `performance_budget.frame_spikes`: how many frames of the scene are spikes.
+         * @example 2
+         */
+        FindingParamSpikeFrames: number;
+        /**
+         * @description `params.worstFrameMs` of `performance_budget.frame_spikes`: the longest frame of the scene, in milliseconds.
+         * @example 150
+         */
+        FindingParamWorstFrameMs: number;
+        /**
+         * @description `params.maxDrawCalls` of `performance_budget.draw_calls_over`: the draw-call ceiling in force.
+         * @example 3000
+         */
+        FindingParamMaxDrawCalls: number;
+        /**
+         * @description `params.drawCallsP95` of `performance_budget.draw_calls_over`: the nearest-rank 95th percentile of the draw calls of the scene.
+         * @example 3400
+         */
+        FindingParamDrawCallsP95: number;
+        /**
+         * @description `params.peakDrawCalls` of `performance_budget.draw_calls_over`: the largest draw-call count of the scene.
+         * @example 3400
+         */
+        FindingParamPeakDrawCalls: number;
+        /**
+         * @description `params.maxMemoryBytes` of `performance_budget.memory_over`: the memory ceiling in force, in bytes.
+         * @example 2147483648
+         */
+        FindingParamMaxMemoryBytes: number;
+        /**
+         * @description `params.peakMemoryBytes` of `performance_budget.memory_over`: the largest memory held in the scene, in bytes.
+         * @example 2500000000
+         */
+        FindingParamPeakMemoryBytes: number;
+        /**
+         * @description `params.maxGrowthBytesPerMinute` of `performance_budget.memory_growth`: the growth limit in force, in bytes per minute.
+         * @example 62914560
+         */
+        FindingParamMaxGrowthBytesPerMinute: number;
+        /**
+         * @description `params.growthBytesPerMinute` of `performance_budget.memory_growth`: the growth rate that was measured, in bytes per minute.
+         * @example 157286400
+         */
+        FindingParamGrowthBytesPerMinute: number;
+        /**
+         * @description `params.memoryStartBytes` of `performance_budget.memory_growth`: the median memory of the first tenth of the visit, in bytes.
+         * @example 633339904
+         */
+        FindingParamMemoryStartBytes: number;
+        /**
+         * @description `params.memoryEndBytes` of `performance_budget.memory_growth`: the median memory of the last tenth of the visit, in bytes.
+         * @example 727711744
+         */
+        FindingParamMemoryEndBytes: number;
+        /**
+         * @description `params.gaps` of `performance_budget.capture_gap`: how many gaps of more than 250 ms the scene has inside one visit.
+         * @example 1
+         */
+        FindingParamGaps: number;
+        /**
+         * @description `params.longestGapMs` of `performance_budget.capture_gap`: the longest gap, in milliseconds.
+         * @example 1000
+         */
+        FindingParamLongestGapMs: number;
     };
     responses: {
         /** @description An invalid query parameter (`validation.failed`, every violation at once, `field` is `/query/<name>`). */

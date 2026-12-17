@@ -190,6 +190,9 @@ export class CodeMessages {
     // The API sends "" for the whole recording and for an unreadable one (docs/api.md 0.4.0).
     if (code === 'input_sequence.sequence_invalid' && params['sequencePointer'] === '')
       return { ...params, sequencePointer: this.i18n.t('input_sequence.pointer_root') };
+    // The same for a capture of the Performance Budget module (docs/api.md 0.5.0).
+    if (code === 'performance_budget.capture_invalid' && params['capturePointer'] === '')
+      return { ...params, capturePointer: this.i18n.t('performance_budget.pointer_root') };
     return params;
   }
 

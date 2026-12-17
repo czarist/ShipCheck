@@ -131,3 +131,31 @@ describe.each([
     expect(l.aiFailureCause('a_new_cause')).toBe(catalogue.ai_report.failure_cause.unknown);
   });
 });
+
+describe.each([
+  ['en', en],
+  ['pt-BR', ptBR],
+] as const)('EnumLabels of Performance Budget in %s', (tag, catalogue) => {
+  const labels = async (): Promise<EnumLabels> => {
+    await startI18n({ hint: tag });
+    return TestBed.inject(EnumLabels);
+  };
+
+  it('labels the module, what it checks, the state of a capture and each metric from the locale file', async () => {
+    const l = await labels();
+    expect(l.moduleName('performance_budget')).toBe(catalogue.modules.name.performance_budget);
+    expect(l.moduleDescription('performance_budget')).toBe(
+      catalogue.modules.description.performance_budget,
+    );
+    for (const value of ['ok', 'empty', 'invalid'] as const)
+      expect(l.captureState(value)).toBe(catalogue.performance_budget.state[value]);
+    expect(l.captureMetric('drawCalls')).toBe(catalogue.performance_budget.metric.draw_calls);
+    expect(l.captureMetric('memoryBytes')).toBe(catalogue.performance_budget.metric.memory_bytes);
+  });
+
+  it('writes a state this build does not know as a generic "unknown" text, and a metric it does not know as it is', async () => {
+    const l = await labels();
+    expect(l.captureState('half')).toBe(catalogue.performance_budget.state.unknown);
+    expect(l.captureMetric('gpuTimeUs')).toBe('gpuTimeUs');
+  });
+});

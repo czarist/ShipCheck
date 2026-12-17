@@ -1,0 +1,636 @@
+<ng-template #frameTimeRow let-row let-label="label" let-us="us">
+  <tr class="border-b border-line" [attr.data-row]="row">
+    <th scope="row" class="py-2 pr-3 font-normal">{{ label }}</th>
+    <td class="py-2 pr-3">
+      @if (us !== undefined && us !== null) {
+        {{ 'performance_budget.value.frame_time' | t: { ms: msOfUs(us), fps: fpsOfUs(us) ?? 0 } }}
+      } @else {
+        <span class="text-muted">{{ 'performance_budget.not_measured' | t }}</span>
+      }
+    </td>
+    <td class="py-2">
+      <span class="text-muted">{{ 'performance_budget.budget.none' | t }}</span>
+    </td>
+  </tr>
+</ng-template>
+
+<ng-template #notMeasured>
+  <span class="text-muted">{{ 'performance_budget.not_measured' | t }}</span>
+</ng-template>
+
+<ng-template #off>
+  <span class="text-muted">{{ 'performance_budget.budget.off' | t }}</span>
+</ng-template>
+
+<ng-template #noBudget>
+  <span class="text-muted">{{ 'performance_budget.budget.none' | t }}</span>
+</ng-template>
+
+@if (visible()) {
+  <section
+    class="flex flex-col gap-4"
+    aria-labelledby="performance-budget-title"
+    id="performance-budget"
+    data-aos="fade-up"
+  >
+    <h2 id="performance-budget-title" class="text-xl font-semibold">
+      {{ 'performance_budget.heading' | t }}
+    </h2>
+    <p id="performance-budget-scope-note" class="max-w-prose text-sm text-muted">
+      {{ 'performance_budget.scope_note' | t }}
+    </p>
+
+    @let state = result();
+    @switch (state.kind) {
+      @case ('loading') {
+        <p class="flex items-center gap-2 text-muted" role="status">
+          <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+          <span>{{ 'common.loading' | t }}</span>
+        </p>
+      }
+      @case ('failed') {
+        <app-failure-alert
+          [failure]="state.failure"
+          [heading]="'performance_budget.failed' | t"
+          [retryable]="true"
+          (retry)="reload()"
+        />
+      }
+      @case ('ready') {
+        @if (state.data; as summary) {
+          <div class="card flex flex-col gap-5">
+            <section class="flex flex-col gap-2" aria-labelledby="performance-budget-totals-title">
+              <h3 id="performance-budget-totals-title" class="text-lg font-semibold">
+                {{ 'performance_budget.totals.heading' | t }}
+              </h3>
+              <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
+                <dt class="text-muted">{{ 'performance_budget.totals.found' | t }}</dt>
+                <dd id="performance-budget-found">
+                  {{ 'performance_budget.number' | t: { value: summary.capturesTotal } }}
+                </dd>
+                <dt class="text-muted">{{ 'performance_budget.totals.analyzed' | t }}</dt>
+                <dd id="performance-budget-analyzed">
+                  {{ 'performance_budget.number' | t: { value: summary.capturesAnalyzed } }}
+                </dd>
+              </dl>
+              @if (summary.capturesTotal > summary.capturesAnalyzed) {
+                <div class="flex items-start gap-3 border-l-4 border-l-accent pl-3" role="note">
+                  <i class="fas fa-triangle-exclamation mt-1 text-warning" aria-hidden="true"></i>
+                  <p id="performance-budget-not-analyzed">
+                    {{
+                      'performance_budget.not_analyzed'
+                        | t
+                          : {
+                              analyzed: summary.capturesAnalyzed,
+                              total: summary.capturesTotal,
+                            }
+                    }}
+                  </p>
+                </div>
+              }
+            </section>
+
+            <section
+              class="flex flex-col gap-2"
+              aria-labelledby="performance-budget-thresholds-title"
+            >
+              <h3 id="performance-budget-thresholds-title" class="text-lg font-semibold">
+                {{ 'performance_budget.thresholds.heading' | t }}
+              </h3>
+              @if (summary.thresholds; as thresholds) {
+                <dl
+                  id="performance-budget-thresholds"
+                  class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]"
+                >
+                  <dt class="text-muted">{{ 'performance_budget.thresholds.min_fps' | t }}</dt>
+                  <dd>{{ 'performance_budget.number' | t: { value: thresholds.minFps } }}</dd>
+                  <dt class="text-muted">{{ 'performance_budget.thresholds.sustain' | t }}</dt>
+                  <dd>{{ 'performance_budget.number' | t: { value: thresholds.sustainMs } }}</dd>
+                  <dt class="text-muted">{{ 'performance_budget.thresholds.spike' | t }}</dt>
+                  <dd>{{ 'performance_budget.number' | t: { value: thresholds.spikeMs } }}</dd>
+                  <dt class="text-muted">{{ 'performance_budget.thresholds.max_spikes' | t }}</dt>
+                  <dd>{{ 'performance_budget.number' | t: { value: thresholds.maxSpikes } }}</dd>
+                </dl>
+                <p class="max-w-prose text-sm text-muted">
+                  {{ 'performance_budget.thresholds.note' | t }}
+                </p>
+              } @else {
+                <p id="performance-budget-thresholds-not-judged" class="flex items-start gap-3">
+                  <i class="fas fa-circle-question mt-1 text-muted" aria-hidden="true"></i>
+                  <span>{{ 'performance_budget.thresholds.not_judged' | t }}</span>
+                </p>
+              }
+            </section>
+
+            @if (summary.captures.length === 0) {
+              <p id="performance-budget-none" class="text-muted">
+                {{ 'performance_budget.none' | t }}
+              </p>
+            } @else {
+              <section class="flex flex-col gap-3" aria-labelledby="performance-budget-list-title">
+                <h3 id="performance-budget-list-title" class="text-lg font-semibold">
+                  {{ 'performance_budget.captures.heading' | t }}
+                </h3>
+                <ul class="flex flex-col gap-4">
+                  @for (entry of summary.captures; track entry.path; let i = $index) {
+                    <li
+                      class="flex flex-col gap-3 rounded-md border border-line bg-bg p-3"
+                      [attr.data-capture]="i"
+                      [attr.aria-labelledby]="'performance-budget-capture-' + i"
+                    >
+                      <div class="flex flex-wrap items-start justify-between gap-3">
+                        <h4
+                          [id]="'performance-budget-capture-' + i"
+                          class="min-w-0 break-all font-mono text-sm font-semibold"
+                        >
+                          <bdi>{{ neutral(entry.path) }}</bdi>
+                        </h4>
+                        <span
+                          class="inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-accent px-2.5 py-0.5 text-sm font-semibold"
+                          [attr.data-state]="entry.state"
+                        >
+                          @switch (entry.state) {
+                            @case ('ok') {
+                              <i class="fas fa-circle-check" aria-hidden="true"></i>
+                            }
+                            @case ('empty') {
+                              <i class="fas fa-circle-minus" aria-hidden="true"></i>
+                            }
+                            @case ('invalid') {
+                              <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                            }
+                            @default {
+                              <i class="fas fa-circle-question" aria-hidden="true"></i>
+                            }
+                          }
+                          <span>
+                            <span class="sr-only"
+                              >{{ 'performance_budget.capture.state' | t }}
+                            </span>
+                            {{ labels.captureState(entry.state) }}
+                          </span>
+                        </span>
+                      </div>
+
+                      @if (entry.state === 'invalid') {
+                        <p class="max-w-prose" role="note">
+                          {{ 'performance_budget.capture.invalid_note' | t }}
+                        </p>
+                      } @else if (entry.state === 'empty') {
+                        <p class="max-w-prose" role="note">
+                          {{ 'performance_budget.capture.empty_note' | t }}
+                        </p>
+                      } @else {
+                        <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
+                          <dt class="text-muted">{{ 'performance_budget.capture.name' | t }}</dt>
+                          <dd>
+                            @if (entry.capture?.name; as name) {
+                              <bdi class="break-words">{{ neutral(name) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{
+                                'performance_budget.capture.not_given' | t
+                              }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'performance_budget.capture.engine' | t }}</dt>
+                          <dd>
+                            @if (entry.capture?.engine; as engine) {
+                              <bdi class="break-words">{{ neutral(engine) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{
+                                'performance_budget.capture.not_given' | t
+                              }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">
+                            {{ 'performance_budget.capture.hardware' | t }}
+                          </dt>
+                          <dd>
+                            @if (entry.capture?.hardware; as hardware) {
+                              <bdi class="break-words">{{ neutral(hardware) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{
+                                'performance_budget.capture.not_given' | t
+                              }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'performance_budget.capture.metrics' | t }}</dt>
+                          <dd>
+                            @if (entry.metrics.length === 0) {
+                              <span class="text-muted">{{
+                                'performance_budget.capture.no_metrics' | t
+                              }}</span>
+                            } @else {
+                              {{ metricsText(entry.metrics) }}
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'performance_budget.capture.frames' | t }}</dt>
+                          <dd>{{ 'performance_budget.number' | t: { value: entry.frames } }}</dd>
+                          <dt class="text-muted">{{ 'performance_budget.capture.markers' | t }}</dt>
+                          <dd>{{ 'performance_budget.number' | t: { value: entry.markers } }}</dd>
+                          @if (entry.unscopedFrames > 0) {
+                            <dt class="text-muted">
+                              {{ 'performance_budget.capture.unscoped' | t }}
+                            </dt>
+                            <dd>
+                              {{ 'performance_budget.number' | t: { value: entry.unscopedFrames } }}
+                            </dd>
+                          }
+                          <dt class="text-muted">
+                            {{ 'performance_budget.capture.duration' | t }}
+                          </dt>
+                          <dd>
+                            {{
+                              'performance_budget.duration.seconds'
+                                | t: { seconds: secondsOfMs(entry.durationMs) }
+                            }}
+                          </dd>
+                        </dl>
+
+                        @if (entry.scenes.length > 0) {
+                          <h5 class="font-semibold">
+                            {{ 'performance_budget.scenes.heading' | t }}
+                          </h5>
+                          <ul class="flex flex-col gap-4">
+                            @for (scene of entry.scenes; track scene.id; let s = $index) {
+                              <li
+                                class="flex flex-col gap-3 rounded-md border border-line bg-surface p-3"
+                                [attr.data-scene]="s"
+                                [attr.aria-labelledby]="'performance-budget-scene-' + i + '-' + s"
+                              >
+                                <h6
+                                  [id]="'performance-budget-scene-' + i + '-' + s"
+                                  class="font-semibold"
+                                >
+                                  {{
+                                    'performance_budget.scene.title' | t: { id: isolate(scene.id) }
+                                  }}
+                                </h6>
+                                <p class="text-sm text-muted" data-part="scene-facts">
+                                  {{
+                                    'performance_budget.scene.facts'
+                                      | t
+                                        : {
+                                            visits: scene.visits,
+                                            frames: scene.frames,
+                                            seconds: secondsOfMs(scene.durationMs),
+                                          }
+                                  }}
+                                </p>
+
+                                @if (!judged(scene)) {
+                                  <p
+                                    class="flex items-start gap-3 border-l-4 border-l-accent pl-3"
+                                    role="note"
+                                    data-part="not-judged"
+                                  >
+                                    <i
+                                      class="fas fa-circle-question mt-1 text-muted"
+                                      aria-hidden="true"
+                                    ></i>
+                                    <span>{{ 'performance_budget.scene.not_judged' | t }}</span>
+                                  </p>
+                                } @else {
+                                  <div
+                                    class="overflow-x-auto"
+                                    role="region"
+                                    tabindex="0"
+                                    [attr.aria-label]="
+                                      'performance_budget.scene.caption'
+                                        | t: { id: isolate(scene.id) }
+                                    "
+                                  >
+                                    <table class="w-full text-left text-sm">
+                                      <caption class="sr-only">
+                                        {{
+                                          'performance_budget.scene.caption'
+                                            | t: { id: isolate(scene.id) }
+                                        }}
+                                      </caption>
+                                      <thead>
+                                        <tr class="border-b border-line text-muted">
+                                          <th scope="col" class="py-2 pr-3 font-medium">
+                                            {{ 'performance_budget.table.measure' | t }}
+                                          </th>
+                                          <th scope="col" class="py-2 pr-3 font-medium">
+                                            {{ 'performance_budget.table.value' | t }}
+                                          </th>
+                                          <th scope="col" class="py-2 font-medium">
+                                            {{ 'performance_budget.table.budget' | t }}
+                                          </th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        <ng-container
+                                          [ngTemplateOutlet]="frameTimeRow"
+                                          [ngTemplateOutletContext]="{
+                                            $implicit: 'frame-time-p50',
+                                            label: 'performance_budget.measure.ft_p50' | t,
+                                            us: scene.frameTimeUs?.p50,
+                                          }"
+                                        />
+                                        <ng-container
+                                          [ngTemplateOutlet]="frameTimeRow"
+                                          [ngTemplateOutletContext]="{
+                                            $implicit: 'frame-time-p95',
+                                            label: 'performance_budget.measure.ft_p95' | t,
+                                            us: scene.frameTimeUs?.p95,
+                                          }"
+                                        />
+                                        <ng-container
+                                          [ngTemplateOutlet]="frameTimeRow"
+                                          [ngTemplateOutletContext]="{
+                                            $implicit: 'frame-time-p99',
+                                            label: 'performance_budget.measure.ft_p99' | t,
+                                            us: scene.frameTimeUs?.p99,
+                                          }"
+                                        />
+                                        <ng-container
+                                          [ngTemplateOutlet]="frameTimeRow"
+                                          [ngTemplateOutletContext]="{
+                                            $implicit: 'frame-time-max',
+                                            label: 'performance_budget.measure.ft_max' | t,
+                                            us: scene.frameTimeUs?.max,
+                                          }"
+                                        />
+
+                                        <tr class="border-b border-line" data-row="low-fps">
+                                          <th scope="row" class="py-2 pr-3 font-normal">
+                                            {{ 'performance_budget.measure.low_fps' | t }}
+                                          </th>
+                                          <td class="py-2 pr-3">
+                                            @if (scene.lowFps; as low) {
+                                              {{
+                                                'performance_budget.value.low_fps'
+                                                  | t
+                                                    : {
+                                                        runs: low.runs,
+                                                        longestMs: low.longestMs,
+                                                        lowestFps: low.lowestFps,
+                                                        firstFrameIndex: low.firstFrameIndex,
+                                                        startMs: low.startMs,
+                                                      }
+                                              }}
+                                            } @else {
+                                              {{ 'performance_budget.value.low_fps_none' | t }}
+                                            }
+                                          </td>
+                                          <td class="py-2">
+                                            @if (scene.budget?.minFps; as minFps) {
+                                              {{
+                                                'performance_budget.budget.low_fps'
+                                                  | t
+                                                    : {
+                                                        minFps: minFps,
+                                                        sustainMs: scene.budget?.sustainMs ?? 0,
+                                                      }
+                                              }}
+                                            } @else {
+                                              <ng-container [ngTemplateOutlet]="off" />
+                                            }
+                                          </td>
+                                        </tr>
+
+                                        <tr class="border-b border-line" data-row="spikes">
+                                          <th scope="row" class="py-2 pr-3 font-normal">
+                                            {{ 'performance_budget.measure.spikes' | t }}
+                                          </th>
+                                          <td class="py-2 pr-3">
+                                            @if (scene.spikes; as spikes) {
+                                              @if (spikes.frames > 0 && spikes.worstMs !== null) {
+                                                {{
+                                                  'performance_budget.value.spikes'
+                                                    | t
+                                                      : {
+                                                          frames: spikes.frames,
+                                                          worstMs: spikes.worstMs,
+                                                        }
+                                                }}
+                                              } @else {
+                                                {{ 'performance_budget.value.spikes_none' | t }}
+                                              }
+                                            } @else {
+                                              <ng-container [ngTemplateOutlet]="notMeasured" />
+                                            }
+                                          </td>
+                                          <td class="py-2">
+                                            @if (scene.budget?.spikeMs; as spikeMs) {
+                                              {{
+                                                'performance_budget.budget.spikes'
+                                                  | t
+                                                    : {
+                                                        spikeMs: spikeMs,
+                                                        maxSpikes: scene.budget?.maxSpikes ?? 0,
+                                                      }
+                                              }}
+                                            } @else {
+                                              <ng-container [ngTemplateOutlet]="off" />
+                                            }
+                                          </td>
+                                        </tr>
+
+                                        <tr class="border-b border-line" data-row="draw-calls">
+                                          <th scope="row" class="py-2 pr-3 font-normal">
+                                            {{ 'performance_budget.measure.draw_calls' | t }}
+                                          </th>
+                                          <td class="py-2 pr-3">
+                                            @if (scene.drawCalls; as dc) {
+                                              {{
+                                                'performance_budget.value.draw_calls'
+                                                  | t: { p50: dc.p50, p95: dc.p95, peak: dc.peak }
+                                              }}
+                                            } @else {
+                                              <ng-container [ngTemplateOutlet]="notMeasured" />
+                                            }
+                                          </td>
+                                          <td class="py-2">
+                                            @if (scene.budget?.maxDrawCalls; as maxDrawCalls) {
+                                              {{
+                                                'performance_budget.budget.draw_calls'
+                                                  | t: { max: maxDrawCalls }
+                                              }}
+                                            } @else {
+                                              <ng-container [ngTemplateOutlet]="off" />
+                                            }
+                                          </td>
+                                        </tr>
+
+                                        <tr class="border-b border-line" data-row="memory-peak">
+                                          <th scope="row" class="py-2 pr-3 font-normal">
+                                            {{ 'performance_budget.measure.memory_peak' | t }}
+                                          </th>
+                                          <td class="py-2 pr-3">
+                                            @if (scene.memory; as memory) {
+                                              {{
+                                                'performance_budget.value.memory_peak'
+                                                  | t: { size: memory.peakBytes | bytes }
+                                              }}
+                                            } @else {
+                                              <ng-container [ngTemplateOutlet]="notMeasured" />
+                                            }
+                                          </td>
+                                          <td class="py-2">
+                                            @if (scene.budget?.maxMemoryBytes; as maxMemory) {
+                                              {{
+                                                'performance_budget.budget.memory'
+                                                  | t: { size: maxMemory | bytes }
+                                              }}
+                                            } @else {
+                                              <ng-container [ngTemplateOutlet]="off" />
+                                            }
+                                          </td>
+                                        </tr>
+
+                                        <tr class="border-b border-line" data-row="memory-growth">
+                                          <th scope="row" class="py-2 pr-3 font-normal">
+                                            {{ 'performance_budget.measure.memory_growth' | t }}
+                                          </th>
+                                          <td class="py-2 pr-3">
+                                            @if (scene.memory; as memory) {
+                                              @if (
+                                                memory.growthBytesPerMinute !== null &&
+                                                memory.startBytes !== null &&
+                                                memory.endBytes !== null
+                                              ) {
+                                                {{
+                                                  'performance_budget.value.memory_growth'
+                                                    | t
+                                                      : {
+                                                          rate: memory.growthBytesPerMinute | bytes,
+                                                          from: memory.startBytes | bytes,
+                                                          to: memory.endBytes | bytes,
+                                                        }
+                                                }}
+                                              } @else {
+                                                {{
+                                                  'performance_budget.value.memory_growth_none' | t
+                                                }}
+                                              }
+                                            } @else {
+                                              <ng-container [ngTemplateOutlet]="notMeasured" />
+                                            }
+                                          </td>
+                                          <td class="py-2">
+                                            @if (
+                                              scene.budget?.maxGrowthBytesPerMinute;
+                                              as maxGrowth
+                                            ) {
+                                              {{
+                                                'performance_budget.budget.memory_growth'
+                                                  | t: { size: maxGrowth | bytes }
+                                              }}
+                                            } @else {
+                                              <ng-container [ngTemplateOutlet]="off" />
+                                            }
+                                          </td>
+                                        </tr>
+
+                                        <tr data-row="gaps">
+                                          <th scope="row" class="py-2 pr-3 font-normal">
+                                            {{ 'performance_budget.measure.gaps' | t }}
+                                          </th>
+                                          <td class="py-2 pr-3">
+                                            @if (scene.gaps; as gaps) {
+                                              {{
+                                                'performance_budget.value.gaps'
+                                                  | t
+                                                    : {
+                                                        count: gaps.count,
+                                                        longestMs: gaps.longestMs,
+                                                      }
+                                              }}
+                                            } @else {
+                                              {{ 'performance_budget.value.gaps_none' | t }}
+                                            }
+                                          </td>
+                                          <td class="py-2">
+                                            <ng-container [ngTemplateOutlet]="noBudget" />
+                                          </td>
+                                        </tr>
+                                      </tbody>
+                                    </table>
+                                  </div>
+
+                                  <section
+                                    class="flex flex-col gap-2"
+                                    [attr.aria-labelledby]="
+                                      'performance-budget-heat-' + i + '-' + s
+                                    "
+                                    data-section="heatmap"
+                                  >
+                                    <h6
+                                      [id]="'performance-budget-heat-' + i + '-' + s"
+                                      class="font-semibold"
+                                    >
+                                      {{ 'performance_budget.heatmap.heading' | t }}
+                                    </h6>
+                                    @if (scene.lowFps; as low) {
+                                      <app-low-fps-heatmap
+                                        [spans]="low.spans"
+                                        [runs]="low.runs"
+                                        [spanMs]="entry.durationMs"
+                                      />
+                                    } @else {
+                                      <p class="text-muted" data-part="heatmap-none">
+                                        {{ 'performance_budget.heatmap.none' | t }}
+                                      </p>
+                                    }
+                                  </section>
+
+                                  @if (scene.strip) {
+                                    <section
+                                      class="flex flex-col gap-2"
+                                      [attr.aria-labelledby]="
+                                        'performance-budget-timeline-' + i + '-' + s
+                                      "
+                                      data-section="timeline"
+                                    >
+                                      <h6
+                                        [id]="'performance-budget-timeline-' + i + '-' + s"
+                                        class="font-semibold"
+                                      >
+                                        {{ 'performance_budget.timeline.title' | t }}
+                                      </h6>
+                                      <app-frame-timeline [scene]="scene" />
+                                    </section>
+                                  }
+                                }
+                              </li>
+                            }
+                          </ul>
+                          @if (entry.scenesOmitted > 0) {
+                            <p class="text-sm text-muted" data-part="scenes-omitted">
+                              {{
+                                'performance_budget.scenes.omitted'
+                                  | t: { count: entry.scenesOmitted }
+                              }}
+                            </p>
+                          }
+                        }
+                      }
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+
+            <p class="max-w-prose text-sm text-muted">
+              {{ 'performance_budget.limit_note' | t: limits }}
+            </p>
+            <div>
+              <button
+                type="button"
+                class="btn-secondary"
+                id="performance-budget-show-findings"
+                (click)="showFindings.emit()"
+              >
+                <i class="fas fa-list" aria-hidden="true"></i>
+                <span>{{ 'performance_budget.show_findings' | t }}</span>
+              </button>
+            </div>
+          </div>
+        }
+      }
+    }
+  </section>
+}

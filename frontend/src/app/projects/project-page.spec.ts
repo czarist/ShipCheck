@@ -709,6 +709,7 @@ describe('ProjectPage choosers in the keyboard order and the descriptions (F3 re
     expect(order).toEqual([
       'run-module-build_integrity',
       'run-module-input_sequence',
+      'run-module-performance_budget',
       'run-path',
       en.runs.start.choose_folder,
       en.runs.start.choose_file,

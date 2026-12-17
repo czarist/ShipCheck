@@ -23,6 +23,11 @@
       "prefix": "input_sequence.control_type",
       "extra": ["unknown"]
     },
+    {
+      "schema": "PerformanceBudgetState",
+      "prefix": "performance_budget.state",
+      "extra": ["unknown"]
+    },
     { "schema": "AiReportStatus", "prefix": "ai_report.status", "extra": ["unknown"] },
     {
       "schema": "AiReportFailureStatus",

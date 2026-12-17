@@ -387,6 +387,63 @@
         "remediation": "Execute a verificação de novo em uma pasta com menos gravações para ver o resto.",
         "title": "Nem todas as gravações foram analisadas"
       }
+    },
+    "performance_budget": {
+      "capture_empty": {
+        "description": "A captura é válida mas não tem nenhum quadro, então nada pôde ser medido.",
+        "remediation": "Grave uma sessão com alguns quadros, ou remova o arquivo.",
+        "title": "A captura não tem quadros"
+      },
+      "capture_gap": {
+        "description": "Na cena {sceneId}, a captura tem {gaps, plural, one {# lacuna} many {# de lacunas} other {# lacunas}} de mais de 250 ms entre quadros; a maior é de {longestGapMs, number} ms. A primeira termina no quadro {firstFrameIndex, number}, aos {startMs, number} ms. O que aconteceu na lacuna não foi medido.",
+        "remediation": "Confira se a ferramenta de captura não pausou (carregamento, perda de foco) e grave de novo.",
+        "title": "A captura tem lacunas"
+      },
+      "capture_invalid": {
+        "description": "A captura não pode ser usada: {captureProblem}. Posição na captura (JSON Pointer): {capturePointer}",
+        "remediation": "Corrija a captura; nenhuma regra roda em uma captura inválida.",
+        "title": "A captura não pode ser usada"
+      },
+      "captures_not_analyzed": {
+        "description": "A entrada tem {capturesTotal, plural, one {# captura} many {# de capturas} other {# capturas}}, mas uma execução analisa no máximo {maxCaptures, number}: as primeiras, na ordem dos seus caminhos, foram julgadas.",
+        "remediation": "Rode a verificação de novo em uma pasta com menos capturas para ver as demais.",
+        "title": "Nem todas as capturas foram analisadas"
+      },
+      "draw_calls_over": {
+        "description": "Na cena {sceneId}, o percentil 95 das chamadas de desenho por quadro é {drawCallsP95, number}, acima do limite de {maxDrawCalls, number}; o pico é {peakDrawCalls, number}. O primeiro quadro acima do limite é o quadro {firstFrameIndex, number}, aos {startMs, number} ms.",
+        "remediation": "Reduza as chamadas de desenho com batching, instancing ou menos objetos separados.",
+        "title": "Chamadas de desenho demais"
+      },
+      "frame_spikes": {
+        "description": "Na cena {sceneId}, {spikeFrames, plural, one {# quadro levou} many {# de quadros levaram} other {# quadros levaram}} mais de {spikeMs, number} ms; no máximo {maxSpikes, number} são permitidos. O pior levou {worstFrameMs, number} ms. O primeiro é o quadro {firstFrameIndex, number}, aos {startMs, number} ms.",
+        "remediation": "Procure trabalho feito em um único quadro (carregamento, coleta de lixo, compilação de shaders) e distribua-o por vários quadros.",
+        "title": "Picos de tempo de quadro"
+      },
+      "frames_without_scene": {
+        "description": "{unscopedFrames, plural, one {# quadro vem} many {# de quadros vêm} other {# quadros vêm}} antes do primeiro marcador de cena, então nenhum orçamento de cena foi aplicado a eles.",
+        "remediation": "Coloque um marcador de cena no início da captura.",
+        "title": "Alguns quadros não pertencem a nenhuma cena"
+      },
+      "low_fps_sustained": {
+        "description": "Na cena {sceneId}, a taxa de quadros ficou em média abaixo de {minFps, number} FPS em uma janela de 500 ms por {longestLowFpsMs, number} ms seguidos, mais do que os {sustainMs, number} ms permitidos. Isso aconteceu {lowFpsRuns, plural, one {# vez} many {# de vezes} other {# vezes}}, e a menor taxa foi de {lowestFps, number} FPS. O primeiro trecho começa no quadro {firstFrameIndex, number}, aos {startMs, number} ms.",
+        "remediation": "Veja com um profiler o que a cena faz a partir desse quadro (carregamento, efeitos, muitos objetos).",
+        "title": "A taxa de quadros fica abaixo do orçamento"
+      },
+      "memory_growth": {
+        "description": "Na cena {sceneId}, a memória cresceu {growthBytesPerMinute, number} bytes por minuto em uma visita, acima do limite de {maxGrowthBytesPerMinute, number}: de {memoryStartBytes, number} a {memoryEndBytes, number} bytes. O primeiro quadro da visita é o quadro {firstFrameIndex, number}, aos {startMs, number} ms.",
+        "remediation": "Procure objetos que são criados e nunca liberados.",
+        "title": "A memória não para de crescer"
+      },
+      "memory_over": {
+        "description": "Na cena {sceneId}, a memória chegou a {peakMemoryBytes, number} bytes, acima do limite de {maxMemoryBytes, number} bytes. O primeiro quadro acima do limite é o quadro {firstFrameIndex, number}, aos {startMs, number} ms.",
+        "remediation": "Reduza o que a cena mantém na memória (tamanho das texturas, streaming, pooling).",
+        "title": "Memória acima do orçamento"
+      },
+      "scene_not_captured": {
+        "description": "A captura declara a cena {sceneId} mas não tem nenhum quadro nela, então o seu orçamento não foi verificado.",
+        "remediation": "Jogue a cena durante a sessão, ou remova-a da lista de cenas da captura.",
+        "title": "Uma cena não tem quadros"
+      }
     }
   },
   "input_sequence": {
@@ -584,12 +641,14 @@
   "modules": {
     "description": {
       "build_integrity": "Compara a build com o seu manifesto.",
-      "input_sequence": "Verifica gravações de entrada de controle, teclado e mouse."
+      "input_sequence": "Verifica gravações de entrada de controle, teclado e mouse.",
+      "performance_budget": "Compara com um orçamento o tempo de quadro, as chamadas de desenho e a memória de sessões de jogo."
     },
     "name": {
       "build_integrity": "Integridade do build",
       "core": "Núcleo",
-      "input_sequence": "Input Sequence"
+      "input_sequence": "Input Sequence",
+      "performance_budget": "Orçamento de desempenho"
     },
     "state": {
       "ready": "Pronto",
@@ -618,6 +677,139 @@
     "settings": "Configurações",
     "starting": "Iniciando",
     "template": "{page} - ShipCheck"
+  },
+  "performance_budget": {
+    "budget": {
+      "draw_calls": "No máximo {max, number} (percentil 95)",
+      "low_fps": "No mínimo {minFps, number} FPS, por no máximo {sustainMs, number} ms seguidos",
+      "memory": "No máximo {size}",
+      "memory_growth": "No máximo {size} por minuto",
+      "none": "Sem limite próprio",
+      "off": "Nenhum limite definido",
+      "spikes": "No máximo {maxSpikes, number} quadros acima de {spikeMs, number} ms"
+    },
+    "capture": {
+      "duration": "Duração",
+      "empty_note": "Esta captura é válida mas não tem quadros, então nada foi medido.",
+      "engine": "Engine",
+      "frames": "Quadros",
+      "hardware": "Hardware",
+      "invalid_note": "Esta captura não pôde ser usada. O motivo está nos achados, e nenhuma regra rodou nela.",
+      "markers": "Marcadores de cena",
+      "metrics": "Métricas registradas",
+      "name": "Nome",
+      "no_metrics": "Apenas o tempo de quadro",
+      "not_given": "Não informado",
+      "state": "Estado",
+      "unscoped": "Quadros antes da primeira cena"
+    },
+    "captures": {
+      "heading": "Captura por captura"
+    },
+    "chart": {
+      "show_table": "Mostrar como tabela"
+    },
+    "duration": {
+      "seconds": "{seconds, number} s"
+    },
+    "failed": "Não foi possível carregar o resultado do Orçamento de desempenho.",
+    "heading": "Orçamento de desempenho",
+    "heatmap": {
+      "alt": "Trechos abaixo do orçamento de FPS na sessão: {runs, plural, one {# trecho} many {# de trechos} other {# trechos}}, {shown, number} desenhados. O primeiro começa em {from, number} s e dura {length, number} s.",
+      "alt_none": "Nenhum trecho abaixo do orçamento de FPS na sessão.",
+      "col_length": "Duração (ms)",
+      "col_start": "Início (ms desde o começo)",
+      "heading": "Onde a taxa de quadros cai abaixo do orçamento",
+      "more": "{runs, plural, one {Foi contado # trecho} many {Foram contados # de trechos} other {Foram contados # trechos}}; os primeiros {shown, number} são mostrados.",
+      "none": "Nenhum trecho abaixo do orçamento: a taxa de quadros não ficou baixa por tempo suficiente para contar.",
+      "title": "Trechos abaixo do orçamento de FPS"
+    },
+    "limit_note": "Uma execução analisa no máximo {maxCaptures, number} capturas e descreve no máximo {maxScenes, number} cenas de cada uma. A lista de achados tem os detalhes.",
+    "measure": {
+      "draw_calls": "Chamadas de desenho por quadro",
+      "ft_max": "Tempo de quadro, pior quadro",
+      "ft_p50": "Tempo de quadro, mediana",
+      "ft_p95": "Tempo de quadro, percentil 95",
+      "ft_p99": "Tempo de quadro, percentil 99",
+      "gaps": "Lacunas na captura",
+      "low_fps": "Trechos abaixo do orçamento de FPS",
+      "memory_growth": "Crescimento da memória em uma visita",
+      "memory_peak": "Memória, pico",
+      "spikes": "Picos de tempo de quadro"
+    },
+    "metric": {
+      "draw_calls": "Chamadas de desenho",
+      "memory_bytes": "Memória"
+    },
+    "none": "Nenhuma captura foi encontrada nesta entrada.",
+    "not_analyzed": "Apenas {analyzed, number} de {total, number} capturas foram analisadas; as outras, na ordem dos seus caminhos, ficaram de fora.",
+    "not_measured": "Não medido",
+    "number": "{value, number}",
+    "pointer_root": "a captura inteira",
+    "scene": {
+      "caption": "Medições da cena {id}, cada uma ao lado do seu orçamento",
+      "facts": "{visits, plural, one {# visita} many {# de visitas} other {# visitas}}, {frames, plural, one {# quadro} many {# de quadros} other {# quadros}}, {seconds, number} s de jogo.",
+      "not_judged": "Não julgada: nenhum orçamento foi aplicado a esta cena e nenhuma estatística foi calculada, então não há números para mostrar. Isso não é uma aprovação.",
+      "title": "Cena {id}"
+    },
+    "scenes": {
+      "heading": "Cenas",
+      "omitted": "{count, plural, one {Mais # cena não está listada} many {Mais # de cenas não estão listadas} other {Mais # cenas não estão listadas}} aqui."
+    },
+    "scope_note": "As capturas de desempenho (arquivos chamados *.perf-capture.json) são lidas como dados e nunca executadas. O que é relatado vem desses arquivos e não é verificado pelo ShipCheck.",
+    "show_findings": "Mostrar os achados deste módulo",
+    "state": {
+      "empty": "Vazia",
+      "invalid": "Inválida",
+      "ok": "Válida",
+      "unknown": "Estado desconhecido"
+    },
+    "table": {
+      "budget": "Orçamento em vigor",
+      "measure": "Medição",
+      "value": "Valor"
+    },
+    "thresholds": {
+      "heading": "Orçamento em vigor",
+      "max_spikes": "Picos permitidos por cena",
+      "min_fps": "FPS mínimo",
+      "not_judged": "Não julgado: as regras do orçamento ainda não rodaram neste resultado, então nenhum orçamento está em vigor e nenhuma estatística foi calculada. Isso não é uma aprovação.",
+      "note": "Estes quatro valores são o orçamento de toda cena que não define o seu próprio. A tabela de cada cena mostra o orçamento que vale para ela, ao lado de cada número.",
+      "spike": "Um quadro é um pico a partir de (ms)",
+      "sustain": "Maior tempo abaixo desse FPS (ms)"
+    },
+    "timeline": {
+      "alt": "Pior tempo de quadro de cada dezesseis avos da cena. O pior está na parte {slice, number} de {total, number}: {ms, number} ms ({fps, number} FPS).",
+      "alt_none": "Nenhuma parte da cena tem quadros.",
+      "budget_line": "Linha tracejada: {ms, number} ms ({fps, number} FPS)",
+      "col_fps": "FPS no pior",
+      "col_mean": "Tempo de quadro médio (ms)",
+      "col_slice": "Parte da cena",
+      "col_worst": "Pior tempo de quadro (ms)",
+      "empty_slice": "Sem quadros",
+      "end": "Fim da cena",
+      "slice": "{n, number} de {total, number}",
+      "start": "Início da cena",
+      "title": "Tempo de quadro ao longo da cena"
+    },
+    "totals": {
+      "analyzed": "Capturas analisadas",
+      "found": "Capturas encontradas",
+      "heading": "Capturas"
+    },
+    "value": {
+      "draw_calls": "Mediana {p50, number}, percentil 95 {p95, number}, pico {peak, number}",
+      "frame_time": "{ms, number} ms ({fps, number} FPS)",
+      "gaps": "{count, plural, one {# lacuna} many {# de lacunas} other {# lacunas}}; a maior com {longestMs, number} ms",
+      "gaps_none": "Nenhuma lacuna",
+      "low_fps": "{runs, plural, one {# trecho} many {# de trechos} other {# trechos}}; o maior com {longestMs, number} ms, o menor FPS {lowestFps, number}; o primeiro no quadro {firstFrameIndex, number}, aos {startMs, number} ms",
+      "low_fps_none": "Nenhum trecho abaixo do orçamento",
+      "memory_growth": "{rate} por minuto, de {from} a {to}",
+      "memory_growth_none": "Nenhum crescimento medido",
+      "memory_peak": "{size}",
+      "spikes": "{frames, plural, one {# quadro} many {# de quadros} other {# quadros}}; o pior com {worstMs, number} ms",
+      "spikes_none": "Nenhum pico"
+    }
   },
   "projects": {
     "back": "Todos os projetos",
@@ -861,6 +1053,25 @@
       "file": "um arquivo",
       "folder": "uma pasta",
       "other": "outra coisa (nem um arquivo comum nem uma pasta)"
+    },
+    "capture_problem": {
+      "duplicate_key": "um nome se repete em um objeto",
+      "duplicate_name": "o nome de uma cena ou métrica é usado duas vezes",
+      "encoding": "o texto não é UTF-8 válido",
+      "invalid_reference": "uma linha se refere a uma cena ou métrica que a captura não declara",
+      "invalid_value": "um valor não é permitido",
+      "missing_member": "falta um membro obrigatório",
+      "more_problems": "há mais problemas do que os 20 relatados",
+      "syntax": "o JSON está malformado",
+      "time_order": "os tempos dos quadros não estão em ordem",
+      "too_deep": "o aninhamento é profundo demais",
+      "too_large": "o arquivo é grande demais",
+      "too_long": "um texto é longo demais",
+      "too_many_items": "há itens demais",
+      "unknown_member": "um membro não faz parte do formato",
+      "unreadable": "não foi possível ler o arquivo",
+      "unsupported_version": "a versão do formato não é suportada",
+      "wrong_type": "um valor tem o tipo errado"
     },
     "cause": {
       "input_unavailable": "a entrada deixou de estar acessível",

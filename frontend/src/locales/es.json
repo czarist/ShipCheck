@@ -387,6 +387,63 @@
         "remediation": "Volver a ejecutar la comprobación sobre una carpeta con menos grabaciones para ver el resto.",
         "title": "No se analizaron todas las grabaciones"
       }
+    },
+    "performance_budget": {
+      "capture_empty": {
+        "description": "La captura es válida pero no tiene ningún fotograma, así que no se pudo medir nada.",
+        "remediation": "Graba una sesión con algunos fotogramas, o elimina el archivo.",
+        "title": "La captura no tiene fotogramas"
+      },
+      "capture_gap": {
+        "description": "En la escena {sceneId}, la captura tiene {gaps, plural, one {# hueco} many {# de huecos} other {# huecos}} de más de 250 ms entre fotogramas; el más largo es de {longestGapMs, number} ms. El primero termina en el fotograma {firstFrameIndex, number}, a los {startMs, number} ms. Lo que ocurrió en el hueco no se midió.",
+        "remediation": "Comprueba que la herramienta de captura no se haya pausado (carga, pérdida de foco) y graba de nuevo.",
+        "title": "La captura tiene huecos"
+      },
+      "capture_invalid": {
+        "description": "No se puede usar la captura: {captureProblem}. Posición en la captura (JSON Pointer): {capturePointer}",
+        "remediation": "Corrige la captura; ninguna regla se ejecuta sobre una captura que no es válida.",
+        "title": "No se puede usar la captura"
+      },
+      "captures_not_analyzed": {
+        "description": "La entrada tiene {capturesTotal, plural, one {# captura} many {# de capturas} other {# capturas}}, pero una ejecución analiza como máximo {maxCaptures, number}: se juzgaron las primeras, en el orden de sus rutas.",
+        "remediation": "Vuelve a ejecutar la comprobación sobre una carpeta con menos capturas para ver el resto.",
+        "title": "No se analizaron todas las capturas"
+      },
+      "draw_calls_over": {
+        "description": "En la escena {sceneId}, el percentil 95 de las llamadas de dibujo por fotograma es {drawCallsP95, number}, por encima del límite de {maxDrawCalls, number}; el pico es {peakDrawCalls, number}. El primer fotograma por encima del límite es el fotograma {firstFrameIndex, number}, a los {startMs, number} ms.",
+        "remediation": "Reduce las llamadas de dibujo con batching, instancing o menos objetos separados.",
+        "title": "Demasiadas llamadas de dibujo"
+      },
+      "frame_spikes": {
+        "description": "En la escena {sceneId}, {spikeFrames, plural, one {# fotograma tardó} many {# de fotogramas tardaron} other {# fotogramas tardaron}} más de {spikeMs, number} ms; se permiten como máximo {maxSpikes, number}. El peor tardó {worstFrameMs, number} ms. El primero es el fotograma {firstFrameIndex, number}, a los {startMs, number} ms.",
+        "remediation": "Busca trabajo hecho en un solo fotograma (carga, recolección de basura, compilación de shaders) y repártelo entre varios fotogramas.",
+        "title": "Picos de tiempo de fotograma"
+      },
+      "frames_without_scene": {
+        "description": "{unscopedFrames, plural, one {# fotograma viene} many {# de fotogramas vienen} other {# fotogramas vienen}} antes del primer marcador de escena, así que no se les aplicó ningún presupuesto de escena.",
+        "remediation": "Pon un marcador de escena al comienzo de la captura.",
+        "title": "Algunos fotogramas no pertenecen a ninguna escena"
+      },
+      "low_fps_sustained": {
+        "description": "En la escena {sceneId}, la tasa de fotogramas promedió menos de {minFps, number} FPS en una ventana de 500 ms durante {longestLowFpsMs, number} ms seguidos, más de los {sustainMs, number} ms permitidos. Ocurrió {lowFpsRuns, plural, one {# vez} many {# de veces} other {# veces}} y la tasa más baja fue de {lowestFps, number} FPS. El primer tramo empieza en el fotograma {firstFrameIndex, number}, a los {startMs, number} ms.",
+        "remediation": "Mira con un profiler qué hace la escena a partir de ese fotograma (carga, efectos, muchos objetos).",
+        "title": "La tasa de fotogramas se mantiene por debajo del presupuesto"
+      },
+      "memory_growth": {
+        "description": "En la escena {sceneId}, la memoria creció {growthBytesPerMinute, number} bytes por minuto dentro de una visita, por encima del límite de {maxGrowthBytesPerMinute, number}: de {memoryStartBytes, number} a {memoryEndBytes, number} bytes. El primer fotograma de la visita es el fotograma {firstFrameIndex, number}, a los {startMs, number} ms.",
+        "remediation": "Busca objetos que se crean y nunca se liberan.",
+        "title": "La memoria no deja de crecer"
+      },
+      "memory_over": {
+        "description": "En la escena {sceneId}, la memoria llegó a {peakMemoryBytes, number} bytes, por encima del límite de {maxMemoryBytes, number} bytes. El primer fotograma por encima del límite es el fotograma {firstFrameIndex, number}, a los {startMs, number} ms.",
+        "remediation": "Reduce lo que la escena mantiene en memoria (tamaño de texturas, streaming, pooling).",
+        "title": "Memoria por encima del presupuesto"
+      },
+      "scene_not_captured": {
+        "description": "La captura declara la escena {sceneId} pero no tiene ningún fotograma en ella, así que no se comprobó su presupuesto.",
+        "remediation": "Juega la escena durante la sesión, o quítala de la lista de escenas de la captura.",
+        "title": "Una escena no tiene fotogramas"
+      }
     }
   },
   "input_sequence": {
@@ -584,12 +641,14 @@
   "modules": {
     "description": {
       "build_integrity": "Compara la build con su manifiesto.",
-      "input_sequence": "Comprueba grabaciones de entrada de mando, teclado y ratón."
+      "input_sequence": "Comprueba grabaciones de entrada de mando, teclado y ratón.",
+      "performance_budget": "Compara con un presupuesto el tiempo de fotograma, las llamadas de dibujo y la memoria de sesiones de juego."
     },
     "name": {
       "build_integrity": "Integridad de la build",
       "core": "Núcleo",
-      "input_sequence": "Input Sequence"
+      "input_sequence": "Input Sequence",
+      "performance_budget": "Presupuesto de rendimiento"
     },
     "state": {
       "ready": "Listo",
@@ -618,6 +677,139 @@
     "settings": "Ajustes",
     "starting": "Iniciando",
     "template": "{page} - ShipCheck"
+  },
+  "performance_budget": {
+    "budget": {
+      "draw_calls": "Como máximo {max, number} (percentil 95)",
+      "low_fps": "Al menos {minFps, number} FPS, durante no más de {sustainMs, number} ms seguidos",
+      "memory": "Como máximo {size}",
+      "memory_growth": "Como máximo {size} por minuto",
+      "none": "Sin límite propio",
+      "off": "Sin límite definido",
+      "spikes": "Como máximo {maxSpikes, number} fotogramas por encima de {spikeMs, number} ms"
+    },
+    "capture": {
+      "duration": "Duración",
+      "empty_note": "Esta captura es válida pero no tiene fotogramas, así que no se midió nada.",
+      "engine": "Motor",
+      "frames": "Fotogramas",
+      "hardware": "Hardware",
+      "invalid_note": "No se pudo usar esta captura. El motivo está en los hallazgos y no se ejecutó ninguna regla sobre ella.",
+      "markers": "Marcadores de escena",
+      "metrics": "Métricas registradas",
+      "name": "Nombre",
+      "no_metrics": "Solo el tiempo de fotograma",
+      "not_given": "No indicado",
+      "state": "Estado",
+      "unscoped": "Fotogramas antes de la primera escena"
+    },
+    "captures": {
+      "heading": "Captura por captura"
+    },
+    "chart": {
+      "show_table": "Mostrar como tabla"
+    },
+    "duration": {
+      "seconds": "{seconds, number} s"
+    },
+    "failed": "No se pudo cargar el resultado del Presupuesto de rendimiento.",
+    "heading": "Presupuesto de rendimiento",
+    "heatmap": {
+      "alt": "Tramos por debajo del presupuesto de FPS en la sesión: {runs, plural, one {# tramo} many {# de tramos} other {# tramos}}, {shown, number} dibujados. El primero empieza en {from, number} s y dura {length, number} s.",
+      "alt_none": "Ningún tramo por debajo del presupuesto de FPS en la sesión.",
+      "col_length": "Duración (ms)",
+      "col_start": "Inicio (ms desde el comienzo)",
+      "heading": "Dónde cae la tasa de fotogramas por debajo del presupuesto",
+      "more": "{runs, plural, one {Se contó # tramo} many {Se contaron # de tramos} other {Se contaron # tramos}}; se muestran los primeros {shown, number}.",
+      "none": "Ningún tramo por debajo del presupuesto: la tasa de fotogramas no se mantuvo baja el tiempo suficiente para contar.",
+      "title": "Tramos por debajo del presupuesto de FPS"
+    },
+    "limit_note": "Una ejecución analiza como máximo {maxCaptures, number} capturas y describe como máximo {maxScenes, number} escenas de cada una. La lista de hallazgos tiene los detalles.",
+    "measure": {
+      "draw_calls": "Llamadas de dibujo por fotograma",
+      "ft_max": "Tiempo de fotograma, peor fotograma",
+      "ft_p50": "Tiempo de fotograma, mediana",
+      "ft_p95": "Tiempo de fotograma, percentil 95",
+      "ft_p99": "Tiempo de fotograma, percentil 99",
+      "gaps": "Huecos en la captura",
+      "low_fps": "Tramos por debajo del presupuesto de FPS",
+      "memory_growth": "Crecimiento de la memoria en una visita",
+      "memory_peak": "Memoria, pico",
+      "spikes": "Picos de tiempo de fotograma"
+    },
+    "metric": {
+      "draw_calls": "Llamadas de dibujo",
+      "memory_bytes": "Memoria"
+    },
+    "none": "No se encontró ninguna captura en esta entrada.",
+    "not_analyzed": "Solo se analizaron {analyzed, number} de {total, number} capturas; las demás, en el orden de sus rutas, quedaron fuera.",
+    "not_measured": "No medido",
+    "number": "{value, number}",
+    "pointer_root": "toda la captura",
+    "scene": {
+      "caption": "Mediciones de la escena {id}, cada una junto a su presupuesto",
+      "facts": "{visits, plural, one {# visita} many {# de visitas} other {# visitas}}, {frames, plural, one {# fotograma} many {# de fotogramas} other {# fotogramas}}, {seconds, number} s de juego.",
+      "not_judged": "Sin juzgar: no se aplicó ningún presupuesto a esta escena ni se calculó ninguna estadística, así que no hay números que mostrar. Esto no es un aprobado.",
+      "title": "Escena {id}"
+    },
+    "scenes": {
+      "heading": "Escenas",
+      "omitted": "{count, plural, one {# escena más no se muestra} many {# de escenas más no se muestran} other {# escenas más no se muestran}} aquí."
+    },
+    "scope_note": "Las capturas de rendimiento (archivos llamados *.perf-capture.json) se leen como datos y nunca se ejecutan. Lo que se informa viene de esos archivos y ShipCheck no lo verifica.",
+    "show_findings": "Mostrar los hallazgos de este módulo",
+    "state": {
+      "empty": "Vacía",
+      "invalid": "No válida",
+      "ok": "Válida",
+      "unknown": "Estado desconocido"
+    },
+    "table": {
+      "budget": "Presupuesto vigente",
+      "measure": "Medición",
+      "value": "Valor"
+    },
+    "thresholds": {
+      "heading": "Presupuesto vigente",
+      "max_spikes": "Picos permitidos por escena",
+      "min_fps": "FPS mínimos",
+      "not_judged": "Sin juzgar: las reglas del presupuesto aún no se han ejecutado sobre este resultado, así que no hay presupuesto vigente ni se calculó ninguna estadística. Esto no es un aprobado.",
+      "note": "Estos cuatro valores son el presupuesto de toda escena que no define el suyo. La tabla de cada escena muestra el presupuesto que le corresponde, junto a cada número.",
+      "spike": "Un fotograma es un pico desde (ms)",
+      "sustain": "Mayor tiempo por debajo de ese FPS (ms)"
+    },
+    "timeline": {
+      "alt": "Peor tiempo de fotograma de cada dieciseisavo de la escena. El peor está en la parte {slice, number} de {total, number}: {ms, number} ms ({fps, number} FPS).",
+      "alt_none": "Ninguna parte de la escena tiene fotogramas.",
+      "budget_line": "Línea discontinua: {ms, number} ms ({fps, number} FPS)",
+      "col_fps": "FPS en el peor",
+      "col_mean": "Tiempo de fotograma medio (ms)",
+      "col_slice": "Parte de la escena",
+      "col_worst": "Peor tiempo de fotograma (ms)",
+      "empty_slice": "Sin fotogramas",
+      "end": "Fin de la escena",
+      "slice": "{n, number} de {total, number}",
+      "start": "Inicio de la escena",
+      "title": "Tiempo de fotograma a lo largo de la escena"
+    },
+    "totals": {
+      "analyzed": "Capturas analizadas",
+      "found": "Capturas encontradas",
+      "heading": "Capturas"
+    },
+    "value": {
+      "draw_calls": "Mediana {p50, number}, percentil 95 {p95, number}, pico {peak, number}",
+      "frame_time": "{ms, number} ms ({fps, number} FPS)",
+      "gaps": "{count, plural, one {# hueco} many {# de huecos} other {# huecos}}; el más largo de {longestMs, number} ms",
+      "gaps_none": "Ningún hueco",
+      "low_fps": "{runs, plural, one {# tramo} many {# de tramos} other {# tramos}}; el más largo de {longestMs, number} ms, el FPS más bajo {lowestFps, number}; el primero en el fotograma {firstFrameIndex, number}, a los {startMs, number} ms",
+      "low_fps_none": "Ningún tramo por debajo del presupuesto",
+      "memory_growth": "{rate} por minuto, de {from} a {to}",
+      "memory_growth_none": "No se midió crecimiento",
+      "memory_peak": "{size}",
+      "spikes": "{frames, plural, one {# fotograma} many {# de fotogramas} other {# fotogramas}}; el peor de {worstMs, number} ms",
+      "spikes_none": "Ningún pico"
+    }
   },
   "projects": {
     "back": "Todos los proyectos",
@@ -861,6 +1053,25 @@
       "file": "un archivo",
       "folder": "una carpeta",
       "other": "otra cosa (ni un archivo normal ni una carpeta)"
+    },
+    "capture_problem": {
+      "duplicate_key": "un nombre se repite en un objeto",
+      "duplicate_name": "el nombre de una escena o métrica se usa dos veces",
+      "encoding": "el texto no es UTF-8 válido",
+      "invalid_reference": "una fila se refiere a una escena o métrica que la captura no declara",
+      "invalid_value": "un valor no está permitido",
+      "missing_member": "falta un miembro obligatorio",
+      "more_problems": "hay más problemas que los 20 informados",
+      "syntax": "el JSON está mal formado",
+      "time_order": "los tiempos de los fotogramas no están en orden",
+      "too_deep": "el anidamiento es demasiado profundo",
+      "too_large": "el archivo es demasiado grande",
+      "too_long": "un texto es demasiado largo",
+      "too_many_items": "hay demasiados elementos",
+      "unknown_member": "un miembro no forma parte del formato",
+      "unreadable": "no se pudo leer el archivo",
+      "unsupported_version": "la versión del formato no es compatible",
+      "wrong_type": "un valor tiene el tipo equivocado"
     },
     "cause": {
       "input_unavailable": "ya no se pudo acceder a la entrada",

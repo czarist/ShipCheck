@@ -97,7 +97,7 @@ export const API_EXAMPLES = {
     "200": {
       "versions": {
         "version": "0.1.0.0",
-        "apiVersion": "0.4.0"
+        "apiVersion": "0.5.0"
       }
     },
     "401": {
@@ -2496,6 +2496,25 @@ export const API_EXAMPLES = {
               "input_sequence.sequence_invalid",
               "input_sequence.sequences_not_analyzed"
             ]
+          },
+          {
+            "id": "performance_budget",
+            "version": "0.1.0",
+            "state": "ready",
+            "aiReport": true,
+            "findingCodes": [
+              "performance_budget.capture_empty",
+              "performance_budget.capture_gap",
+              "performance_budget.capture_invalid",
+              "performance_budget.captures_not_analyzed",
+              "performance_budget.draw_calls_over",
+              "performance_budget.frame_spikes",
+              "performance_budget.frames_without_scene",
+              "performance_budget.low_fps_sustained",
+              "performance_budget.memory_growth",
+              "performance_budget.memory_over",
+              "performance_budget.scene_not_captured"
+            ]
           }
         ]
       }
@@ -2774,6 +2793,120 @@ export const API_EXAMPLES = {
                 }
               ],
               "controlsOmitted": 0
+            }
+          ]
+        }
+      },
+      "recordedPlaytest": {
+        "runId": "019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f",
+        "moduleId": "performance_budget",
+        "moduleVersion": "0.1.0",
+        "schema": "performance_budget.summary/1",
+        "document": {
+          "capturesTotal": 1,
+          "capturesAnalyzed": 1,
+          "thresholds": {
+            "minFps": 30,
+            "sustainMs": 1000,
+            "spikeMs": 100,
+            "maxSpikes": 0
+          },
+          "captures": [
+            {
+              "path": "playtest.perf-capture.json",
+              "state": "ok",
+              "capture": {
+                "name": "Racer playtest",
+                "engine": "godot 4.4",
+                "hardware": "Steam Deck"
+              },
+              "metrics": [
+                "drawCalls",
+                "memoryBytes"
+              ],
+              "frames": 3250,
+              "markers": 0,
+              "unscopedFrames": 0,
+              "durationMs": 65000,
+              "scenes": [
+                {
+                  "id": "session",
+                  "visits": 1,
+                  "frames": 3250,
+                  "durationMs": 65000,
+                  "budget": {
+                    "minFps": 30,
+                    "sustainMs": 1000,
+                    "spikeMs": 100,
+                    "maxSpikes": 0,
+                    "maxDrawCalls": null,
+                    "maxMemoryBytes": null,
+                    "maxGrowthBytesPerMinute": null
+                  },
+                  "frameTimeUs": {
+                    "p50": 20000,
+                    "p95": 20000,
+                    "p99": 20000,
+                    "max": 20000
+                  },
+                  "lowFps": null,
+                  "spikes": {
+                    "frames": 0,
+                    "worstMs": null
+                  },
+                  "drawCalls": {
+                    "p50": 1200,
+                    "p95": 1200,
+                    "peak": 1200
+                  },
+                  "memory": {
+                    "peakBytes": 943718400,
+                    "startBytes": null,
+                    "endBytes": null,
+                    "growthBytesPerMinute": null
+                  },
+                  "gaps": null,
+                  "strip": {
+                    "avgUs": [
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000
+                    ],
+                    "maxUs": [
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000,
+                      20000
+                    ]
+                  }
+                }
+              ],
+              "scenesOmitted": 0
             }
           ]
         }

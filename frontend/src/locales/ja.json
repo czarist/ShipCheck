@@ -387,6 +387,63 @@
         "remediation": "残りを確認するには、記録の数が少ないフォルダーでもう一度チェックを実行してください。",
         "title": "すべての記録が分析されたわけではありません"
       }
+    },
+    "performance_budget": {
+      "capture_empty": {
+        "description": "キャプチャは有効ですがフレームがないため、何も計測できませんでした。",
+        "remediation": "フレームのあるセッションを記録し直すか、ファイルを削除してください。",
+        "title": "キャプチャにフレームがありません"
+      },
+      "capture_gap": {
+        "description": "シーン {sceneId} のキャプチャには、フレーム間に 250 ms を超える欠落が {gaps, plural, other {# 件}}あり、最長は {longestGapMs, number} ms です。最初の欠落はフレーム {firstFrameIndex, number}（{startMs, number} ms）で終わります。欠落中に何が起きたかは計測されていません。",
+        "remediation": "キャプチャツールが一時停止（読み込み、フォーカスの喪失）していないか確認し、もう一度記録してください。",
+        "title": "キャプチャに欠落があります"
+      },
+      "capture_invalid": {
+        "description": "キャプチャを使用できません: {captureProblem}。キャプチャ内の位置 (JSON Pointer): {capturePointer}",
+        "remediation": "キャプチャを修正してください。無効なキャプチャにはルールは実行されません。",
+        "title": "キャプチャを使用できません"
+      },
+      "captures_not_analyzed": {
+        "description": "入力には {capturesTotal, plural, other {# 件のキャプチャ}}がありますが、1 回の実行で分析するのは最大 {maxCaptures, number} 件です。パスの順で先頭のものが判定されました。",
+        "remediation": "残りを確認するには、キャプチャの数が少ないフォルダーでもう一度チェックを実行してください。",
+        "title": "すべてのキャプチャは分析されませんでした"
+      },
+      "draw_calls_over": {
+        "description": "シーン {sceneId} で、フレームあたりの描画コールの 95 パーセンタイルは {drawCallsP95, number} で、上限の {maxDrawCalls, number} を超えています。ピークは {peakDrawCalls, number} です。上限を最初に超えたフレームはフレーム {firstFrameIndex, number}（{startMs, number} ms）です。",
+        "remediation": "バッチ処理やインスタンシングを使うか、独立したオブジェクトを減らして、描画コールを減らしてください。",
+        "title": "描画コールが多すぎます"
+      },
+      "frame_spikes": {
+        "description": "シーン {sceneId} で、{spikeFrames, plural, other {# フレーム}}が {spikeMs, number} ms を超えました。許容は最大 {maxSpikes, number} 件です。最悪は {worstFrameMs, number} ms でした。最初のものはフレーム {firstFrameIndex, number}（{startMs, number} ms）です。",
+        "remediation": "1 フレームに集中している処理（読み込み、ガベージコレクション、シェーダーのコンパイル）を探し、複数のフレームに分散してください。",
+        "title": "フレーム時間のスパイク"
+      },
+      "frames_without_scene": {
+        "description": "{unscopedFrames, plural, other {# フレーム}}が最初のシーンマーカーより前にあるため、シーンのバジェットは適用されませんでした。",
+        "remediation": "キャプチャの先頭にシーンマーカーを置いてください。",
+        "title": "どのシーンにも属さないフレームがあります"
+      },
+      "low_fps_sustained": {
+        "description": "シーン {sceneId} で、500 ms の区間で平均したフレームレートが {minFps, number} FPS を下回った状態が連続 {longestLowFpsMs, number} ms 続き、許容の {sustainMs, number} ms を超えました。これは {lowFpsRuns, plural, other {# 回}}発生し、最低は {lowestFps, number} FPS でした。最初の区間はフレーム {firstFrameIndex, number}（{startMs, number} ms）から始まります。",
+        "remediation": "プロファイラーで、そのフレーム以降にシーンが何をしているか（読み込み、エフェクト、多数のオブジェクト）を確認してください。",
+        "title": "フレームレートがバジェットを下回り続けています"
+      },
+      "memory_growth": {
+        "description": "シーン {sceneId} で、1 回の訪問内でメモリが毎分 {growthBytesPerMinute, number} バイト増加し、上限の {maxGrowthBytesPerMinute, number} を超えました（{memoryStartBytes, number} から {memoryEndBytes, number} バイトへ）。訪問の最初のフレームはフレーム {firstFrameIndex, number}（{startMs, number} ms）です。",
+        "remediation": "作成されたまま解放されないオブジェクトを探してください。",
+        "title": "メモリが増え続けています"
+      },
+      "memory_over": {
+        "description": "シーン {sceneId} で、メモリが {peakMemoryBytes, number} バイトに達し、上限の {maxMemoryBytes, number} バイトを超えました。上限を最初に超えたフレームはフレーム {firstFrameIndex, number}（{startMs, number} ms）です。",
+        "remediation": "シーンがメモリに保持するもの（テクスチャのサイズ、ストリーミング、プーリング）を減らしてください。",
+        "title": "メモリがバジェットを超えています"
+      },
+      "scene_not_captured": {
+        "description": "キャプチャはシーン {sceneId} を宣言していますが、そのシーンにフレームがないため、バジェットは確認されませんでした。",
+        "remediation": "セッション中にそのシーンをプレイするか、キャプチャのシーン一覧から削除してください。",
+        "title": "フレームのないシーンがあります"
+      }
     }
   },
   "input_sequence": {
@@ -584,12 +641,14 @@
   "modules": {
     "description": {
       "build_integrity": "ビルドをそのマニフェストと照合します。",
-      "input_sequence": "コントローラー、キーボード、マウスの入力の記録をチェックします。"
+      "input_sequence": "コントローラー、キーボード、マウスの入力の記録をチェックします。",
+      "performance_budget": "プレイセッションのフレーム時間、描画コール、メモリをバジェットと照らして確認します。"
     },
     "name": {
       "build_integrity": "ビルド整合性",
       "core": "コア",
-      "input_sequence": "Input Sequence"
+      "input_sequence": "Input Sequence",
+      "performance_budget": "パフォーマンスバジェット"
     },
     "state": {
       "ready": "利用可能",
@@ -618,6 +677,139 @@
     "settings": "設定",
     "starting": "起動中",
     "template": "{page} - ShipCheck"
+  },
+  "performance_budget": {
+    "budget": {
+      "draw_calls": "最大 {max, number}（95 パーセンタイル）",
+      "low_fps": "{minFps, number} FPS 以上（下回ってよいのは連続 {sustainMs, number} ms まで）",
+      "memory": "最大 {size}",
+      "memory_growth": "毎分最大 {size}",
+      "none": "独自の上限なし",
+      "off": "上限は未設定",
+      "spikes": "{spikeMs, number} ms を超えるフレームは最大 {maxSpikes, number} 件"
+    },
+    "capture": {
+      "duration": "長さ",
+      "empty_note": "このキャプチャは有効ですがフレームがないため、何も計測されませんでした。",
+      "engine": "エンジン",
+      "frames": "フレーム数",
+      "hardware": "ハードウェア",
+      "invalid_note": "このキャプチャは使用できませんでした。理由は検出結果にあり、ルールは実行されていません。",
+      "markers": "シーンマーカー",
+      "metrics": "記録された指標",
+      "name": "名前",
+      "no_metrics": "フレーム時間のみ",
+      "not_given": "指定なし",
+      "state": "状態",
+      "unscoped": "最初のシーンより前のフレーム"
+    },
+    "captures": {
+      "heading": "キャプチャごとの結果"
+    },
+    "chart": {
+      "show_table": "表で表示"
+    },
+    "duration": {
+      "seconds": "{seconds, number} 秒"
+    },
+    "failed": "パフォーマンスバジェットの結果を読み込めませんでした。",
+    "heading": "パフォーマンスバジェット",
+    "heatmap": {
+      "alt": "セッション内で FPS バジェットを下回った区間: {runs, plural, other {# 区間}}（{shown, number} 件を描画）。最初の区間は {from, number} 秒に始まり、{length, number} 秒続きます。",
+      "alt_none": "セッション内に FPS バジェットを下回った区間はありません。",
+      "col_length": "長さ (ms)",
+      "col_start": "開始（先頭からの ms）",
+      "heading": "フレームレートがバジェットを下回る場所",
+      "more": "{runs, plural, other {# 区間}}が数えられました。最初の {shown, number} 件を表示しています。",
+      "none": "バジェットを下回った区間はありません。フレームレートが数えられるほど長く低いままではありませんでした。",
+      "title": "FPS バジェットを下回った区間"
+    },
+    "limit_note": "1 回の実行で分析するキャプチャは最大 {maxCaptures, number} 件で、それぞれ最大 {maxScenes, number} シーンまでを説明します。詳細は検出結果の一覧にあります。",
+    "measure": {
+      "draw_calls": "フレームあたりの描画コール",
+      "ft_max": "フレーム時間（最悪のフレーム）",
+      "ft_p50": "フレーム時間（中央値）",
+      "ft_p95": "フレーム時間（95 パーセンタイル）",
+      "ft_p99": "フレーム時間（99 パーセンタイル）",
+      "gaps": "キャプチャの欠落",
+      "low_fps": "FPS バジェットを下回った区間",
+      "memory_growth": "1 回の訪問内でのメモリ増加",
+      "memory_peak": "メモリ（ピーク）",
+      "spikes": "フレーム時間のスパイク"
+    },
+    "metric": {
+      "draw_calls": "描画コール",
+      "memory_bytes": "メモリ"
+    },
+    "none": "この入力にはキャプチャが見つかりませんでした。",
+    "not_analyzed": "{total, number} 件のキャプチャのうち {analyzed, number} 件だけを分析しました。残りはパスの順に外れています。",
+    "not_measured": "未計測",
+    "number": "{value, number}",
+    "pointer_root": "キャプチャ全体",
+    "scene": {
+      "caption": "シーン {id} の計測値（各値の横にバジェットを表示）",
+      "facts": "{visits, plural, other {# 回の訪問}}、{frames, plural, other {# フレーム}}、プレイ時間 {seconds, number} 秒。",
+      "not_judged": "未判定: このシーンにはバジェットが適用されておらず、統計も計算されていないため、表示できる数値がありません。合格という意味ではありません。",
+      "title": "シーン {id}"
+    },
+    "scenes": {
+      "heading": "シーン",
+      "omitted": "ここに表示していないシーンがさらに {count, plural, other {# 件}}あります。"
+    },
+    "scope_note": "パフォーマンスのキャプチャ（*.perf-capture.json という名前のファイル）はデータとして読み取るだけで、実行されることはありません。報告される内容はそれらのファイルに由来し、ShipCheck は検証しません。",
+    "show_findings": "このモジュールの検出結果を表示",
+    "state": {
+      "empty": "空",
+      "invalid": "無効",
+      "ok": "有効",
+      "unknown": "不明な状態"
+    },
+    "table": {
+      "budget": "適用中のバジェット",
+      "measure": "計測項目",
+      "value": "値"
+    },
+    "thresholds": {
+      "heading": "適用中のバジェット",
+      "max_spikes": "シーンごとに許容するスパイク数",
+      "min_fps": "最小 FPS",
+      "not_judged": "未判定: バジェットのルールがまだこの結果に対して実行されていないため、適用中のバジェットはなく、統計も計算されていません。合格という意味ではありません。",
+      "note": "この 4 つの値は、独自のバジェットを持たないすべてのシーンに適用されます。各シーンの表には、そのシーンに適用されるバジェットが各数値の横に表示されます。",
+      "spike": "スパイクとみなすフレーム時間 (ms 以上)",
+      "sustain": "その FPS を下回ってよい最長時間 (ms)"
+    },
+    "timeline": {
+      "alt": "シーンを 16 等分した各部分の最悪フレーム時間。最悪は {total, number} 分の {slice, number} 番目の部分で、{ms, number} ms（{fps, number} FPS）です。",
+      "alt_none": "フレームのある部分がありません。",
+      "budget_line": "破線: {ms, number} ms ({fps, number} FPS)",
+      "col_fps": "最悪時の FPS",
+      "col_mean": "平均フレーム時間 (ms)",
+      "col_slice": "シーンの部分",
+      "col_worst": "最悪フレーム時間 (ms)",
+      "empty_slice": "フレームなし",
+      "end": "シーンの終了",
+      "slice": "{total, number} 分の {n, number}",
+      "start": "シーンの開始",
+      "title": "シーン全体のフレーム時間"
+    },
+    "totals": {
+      "analyzed": "分析したキャプチャ",
+      "found": "見つかったキャプチャ",
+      "heading": "キャプチャ"
+    },
+    "value": {
+      "draw_calls": "中央値 {p50, number}、95 パーセンタイル {p95, number}、ピーク {peak, number}",
+      "frame_time": "{ms, number} ms ({fps, number} FPS)",
+      "gaps": "{count, plural, other {# 件の欠落}}、最長 {longestMs, number} ms",
+      "gaps_none": "欠落なし",
+      "low_fps": "{runs, plural, other {# 区間}}、最長 {longestMs, number} ms、最低 {lowestFps, number} FPS、最初はフレーム {firstFrameIndex, number}（{startMs, number} ms）",
+      "low_fps_none": "バジェットを下回った区間はありません",
+      "memory_growth": "毎分 {rate}（{from} から {to} へ）",
+      "memory_growth_none": "増加は計測されませんでした",
+      "memory_peak": "{size}",
+      "spikes": "{frames, plural, other {# フレーム}}、最悪 {worstMs, number} ms",
+      "spikes_none": "スパイクなし"
+    }
   },
   "projects": {
     "back": "すべてのプロジェクト",
@@ -861,6 +1053,25 @@
       "file": "ファイル",
       "folder": "フォルダー",
       "other": "通常のファイルでもフォルダーでもないもの"
+    },
+    "capture_problem": {
+      "duplicate_key": "オブジェクト内で名前が重複しています",
+      "duplicate_name": "シーンまたは指標の名前が 2 回使われています",
+      "encoding": "テキストが有効な UTF-8 ではありません",
+      "invalid_reference": "キャプチャで宣言されていないシーンまたは指標を行が参照しています",
+      "invalid_value": "許可されていない値があります",
+      "missing_member": "必須のメンバーがありません",
+      "more_problems": "報告された 20 件を超える問題があります",
+      "syntax": "JSON の形式が正しくありません",
+      "time_order": "フレームの時刻が順番になっていません",
+      "too_deep": "入れ子が深すぎます",
+      "too_large": "ファイルが大きすぎます",
+      "too_long": "テキストが長すぎます",
+      "too_many_items": "項目が多すぎます",
+      "unknown_member": "形式に含まれないメンバーがあります",
+      "unreadable": "ファイルを読み取れませんでした",
+      "unsupported_version": "形式のバージョンに対応していません",
+      "wrong_type": "値の型が正しくありません"
     },
     "cause": {
       "input_unavailable": "入力にアクセスできなくなった",

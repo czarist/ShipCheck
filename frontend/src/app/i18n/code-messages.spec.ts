@@ -342,9 +342,95 @@ const INPUT_SEQUENCE_CASES: readonly (readonly [string, Record<string, unknown>]
     },
   ],
 ];
+/** `captureProblem` of `performance_budget.capture_invalid`: the same 17 values as `sequenceProblem` (docs/api.md 0.5.0). */
+const PERFORMANCE_BUDGET_CASES: readonly (readonly [string, Record<string, unknown>])[] = [
+  ...SEQUENCE_PROBLEMS.map(
+    (captureProblem) =>
+      [
+        'performance_budget.capture_invalid',
+        { captureProblem, capturePointer: '/frames/12/3' },
+      ] as const,
+  ),
+  ['performance_budget.capture_invalid', { captureProblem: 'unreadable', capturePointer: '' }],
+  ['performance_budget.capture_empty', {}],
+  ['performance_budget.captures_not_analyzed', { maxCaptures: 6, capturesTotal: 9 }],
+  ['performance_budget.captures_not_analyzed', { maxCaptures: 6, capturesTotal: 1 }],
+  ['performance_budget.frames_without_scene', { unscopedFrames: 1 }],
+  ['performance_budget.frames_without_scene', { unscopedFrames: 40 }],
+  [
+    'performance_budget.low_fps_sustained',
+    {
+      sceneId: 'boss_arena',
+      minFps: 45,
+      sustainMs: 2000,
+      lowFpsRuns: 1,
+      longestLowFpsMs: 6320,
+      lowestFps: 25,
+      firstFrameIndex: 2652,
+      startMs: 53340,
+    },
+  ],
+  [
+    'performance_budget.frame_spikes',
+    {
+      sceneId: 'forest',
+      spikeMs: 100,
+      maxSpikes: 0,
+      spikeFrames: 2,
+      worstFrameMs: 150,
+      firstFrameIndex: 300,
+      startMs: 6000,
+    },
+  ],
+  [
+    'performance_budget.draw_calls_over',
+    {
+      sceneId: 'boss_arena',
+      maxDrawCalls: 3000,
+      drawCallsP95: 3400,
+      peakDrawCalls: 3400,
+      firstFrameIndex: 2630,
+      startMs: 52860,
+    },
+  ],
+  [
+    'performance_budget.memory_over',
+    {
+      sceneId: 'forest',
+      maxMemoryBytes: 2147483648,
+      peakMemoryBytes: 2800000000,
+      firstFrameIndex: 900,
+      startMs: 18000,
+    },
+  ],
+  [
+    'performance_budget.memory_growth',
+    {
+      sceneId: 'forest',
+      maxGrowthBytesPerMinute: 62914560,
+      growthBytesPerMinute: 157286400,
+      memoryStartBytes: 633339904,
+      memoryEndBytes: 727711744,
+      firstFrameIndex: 250,
+      startMs: 5000,
+    },
+  ],
+  [
+    'performance_budget.capture_gap',
+    {
+      sceneId: 'boss_arena',
+      gaps: 1,
+      longestGapMs: 1000,
+      firstFrameIndex: 3051,
+      startMs: 65280,
+    },
+  ],
+  ['performance_budget.scene_not_captured', { sceneId: 'menu' }],
+];
 const FINDING_CASES: readonly (readonly [string, Record<string, unknown>])[] = [
   ...BUILD_INTEGRITY_CASES,
   ...INPUT_SEQUENCE_CASES,
+  ...PERFORMANCE_BUDGET_CASES,
   ['core.files_limit_exceeded', { maxFiles: 200000 }],
   ['core.bytes_limit_exceeded', { maxBytes: 21474836480 }],
   ...SKIP_REASONS.map((skipReason) => ['core.entry_skipped', { skipReason }] as const),

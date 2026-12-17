@@ -151,6 +151,14 @@
         />
       }
 
+      @if (performanceRow(); as row) {
+        <app-performance-budget-panel
+          [runId]="runId()"
+          [row]="row"
+          (showFindings)="showModuleFindings('performance_budget')"
+        />
+      }
+
       @for (moduleId of aiModules(); track moduleId) {
         <app-ai-report-panel [runId]="runId()" [moduleId]="moduleId" />
       }
