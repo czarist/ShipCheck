@@ -207,6 +207,15 @@ describe('ProjectPage runs', () => {
 describe('ProjectPage start a run', () => {
   it('sends the path without the quotes a file manager adds, shows the run and keeps asking until it ends', async () => {
     const { el, fixture, harness } = await open(MOONLIT);
+    // The live region holds one message at a time and the 5 ms poll may replace it before the assertion
+    // runs, so record every announcement instead of reading the region at an arbitrary moment (F12).
+    const announced: string[] = [];
+    const announcer = TestBed.inject(Announcer);
+    const announce = announcer.announce.bind(announcer);
+    vi.spyOn(announcer, 'announce').mockImplementation((message, owner) => {
+      announced.push(message);
+      announce(message, owner);
+    });
     typeInto(field(el), '  "/home/dev/builds/aurora 1.0"  ');
     pick(el.querySelector('#run-kind') as HTMLSelectElement, 'folder');
     await settle(fixture);
@@ -216,14 +225,18 @@ describe('ProjectPage start a run', () => {
       input: { kind: 'folder', path: '/home/dev/builds/aurora 1.0' },
     });
     expect(field(el).value).toBe('');
-    expect(TestBed.inject(Announcer).message()).toBe(en.runs.start.done);
+    expect(announced[0]).toBe(en.runs.start.done);
     expect(rows(el)).toHaveLength(1);
     expect(text(el.querySelector('header'))).toContain('1 run');
 
     // The mock moves the run one step each time it is read: the page keeps reading until it has ended.
     await until(fixture, () => text(rows(el)[0]).includes(en.runs.status.completed));
     expect(text(rows(el)[0])).toContain('/home/dev/builds/aurora 1.0');
-    expect(TestBed.inject(Announcer).message()).toContain(en.runs.status.completed);
+    await until(fixture, () =>
+      announced.some((message) => message.includes(en.runs.status.completed)),
+    );
+    expect(announced.at(-1)).toContain(en.runs.status.completed);
+    expect(announcer.message()).toContain(en.runs.status.completed);
     const reads = harness.api.requests.length;
     await new Promise<void>((resolve) => setTimeout(resolve, 40));
     expect(harness.api.requests.length).toBe(reads);

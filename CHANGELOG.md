@@ -15,6 +15,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 ### Fixed
 
 - B16: the SIGTERM shutdown hook of the `desktop` profile no longer lets the JVM end before Quarkus returns from its stop (its "stopped in" line was sometimes lost under load, and `B2AcceptanceIT` failed on it); regression test in `DesktopLauncherTest`.
+- F12: the project page test "sends the path without the quotes ... keeps asking until it ends" no longer reads the one-message live region at an arbitrary moment (the 5 ms poll could replace "The run was queued." first); it records every announcement and asserts the queued and the finished ones; 20 consecutive runs pass.
 
 ## [0.3.1.0] - 2026-12-17
 
