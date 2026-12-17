@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- B13: `docs/performance-budget.md` 0.1.0, a draft for the owner's approval: the capture format (`*.perf-capture.json`), the per-scene budget, the deterministic rules, the findings, the result document and the optional AI summary of a Performance Budget module (module 3 of `docs/modules.md`). No code yet.
+
 ## [0.3.1.0] - 2026-12-17
 
 ### Security
