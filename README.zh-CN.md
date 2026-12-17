@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="后端测试" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="前端测试" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="桌面端测试" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="版本 0.3.1.0" src="https://img.shields.io/badge/version-0.3.1.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="版本 0.4.0.0" src="https://img.shields.io/badge/version-0.4.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="冒烟测试（Linux 和 Windows）" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">更新日志</a>
 </p>
 
-> **状态：早期开发。** 版本 0.3.1.0 已发布，提供 Windows 和 Linux 安装包，Build Integrity 和 Input Sequence 模块可以正常使用。1.0 之前可能会有变动；`ROADMAP.md` 记录了已完成的内容。
+> **状态：早期开发。** 版本 0.4.0.0 已发布，提供 Windows 和 Linux 安装包，Build Integrity、Input Sequence 和性能预算模块可以正常使用。1.0 之前可能会有变动；`ROADMAP.md` 记录了已完成的内容。
 
 ## 功能特性
 
@@ -71,9 +71,14 @@
 - **死区和响应曲线。** 加载录制的输入序列或手柄配置，查看某个轴在哪里停止响应、各轴在哪里不一致，以及损失了多少响应性。
 - **间歇性 bug 背后的序列。** 保留触发 bug 的确切输入序列和时序，放在可以逐步查看的时间线上。
 
+### 性能预算
+
+- **帧时间对照你的预算。** 载入从游戏会话导出的性能捕获，按场景查看帧时间、低 FPS 区段、尖峰、绘制调用和内存增长，并与你设定的预算并排对照。
+- **问题出在哪里。** 每个发现都会指出场景、第一帧和时间，并提供帧时间时间线和低 FPS 区段的热力图。
+
 ### 任意引擎
 
-引擎通过适配器接入，背后是同一个模块接口。不要求任何特定引擎：一个文件夹、一个 zip 或一份导出的日志就足够了。新模块（性能预算、没有视觉替代的音频提示、界面对比度、布局压力测试、长时间会话稳定性）列在 [docs/modules.md](docs/modules.md) 中。
+引擎通过适配器接入，背后是同一个模块接口。不要求任何特定引擎：一个文件夹、一个 zip 或一份导出的日志就足够了。新模块（没有视觉替代的音频提示、界面对比度、布局压力测试、长时间会话稳定性）列在 [docs/modules.md](docs/modules.md) 中。
 
 ### 可选的 AI，使用你自己的订阅
 
@@ -146,7 +151,7 @@ Electron (main) ── 选取空闲端口 + 会话令牌 ──▶ Quarkus 后�
      │                                                        │
      └─ 窗口：Angular 界面 ── REST + 令牌 ───────────────────┤
                                                               ├─ 摄取：文件夹 / zip（安全解压）
-                                                              ├─ 模块：Build Integrity、Input / Sequence（引擎适配器）
+                                                              ├─ 模块：Build Integrity、Input / Sequence、性能预算（引擎适配器）
                                                               │     └─ 确定性规则 → 发现（代码 + 参数）
                                                               └─ AiAnalysisService ──▶ 你的兼容 OpenAI 的 API（可选）
 ```

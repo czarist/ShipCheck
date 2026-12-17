@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="백엔드 테스트" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="프론트엔드 테스트" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="데스크톱 테스트" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="버전 0.3.1.0" src="https://img.shields.io/badge/version-0.3.1.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="버전 0.4.0.0" src="https://img.shields.io/badge/version-0.4.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="스모크 테스트 (Linux 및 Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">변경 이력</a>
 </p>
 
-> **상태: 초기 개발 단계.** 버전 0.3.1.0이 Windows 및 Linux용 설치 프로그램과 함께 출시되었으며, Build Integrity 모듈과 Input Sequence 모듈이 동작합니다. 1.0 이전에는 변경이 있을 수 있습니다. 완료된 항목은 `ROADMAP.md`에서 확인할 수 있습니다.
+> **상태: 초기 개발 단계.** 버전 0.4.0.0이 Windows 및 Linux용 설치 프로그램과 함께 출시되었으며, Build Integrity, Input Sequence, 성능 예산 모듈이 동작합니다. 1.0 이전에는 변경이 있을 수 있습니다. 완료된 항목은 `ROADMAP.md`에서 확인할 수 있습니다.
 
 ## 주요 기능
 
@@ -71,9 +71,14 @@
 - **데드 존과 응답 곡선.** 녹화된 입력 시퀀스나 게임패드 프로필을 불러오면 축이 반응을 멈추는 지점, 축끼리 서로 어긋나는 지점, 반응성이 얼마나 손실되는지를 확인할 수 있습니다.
 - **간헐적 버그 뒤에 있는 시퀀스.** 버그를 일으킨 정확한 입력 시퀀스와 타이밍을 한 단계씩 따라가 볼 수 있는 타임라인으로 보관합니다.
 
+### 성능 예산
+
+- **프레임 시간을 예산과 비교.** 플레이 세션에서 내보낸 성능 캡처를 불러와 장면별 프레임 시간, 낮은 FPS 구간, 스파이크, 드로 콜, 메모리 증가를 설정한 예산과 나란히 확인할 수 있습니다.
+- **문제가 생긴 위치.** 각 발견 항목은 장면, 첫 프레임, 시간을 알려 주며, 프레임 시간 타임라인과 낮은 FPS 구간의 히트맵을 함께 보여 줍니다.
+
 ### 모든 엔진 지원
 
-엔진은 하나의 모듈 인터페이스 뒤에 있는 어댑터를 통해 연결됩니다. 특정 엔진이 필요하지 않습니다. 폴더, zip 파일 또는 내보낸 로그만 있으면 충분합니다. 새 모듈(성능 예산, 시각적 대안이 없는 오디오 신호, UI 대비, 레이아웃 스트레스, 장시간 세션 안정성)은 [docs/modules.md](docs/modules.md)에 나열되어 있습니다.
+엔진은 하나의 모듈 인터페이스 뒤에 있는 어댑터를 통해 연결됩니다. 특정 엔진이 필요하지 않습니다. 폴더, zip 파일 또는 내보낸 로그만 있으면 충분합니다. 새 모듈(시각적 대안이 없는 오디오 신호, UI 대비, 레이아웃 스트레스, 장시간 세션 안정성)은 [docs/modules.md](docs/modules.md)에 나열되어 있습니다.
 
 ### 선택 사항인 AI, 본인의 구독으로
 
@@ -146,7 +151,7 @@ Electron (main) ── 빈 포트 + 세션 토큰 선택 ──▶ Quarkus 백�
      │                                                  │
      └─ 창: Angular UI ── REST + 토큰 ──────────────────┤
                                                         ├─ 수집: 폴더 / zip (안전한 압축 해제)
-                                                        ├─ 모듈: Build Integrity, Input / Sequence (엔진 어댑터)
+                                                        ├─ 모듈: Build Integrity, Input / Sequence, 성능 예산 (엔진 어댑터)
                                                         │     └─ 결정적 규칙 → 발견 사항 (코드 + 매개변수)
                                                         └─ AiAnalysisService ──▶ 사용자의 OpenAI 호환 API (선택 사항)
 ```

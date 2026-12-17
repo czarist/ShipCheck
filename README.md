@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="Backend tests" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="Frontend tests" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="Desktop tests" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Version 0.3.1.0" src="https://img.shields.io/badge/version-0.3.1.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Version 0.4.0.0" src="https://img.shields.io/badge/version-0.4.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="Smoke (Linux and Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Status: early development.** Version 0.3.1.0 is released with installers for Windows and Linux, and the Build Integrity and Input Sequence modules work. Expect changes before 1.0; `ROADMAP.md` tracks what is done.
+> **Status: early development.** Version 0.4.0.0 is released with installers for Windows and Linux, and the Build Integrity, Input Sequence and Performance Budget modules work. Expect changes before 1.0; `ROADMAP.md` tracks what is done.
 
 ## Features
 
@@ -71,9 +71,14 @@
 - **Dead zones and response curves.** Load recorded input sequences or gamepad profiles and see where an axis stops responding, where axes disagree and how much responsiveness is lost.
 - **Sequences behind intermittent bugs.** Keep the exact input sequence and timing that triggered a bug, on a timeline you can step through.
 
+### Performance Budget
+
+- **Frame time against your budget.** Load performance captures exported from play sessions and see, per scene, the frame time, the low-FPS stretches, the spikes, draw calls and memory growth beside the budget you set.
+- **Where it went wrong.** Each finding names the scene, the first frame and the time, with a frame-time timeline and a heatmap of the low-FPS stretches.
+
 ### Any engine
 
-Engines plug in through adapters behind one module interface. No engine is required: a folder, a zip or an exported log is enough. New modules (performance budgets, audio cues without visual alternatives, UI contrast, layout stress, long-session stability) are listed in [docs/modules.md](docs/modules.md).
+Engines plug in through adapters behind one module interface. No engine is required: a folder, a zip or an exported log is enough. New modules (audio cues without visual alternatives, UI contrast, layout stress, long-session stability) are listed in [docs/modules.md](docs/modules.md).
 
 ### Optional AI, with your own subscription
 
@@ -146,7 +151,7 @@ Electron (main) ── picks a free port + session token ──▶ Quarkus backe
      │                                                        │
      └─ window: Angular UI ── REST + token ───────────────────┤
                                                               ├─ ingestion: folder / zip (safe extraction)
-                                                              ├─ modules: Build Integrity, Input / Sequence (engine adapters)
+                                                              ├─ modules: Build Integrity, Input / Sequence, Performance Budget (engine adapters)
                                                               │     └─ deterministic rules → findings (code + parameters)
                                                               └─ AiAnalysisService ──▶ your OpenAI-compatible API (optional)
 ```

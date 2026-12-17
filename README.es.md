@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="Pruebas del backend" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="Pruebas del frontend" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="Pruebas del desktop" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Versión 0.3.1.0" src="https://img.shields.io/badge/versi%C3%B3n-0.3.1.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Versión 0.4.0.0" src="https://img.shields.io/badge/versi%C3%B3n-0.4.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="Smoke (Linux y Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Estado: desarrollo inicial.** La versión 0.3.1.0 está publicada con instaladores para Windows y Linux, y los módulos Build Integrity e Input Sequence funcionan. Espera cambios antes de la 1.0; el `ROADMAP.md` registra lo que ya está hecho.
+> **Estado: desarrollo inicial.** La versión 0.4.0.0 está publicada con instaladores para Windows y Linux, y los módulos Build Integrity, Input Sequence y Presupuesto de rendimiento funcionan. Espera cambios antes de la 1.0; el `ROADMAP.md` registra lo que ya está hecho.
 
 ## Funcionalidades
 
@@ -71,9 +71,14 @@
 - **Zonas muertas y curvas de respuesta.** Carga secuencias de input grabadas o perfiles de mando y ve dónde un eje deja de responder, dónde los ejes no coinciden y cuánta capacidad de respuesta se pierde.
 - **Secuencias detrás de bugs intermitentes.** Conserva la secuencia de input y el tiempo exactos que provocaron un bug, en una línea de tiempo que puedes recorrer paso a paso.
 
+### Presupuesto de rendimiento
+
+- **Tiempo de fotograma frente a tu presupuesto.** Carga capturas de rendimiento exportadas de sesiones de juego y ve, por escena, el tiempo de fotograma, los tramos de FPS bajos, los picos, las llamadas de dibujo y el crecimiento de memoria junto al presupuesto que definiste.
+- **Dónde falló.** Cada hallazgo indica la escena, el primer fotograma y el tiempo, con una línea de tiempo del tiempo de fotograma y un mapa de calor de los tramos de FPS bajos.
+
 ### Cualquier motor
 
-Los motores se conectan mediante adaptadores detrás de una única interfaz de módulos. No se requiere ningún motor: basta una carpeta, un zip o un log exportado. Los módulos nuevos (presupuestos de rendimiento, señales de audio sin alternativa visual, contraste de la interfaz, estrés de layout, estabilidad en sesiones largas) se listan en [docs/modules.md](docs/modules.md).
+Los motores se conectan mediante adaptadores detrás de una única interfaz de módulos. No se requiere ningún motor: basta una carpeta, un zip o un log exportado. Los módulos nuevos (señales de audio sin alternativa visual, contraste de la interfaz, estrés de layout, estabilidad en sesiones largas) se listan en [docs/modules.md](docs/modules.md).
 
 ### IA opcional, con tu propia suscripción
 
@@ -146,7 +151,7 @@ Electron (main) ── elige un puerto libre + token de sesión ──▶ backen
      │                                                               │
      └─ ventana: interfaz Angular ── REST + token ───────────────────┤
                                                                      ├─ ingesta: carpeta / zip (extracción segura)
-                                                                     ├─ módulos: Integridad de la build, Input / secuencias (adaptadores por motor)
+                                                                     ├─ módulos: Integridad de la build, Input / secuencias, Presupuesto de rendimiento (adaptadores por motor)
                                                                      │     └─ reglas deterministas → hallazgos (código + parámetros)
                                                                      └─ AiAnalysisService ──▶ tu API compatible con OpenAI (opcional)
 ```
