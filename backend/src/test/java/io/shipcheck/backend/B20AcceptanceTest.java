@@ -162,7 +162,7 @@ class B20AcceptanceTest {
         assertEquals(List.of(), codes(findings(run, "audio_cues")));
         JsonNode document = result(run);
         assertEquals(1, document.get("logsTotal").asInt());
-        assertTrue(document.get("thresholds").isNull());
+        assertEquals(200, document.get("thresholds").get("windowMs").asInt());
         JsonNode log = document.get("logs").get(0);
         assertEquals("session.audio-cues.json", log.get("path").asString());
         assertEquals("ok", log.get("state").asString());
@@ -172,7 +172,7 @@ class B20AcceptanceTest {
         assertEquals("Dungeon run", log.get("log").get("name").asString());
         assertEquals(4, log.get("cues").size());
         assertEquals("enemy_footstep_near", log.get("cues").get(0).get("id").asString());
-        assertTrue(log.get("cues").get(0).get("covered").isNull());
+        assertEquals(4, log.get("cues").get(0).get("covered").asInt());
     }
 
     @Test

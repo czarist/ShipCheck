@@ -268,9 +268,30 @@ The module `performance_budget` (`docs/performance-budget.md`, REST 0.5.0) reads
 
 They judge a scene whose capture carries no budget member for them (a member of the capture wins); there is no default draw-call, memory or growth ceiling. A value outside its range stops the start with an error that names the property (`it/PerformanceBudgetPropertiesIT`); `PerformanceBudgetThresholdsAppliedTest` proves that they reach the rules. **Tests.** `modules/performance_budget/` (`CaptureReaderTest`, `DiscoveryTest`, `ModelTest`, `RulesTest` for the windows, every rule at its edge, budget resolution and properties, `ReportFactsTest` with the golden prompt and the worst case, `PerformanceBudgetModuleTest` with the goldens `src/test/resources/golden/performance-budget-*`, `SampleCapturesTest` with the size and SHA-256 of the samples, `PerformanceBudgetResultSizeTest` with the worst case of 5.2, `PerformanceBudgetMemoryTest` with the two control runs), `B14AcceptanceTest` and `B15AcceptanceTest`.
 
+## Audio Cues (B20, B21)
+
+The module `audio_cues` (`docs/audio-cues.md`, REST 0.6.0) reads the audio cue logs of a play session (`*.audio-cues.json`, at most six judged per run) and says, per cue that the game declares `gameplay`, where a player who cannot hear it would have missed it: no visual alternative at all, never one, one only some of the time, or one that does not say where the sound came from. B20 delivered the discovery, the strict reader on `SafeJson`, the model of the catalogue and the events with its index (`Model`) and the structure findings; B21 the rules, the two properties and the AI summary.
+
+| Where (`io.shipcheck.backend.modules.audio_cues.`) | What it holds |
+| --- | --- |
+| `AudioCuesModule` | The descriptor with the eight codes, the self check (a constant two-event log through the reader, the model, the sector distance, the window lookups and the rules; `check(...)` is the seam), the failed-read rule (a skipped entry, an I/O error, another size: `unreadable`) and `ReportEnricher` |
+| `LogReader`, `AudioLog`, `LogProblem` | AC2: the strict reader (8 MiB, 64 cues, 64 visuals, 100000 audio and 150000 visual events, at most 20 reported problems) into primitive arrays |
+| `Model` | AC3: the counts and the span, and the index of 4.2 (per visual id, and per visual id and direction, the positions in time order) answered by binary search, so no lookup scans the events of a window |
+| `Rules` | AC4 to AC7, pure and deterministic, integers only: the class of every occurrence (covered, direction lost, missed; symmetric, inclusive window; sector distance at most 1), the evidence minimum of 3, the exact share against `maxUncoveredPermille`, the severities, the first uncovered times and the timeline slots |
+| `Thresholds`, `AudioCuesConfig` | The two properties and their ranges |
+| `ReportFacts` | The AI summary: instruction `audio_cues.report/1` and at most 30 facts (`input`, `thresholds`, `omitted`, `shape`, `cue1` to `cue10`, `finding1` to `finding16`), each value cut at 360 characters with the path last |
+| `Summary` | The result document `audio_cues.summary/1` (at most 12 gameplay cues per log, the cues with findings first) |
+
+| Property | Default | Range |
+| --- | --- | --- |
+| `shipcheck.audio-cues.window-ms` | `200` | 1 to 10000 |
+| `shipcheck.audio-cues.max-uncovered-permille` | `0` | 0 to 999 |
+
+The window applies to a cue that has no `windowMs` of its own (the cue's wins). A value outside its range stops the start with an error that names the property (`it/AudioCuesPropertiesIT`); `AudioCuesThresholdsAppliedTest` proves that they reach the rules. **Tests.** `modules/audio_cues/` (`LogReaderTest` with the table of 8.6, `DiscoveryTest`, `ModelTest`, `RulesTest` for the window, the sectors, every evidence minimum and severity edge, `RulesReferenceTest` (an independent naive model against `Rules` on the samples and 400 random logs), `ReportFactsTest` with the golden prompt and the worst case, `AudioCuesModuleTest` with the goldens `src/test/resources/golden/audio-cues-*`, `SampleAudioLogsTest` with the size and SHA-256 of the samples, `AudioCuesResultSizeTest` with the worst case of 5.2, `AudioCuesMemoryTest` with the two control runs (the probe runs the whole module, so the strict reader, the model and its index, the rules and the result document all run in the 96 MB heap), `AudioCuesPerformanceTest` (the reader, the index and the rules on the quadratic trap shape), `ai/AudioCuesPromptRenderingTest` (the worst case through the real renderer), `ThresholdsTest`, `SummaryTest`), `contract/OpenApiYamlStrictTest`, `B20AcceptanceTest` and `B21AcceptanceTest`.
+
 ## AI report (B9)
 
-The AI report of a module in a run (`docs/manifest.md` section 6, REST 0.3.0): the user previews what would be sent, asks for the report, and polls it; the answer is plain text beside the findings and changes none of them. `build_integrity` (B9) and `input_sequence` (B11) can write one (`GET /modules` says `aiReport` true because they implement `ReportEnricher`).
+The AI report of a module in a run (`docs/manifest.md` section 6, REST 0.3.0): the user previews what would be sent, asks for the report, and polls it; the answer is plain text beside the findings and changes none of them. `build_integrity` (B9), `input_sequence` (B11), `performance_budget` (B15) and `audio_cues` (B21) can write one (`GET /modules` says `aiReport` true because they implement `ReportEnricher`).
 
 | Where (`io.shipcheck.backend.`) | What it holds |
 | --- | --- |

@@ -41,7 +41,7 @@ class AudioCuesModuleTest {
     private static final String H = "\"format\":\"shipcheck.audio-cues\",\"formatVersion\":1";
     private static final String C = "\"cues\":[{\"id\":\"a\",\"role\":\"gameplay\",\"alternatives\":[\"v\"]}]";
     private static final String V = "\"visuals\":[\"v\"]";
-    private static final String VALID = "{" + H + "," + C + "," + V + ",\"audioEvents\":[[1000,0,0]],\"visualEvents\":[]}";
+    private static final String VALID = "{" + H + "," + C + "," + V + ",\"audioEvents\":[[1000,0,0]],\"visualEvents\":[[1000,0,0]]}";
     private static final String EMPTY = "{" + H + "," + C + "," + V + ",\"audioEvents\":[],\"visualEvents\":[]}";
 
     private static Map<String, byte[]> sample(byte[] bytes) {
@@ -126,13 +126,22 @@ class AudioCuesModuleTest {
                 List.of(
                         run(ModuleTestKit.text("a-bad.audio-cues.json", "{\n  \"format\": x\n}")),
                         run(ModuleTestKit.text("e.audio-cues.json", EMPTY)),
-                        run(sevenLogs())));
+                        run(sevenLogs()),
+                        run(sample(SampleAudioLogs.broken()))));
     }
 
     @Test
-    void givenTheDescriptor_whenRead_thenItDeclaresTheThreeCodesOfA1() {
+    void givenTheDescriptor_whenRead_thenItDeclaresTheEightCodes() {
         assertEquals(
-                List.of("audio_cues.log_invalid", "audio_cues.log_empty", "audio_cues.logs_not_analyzed"),
+                List.of(
+                        "audio_cues.log_invalid",
+                        "audio_cues.log_empty",
+                        "audio_cues.logs_not_analyzed",
+                        "audio_cues.cue_without_alternative",
+                        "audio_cues.cue_never_covered",
+                        "audio_cues.cue_sometimes_missed",
+                        "audio_cues.cue_direction_lost",
+                        "audio_cues.cue_not_exercised"),
                 MODULE.descriptor().findingCodes().stream().map(code -> code.code()).toList());
         assertEquals("audio_cues", MODULE.descriptor().id());
         assertEquals("0.1.0", MODULE.descriptor().version());
@@ -234,7 +243,7 @@ class AudioCuesModuleTest {
         assertEquals("invalid", entry.get("state").asString());
         assertTrue(entry.get("log").isNull());
         assertEquals(0, entry.get("cues").size());
-        assertTrue(document(outcome).get("thresholds").isNull());
+        assertEquals(200, document(outcome).get("thresholds").get("windowMs").asInt());
     }
 
     @Test
@@ -455,5 +464,22 @@ class AudioCuesModuleTest {
         for (String other : others) {
             assertFalse(AudioCuesModule.check(bytes -> LogReader.read(other.getBytes(StandardCharsets.UTF_8))).ready(), other);
         }
+        assertFalse(AudioCuesModule.check(LogReader::read, new Thresholds(199, 0)).ready(), "a window under the constant offset");
+        assertEquals(ModuleHealth.READY, AudioCuesModule.check(LogReader::read, new Thresholds(200, 0)));
+    }
+
+    @Test
+    void givenModuleThresholds_whenAnalyzed_thenTheRulesAndTheDocumentUseThem() throws Exception {
+        AudioCuesModule strict = new AudioCuesModule(new Thresholds(100, 0));
+        AudioCuesModule lax = new AudioCuesModule(new Thresholds(5000, 500));
+        Map<String, byte[]> input = sample(SampleAudioLogs.broken());
+
+        Outcome strictOutcome = ModuleTestKit.run(strict, input);
+        Outcome laxOutcome = ModuleTestKit.run(lax, input);
+
+        assertEquals(100, JSON.readTree(strictOutcome.documentJson()).get("thresholds").get("windowMs").asInt());
+        assertEquals(5000, JSON.readTree(laxOutcome.documentJson()).get("thresholds").get("windowMs").asInt());
+        assertEquals(List.of("audio_cues.cue_never_covered", "audio_cues.cue_not_exercised", "audio_cues.cue_without_alternative"),
+                laxOutcome.findings().stream().map(RunFindingSink.Stored::code).sorted().toList());
     }
 }

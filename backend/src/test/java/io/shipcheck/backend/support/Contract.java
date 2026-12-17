@@ -27,7 +27,9 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  */
 public final class Contract {
 
-    public static final YAMLMapper YAML = YAMLMapper.builder().build();
+    /** Strict: a duplicate key in a contract file is an error, as the frontend generator treats it (regression_b20). */
+    public static final YAMLMapper YAML =
+            YAMLMapper.builder().enable(tools.jackson.core.StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
 
     private static final Path ROOT = root();
     private static final JsonNode OPENAPI = read("docs/api.openapi.yaml");

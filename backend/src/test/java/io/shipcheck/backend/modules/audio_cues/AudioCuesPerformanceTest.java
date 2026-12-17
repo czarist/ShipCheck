@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -54,6 +55,24 @@ class AudioCuesPerformanceTest {
 
         assertEquals(LogReader.MAX_AUDIO_EVENTS, counts[0]);
         assertEquals(LogReader.MAX_AUDIO_EVENTS, counts[1], "every audio event has a visual in the window, none of them says a direction");
+    }
+
+    @Test
+    void givenTheQuadraticTrap_whenTheRulesRun_thenEveryOccurrenceIsClassedInBoundedTime() {
+        // one directional cue, 100000 audio events and 150000 direction-0 visuals of one id, all inside one window
+        byte[] bytes = log(LogReader.MAX_AUDIO_EVENTS, LogReader.MAX_VISUAL_EVENTS, 0);
+
+        Rules.Analysis analysis = assertTimeoutPreemptively(Duration.ofSeconds(30), () -> {
+            LogReader.Result result = LogReader.read(bytes);
+            assertTrue(result.valid(), result.problems().toString());
+            return Rules.analyze(result.log(), Model.of(result.log()), Thresholds.defaults(), () -> false);
+        });
+
+        Rules.CueStat stat = analysis.stats().get(0);
+        assertEquals(LogReader.MAX_AUDIO_EVENTS, stat.occurrences());
+        assertEquals(LogReader.MAX_AUDIO_EVENTS, stat.directionLost());
+        assertEquals(0, stat.covered() + stat.missed());
+        assertEquals(List.of(Rules.DIRECTION_LOST), analysis.findings().stream().map(Rules.Finding::code).toList());
     }
 
     @Test

@@ -61,10 +61,17 @@ class AudioCuesResultSizeTest {
     private static Map<String, Object> worst(boolean widest) {
         AudioLog log = worstLog();
         Model model = Model.of(log);
+        Rules.Analysis analysis;
+        try {
+            analysis = Rules.analyze(log, model, Thresholds.defaults(), () -> false);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
         List<Map<String, Object>> entries = new ArrayList<>();
         for (int i = 0; i < AudioCuesModule.MAX_LOGS; i++) {
-            Map<String, Object> entry = Summary.of(longest(1024), log, model);
+            Map<String, Object> entry = Summary.of(longest(1024), log, model, analysis);
             if (widest) {
+                entry.put("durationMs", 9_007_199_254_740L);
                 List<Long> sixteen = new ArrayList<>();
                 for (int s = 0; s < 16; s++) {
                     sixteen.add(999_999L);
@@ -132,7 +139,7 @@ class AudioCuesResultSizeTest {
     }
 
     @Test
-    void givenTheLargestLogTheReaderAccepts_whenSummarisedAsA1Does_thenItIsBelowTheThreeLimitsOfTheChannel() {
+    void givenTheLargestLogTheReaderAccepts_whenSummarisedWithTheRealRules_thenItIsBelowTheThreeLimitsOfTheChannel() {
         assertBelowTheLimits(worst(false));
     }
 

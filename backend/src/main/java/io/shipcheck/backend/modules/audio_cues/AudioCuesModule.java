@@ -11,9 +11,13 @@ import io.shipcheck.backend.module.InvalidFindingException;
 import io.shipcheck.backend.module.ModuleDescriptor;
 import io.shipcheck.backend.module.ModuleHealth;
 import io.shipcheck.backend.module.ParamSpec;
+import io.shipcheck.backend.module.EnrichmentInput;
 import io.shipcheck.backend.module.ParamType;
+import io.shipcheck.backend.module.ReportEnricher;
+import io.shipcheck.backend.module.ReportPrompt;
 import io.shipcheck.backend.module.Severity;
 import io.shipcheck.backend.modules.audio_cues.LogReader.Problem;
+import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -27,16 +31,16 @@ import java.util.function.Function;
 /**
  * Audio Cues (docs/audio-cues.md): reads the audio cue logs of the input of a run (files named {@code *.audio-cues.json},
  * at any depth, at most six judged), validates each with the strict reader and says what is wrong with a log that cannot
- * be used. A1 (B20) delivers the discovery, the parse and the model of the catalogue, the events and the index: the
- * findings {@code log_invalid}, {@code log_empty} and {@code logs_not_analyzed}, and the members of the file in the
- * result document. The rules AC4 to AC7, their two properties and the AI summary come with a later task (B21).
+ * be used. It then classes every occurrence of each {@code gameplay} cue as covered, direction lost or missed (rules AC4 to
+ * AC7, two properties {@code shipcheck.audio-cues.*}) and writes the findings and the result document; its AI summary
+ * is the {@link ReportEnricher} (B20 delivered the format and the structure, B21 the rules and the summary).
  *
  * <p>The module reads names, sizes and the logs through {@link InputFiles}; it executes nothing, opens no audio file and
  * decides by rules only, so the same input always gives the same findings. It holds no state: every run works on its own
  * context.
  */
 @Singleton
-public class AudioCuesModule implements AnalyzerModule {
+public class AudioCuesModule implements AnalyzerModule, ReportEnricher {
 
     public static final String ID = "audio_cues";
     public static final String VERSION = "0.1.0";
@@ -68,7 +72,65 @@ public class AudioCuesModule implements AnalyzerModule {
                             Set.of(Severity.MEDIUM),
                             List.of(
                                     ParamSpec.required("maxLogs", ParamType.INTEGER),
-                                    ParamSpec.required("logsTotal", ParamType.INTEGER)))));
+                                    ParamSpec.required("logsTotal", ParamType.INTEGER))),
+                    new FindingCodeSpec(Rules.WITHOUT_ALTERNATIVE, Set.of(Severity.HIGH), required("cueId", "occurrences")),
+                    new FindingCodeSpec(
+                            Rules.NEVER_COVERED,
+                            Set.of(Severity.HIGH),
+                            required("cueId", "windowMs", "occurrences", "firstOccurrenceIndex", "firstOccurrenceMs")),
+                    new FindingCodeSpec(
+                            Rules.SOMETIMES_MISSED,
+                            Set.of(Severity.MEDIUM, Severity.HIGH),
+                            required(
+                                    "cueId", "windowMs", "occurrences", "missed", "maxUncoveredPermille",
+                                    "firstOccurrenceIndex", "firstOccurrenceMs")),
+                    new FindingCodeSpec(
+                            Rules.DIRECTION_LOST,
+                            Set.of(Severity.MEDIUM, Severity.HIGH),
+                            required(
+                                    "cueId", "windowMs", "occurrences", "directionLost", "maxUncoveredPermille",
+                                    "firstOccurrenceIndex", "firstOccurrenceMs")),
+                    new FindingCodeSpec(Rules.NOT_EXERCISED, Set.of(Severity.LOW), required("cueId"))));
+
+    /** Required params: {@code cueId} is a string, every other one an integer (docs/audio-cues.md, 5.1). */
+    private static List<ParamSpec> required(String... names) {
+        List<ParamSpec> specs = new ArrayList<>();
+        for (String name : names) {
+            specs.add(ParamSpec.required(name, name.equals("cueId") ? ParamType.STRING : ParamType.INTEGER));
+        }
+        return List.copyOf(specs);
+    }
+
+    private final Thresholds thresholds;
+
+    /** The module with the defaults of the properties. */
+    public AudioCuesModule() {
+        this(Thresholds.defaults());
+    }
+
+    /**
+     * @throws IllegalArgumentException for a value that no run could use, naming the property, so a wrong property stops
+     *     the start
+     */
+    @Inject
+    public AudioCuesModule(AudioCuesConfig config) {
+        this(Thresholds.of(config));
+    }
+
+    AudioCuesModule(Thresholds thresholds) {
+        this.thresholds = thresholds;
+    }
+
+    /** The thresholds in force. */
+    Thresholds thresholds() {
+        return thresholds;
+    }
+
+    /** The question of the AI summary of the result (docs/audio-cues.md, 6): facts of the stored result, no file. */
+    @Override
+    public ReportPrompt prompt(EnrichmentInput input) {
+        return ReportFacts.prompt(input);
+    }
 
     @Override
     public ModuleDescriptor descriptor() {
@@ -86,6 +148,11 @@ public class AudioCuesModule implements AnalyzerModule {
 
     /** {@link #selfCheck()} with its dependency as an argument, so that every way to be unavailable can be tested. */
     static ModuleHealth check(Function<byte[], LogReader.Result> reader) {
+        return check(reader, Thresholds.defaults());
+    }
+
+    /** As above, with the thresholds that the rules check runs with (the module itself passes the constants). */
+    static ModuleHealth check(Function<byte[], LogReader.Result> reader, Thresholds rules) {
         byte[] document = ("{\"format\":\"shipcheck.audio-cues\",\"formatVersion\":1,\n"
                         + "\"cues\":[{\"id\":\"a\",\"role\":\"gameplay\",\"alternatives\":[\"v\"],\"directional\":true}],\n"
                         + "\"visuals\":[\"v\"],\n"
@@ -117,6 +184,15 @@ public class AudioCuesModule implements AnalyzerModule {
                 || !model.visualConveys(0, 5_000_000, 200_000, 1)
                 || model.visualConveys(0, 5_000_000, 200_000, 4)) {
             return ModuleHealth.unavailable("the sector distance or the window lookup do not give the expected numbers on constants");
+        }
+        try {
+            Rules.Analysis analysis = Rules.analyze(result.log(), model, rules, () -> false);
+            Rules.CueStat stat = analysis.stats().get(0);
+            if (!analysis.findings().isEmpty() || stat == null || stat.covered() != 1 || stat.occurrences() != 1) {
+                return ModuleHealth.unavailable("the rules do not judge a constant log as expected");
+            }
+        } catch (InterruptedException e) {
+            return ModuleHealth.unavailable("the rules were interrupted on a constant log");
         }
         return ModuleHealth.READY;
     }
@@ -154,7 +230,7 @@ public class AudioCuesModule implements AnalyzerModule {
             context.cancellation().throwIfCancelled();
             entries.add(judge(context, candidate.getKey(), candidate.getValue()));
         }
-        context.results().put(SUMMARY_SCHEMA, Summary.document(total, entries, null));
+        context.results().put(SUMMARY_SCHEMA, Summary.document(total, entries, thresholds.toDocument()));
     }
 
     /** One log: its findings and its entry of the result document. */
@@ -186,8 +262,13 @@ public class AudioCuesModule implements AnalyzerModule {
         Model model = Model.of(log);
         if (log.audio().size == 0) {
             context.findings().emit(new FindingDraft(LOG_EMPTY, Severity.MEDIUM, Map.of(), path, null, null));
+            return Summary.of(path, log, model, Rules.none());
         }
-        return Summary.of(path, log, model);
+        Rules.Analysis analysis = Rules.analyze(log, model, thresholds, context.cancellation());
+        for (Rules.Finding finding : analysis.findings()) {
+            context.findings().emit(new FindingDraft(finding.code(), finding.severity(), finding.params(), path, null, null));
+        }
+        return Summary.of(path, log, model, analysis);
     }
 
     /**

@@ -1,1 +1,23 @@
-[]
+[
+  { "code": "audio_cues.cue_direction_lost", "severity": "medium",
+    "params": { "cueId": "enemy_footstep_near", "directionLost": 2, "firstOccurrenceIndex": 5, "firstOccurrenceMs": 20000,
+                "maxUncoveredPermille": 0, "occurrences": 6, "windowMs": 200 },
+    "path": "session.audio-cues.json", "line": null, "excerpt": null },
+  { "code": "audio_cues.cue_never_covered", "severity": "high",
+    "params": { "cueId": "timer_expired", "firstOccurrenceIndex": 18, "firstOccurrenceMs": 55000, "occurrences": 1, "windowMs": 200 },
+    "path": "session.audio-cues.json", "line": null, "excerpt": null },
+  { "code": "audio_cues.cue_not_exercised", "severity": "low",
+    "params": { "cueId": "boss_roar" },
+    "path": "session.audio-cues.json", "line": null, "excerpt": null },
+  { "code": "audio_cues.cue_sometimes_missed", "severity": "medium",
+    "params": { "cueId": "enemy_footstep_near", "firstOccurrenceIndex": 12, "firstOccurrenceMs": 40000, "maxUncoveredPermille": 0,
+                "missed": 1, "occurrences": 6, "windowMs": 200 },
+    "path": "session.audio-cues.json", "line": null, "excerpt": null },
+  { "code": "audio_cues.cue_sometimes_missed", "severity": "high",
+    "params": { "cueId": "objective_complete", "firstOccurrenceIndex": 14, "firstOccurrenceMs": 45000, "maxUncoveredPermille": 0,
+                "missed": 2, "occurrences": 3, "windowMs": 200 },
+    "path": "session.audio-cues.json", "line": null, "excerpt": null },
+  { "code": "audio_cues.cue_without_alternative", "severity": "high",
+    "params": { "cueId": "low_health_beep", "occurrences": 4 },
+    "path": "session.audio-cues.json", "line": null, "excerpt": null }
+]

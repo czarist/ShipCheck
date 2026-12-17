@@ -10,10 +10,9 @@ import java.util.Set;
 /**
  * The result document {@code audio_cues.summary/1} (docs/audio-cues.md, 5.2): the state of each log, its labels, the sizes
  * of the catalogue and of the event arrays, the flavor occurrences, the span and up to twelve of the cues that the game
- * declares {@code gameplay}, each with its declaration and its occurrences. The members that the rules of AC4 to AC7 will
- * fill (the window in force, the three classes of the occurrences, the uncovered times of each cue and the
- * {@code timeline}) and {@code thresholds} are {@code null} until then: the document never says 0 or "fine" for a
- * statistic that was not computed.
+ * declares {@code gameplay}, each with its declaration, its window in force, the three classes of its occurrences and the
+ * first uncovered times; the {@code timeline} of 16 slots and the two {@code thresholds}. An {@code empty} or
+ * {@code invalid} log has no statistic: its {@code timeline} is {@code null}.
  */
 final class Summary {
 
@@ -60,16 +59,12 @@ final class Summary {
         return entry;
     }
 
-    /** A log that was read: {@code ok}, or {@code empty} when it has no audio event. */
-    static Map<String, Object> of(String path, AudioLog log, Model model) {
-        return of(path, log, model, Set.of());
-    }
-
     /**
-     * As above; {@code flagged} are the ids of the cues that have a finding in this log, which are described first (none
-     * until the rules of AC4 to AC7 exist).
+     * A log that was read: {@code ok}, or {@code empty} when it has no audio event (then there is no statistic, no cue
+     * and no timeline). {@code analysis} are the results of the rules (4): the cues that have a finding are described
+     * first, then the other {@code gameplay} cues, each group in the order of the log.
      */
-    static Map<String, Object> of(String path, AudioLog log, Model model, Set<String> flagged) {
+    static Map<String, Object> of(String path, AudioLog log, Model model, Rules.Analysis analysis) {
         boolean empty = log.audio().size == 0;
         Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("path", path);
@@ -85,10 +80,11 @@ final class Summary {
         entry.put("visualEvents", (long) log.visual().size);
         entry.put("flavorOccurrences", model.flavorOccurrences());
         entry.put("durationMs", milliseconds(model.spanUs()));
-        entry.put("timeline", null);
+        entry.put("timeline", empty ? null : timeline(analysis));
         List<Object> cues = new ArrayList<>();
         long omitted = 0;
         if (!empty) {
+            Set<String> flagged = analysis.flagged();
             for (int pass = 0; pass < 2; pass++) {
                 for (int c = 0; c < log.cues().size(); c++) {
                     Cue cue = log.cues().get(c);
@@ -100,7 +96,7 @@ final class Summary {
                         omitted++;
                         continue;
                     }
-                    cues.add(cue(cue, model.occurrences(c)));
+                    cues.add(cue(cue, analysis.stats().get(c)));
                 }
             }
         }
@@ -109,17 +105,32 @@ final class Summary {
         return entry;
     }
 
-    private static Map<String, Object> cue(Cue cue, int occurrences) {
+    private static Map<String, Object> timeline(Rules.Analysis analysis) {
+        Map<String, Object> timeline = new LinkedHashMap<>();
+        timeline.put("audio", boxed(analysis.audio()));
+        timeline.put("uncovered", boxed(analysis.uncovered()));
+        return timeline;
+    }
+
+    private static List<Long> boxed(long[] values) {
+        List<Long> list = new ArrayList<>(values.length);
+        for (long value : values) {
+            list.add(value);
+        }
+        return list;
+    }
+
+    private static Map<String, Object> cue(Cue cue, Rules.CueStat stat) {
         Map<String, Object> described = new LinkedHashMap<>();
         described.put("id", cue.id());
         described.put("directional", cue.directional());
-        described.put("windowMs", null);
+        described.put("windowMs", stat.windowMs());
         described.put("alternatives", (long) cue.alternatives().length);
-        described.put("occurrences", (long) occurrences);
-        described.put("covered", null);
-        described.put("directionLost", null);
-        described.put("missed", null);
-        described.put("uncoveredMs", null);
+        described.put("occurrences", stat.occurrences());
+        described.put("covered", stat.covered());
+        described.put("directionLost", stat.directionLost());
+        described.put("missed", stat.missed());
+        described.put("uncoveredMs", stat.uncoveredMs());
         return described;
     }
 
