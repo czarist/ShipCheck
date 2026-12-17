@@ -302,6 +302,122 @@ def pb_hostile_too_many_frames():
     return lf("{" + PB_H + "," + PB_S + ',"frames":[' + rows + "]}")
 
 
+# --- docs/audio-cues.md section 8: the logs of the Audio Cues module (task X15) ------------------------------------------------
+AC_SUFFIX = ".audio-cues.json"
+AC_PREFIX = "audio_cues."
+AC_FILE = "session" + AC_SUFFIX
+AC_WRAPPER = "Dungeon-0.3"
+AC_T0 = 5000000  # 8.2: an event at "relative X ms" has t = AC_T0 + X * 1000
+# 8.2 CUES: id, role, alternatives, directional, windowMs (the last two cues and the last visual are in the broken profile only).
+AC_CUES = (
+    ("enemy_footstep_near", "gameplay", ("radar_ping",), True, None),
+    ("objective_complete", "gameplay", ("objective_banner", "caption_objective"), False, None),
+    ("door_open", "gameplay", ("door_anim",), False, 500),
+    ("timer_expired", "gameplay", ("timer_flash",), False, None),
+    ("ambient_wind", "flavor", (), False, None),
+    ("low_health_beep", "gameplay", (), False, None),
+    ("boss_roar", "gameplay", ("boss_banner",), False, None),
+)
+AC_VISUALS = ("radar_ping", "objective_banner", "caption_objective", "door_anim", "timer_flash", "boss_banner")
+AC_COUNTS = {"complete": (5, 5), "broken": (7, 6)}  # cues, visuals
+# 8.2 AUDIO EVENTS and VISUAL EVENTS: (relative ms, index, direction), as the document lists them (sorted below).
+AC_AUDIO = {
+    "complete": [(0, 4, 0), (17500, 4, 0), (32000, 4, 0), (50000, 4, 0), (10000, 0, 3), (20000, 0, 7), (30000, 0, 1), (40000, 0, 5),
+                 (15000, 1, 0), (45000, 1, 0), (25000, 2, 0), (35000, 2, 0), (55000, 3, 0)],
+    "broken": [(0, 4, 0), (17500, 4, 0), (32000, 4, 0), (50000, 4, 0), (10000, 0, 3), (20000, 0, 7), (30000, 0, 1), (40000, 0, 5),
+               (48000, 0, 6), (52000, 0, 2), (15000, 1, 0), (45000, 1, 0), (58000, 1, 0), (25000, 2, 0), (35000, 2, 0), (55000, 3, 0),
+               (12000, 5, 0), (22000, 5, 0), (33000, 5, 0), (43000, 5, 0)],
+}
+AC_VISUAL = {
+    "complete": [(10050, 0, 3), (12000, 0, 2), (20050, 0, 7), (30050, 0, 1), (40050, 0, 5), (15100, 1, 0), (15120, 2, 0), (45180, 2, 0),
+                 (24700, 3, 0), (35500, 3, 0), (55000, 4, 0)],
+    "broken": [(10050, 0, 3), (12000, 0, 2), (20050, 0, 1), (30050, 0, 0), (40300, 0, 5), (48100, 0, 5), (51850, 0, 1), (15100, 1, 0),
+               (45300, 2, 0), (24700, 3, 0), (35500, 3, 0)],
+}
+# The size, SHA-256, audio events, visual events and duration in ms of each generated file: the sizes and hashes are those of
+# docs/audio-cues.md 8.2 (a test compares them with the document), the counts and durations are the document's own (8.3, 8.4); checked at every run.
+AC_DOC_FILES = {
+    "complete": (1061, "574fdcbfd5a174714d4aa51cfd593458f451393bf13da8fcd09ff0d8f557d7b7", 13, 11, 55000),
+    "broken": (1329, "9e7859076e01bb629fc49cb972e981f4dfa956c35b984b28b910ebb95026c01a", 20, 11, 58000),
+}
+# 8.1: the smallest useful log (the block of the document, with its closing LF).
+AC_SMALLEST = ('{ "format": "shipcheck.audio-cues", "formatVersion": 1,\n'
+               '  "log": { "name": "Tutorial, first try", "engine": "godot 4.4", "build": "0.2.1" },\n'
+               '  "cues": [ { "id": "enemy_footstep_near", "role": "gameplay", "alternatives": ["radar_ping"], "directional": true },\n'
+               '            { "id": "ambient_wind", "role": "flavor", "alternatives": [] } ],\n'
+               '  "visuals": ["radar_ping"],\n'
+               '  "audioEvents": [ [1000000, 0, 3], [1500000, 1, 0], [3000000, 0, 7] ],\n'
+               '  "visualEvents": [ [1050000, 0, 3] ] }')
+# 8.6: H, C, V and E, and the documents built from them (one line and one LF each).
+AC_H = '"format":"shipcheck.audio-cues","formatVersion":1'
+AC_C = '"cues":[{"id":"a","role":"gameplay","alternatives":["v"]}]'
+AC_V = '"visuals":["v"]'
+AC_E = '"audioEvents":[],"visualEvents":[]'
+AC_CUT = '{ "format": '
+AC_WRONG_TYPE = "[]"
+AC_VERSION_2 = '{"format":"shipcheck.audio-cues","formatVersion":2,"audioEvents":[[true]]}'
+AC_EMPTY = "{" + AC_H + "," + AC_C + "," + AC_V + "," + AC_E + "}"
+AC_MAX_BYTES = 8 * 1024 * 1024  # 2.8: the file size limit
+AC_MAX_AUDIO = 100000  # 2.8: the audio event limit
+AC_MAX_VISUAL = 150000  # 2.8: the visual event limit
+
+
+def ac_session(profile):
+    """The bytes of one generated session of 8.2 and its facts (audio events, visual events, duration in ms); the layout paragraph, line by line."""
+    cues, visuals = AC_COUNTS[profile]
+
+    def rows(events):
+        return sorted((AC_T0 + ms * 1000, index, direction) for ms, index, direction in events)
+
+    def cue(entry):
+        name, role, alternatives, directional, window = entry
+        text = f'{{"id": "{name}", "role": "{role}", "alternatives": {json.dumps(list(alternatives))}'
+        return text + (', "directional": true' if directional else "") + (f', "windowMs": {window}' if window is not None else "") + "}"
+
+    audio, visual = rows(AC_AUDIO[profile]), rows(AC_VISUAL[profile])
+    lines = ["{", '"format": "shipcheck.audio-cues",', '"formatVersion": 1,', '"log": {"name": "Dungeon run"},', '"cues": [']
+    lines += [cue(entry) + ("," if n < cues - 1 else "") for n, entry in enumerate(AC_CUES[:cues])]
+    lines += ["],", '"visuals": ' + json.dumps(list(AC_VISUALS[:visuals])) + ",", '"audioEvents": [']
+    lines += [f"[{t},{i},{d}]" + ("," if n < len(audio) - 1 else "") for n, (t, i, d) in enumerate(audio)]
+    lines += ["],", '"visualEvents": [']
+    lines += [f"[{t},{i},{d}]" + ("," if n < len(visual) - 1 else "") for n, (t, i, d) in enumerate(visual)]
+    lines += ["]", "}"]
+    times = [row[0] for row in audio + visual]
+    return ("\n".join(lines) + "\n").encode("utf-8"), len(audio), len(visual), (max(times) - AC_T0) // 1000
+
+
+def ac_logs():
+    """Profile -> bytes of the two sessions, after checking size, hash, event counts and duration against the table above and section 8.3/8.4."""
+    files = {}
+    for profile, (size, digest, n_audio, n_visual, duration) in AC_DOC_FILES.items():
+        data, audio, visual, span = ac_session(profile)
+        if (len(data), sha256(data), audio, visual, span) != (size, digest, n_audio, n_visual, duration):
+            raise AssertionError(f"audio cues session {profile}: {len(data)} bytes, {sha256(data)}, {audio}/{visual} events, {span} ms; "
+                                 f"X15 pins {size}, {digest}, {n_audio}/{n_visual}, {duration} (docs/audio-cues.md 8.2 to 8.4)")
+        files[profile] = data
+    return files
+
+
+def ac_hostile_too_large():
+    """8 MiB + 1 bytes of one valid document and white space (2.8: too_large, checked from the size before anything is read)."""
+    prefix = ("{" + AC_H + "," + AC_C + "," + AC_V + "," + AC_E + "}").encode()
+    return prefix + b" " * (AC_MAX_BYTES + 1 - len(prefix) - 1) + b"\n"
+
+
+def ac_hostile_too_many(audio, visual):
+    """`audio` audio events and `visual` visual events `[n,0,0]` of the one cue and visual of 8.6 (too_many_items on /audioEvents or /visualEvents)."""
+    rows = lambda count: ",".join(f"[{n},0,0]" for n in range(count))  # noqa: E731
+    return lf("{" + AC_H + "," + AC_C + "," + AC_V + ',"audioEvents":[' + rows(audio) + '],"visualEvents":[' + rows(visual) + "]}")
+
+
+def ac_25_problems():
+    """The 21 findings of the 25-row log as (logProblem, logPointer), in the order the core stores them: findings that tie on path, line and code
+    are sorted by their params as canonical JSON (RunFindingSink.CANONICAL_ORDER: names sorted, no white space, code point order), so `""` comes
+    first and `/audioEvents/10/0` before `/audioEvents/2/0`."""
+    found = [("wrong_type", f"/audioEvents/{n}/0") for n in range(20)] + [("more_problems", "")]
+    return sorted(found, key=lambda f: json.dumps({"logProblem": f[0], "logPointer": f[1]}, sort_keys=True, separators=(",", ":")))
+
+
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -493,6 +609,50 @@ def build_samples():
                {"many-frames" + PB_SUFFIX: pb_hostile_too_many_frames()}, folder=False, deflate=True, hostile=True, module="performance_budget",
                expected={"codes": pb_codes("capture_invalid"), "problems": ["too_many_items"], "pointers": ["/frames"]}),
     ]
+    logs = ac_logs()
+    ac_codes = lambda *names: [AC_PREFIX + name for name in names]  # noqa: E731
+    ac_broken_codes = [f["code"] for f in ac_broken_findings()]
+    ac_broken_tree = {AC_FILE: logs["broken"]}
+    ac_names = {"cut": "cut" + AC_SUFFIX, "empty": "empty" + AC_SUFFIX, "version2": "version2" + AC_SUFFIX, "wrongtype": "wrongtype" + AC_SUFFIX}
+    samples += [
+        Sample("audio-complete", "AC 8.3", "The complete session: every essential cue has its alternative, on time and on the right side. No finding of "
+               "audio_cues.", {AC_FILE: logs["complete"]}, module="audio_cues", expected={"codes": []}),
+        Sample("audio-broken", "AC 8.4", "The same dungeon with the faults: a footstep whose direction is lost twice and once missed, an objective sound "
+               "missed twice of three, a timer that is never covered, a cue with no alternative and a boss that never roars (the 6 findings of the document).",
+               ac_broken_tree, module="audio_cues", expected={"codes": ac_broken_codes}),
+        Sample("audio-wrapped", "AC 8.5", "The broken log packed from the folder Dungeon-0.3/ with a __MACOSX entry beside it: the findings of 8.4 "
+               "with the prefix on the path (a zip only).",
+               {**wrapped(ac_broken_tree, AC_WRAPPER), "__MACOSX/._" + AC_FILE: lf("AppleDouble-resource-fork")},
+               folder=False, module="audio_cues", expected={"codes": ac_broken_codes, "prefix": AC_WRAPPER + "/"}),
+        Sample("audio-structure", "AC 8.6", "Four logs that are not what they should be: cut off (log_invalid, syntax, line 1), a top-level array "
+               "(wrong_type), a format version 2 (unsupported_version) and a valid one without an audio event (log_empty).",
+               {ac_names["cut"]: lf(AC_CUT), ac_names["empty"]: lf(AC_EMPTY), ac_names["version2"]: lf(AC_VERSION_2), ac_names["wrongtype"]: lf(AC_WRONG_TYPE)},
+               module="audio_cues", expected={"codes": ac_codes("log_invalid", "log_empty", "log_invalid", "log_invalid"),
+                                              "problems": ["syntax", None, "unsupported_version", "wrong_type"], "pointers": ["", None, "/formatVersion", ""],
+                                              "lines": [1, None, None, None]}),
+        Sample("audio-many", "AC 8.6", "Seven valid logs of 8.1: the first six are judged, one finding says the seventh was not (logs_not_analyzed).",
+               {f"log-{n}{AC_SUFFIX}": lf(AC_SMALLEST) for n in range(1, 8)}, module="audio_cues",
+               expected={"codes": ac_codes("logs_not_analyzed")}),
+        Sample("audio-not-candidates", "AC 8.6", "Valid logs under names that are not candidates (letter case, no stem, another suffix, a manifest, "
+               "__MACOSX, an AppleDouble file): the module is skipped.",
+               {name: lf(AC_SMALLEST) for name in ("Session.Audio-Cues.JSON", AC_SUFFIX, "a" + AC_SUFFIX + ".txt", "__MACOSX/a" + AC_SUFFIX, "Saved/._a" + AC_SUFFIX)}
+               | {MANIFEST_NAME: lf(MINIMAL)}, module="audio_cues", expected={"codes": [], "moduleStatus": "skipped"}),
+        # Deflated on purpose: over a size limit inside a zip is the highly compressed path that B17 fixed.
+        Sample("hostile-audio-too-large", "AC 8.6", "A log of 8 MiB + 1 bytes (the limit is 8 MiB): too_large.",
+               {"big" + AC_SUFFIX: ac_hostile_too_large()}, folder=False, deflate=True, hostile=True, module="audio_cues",
+               expected={"codes": ac_codes("log_invalid"), "problems": ["too_large"], "pointers": [""]}),
+        Sample("hostile-audio-too-many-audio-events", "AC 8.6", "A log of 100001 audio events (the limit is 100000): too_many_items.",
+               {"many-audio" + AC_SUFFIX: ac_hostile_too_many(AC_MAX_AUDIO + 1, 0)}, folder=False, deflate=True, hostile=True, module="audio_cues",
+               expected={"codes": ac_codes("log_invalid"), "problems": ["too_many_items"], "pointers": ["/audioEvents"]}),
+        Sample("hostile-audio-too-many-visual-events", "AC 8.6", "A log of 150001 visual events (the limit is 150000): too_many_items.",
+               {"many-visual" + AC_SUFFIX: ac_hostile_too_many(0, AC_MAX_VISUAL + 1)}, folder=False, deflate=True, hostile=True, module="audio_cues",
+               expected={"codes": ac_codes("log_invalid"), "problems": ["too_many_items"], "pointers": ["/visualEvents"]}),
+        Sample("hostile-audio-25-problems", "AC 8.6", "A log with 25 audio rows `[\"a\",0,0]`: 20 problems are reported, then more_problems.",
+               {"problems" + AC_SUFFIX: lf("{" + AC_H + "," + AC_C + "," + AC_V + ',"audioEvents":[' + ",".join(['["a",0,0]'] * 25) + '],"visualEvents":[]}')},
+               hostile=True, module="audio_cues",
+               expected={"codes": ac_codes("log_invalid") * 21, "problems": [p for p, _ in ac_25_problems()],
+                         "pointers": [q for _, q in ac_25_problems()]}),
+    ]
     for sample in samples:
         if sample.folder and any(len(segment.encode()) > NAME_MAX for path in sample.tree for segment in path.split("/")):
             raise AssertionError(f"{sample.name}: a segment is longer than {NAME_MAX} bytes, so it cannot be a folder")
@@ -633,6 +793,60 @@ def pb_plan():
             for sample, kind, modules, found, panel, status in runs]
 
 
+# --- docs/audio-cues.md 8.3 to 8.6: what the Audio Cues samples must give (task X15) -----------------------------------------
+# THE SWITCH. False in stage 1 of X15: the backend module (B20, B21) and the UI (F13) do not exist, so e2e_plan(), the smoke and
+# scenario.py do not ask for these runs. Stage 2 sets it to True: ac_plan() is then appended to e2e_plan() and the module rows of
+# the older runs gain `audio_cues`. samples.json carries the plan either way (`audioCues.plan`) and says whether it is wired.
+AC_WIRED = False
+AC_DOC_VERSION = "0.1.0"
+
+
+def ac_finding(code, severity, path, **params):
+    """A finding with the params the document gives (8.4, 8.6); `path` None is the run itself."""
+    return {"code": AC_PREFIX + code, "severity": severity, "path": path, "params": params}
+
+
+def ac_broken_findings(prefix=""):
+    """8.4, in the canonical order of the core: path, line, code, params (ids omitted)."""
+    path = prefix + AC_FILE
+    return [
+        ac_finding("cue_direction_lost", "medium", path, cueId="enemy_footstep_near", directionLost=2, firstOccurrenceIndex=5, firstOccurrenceMs=20000,
+                   maxUncoveredPermille=0, occurrences=6, windowMs=200),
+        ac_finding("cue_never_covered", "high", path, cueId="timer_expired", firstOccurrenceIndex=18, firstOccurrenceMs=55000, occurrences=1, windowMs=200),
+        ac_finding("cue_not_exercised", "low", path, cueId="boss_roar"),
+        ac_finding("cue_sometimes_missed", "medium", path, cueId="enemy_footstep_near", firstOccurrenceIndex=12, firstOccurrenceMs=40000,
+                   maxUncoveredPermille=0, missed=1, occurrences=6, windowMs=200),
+        ac_finding("cue_sometimes_missed", "high", path, cueId="objective_complete", firstOccurrenceIndex=14, firstOccurrenceMs=45000,
+                   maxUncoveredPermille=0, missed=2, occurrences=3, windowMs=200),
+        ac_finding("cue_without_alternative", "high", path, cueId="low_health_beep", occurrences=4),
+    ]
+
+
+def ac_plan():
+    """The runs for the Audio Cues samples, in the shape of e2e_plan() (the same keys, plus `ac`, the panel, which stage 2 pins from 8.3 and 8.4
+    once the UI exists): the sample and how it is given, the modules ticked, the findings (code, severity, path, params) and the status of each
+    module row."""
+    only_ac = ["audio_cues"]
+    others = {"build_integrity": "skipped", "input_sequence": "skipped", "performance_budget": "skipped"}  # not ticked: they do not run
+    rows = {**others, "audio_cues": "completed"}
+    invalid = lambda path, problem, pointer: ac_finding("log_invalid", "high", path, logProblem=problem, logPointer=pointer)  # noqa: E731
+    structure = [invalid("cut" + AC_SUFFIX, "syntax", ""), ac_finding("log_empty", "medium", "empty" + AC_SUFFIX),
+                 invalid("version2" + AC_SUFFIX, "unsupported_version", "/formatVersion"), invalid("wrongtype" + AC_SUFFIX, "wrong_type", "")]
+    not_analyzed = [ac_finding("logs_not_analyzed", "medium", None, logsTotal=7, maxLogs=6)]
+    runs = [
+        ("audio-complete", "folder", [], rows),
+        ("audio-complete", "zip", [], rows),
+        ("audio-broken", "folder", ac_broken_findings(), rows),
+        ("audio-broken", "zip", ac_broken_findings(), rows),
+        ("audio-wrapped", "zip", ac_broken_findings(AC_WRAPPER + "/"), rows),
+        ("audio-structure", "folder", structure, rows),
+        ("audio-many", "folder", not_analyzed, rows),
+        ("audio-many", "zip", not_analyzed, rows),
+        ("audio-not-candidates", "folder", [], {**others, "audio_cues": "skipped"}),
+    ]
+    return [{"sample": sample, "kind": kind, "modules": only_ac, "findings": found, "ac": None, "moduleStatus": status} for sample, kind, found, status in runs]
+
+
 def e2e_plan():
     """The runs of `make e2e`, in order: the sample and how it is given, the modules ticked in the new-run form (none ticked: all of
     them), and everything the run page must show: the findings (code, severity, path; `None` is the run itself), the Build Integrity
@@ -675,6 +889,10 @@ def e2e_plan():
         for run in plan:  # no capture in those inputs, so the module has nothing to read (an unticked one does not run)
             run["moduleStatus"] = {**run["moduleStatus"], "performance_budget": "skipped"}
         plan += [{**run, "bi": None, "is": None} for run in pb_plan()]
+    if AC_WIRED:  # X15 stage 2: a fourth module row everywhere, and the new runs have the keys of the other modules empty
+        for run in plan:
+            run["moduleStatus"] = {**run["moduleStatus"], "audio_cues": "skipped"}
+        plan += [{**run, "bi": None, "is": None, "pb": None} for run in ac_plan()]
     return plan
 
 
@@ -732,7 +950,9 @@ def index_of(samples, zip_hashes):
     return {"format": "shipcheck.samples", "formatVersion": 1, "manifestDocument": "docs/manifest.md 0.1.0",
             "inputSequenceDocument": "docs/input-sequence.md 0.1.0", "samples": entries, "e2e": e2e_plan(),
             "performanceBudgetDocument": f"docs/performance-budget.md {PB_DOC_VERSION}",
-            "performanceBudget": {"wired": PB_WIRED}}
+            "performanceBudget": {"wired": PB_WIRED},
+            "audioCuesDocument": f"docs/audio-cues.md {AC_DOC_VERSION}",
+            "audioCues": {"wired": AC_WIRED, "plan": ac_plan()}}
 
 
 def render_index(samples, zip_hashes):

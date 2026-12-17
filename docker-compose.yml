@@ -122,6 +122,13 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # The Audio Cues logs of `make samples` and their expectations are checked against this document (X15).
+      - type: bind
+        source: ./docs/audio-cues.md
+        target: /repo/docs/audio-cues.md
+        read_only: true
+        bind:
+          create_host_path: false
       # The English and Brazilian Portuguese texts of the screens, read by the scenario of X9 (infra/scripts/scenario.py).
       - type: bind
         source: ./frontend/src/locales

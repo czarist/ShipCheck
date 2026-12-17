@@ -254,7 +254,7 @@ class Flow(unittest.TestCase):
         self.assertNotIn("bi.run[hostile-manifest-long-wrapper/folder]", out)
 
     def test_every_run_is_asked_for_with_the_path_of_the_backends_own_mount(self):
-        self.assertEqual(sorted(BY_PATH)[0], "/samples/folders/hostile-manifest-200-candidates")
+        self.assertEqual(sorted(p for p, (e, _) in BY_PATH.items() if e["module"] == "build_integrity")[0], "/samples/folders/hostile-manifest-200-candidates")
         self.assertIn("/samples/zips/starfall-broken.zip", BY_PATH)
         code, out, _ = run_flow(env_extra={"SMOKE_BACKEND_SAMPLES": "/elsewhere"})
         self.assertEqual(code, 1)
