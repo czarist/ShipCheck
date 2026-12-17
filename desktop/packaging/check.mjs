@@ -73,7 +73,7 @@ function tree(label, root, exe, javaExe, postgresExe, os) {
   const archive = join(resources, 'app.asar');
   check(file(archive), `${label}: app.asar present`);
   const entries = asar.listPackage(archive, { isPack: false }).map((entry) => entry.replaceAll('\\', '/'));
-  for (const wanted of ['/dist/main.js', '/dist/preload.js', '/locales/en.json', '/locales/pt-BR.json', '/renderer/index.html', '/build-info.json', '/package.json']) {
+  for (const wanted of ['/dist/main.js', '/dist/preload.js', ...['en', 'es', 'ja', 'ko', 'pt-BR', 'zh-CN', 'zh-TW'].map((tag) => `/locales/${tag}.json`), '/renderer/index.html', '/build-info.json', '/package.json']) {
     check(entries.includes(wanted), `${label}: app.asar has ${wanted}`);
   }
   check(!entries.some((entry) => entry.includes('/node_modules/electron-builder')), `${label}: no packaging tool inside app.asar`);

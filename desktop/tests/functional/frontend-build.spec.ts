@@ -83,6 +83,12 @@ test.describe('the real frontend locale files', () => {
     }
   });
 
+  test('every locale of the manifest has a bootstrap catalogue file of the same tag in desktop/locales', () => {
+    for (const { tag } of manifest().locales) {
+      expect(fs.existsSync(path.join(process.cwd(), 'locales', `${tag}.json`)), `${tag} has no bootstrap file`).toBe(true);
+    }
+  });
+
   test('no frontend locale file holds a dialog.fatal key: the bootstrap catalogue is the only source (I18N-10)', () => {
     for (const { tag } of manifest().locales) {
       const fatal = [...flatten(read('locales', `${tag}.json`)).keys()].filter((key) => key.startsWith('dialog.fatal'));

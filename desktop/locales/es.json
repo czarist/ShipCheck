@@ -1,0 +1,11 @@
+{
+  "dialog": {
+    "fatal": {
+      "close": "Cerrar",
+      "renderer_crashed": "La ventana sigue fallando. Reinicie ShipCheck. Si continúa, abra la carpeta de registros desde el menú Ayuda.",
+      "renderer_missing": "Faltan archivos de la aplicación o están dañados. Reinstale ShipCheck.",
+      "title": "ShipCheck no puede continuar",
+      "unexpected": "ShipCheck encontró un error inesperado y se cerrará. Los detalles se guardaron en la carpeta de registros."
+    }
+  }
+}

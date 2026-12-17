@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- D7: the desktop bootstrap catalogue (`desktop/locales/`) gains `es`, `ja`, `ko`, `zh-CN` and `zh-TW` next to `en` and `pt-BR`, so the fatal dialogs speak the five new UI languages; the parity test covers all seven files, a functional test requires one file per language of the frontend manifest, and `make package-check` expects all seven in `app.asar`. No code change.
+
 ### Fixed
 
 - X11: the Security workflow no longer fails on the D6 package names: three allowlists in `infra/security/gitleaks.toml` (rule `generic-api-key`, one exact file each, `regexTarget = "match"` with the exact match text `libsecret-1-0', 'libasound2t64 `) hide the Debian package name in the `.deb` Depends list, which gitleaks read as a credential because of the word "secret" in `libsecret-1-0`.

@@ -1,0 +1,11 @@
+{
+  "dialog": {
+    "fatal": {
+      "close": "关闭",
+      "renderer_crashed": "窗口持续崩溃。请重新启动 ShipCheck。如果问题仍然存在，请从“帮助”菜单打开日志文件夹。",
+      "renderer_missing": "应用程序文件缺失或已损坏。请重新安装 ShipCheck。",
+      "title": "ShipCheck 无法继续",
+      "unexpected": "ShipCheck 遇到意外错误，即将关闭。详细信息已写入日志文件夹。"
+    }
+  }
+}

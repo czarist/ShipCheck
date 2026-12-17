@@ -179,7 +179,7 @@ describe('the fatal dialog (section 8.4)', () => {
 
   it('is in en for a tag without a bootstrap file', async () => {
     const dialog = new FakeDialog();
-    await showFatalDialog({ ...base, dialog, ready: true, tag: 'es', reason: 'unexpected' });
+    await showFatalDialog({ ...base, dialog, ready: true, tag: 'fr', reason: 'unexpected' });
     expect(dialog.messageBoxes[0]?.options.buttons).toEqual(['Close']);
   });
 

@@ -261,15 +261,21 @@ describe('the bootstrap catalogue (Appendix A.3 of docs/desktop.md)', () => {
   const read = (tag: string) =>
     JSON.parse(fs.readFileSync(path.join('locales', `${tag}.json`), 'utf8')) as unknown;
 
-  it('has only the two files en.json and pt-BR.json', () => {
-    expect(fs.readdirSync('locales').sort()).toEqual(['en.json', 'pt-BR.json']);
+  const TAGS = ['en', 'es', 'ja', 'ko', 'pt-BR', 'zh-CN', 'zh-TW'];
+
+  it('has only the seven files of the shipped languages', () => {
+    expect(fs.readdirSync('locales').sort()).toEqual(TAGS.map((tag) => `${tag}.json`));
   });
 
-  it('has exactly the five dialog.fatal keys, the same in both languages', () => {
-    const en = [...flatten(read('en')).keys()].sort();
-    const pt = [...flatten(read('pt-BR')).keys()].sort();
-    expect(en).toEqual(Object.values(FATAL_KEYS).sort());
-    expect(pt).toEqual(en);
+  it.each(TAGS)('has exactly the five dialog.fatal keys in %s, and a non-empty text for each', (tag) => {
+    const catalog = flatten(read(tag));
+    expect([...catalog.keys()].sort()).toEqual(Object.values(FATAL_KEYS).sort());
+    for (const [key, value] of catalog) expect(value.trim(), `${tag}: ${key}`).not.toBe('');
+  });
+
+  it.each(TAGS.filter((tag) => tag !== 'en'))('%s is translated, not a copy of en', (tag) => {
+    const en = flatten(read('en'));
+    for (const [key, value] of flatten(read(tag))) expect(value, `${tag}: ${key}`).not.toBe(en.get(key));
   });
 
   it('has the texts of the contract table', () => {
@@ -285,7 +291,7 @@ describe('the bootstrap catalogue (Appendix A.3 of docs/desktop.md)', () => {
   });
 
   it('is in the canonical file format of docs/i18n.md (LF, two spaces, sorted keys, final newline)', () => {
-    for (const tag of ['en', 'pt-BR']) {
+    for (const tag of TAGS) {
       const text = fs.readFileSync(path.join('locales', `${tag}.json`), 'utf8');
       expect(text.startsWith('﻿')).toBe(false);
       expect(text).not.toContain('\r');
@@ -302,14 +308,18 @@ describe('the bootstrap catalogue (Appendix A.3 of docs/desktop.md)', () => {
     }
   });
 
-  it('every dialog.fatal key referenced in code exists in both files', () => {
-    const en = flatten(read('en'));
-    const pt = flatten(read('pt-BR'));
+  it('every dialog.fatal key referenced in code exists in every file', () => {
     for (const key of [...Object.values(FATAL_KEYS), ...Object.values(FATAL_REASON_KEYS)]) {
-      expect(en.has(key), `en ${key}`).toBe(true);
-      expect(pt.has(key), `pt-BR ${key}`).toBe(true);
+      for (const tag of TAGS) expect(flatten(read(tag)).has(key), `${tag} ${key}`).toBe(true);
     }
   });
+
+  it.each([['ja', '閉じる'], ['zh-TW', '關閉'], ['zh-CN', '关闭'], ['ko', '닫기'], ['es', 'Cerrar']])(
+    'loads the fatal text of %s',
+    (tag, close) => {
+      expect(loadFatalText(BOOTSTRAP_APP_PATH, tag, 'unexpected')?.close).toBe(close);
+    },
+  );
 
   it('loads the fatal text of the exact tag, else en, else nothing', () => {
     expect(loadFatalText(BOOTSTRAP_APP_PATH, 'pt-BR', 'renderer_crashed')).toEqual({

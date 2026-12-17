@@ -1,0 +1,11 @@
+{
+  "dialog": {
+    "fatal": {
+      "close": "關閉",
+      "renderer_crashed": "視窗持續當機。請重新啟動 ShipCheck。如果問題仍然存在，請從「說明」選單開啟記錄資料夾。",
+      "renderer_missing": "應用程式檔案遺失或已損毀。請重新安裝 ShipCheck。",
+      "title": "ShipCheck 無法繼續",
+      "unexpected": "ShipCheck 發生未預期的錯誤，即將關閉。詳細資訊已寫入記錄資料夾。"
+    }
+  }
+}
