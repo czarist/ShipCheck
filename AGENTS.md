@@ -142,7 +142,7 @@ Within a cell, tasks run sequentially in the order written. Cells in the same wa
 | 5 | B10, B11 | F4 | — | — |
 | 6 | — | F5 | D3 | X4 |
 | 7 | — | — | D5 | X7 (after D5) |
-| 8 | — | F6, F7 | D6 | X8, X9, X10 |
+| 8 | — | F6, F7, F8 | D6, D7 | X8, X9, X10, X11, X12 |
 
 Dependencies not visible in the table:
 
@@ -188,7 +188,7 @@ A blocked task does not stop the other lanes. The wave closes only with everythi
 ## Rules for all agents
 
 - Code, identifiers, commits and documentation in English.
-- No user-facing text in code: every string is an i18n key present in `en` and `pt-BR` (`docs/i18n.md`). The backend sends codes and parameters, never display text. By design not translated: language autonyms and the development-only menu items; the desktop's `dialog.fatal.*` strings live in its own bootstrap catalogue `desktop/locales/` (`DECISIONS.md` #25).
+- No user-facing text in code: every string is an i18n key present in every shipped locale (`en`, `es`, `ja`, `ko`, `pt-BR`, `zh-CN`, `zh-TW`; `frontend/src/locales/index.json`, `docs/i18n.md`). The backend sends codes and parameters, never display text. By design not translated: language autonyms and the development-only menu items; the desktop's `dialog.fatal.*` strings live in its own bootstrap catalogue `desktop/locales/` (`DECISIONS.md` #25).
 - Versions: JDK 27.0.1.1, Maven; everything else the latest stable release when the task starts, pinned and recorded (`DECISIONS.md` #6).
 - Dependencies: no GPL or AGPL; LGPL, MPL or EPL only with approval in `DECISIONS.md`.
 - Free product: no accounts, payments, paid services or bundled keys. Linux and Windows only.
@@ -241,4 +241,4 @@ Same doctrine as QuantoFica (decided there on 2026-12-08, trimmed 2026-12-09, it
 - Finishing a task checks its item in `ROADMAP.md`.
 - A security-relevant change (localhost binding, key storage, build file handling, AI toggle) updates `SECURITY.md`. `SECURITY.md` only claims what code and tests prove.
 - A lockfile change runs `make notices` and commits `THIRD_PARTY_NOTICES.md` with it.
-- `README.md` and `README.pt-BR.md` say the same thing: a change to one changes the other in the same task. Versions and commands quoted in the READMEs and this file must stay true; the READMEs only claim what exists, planned items are marked as planned.
+- `README.md` and its translations (`README.pt-BR.md`, `README.es.md`, `README.zh-CN.md`, `README.zh-TW.md`, `README.ja.md`, `README.ko.md`) say the same thing: a change to one changes all of them in the same task, and each lists every language at the top. Versions and commands quoted in the READMEs and this file must stay true; the READMEs only claim what exists, planned items are marked as planned.

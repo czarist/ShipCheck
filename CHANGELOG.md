@@ -8,6 +8,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 - F8: the UI ships five more languages, Spanish (`es`), Japanese (`ja`), Korean (`ko`), Simplified Chinese (`zh-CN`) and Traditional Chinese (`zh-TW`), next to English and Portuguese (Brazil): locale files and manifest entries only, no code change; the picker, the checks (I18N-01 to I18N-11) and the per-locale tests cover them. `docs/i18n.md` lists them in "Tags" (no contract version change: "Adding a language").
 - D7: the desktop bootstrap catalogue (`desktop/locales/`) gains `es`, `ja`, `ko`, `zh-CN` and `zh-TW` next to `en` and `pt-BR`, so the fatal dialogs speak the five new UI languages; the parity test covers all seven files, a functional test requires one file per language of the frontend manifest, and `make package-check` expects all seven in `app.asar`. No code change.
+- The README in Spanish (`README.es.md`), Simplified Chinese (`README.zh-CN.md`), Traditional Chinese (`README.zh-TW.md`), Japanese (`README.ja.md`) and Korean (`README.ko.md`), next to English and Portuguese (Brazil); every README links all seven at the top. Each README's languages section and i18n badge list the seven languages of the interface.
 
 ### Fixed
 

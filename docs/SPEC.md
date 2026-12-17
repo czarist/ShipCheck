@@ -20,7 +20,7 @@ Create a desktop application that developers open alongside their game project t
 - Support packaging as a desktop app (Windows and Linux).
 - Be completely free: no accounts or payments; users bring their own AI subscription.
 - Work with as many game engines as possible through per-engine adapters, without requiring any.
-- UI in English and Portuguese from the start, ready for more languages (i18n).
+- UI in English, Portuguese (Brazil), Spanish, Japanese, Korean, Simplified Chinese and Traditional Chinese, ready for more languages (i18n).
 - Serve as a strong engineering and product portfolio project.
 
 ### Non-goals (for Now)

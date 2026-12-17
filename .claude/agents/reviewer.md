@@ -15,6 +15,6 @@ Read AGENTS.md, DECISIONS.md and the task's row. Run `git status` and `git diff`
 - finished task not checked in `ROADMAP.md` is a problem;
 - security-relevant change without `SECURITY.md` update, or `SECURITY.md` claiming what code and tests do not prove, is a problem;
 - behavior change without tests in the layers it touches (`docs/testing.md`) or that drops `make coverage` below 80% of lines, methods or classes is a problem; a bug fix without a regression test named after the bug, too;
-- commands or versions quoted in `README.md`, `README.pt-BR.md` or `AGENTS.md` that are no longer true, or English and Portuguese READMEs that diverge, are a problem.
+- commands or versions quoted in `README.md`, `README.pt-BR.md` or `AGENTS.md` that are no longer true, or READMEs that diverge from `README.md` (`README.pt-BR.md`, `README.es.md`, `README.zh-CN.md`, `README.zh-TW.md`, `README.ja.md`, `README.ko.md`), are a problem.
 
 Answer with a list of concrete problems (file, line, reason) or with "No problems". Do not change any file.

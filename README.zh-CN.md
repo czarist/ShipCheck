@@ -1,0 +1,174 @@
+<p align="center"><img src="logos/logo-principal.svg" alt="ShipCheck" width="128"></p>
+
+<h1 align="center">ShipCheck</h1>
+
+<h3 align="center">发布之前，先检查你的构建。一款免费的本地桌面 QA 工具，可在任意引擎的独立游戏构建中找出缺失的资源、损坏的引用和输入问题。</h3>
+
+<p align="center">
+  <a href="README.md">English</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
+</p>
+
+<p align="center">
+  <img alt="Java 27.0.1.1" src="https://img.shields.io/badge/Java-27.0.1.1-ED8B00?logo=openjdk&logoColor=white">
+  <img alt="Maven 3.10.3" src="https://img.shields.io/badge/Maven-3.10.3-C71A36?logo=apachemaven&logoColor=white">
+  <img alt="Quarkus 4.0.2" src="https://img.shields.io/badge/Quarkus-4.0.2-4695EB?logo=quarkus&logoColor=white">
+  <img alt="PostgreSQL 19 内嵌" src="https://img.shields.io/badge/PostgreSQL-19%20embedded-4169E1?logo=postgresql&logoColor=white">
+  <img alt="Docker 29.10.1" src="https://img.shields.io/badge/Docker-29.10.1-2496ED?logo=docker&logoColor=white">
+  <br>
+  <img alt="Angular 22.3.3" src="https://img.shields.io/badge/Angular-22.3.3-DD0031?logo=angular&logoColor=white">
+  <img alt="TypeScript 6.0.3" src="https://img.shields.io/badge/TypeScript-6.0.3-3178C6?logo=typescript&logoColor=white">
+  <img alt="Node.js 26.15.0" src="https://img.shields.io/badge/Node.js-26.15.0-5FA04E?logo=nodedotjs&logoColor=white">
+  <img alt="Electron 45.7.0" src="https://img.shields.io/badge/Electron-45.7.0-47848F?logo=electron&logoColor=white">
+  <img alt="electron-builder 26.18.0" src="https://img.shields.io/badge/electron--builder-26.18.0-47848F?logo=electron&logoColor=white">
+  <br>
+  <img alt="Tailwind CSS 4.3.5" src="https://img.shields.io/badge/Tailwind%20CSS-4.3.5-06B6D4?logo=tailwindcss&logoColor=white">
+  <img alt="Font Awesome 7.3.1" src="https://img.shields.io/badge/Font%20Awesome-7.3.1-538DD7?logo=fontawesome&logoColor=white">
+  <img alt="AOS 2.3.4" src="https://img.shields.io/badge/AOS-2.3.4-1E88E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTEyIDJsNyA3aC00djdIOVY5SDV6TTQgMTloMTZ2M0g0eiIvPjwvc3ZnPg==">
+  <img alt="语言：英语、葡萄牙语（巴西）、西班牙语、日语、韩语、简体中文和繁体中文" src="https://img.shields.io/badge/i18n-en%20%7C%20pt--BR%20%7C%20es%20%7C%20ja%20%7C%20ko%20%7C%20zh--CN%20%7C%20zh--TW-6E40C9?logo=googletranslate&logoColor=white">
+  <img alt="OpenAPI 3.1" src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white">
+  <br>
+  <img alt="Vitest 5.1.2" src="https://img.shields.io/badge/Vitest-5.1.2-6E9F18?logo=vitest&logoColor=white">
+  <img alt="Playwright 1.66.0" src="https://img.shields.io/badge/Playwright-1.66.0-2EAD33?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTEyIDFhMTEgMTEgMCAxIDAgMCAyMiAxMSAxMSAwIDAgMCAwLTIyek05IDdsOSA1LTkgNXoiLz48L3N2Zz4=">
+  <img alt="覆盖率至少 80%" src="https://img.shields.io/badge/coverage-%E2%89%A580%25-2EA44F?logo=codecov&logoColor=white">
+  <a href="https://github.com/czarist/ShipCheck/actions/workflows/security.yml"><img alt="安全" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/security.yml?branch=main&label=security&logo=githubactions&logoColor=white"></a>
+  <a href="https://github.com/czarist/ShipCheck/actions/workflows/licenses.yml"><img alt="许可证" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/licenses.yml?branch=main&label=licenses&logo=githubactions&logoColor=white"></a>
+  <br>
+  <img alt="状态：早期开发" src="https://img.shields.io/badge/status-early%20development-F47C20?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIyIDYuNWE1LjUgNS41IDAgMCAxLTcuNiA1LjFMNS42IDIwLjRhMiAyIDAgMCAxLTIuOC0yLjhsOC44LTguOEE1LjUgNS41IDAgMCAxIDE3LjUgMWwtMy4yIDMuMi45IDMuNCAzLjQuOUwyMS44IDUuM2MuMS40LjIuOC4yIDEuMnoiLz48L3N2Zz4=">
+  <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="后端测试" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
+  <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="前端测试" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
+  <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="桌面端测试" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="版本 0.2.2.1" src="https://img.shields.io/badge/version-0.2.2.1-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <br>
+  <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="冒烟测试（Linux 和 Windows）" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
+  <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
+  <img alt="Linux x64" src="https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&logoColor=black">
+  <img alt="许可证：MIT" src="https://img.shields.io/badge/license-MIT-blue?logo=opensourceinitiative&logoColor=white">
+</p>
+
+<p align="center">
+  <a href="#功能特性">功能特性</a> ·
+  <a href="#技术栈">技术栈</a> ·
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#配置-ai">配置 AI</a> ·
+  <a href="#工作原理">工作原理</a> ·
+  <a href="#开发">开发</a> ·
+  <a href="ROADMAP.md">路线图</a> ·
+  <a href="CHANGELOG.md">更新日志</a>
+</p>
+
+> **状态：早期开发。** 版本 0.2.2.1 已发布，提供 Windows 和 Linux 安装包，Build Integrity 和 Input Sequence 模块可以正常使用。1.0 之前可能会有变动；`ROADMAP.md` 记录了已完成的内容。
+
+## 功能特性
+
+### 构建完整性
+
+- **指向一个构建，得到一份问题清单。** 打开构建文件夹或 zip，ShipCheck 会把打包内容与项目预期进行比对：缺失的资源、损坏的引用、不应随包发布的文件。
+- **确定性优先。** 每条发现都来自一条你可以阅读和测试的规则，因此同一个构建总是得到相同的结果。
+- **从不运行你的构建。** 分析只读取文件。压缩包会被安全地解压（无路径穿越，有大小和深度限制）到一个临时文件夹，事后会被删除。
+
+### 输入 / 序列
+
+- **死区和响应曲线。** 加载录制的输入序列或手柄配置，查看某个轴在哪里停止响应、各轴在哪里不一致，以及损失了多少响应性。
+- **间歇性 bug 背后的序列。** 保留触发 bug 的确切输入序列和时序，放在可以逐步查看的时间线上。
+
+### 任意引擎
+
+引擎通过适配器接入，背后是同一个模块接口。不要求任何特定引擎：一个文件夹、一个 zip 或一份导出的日志就足够了。新模块（性能预算、没有视觉替代的音频提示、界面对比度、布局压力测试、长时间会话稳定性）列在 [docs/modules.md](docs/modules.md) 中。
+
+### 可选的 AI，使用你自己的订阅
+
+- **开启之前默认关闭。** 所有模块在没有 AI 的情况下都能工作。
+- **自带密钥。** 支持任何兼容 OpenAI 的 chat completions API：由你设置基础 URL、模型和密钥。ShipCheck 不附带任何密钥，也不运行代理。
+- **只解释，从不决定。** AI 用你的语言写出发现结果的通俗说明；它不会改变结果，建议的命令只会显示，绝不会执行。
+
+### 语言
+
+界面提供英语、葡萄牙语（巴西）、西班牙语、日语、韩语、简体中文和繁体中文，无需重启即可切换语言。发现和错误以代码形式从后端传来，并在应用内翻译，因此新增一种语言只需添加一个语言文件。AI 报告使用界面语言撰写。
+
+### 本地且免费
+
+无需账号，无需付费，没有遥测。后端仅监听 `127.0.0.1`，并使用每次会话独立的令牌，数据库以内嵌方式运行在你的机器上。
+
+## 技术栈
+
+版本在每个部分引入时固定：JDK 27.0.1.1，其余全部使用最新稳定版（见 [DECISIONS.md](DECISIONS.md)）。
+
+| 层 | 技术 |
+|---|---|
+| 桌面外壳 | Electron，使用 electron-builder 打包（Windows NSIS；Linux AppImage 和 deb） |
+| 界面 | Angular、Tailwind CSS、Font Awesome Free（`fas fa-*`）、AOS 动画、i18n `en` + `pt-BR` |
+| 后端 | 基于 JDK 27.0.1.1 的 Quarkus（REST、JDBC、RestClient），使用 Maven 构建 |
+| 安装包中的 Java 运行时 | 经 jlink 精简的 JRE 27 + Quarkus JVM 模式 |
+| 数据库 | PostgreSQL：开发时用 Docker，安装后的应用使用内嵌二进制文件 |
+| AI | 任何兼容 OpenAI 的 chat completions API（可选，使用用户自己的密钥） |
+| 测试 | JUnit 5、REST Assured、JaCoCo；Angular 和 Electron 单元测试；Playwright 用于 Electron 端到端测试和无障碍测试（axe） |
+| 开发 | 仅需 Docker 和 Docker Compose；使用 GitHub Actions 做 CI |
+
+## 快速开始
+
+### 使用应用
+
+Windows（NSIS）和 Linux（AppImage、deb）的安装包由 `make -C desktop package` 在 Docker 中构建；从 `v<version>` 标签起，由发布工作流作为草稿发布生成；它们连同 SHA-256 校验和发布在 [releases 页面](https://github.com/czarist/ShipCheck/releases)（首个已发布版本：0.2.0.1）。它们免费且未签名，因此 Windows 可能会显示 SmartScreen 警告；没有自动更新，请手动下载新版本。
+
+### 从源码运行（计划中）
+
+要求：Docker、Docker Compose、git 以及 GNU make 4.2 或更高版本。你的机器上不会安装其他任何东西。
+
+```sh
+make env     # 仅一次：生成本地 .env，其中包含生成的会话令牌（从不打印）
+make up      # 在 Docker 中启动数据库、后端和前端开发服务器（FRONTEND=0：仅后端）
+make samples   # 生成示例构建和输入录制（一次即可，在 `make smoke` 之前；`make samples-export DEST=<folder>` 会将它们复制到主机）
+make smoke   # 对运行中的环境进行 HTTP、Build Integrity 流程（示例构建）、已发布端口和日志检查
+make test    # 各部分的快速测试
+make smoke-external EXTERNAL=1   # 针对该环境运行真实的 Electron 应用（在 `make up EXTERNAL=1`、`make frontend-build`、`make desktop-image` 之后）
+make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # 针对真实后端和一次性数据库，遍历真实应用的每个界面，附带截图和视频（在 `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1` 之后；然后 `make down EXTERNAL=1 E2E_DB=1`）
+make down    # 删除数据库、后端和开发服务器容器（`make test-backend` 运行期间不要执行）
+```
+
+集成环境（`make env`、`make up`、`make smoke`、`make down`）是任务 X2，在 `infra/README.md` 中有说明，其中还包括针对它的无头 Electron 运行（`make smoke-external`）；其 GitHub 工作流的首次运行尚未发生。
+
+## 配置 AI
+
+在应用中，打开 **设置 → AI** 并填写：
+
+| 字段 | 示例 |
+|---|---|
+| 基础 URL | `https://api.openai.com/v1`，或对于 Z.ai GLM 使用 `https://api.z.ai/api/paas/v4` |
+| 模型 | 你的提供商接受的模型名称 |
+| API 密钥 | 你自己的密钥，仅存储在你的机器上，在可用时使用系统密钥库加密 |
+
+只会发送发现结果和简短摘录，绝不发送完整文件，并且你可以看到将要发送的内容。密钥绝不会写入日志或导出文件。
+
+## 工作原理
+
+```text
+Electron (main) ── 选取空闲端口 + 会话令牌 ──▶ Quarkus 后端 (127.0.0.1) ──▶ 内嵌 PostgreSQL
+     │                                                        │
+     └─ 窗口：Angular 界面 ── REST + 令牌 ───────────────────┤
+                                                              ├─ 摄取：文件夹 / zip（安全解压）
+                                                              ├─ 模块：Build Integrity、Input / Sequence（引擎适配器）
+                                                              │     └─ 确定性规则 → 发现（代码 + 参数）
+                                                              └─ AiAnalysisService ──▶ 你的兼容 OpenAI 的 API（可选）
+```
+
+- 渲染进程是隔离的（`contextIsolation`、`sandbox`、无 Node 集成、严格的 CSP），只加载本地文件。
+- 发现结果以代码和参数存储；界面会将它们转换为所选语言的文本。
+
+## 开发
+
+本项目由编码智能体分波次协调构建，每一波都由人工批准。规则见 [AGENTS.md](AGENTS.md)；决策见 [DECISIONS.md](DECISIONS.md)；测试方案（行、方法和类的覆盖率门槛为 80%）见 [docs/testing.md](docs/testing.md)。如需贡献，请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。如需报告漏洞，请参阅 [SECURITY.md](SECURITY.md)。
+
+## 项目结构
+
+```text
+backend/    Quarkus：REST API、摄取、分析器模块、AI 客户端、迁移
+frontend/   Angular：界面、i18n 语言文件、Tailwind 主题
+desktop/    Electron：外壳、后端和数据库生命周期、打包
+infra/      Docker Compose、Makefile 目标、CI 工作流、示例构建
+docs/       规范、契约（API、模块接口、格式、i18n）、测试
+logos/      品牌资源
+```
+
+## 许可证
+
+[MIT](LICENSE) © 2026 TRENTIN SOLUCOES EM SOFTWARE LTDA - ME.

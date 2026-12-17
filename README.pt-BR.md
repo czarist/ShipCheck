@@ -5,7 +5,7 @@
 <h3 align="center">Confira suas builds antes de lançar. Uma ferramenta de QA desktop, gratuita e local, que encontra assets faltando, referências quebradas e problemas de input em builds de jogos indie, de qualquer engine.</h3>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README.pt-BR.md">Português (Brasil)</a>
+  <a href="README.md">English</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@
   <img alt="Tailwind CSS 4.3.5" src="https://img.shields.io/badge/Tailwind%20CSS-4.3.5-06B6D4?logo=tailwindcss&logoColor=white">
   <img alt="Font Awesome 7.3.1" src="https://img.shields.io/badge/Font%20Awesome-7.3.1-538DD7?logo=fontawesome&logoColor=white">
   <img alt="AOS 2.3.4" src="https://img.shields.io/badge/AOS-2.3.4-1E88E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTEyIDJsNyA3aC00djdIOVY5SDV6TTQgMTloMTZ2M0g0eiIvPjwvc3ZnPg==">
-  <img alt="Idiomas: inglês e português" src="https://img.shields.io/badge/i18n-en%20%7C%20pt--BR-6E40C9?logo=googletranslate&logoColor=white">
+  <img alt="Idiomas: inglês, português (Brasil), espanhol, japonês, coreano, chinês simplificado e tradicional" src="https://img.shields.io/badge/i18n-en%20%7C%20pt--BR%20%7C%20es%20%7C%20ja%20%7C%20ko%20%7C%20zh--CN%20%7C%20zh--TW-6E40C9?logo=googletranslate&logoColor=white">
   <img alt="OpenAPI 3.1" src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white">
   <br>
   <img alt="Vitest 5.1.2" src="https://img.shields.io/badge/Vitest-5.1.2-6E9F18?logo=vitest&logoColor=white">
@@ -83,7 +83,7 @@ As engines entram por adaptadores atrás de uma única interface de módulos. Ne
 
 ### Idiomas
 
-A interface começa em inglês e português (Brasil) e troca de idioma sem reiniciar. Achados e erros chegam do backend como códigos e são traduzidos no app, então um idioma novo é só um arquivo de tradução a mais. Os relatórios da IA saem no idioma da interface.
+A interface está disponível em inglês, português (Brasil), espanhol, japonês, coreano, chinês simplificado e chinês tradicional, e troca de idioma sem reiniciar. Achados e erros chegam do backend como códigos e são traduzidos no app, então um idioma novo é só um arquivo de tradução a mais. Os relatórios da IA saem no idioma da interface.
 
 ### Local e gratuito
 

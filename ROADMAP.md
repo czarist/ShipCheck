@@ -45,6 +45,8 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] Test-only MCP to drive the screens, scenario file and a Haiku UI tester (X9)
 - [x] End-to-end UI test on GitHub CI (X10)
 - [x] The Linux `.deb` declares the ALSA library it needs (D6)
+- [x] The UI in Spanish, Japanese, Korean, Simplified and Traditional Chinese (F8, D7; the e2e switches through every language, X12)
+- [x] README in Spanish, Simplified Chinese, Traditional Chinese, Japanese and Korean
 
 ## Phase 5 – Expansion
 - New modules from `docs/modules.md` (performance budget, audio cues, UI contrast, layout stress, long-session stability)

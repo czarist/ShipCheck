@@ -1,0 +1,174 @@
+<p align="center"><img src="logos/logo-principal.svg" alt="ShipCheck" width="128"></p>
+
+<h1 align="center">ShipCheck</h1>
+
+<h3 align="center">Revisa tus builds antes de lanzarlas. Una herramienta de QA de escritorio, gratuita y local, que encuentra assets faltantes, referencias rotas y problemas de input en builds de juegos indie, de cualquier motor.</h3>
+
+<p align="center">
+  <a href="README.md">English</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
+</p>
+
+<p align="center">
+  <img alt="Java 27.0.1.1" src="https://img.shields.io/badge/Java-27.0.1.1-ED8B00?logo=openjdk&logoColor=white">
+  <img alt="Maven 3.10.3" src="https://img.shields.io/badge/Maven-3.10.3-C71A36?logo=apachemaven&logoColor=white">
+  <img alt="Quarkus 4.0.2" src="https://img.shields.io/badge/Quarkus-4.0.2-4695EB?logo=quarkus&logoColor=white">
+  <img alt="PostgreSQL 19 integrado" src="https://img.shields.io/badge/PostgreSQL-19%20integrado-4169E1?logo=postgresql&logoColor=white">
+  <img alt="Docker 29.10.1" src="https://img.shields.io/badge/Docker-29.10.1-2496ED?logo=docker&logoColor=white">
+  <br>
+  <img alt="Angular 22.3.3" src="https://img.shields.io/badge/Angular-22.3.3-DD0031?logo=angular&logoColor=white">
+  <img alt="TypeScript 6.0.3" src="https://img.shields.io/badge/TypeScript-6.0.3-3178C6?logo=typescript&logoColor=white">
+  <img alt="Node.js 26.15.0" src="https://img.shields.io/badge/Node.js-26.15.0-5FA04E?logo=nodedotjs&logoColor=white">
+  <img alt="Electron 45.7.0" src="https://img.shields.io/badge/Electron-45.7.0-47848F?logo=electron&logoColor=white">
+  <img alt="electron-builder 26.18.0" src="https://img.shields.io/badge/electron--builder-26.18.0-47848F?logo=electron&logoColor=white">
+  <br>
+  <img alt="Tailwind CSS 4.3.5" src="https://img.shields.io/badge/Tailwind%20CSS-4.3.5-06B6D4?logo=tailwindcss&logoColor=white">
+  <img alt="Font Awesome 7.3.1" src="https://img.shields.io/badge/Font%20Awesome-7.3.1-538DD7?logo=fontawesome&logoColor=white">
+  <img alt="AOS 2.3.4" src="https://img.shields.io/badge/AOS-2.3.4-1E88E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTEyIDJsNyA3aC00djdIOVY5SDV6TTQgMTloMTZ2M0g0eiIvPjwvc3ZnPg==">
+  <img alt="Idiomas: inglés, portugués (Brasil), español, japonés, coreano, chino simplificado y tradicional" src="https://img.shields.io/badge/i18n-en%20%7C%20pt--BR%20%7C%20es%20%7C%20ja%20%7C%20ko%20%7C%20zh--CN%20%7C%20zh--TW-6E40C9?logo=googletranslate&logoColor=white">
+  <img alt="OpenAPI 3.1" src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white">
+  <br>
+  <img alt="Vitest 5.1.2" src="https://img.shields.io/badge/Vitest-5.1.2-6E9F18?logo=vitest&logoColor=white">
+  <img alt="Playwright 1.66.0" src="https://img.shields.io/badge/Playwright-1.66.0-2EAD33?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTEyIDFhMTEgMTEgMCAxIDAgMCAyMiAxMSAxMSAwIDAgMCAwLTIyek05IDdsOSA1LTkgNXoiLz48L3N2Zz4=">
+  <img alt="Cobertura de al menos 80%" src="https://img.shields.io/badge/cobertura-%E2%89%A580%25-2EA44F?logo=codecov&logoColor=white">
+  <a href="https://github.com/czarist/ShipCheck/actions/workflows/security.yml"><img alt="Seguridad" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/security.yml?branch=main&label=seguridad&logo=githubactions&logoColor=white"></a>
+  <a href="https://github.com/czarist/ShipCheck/actions/workflows/licenses.yml"><img alt="Licencias" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/licenses.yml?branch=main&label=licencias&logo=githubactions&logoColor=white"></a>
+  <br>
+  <img alt="Estado: desarrollo inicial" src="https://img.shields.io/badge/estado-desarrollo%20inicial-F47C20?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIyIDYuNWE1LjUgNS41IDAgMCAxLTcuNiA1LjFMNS42IDIwLjRhMiAyIDAgMCAxLTIuOC0yLjhsOC44LTguOEE1LjUgNS41IDAgMCAxIDE3LjUgMWwtMy4yIDMuMi45IDMuNCAzLjQuOUwyMS44IDUuM2MuMS40LjIuOC4yIDEuMnoiLz48L3N2Zz4=">
+  <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="Pruebas del backend" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
+  <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="Pruebas del frontend" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
+  <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="Pruebas del desktop" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Versión 0.2.2.1" src="https://img.shields.io/badge/versi%C3%B3n-0.2.2.1-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <br>
+  <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="Smoke (Linux y Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
+  <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
+  <img alt="Linux x64" src="https://img.shields.io/badge/Linux-x64-FCC624?logo=linux&logoColor=black">
+  <img alt="Licencia: MIT" src="https://img.shields.io/badge/licencia-MIT-blue?logo=opensourceinitiative&logoColor=white">
+</p>
+
+<p align="center">
+  <a href="#funcionalidades">Funcionalidades</a> ·
+  <a href="#stack">Stack</a> ·
+  <a href="#inicio-rápido">Inicio rápido</a> ·
+  <a href="#configurar-la-ia">Configurar la IA</a> ·
+  <a href="#cómo-funciona">Cómo funciona</a> ·
+  <a href="#desarrollo">Desarrollo</a> ·
+  <a href="ROADMAP.md">Roadmap</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+> **Estado: desarrollo inicial.** La versión 0.2.2.1 está publicada con instaladores para Windows y Linux, y los módulos Build Integrity e Input Sequence funcionan. Espera cambios antes de la 1.0; el `ROADMAP.md` registra lo que ya está hecho.
+
+## Funcionalidades
+
+### Integridad de la build
+
+- **Apúntalo a una build y recibe la lista de lo que está mal.** Abre una carpeta de build o un zip y ShipCheck compara lo que se empaquetó con lo que el proyecto espera: assets faltantes, referencias rotas, archivos que no deberían incluirse.
+- **Determinista primero.** Cada hallazgo proviene de una regla que puedes leer y probar, así que la misma build siempre da el mismo resultado.
+- **Nunca ejecuta tu build.** El análisis solo lee archivos. Los archivos comprimidos se extraen de forma segura (sin path traversal, con límites de tamaño y profundidad) en una carpeta temporal que se elimina después.
+
+### Input / secuencias
+
+- **Zonas muertas y curvas de respuesta.** Carga secuencias de input grabadas o perfiles de mando y ve dónde un eje deja de responder, dónde los ejes no coinciden y cuánta capacidad de respuesta se pierde.
+- **Secuencias detrás de bugs intermitentes.** Conserva la secuencia de input y el tiempo exactos que provocaron un bug, en una línea de tiempo que puedes recorrer paso a paso.
+
+### Cualquier motor
+
+Los motores se conectan mediante adaptadores detrás de una única interfaz de módulos. No se requiere ningún motor: basta una carpeta, un zip o un log exportado. Los módulos nuevos (presupuestos de rendimiento, señales de audio sin alternativa visual, contraste de la interfaz, estrés de layout, estabilidad en sesiones largas) se listan en [docs/modules.md](docs/modules.md).
+
+### IA opcional, con tu propia suscripción
+
+- **Apagada hasta que la enciendas.** Todos los módulos funcionan sin IA.
+- **Usa tu propia clave.** Cualquier API de chat completions compatible con OpenAI: tú indicas la URL base, el modelo y la clave. ShipCheck no incluye ninguna clave ni usa un proxy.
+- **Explica, nunca decide.** La IA redacta un informe en lenguaje sencillo de los hallazgos, en tu idioma; no cambia los resultados, y los comandos sugeridos solo se muestran, nunca se ejecutan.
+
+### Idiomas
+
+La interfaz está disponible en inglés, portugués (Brasil), español, japonés, coreano, chino simplificado y chino tradicional, y cambia de idioma sin reiniciar. Los hallazgos y los errores llegan del backend como códigos y se traducen en la app, así que agregar un idioma significa agregar un archivo de localización. Los informes de la IA se redactan en el idioma de la interfaz.
+
+### Local y gratuito
+
+Sin cuenta, sin pagos, sin telemetría. El backend escucha solo en `127.0.0.1`, con un token por sesión, y la base de datos se ejecuta integrada en tu equipo.
+
+## Stack
+
+Las versiones se fijan cuando se incorpora cada parte: JDK 27.0.1.1 y la última versión estable de todo lo demás (consulta [DECISIONS.md](DECISIONS.md)).
+
+| Capa | Tecnología |
+|---|---|
+| Shell de escritorio | Electron, empaquetado con electron-builder (Windows NSIS; Linux AppImage y deb) |
+| Interfaz | Angular, Tailwind CSS, Font Awesome Free (`fas fa-*`), animaciones AOS, i18n `en` + `pt-BR` |
+| Backend | Quarkus sobre JDK 27.0.1.1 (REST, JDBC, RestClient), compilado con Maven |
+| Entorno de ejecución de Java en el instalador | JRE 27 reducido con jlink + Quarkus en modo JVM |
+| Base de datos | PostgreSQL: Docker en desarrollo, binarios integrados en la app instalada |
+| IA | Cualquier API de chat completions compatible con OpenAI (opcional, con la clave del propio usuario) |
+| Pruebas | JUnit 5, REST Assured, JaCoCo; pruebas unitarias de Angular y Electron; Playwright para el end-to-end de Electron y la accesibilidad (axe) |
+| Desarrollo | Solo Docker y Docker Compose; GitHub Actions para el CI |
+
+## Inicio rápido
+
+### Usar la app
+
+Los instaladores para Windows (NSIS) y Linux (AppImage, deb) se generan en Docker con `make -C desktop package` y, a partir de una etiqueta `v<version>`, con el workflow de release como un borrador de release; se publican en la [página de releases](https://github.com/czarist/ShipCheck/releases) con checksums SHA-256 (primer release publicado: 0.2.0.1). Son gratuitos y no están firmados, así que Windows puede mostrar una advertencia de SmartScreen; no hay actualización automática, descarga las versiones nuevas manualmente.
+
+### Ejecutar desde el código fuente (planificado)
+
+Requisitos: Docker, Docker Compose, git y GNU make 4.2 o superior. No se instala nada más en tu equipo.
+
+```sh
+make env     # una vez: un .env local con un token de sesión generado (nunca se imprime)
+make up      # base de datos, backend y servidor de desarrollo del frontend en Docker (FRONTEND=0: solo el backend)
+make samples   # genera las builds y las grabaciones de input de ejemplo (una vez, antes de `make smoke`; `make samples-export DEST=<carpeta>` las copia al host)
+make smoke   # verificaciones de HTTP, flujo de Build Integrity (builds de ejemplo), puertos publicados y logs del entorno en ejecución
+make test    # pruebas rápidas de todas las partes
+make smoke-external EXTERNAL=1   # la app Electron real contra el entorno (después de `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
+make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # todas las pantallas de la app real contra el backend real y una base de datos desechable, con capturas de pantalla y un video (después de `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; luego `make down EXTERNAL=1 E2E_DB=1`)
+make down    # elimina los contenedores de la base de datos, del backend y del servidor de desarrollo (no mientras corre `make test-backend`)
+```
+
+El entorno integrado (`make env`, `make up`, `make smoke`, `make down`) es la tarea X2 y se describe en `infra/README.md`, junto con la ejecución de Electron sin pantalla contra él (`make smoke-external`); la primera ejecución de su workflow de GitHub aún está por venir.
+
+## Configurar la IA
+
+En la app, abre **Ajustes → IA** y completa:
+
+| Campo | Ejemplo |
+|---|---|
+| URL base | `https://api.openai.com/v1`, o para Z.ai GLM `https://api.z.ai/api/paas/v4` |
+| Modelo | un nombre de modelo que acepte tu proveedor |
+| Clave de API | tu propia clave, guardada solo en tu equipo, cifrada con el almacén de claves del sistema cuando está disponible |
+
+Solo se envían los hallazgos y fragmentos breves, nunca archivos completos, y puedes ver qué se enviará. La clave nunca se escribe en los logs ni en las exportaciones.
+
+## Cómo funciona
+
+```text
+Electron (main) ── elige un puerto libre + token de sesión ──▶ backend Quarkus (127.0.0.1) ──▶ PostgreSQL integrado
+     │                                                               │
+     └─ ventana: interfaz Angular ── REST + token ───────────────────┤
+                                                                     ├─ ingesta: carpeta / zip (extracción segura)
+                                                                     ├─ módulos: Integridad de la build, Input / secuencias (adaptadores por motor)
+                                                                     │     └─ reglas deterministas → hallazgos (código + parámetros)
+                                                                     └─ AiAnalysisService ──▶ tu API compatible con OpenAI (opcional)
+```
+
+- El renderer está aislado (`contextIsolation`, `sandbox`, sin integración con Node, CSP estricta) y carga solo archivos locales.
+- Los hallazgos se guardan con un código y parámetros; la interfaz los convierte en texto en el idioma elegido.
+
+## Desarrollo
+
+El proyecto lo construyen agentes de código coordinados en oleadas, con una persona que aprueba cada oleada. Las reglas están en [AGENTS.md](AGENTS.md); las decisiones, en [DECISIONS.md](DECISIONS.md); el programa de pruebas, con un umbral de cobertura del 80% de líneas, métodos y clases, en [docs/testing.md](docs/testing.md). Para contribuir, lee [CONTRIBUTING.md](CONTRIBUTING.md). Para reportar una vulnerabilidad, consulta [SECURITY.md](SECURITY.md).
+
+## Estructura del proyecto
+
+```text
+backend/    Quarkus: API REST, ingesta, módulos de análisis, cliente de IA, migraciones
+frontend/   Angular: pantallas, archivos de localización i18n, tema de Tailwind
+desktop/    Electron: shell, ciclo de vida del backend y de la base de datos, empaquetado
+infra/      Docker Compose, targets del Makefile, workflows de CI, builds de ejemplo
+docs/       especificación, contratos (API, interfaz de módulos, formatos, i18n), pruebas
+logos/      recursos de la marca
+```
+
+## Licencia
+
+[MIT](LICENSE) © 2026 TRENTIN SOLUCOES EM SOFTWARE LTDA - ME.

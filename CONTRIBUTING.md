@@ -18,7 +18,7 @@ The repository has one folder per area (`backend/`, `frontend/`, `desktop/`, `in
 
 - One topic per pull request, on a branch from `main`.
 - Tests for every behavior change, in the layers it touches (`docs/testing.md`); coverage stays at or above 80%. A bug fix includes a regression test named after the bug.
-- No user-facing text in code: add i18n keys in English and Portuguese (`docs/i18n.md`). Other languages are welcome as separate pull requests.
+- No user-facing text in code: add i18n keys in every shipped language (`frontend/src/locales/index.json`; `docs/i18n.md`). New languages are welcome as separate pull requests.
 - Add a line to `CHANGELOG.md` under `[Unreleased]`.
 - New dependencies must be compatible with MIT: no GPL or AGPL. Regenerate `THIRD_PARTY_NOTICES.md` with `make notices` when a lockfile changes.
 - Code, identifiers, commits and docs in English. Commit messages: short imperative summary.

@@ -5,7 +5,7 @@
 <h3 align="center">Check your builds before you ship. A free, local desktop QA tool that finds missing assets, broken references and input problems in indie game builds, for any engine.</h3>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="README.pt-BR.md">Português (Brasil)</a>
+  <a href="README.md">English</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@
   <img alt="Tailwind CSS 4.3.5" src="https://img.shields.io/badge/Tailwind%20CSS-4.3.5-06B6D4?logo=tailwindcss&logoColor=white">
   <img alt="Font Awesome 7.3.1" src="https://img.shields.io/badge/Font%20Awesome-7.3.1-538DD7?logo=fontawesome&logoColor=white">
   <img alt="AOS 2.3.4" src="https://img.shields.io/badge/AOS-2.3.4-1E88E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTEyIDJsNyA3aC00djdIOVY5SDV6TTQgMTloMTZ2M0g0eiIvPjwvc3ZnPg==">
-  <img alt="Languages: English and Portuguese" src="https://img.shields.io/badge/i18n-en%20%7C%20pt--BR-6E40C9?logo=googletranslate&logoColor=white">
+  <img alt="Languages: English, Portuguese (Brazil), Spanish, Japanese, Korean, Simplified and Traditional Chinese" src="https://img.shields.io/badge/i18n-en%20%7C%20pt--BR%20%7C%20es%20%7C%20ja%20%7C%20ko%20%7C%20zh--CN%20%7C%20zh--TW-6E40C9?logo=googletranslate&logoColor=white">
   <img alt="OpenAPI 3.1" src="https://img.shields.io/badge/OpenAPI-3.1-6BA539?logo=openapiinitiative&logoColor=white">
   <br>
   <img alt="Vitest 5.1.2" src="https://img.shields.io/badge/Vitest-5.1.2-6E9F18?logo=vitest&logoColor=white">
@@ -83,7 +83,7 @@ Engines plug in through adapters behind one module interface. No engine is requi
 
 ### Languages
 
-The interface starts in English and Portuguese (Brazil) and switches language without a restart. Findings and errors come from the backend as codes and are translated in the app, so adding a language means adding one locale file. AI reports are written in the interface language.
+The interface is available in English, Portuguese (Brazil), Spanish, Japanese, Korean, Simplified Chinese and Traditional Chinese, and switches language without a restart. Findings and errors come from the backend as codes and are translated in the app, so adding a language means adding one locale file. AI reports are written in the interface language.
 
 ### Local and free
 

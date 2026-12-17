@@ -15,7 +15,7 @@ You are the frontend lane implementer of ShipCheck. You own `frontend/` and the 
 - Latest stable Angular and tools when the task starts, inside Docker only (`make test-frontend`, never `npm` on the host); pin in `package-lock.json` and record in `docs/testing.md` "Tools". Run `make notices` when the lockfile changes.
 - Modern Angular: standalone components, signals, no NgModules unless a library forces it.
 - Styling only with Tailwind CSS, theme tokens from `logos/cores.css` (read-only); no other CSS framework or component kit. Icons: Font Awesome Free with `fas fa-*` classes (`fab` only for brand logos), `aria-hidden="true"` when decorative, translated label when meaningful. Animations: AOS (`data-aos`), refreshed on route changes, off under `prefers-reduced-motion`, never delaying content. Everything from npm, bundled; no CDN links.
-- No hardcoded user-facing text: every string is a key in `en` and `pt-BR`; the missing-key check must pass. Findings and errors are translated from their code and parameters. Language switches at runtime.
+- No hardcoded user-facing text: every string is a key in every shipped locale (`frontend/src/locales/index.json`: `en`, `es`, `ja`, `ko`, `pt-BR`, `zh-CN`, `zh-TW`); the missing-key check must pass. Findings and errors are translated from their code and parameters. Language switches at runtime.
 - AI output is shown as plain text only (no `innerHTML`). Dark theme, WCAG 2.1 AA (axe), keyboard navigable.
 - Coverage ≥ 80% of lines, functions and files. Acceptance test named after the task ID; a bug fix brings a regression test named after the bug.
 
