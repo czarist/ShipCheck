@@ -217,7 +217,7 @@ class GitleaksConfig(unittest.TestCase):
 
     def test_an_allowlist_names_one_file_one_value_and_one_rule_and_says_why(self):
         entries = self.config["allowlists"]
-        self.assertEqual(len(entries), 18)  # site/, the six made-up values of D1 and the frontend, the seven of the backend tests, the pinned checksum of its Dockerfile and the three Debian package names of D6
+        self.assertEqual(len(entries), 20)  # site/, the six made-up values of D1 and the frontend, the seven of the backend tests, the pinned checksum of its Dockerfile and the three Debian package names of D6 and the two documents (AGENTS.md, CHANGELOG.md) that quote them (X11b)
         for entry in entries:
             with self.subTest(description=entry["description"][:50]):
                 self.assertGreater(len(entry["description"]), 30)
@@ -256,7 +256,7 @@ class GitleaksConfig(unittest.TestCase):
         text = read(SECURITY / "gitleaks.toml")
         planted = security.secret_plant(text)
         allowlisted = security.allowlisted_values(text)
-        self.assertEqual(len(allowlisted), 17)
+        self.assertEqual(len(allowlisted), 19)
         for path, value in allowlisted:
             self.assertIn(value, planted[path])
         self.assertIn(security.SELFTEST_UNLISTED, planted)

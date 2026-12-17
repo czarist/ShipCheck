@@ -614,9 +614,9 @@ class SecretPlant(unittest.TestCase):
 
     def test_the_configuration_of_the_repository_hides_one_value_in_one_file_per_allowlist(self):
         values = security.allowlisted_values(CONFIG.read_text(encoding="utf-8"))
-        self.assertEqual(len(values), 17)
-        self.assertEqual(len({path for path, _ in values}), 17)  # one entry per file
-        self.assertEqual(len(set(values)), 17)  # a made-up value may repeat across files, a (file, value) pair never
+        self.assertEqual(len(values), 19)
+        self.assertEqual(len({path for path, _ in values}), 19)  # one entry per file
+        self.assertEqual(len(set(values)), 19)  # a made-up value may repeat across files, a (file, value) pair never
         for path, value in values:
             with self.subTest(path=path):
                 self.assertNotIn("*", path)

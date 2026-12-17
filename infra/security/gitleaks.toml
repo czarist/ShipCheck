@@ -147,3 +147,19 @@ targetRules = ["generic-api-key"]
 paths = ['''^desktop/tests/unit/packaging\.test\.ts$''']
 regexTarget = "match"
 regexes = ['''^libsecret-1-0', 'libasound2t64 $''']
+
+[[allowlists]]
+description = "The X11 documentation in AGENTS.md quoting the Debian package text libsecret-1-0', 'libasound2t64 (the task row), the whole match is hidden because the word secret in libsecret-1-0 made gitleaks read the next name as a key: not a credential"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^AGENTS\.md$''']
+regexTarget = "match"
+regexes = ['''^libsecret-1-0', 'libasound2t64 $''']
+
+[[allowlists]]
+description = "The X11 documentation in CHANGELOG.md quoting the Debian package text libsecret-1-0', 'libasound2t64 (the X11 entry), the whole match is hidden because the word secret in libsecret-1-0 made gitleaks read the next name as a key: not a credential"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^CHANGELOG\.md$''']
+regexTarget = "match"
+regexes = ['''^libsecret-1-0', 'libasound2t64 $''']

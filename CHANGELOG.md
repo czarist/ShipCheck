@@ -15,6 +15,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Fixed
 
+- X11b: the Security workflow no longer fails on the X11 documentation: two more allowlists in `infra/security/gitleaks.toml` (rule `generic-api-key`, `regexTarget = "match"`, one exact file each, `AGENTS.md` and `CHANGELOG.md`) hide the quoted Debian package text, in the tree and in the history (commit 5b9e7e0).
 - X11: the Security workflow no longer fails on the D6 package names: three allowlists in `infra/security/gitleaks.toml` (rule `generic-api-key`, one exact file each, `regexTarget = "match"` with the exact match text `libsecret-1-0', 'libasound2t64 `) hide the Debian package name in the `.deb` Depends list, which gitleaks read as a credential because of the word "secret" in `libsecret-1-0`.
 
 ## [0.2.2.1] - 2026-12-16
