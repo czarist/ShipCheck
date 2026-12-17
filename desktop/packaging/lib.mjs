@@ -233,3 +233,17 @@ export function verifyAsarIntegrity(entries, resourcesParent, read) {
       : { file: entry.file, ok: false, reason: `header hash ${actual} differs from the embedded ${entry.value}` };
   });
 }
+
+// ---- The backend jar carries the version being packaged (task D10; docs/desktop.md 14.8) ------------
+/**
+ * The problem with the backend application jars found in a package, or undefined when there is exactly one
+ * and it is `shipcheck-backend-<version>.jar`. A local build once shipped a 0.1.0.0 jar from a stale image.
+ * @param {string[]} names file names (not paths) of the `*.jar` files of the fast-jar's `app/` folder
+ * @param {string} version the four-part version of the root VERSION file
+ */
+export function backendJarProblem(names, version) {
+  const wanted = `shipcheck-backend-${version}.jar`;
+  const found = names.filter((name) => /^shipcheck-backend-.*\.jar$/.test(name));
+  if (found.length === 1 && found[0] === wanted) return undefined;
+  return `expected exactly ${wanted}, found ${found.length === 0 ? 'no shipcheck-backend jar' : found.join(', ')}`;
+}

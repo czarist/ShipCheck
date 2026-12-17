@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   asarHeaderHash,
   asarHeaderString,
+  backendJarProblem,
   dllClosure,
   download,
   installerNames,
@@ -86,6 +87,18 @@ describe('packaging/lib.mjs (D3: pinned downloads and artifact checks)', () => {
       deb: 'ShipCheck-0.1.0.0-linux-x64.deb',
       nsis: 'ShipCheck-0.1.0.0-win-x64-setup.exe',
     });
+  });
+});
+
+describe('D10: the backend jar of a package carries the packaged version', () => {
+  it('accepts exactly shipcheck-backend-<version>.jar', () => {
+    expect(backendJarProblem(['shipcheck-backend-0.3.0.0.jar', 'quarkus.jar'], '0.3.0.0')).toBeUndefined();
+  });
+
+  it('refuses a stale jar from an old backend image, a second jar, and a missing one', () => {
+    expect(backendJarProblem(['shipcheck-backend-0.1.0.0.jar'], '0.3.0.0')).toMatch(/expected exactly shipcheck-backend-0\.3\.0\.0\.jar, found shipcheck-backend-0\.1\.0\.0\.jar/);
+    expect(backendJarProblem(['shipcheck-backend-0.3.0.0.jar', 'shipcheck-backend-0.1.0.0.jar'], '0.3.0.0')).toBeDefined();
+    expect(backendJarProblem(['other.jar'], '0.3.0.0')).toMatch(/no shipcheck-backend jar/);
   });
 });
 

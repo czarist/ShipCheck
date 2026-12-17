@@ -155,8 +155,11 @@ package-image:
 package-init:
 	@$(PKGRUN) pkg-stage init
 
+# The backend image is built here, from the current backend/ (D10): `run` alone would reuse a stale image
+# (a local 0.3.0.0 installer once shipped a 0.1.0.0 jar). A cached no-op when the context is unchanged.
 package-stage: renderer package-init
 	@$(PKGRUN) pkg-stage fetch
+	@$(PKG) build pkg-backend
 	@$(PKGRUN) pkg-backend
 	@$(PKGRUN) pkg-jre
 	@$(PKGRUN) pkg-stage postgres

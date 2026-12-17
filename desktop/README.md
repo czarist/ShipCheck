@@ -147,7 +147,7 @@ parts; the npm version of the deb is the first three). Unsigned, no auto-update.
 | Step | Target | Notes |
 | --- | --- | --- |
 | Images | `make package-image` | the packaging image (`Dockerfile.package`: electron-builder, Wine with wine32, objdump, unzip, librsvg) and the backend `package` image; built once |
-| Stage | `make package-stage` | needs the network the first time: downloads the pinned JDK archives and PostgreSQL jars (`packaging/versions.json`, SHA-256 checked), builds the frontend (`make -C frontend build`) and the backend fast-jar, links the two Java runtimes (`packaging/make-runtime.sh`, no network), unpacks PostgreSQL, copies the legal files and the icon. Output: `build/stage` (git-ignored; `build/cache` keeps the downloads) |
+| Stage | `make package-stage` | needs the network the first time: downloads the pinned JDK archives and PostgreSQL jars (`packaging/versions.json`, SHA-256 checked), builds the frontend (`make -C frontend build`) and the backend image from the current `backend/` (cached when unchanged) and its fast-jar, links the two Java runtimes (`packaging/make-runtime.sh`, no network), unpacks PostgreSQL, copies the legal files and the icon. Output: `build/stage` (git-ignored; `build/cache` keeps the downloads) |
 | Build | `make package-linux`, `make package-windows` | electron-builder on a private copy of this folder in a tmpfs; output `release/` (git-ignored) |
 | Check | `make package-check` | content of the built files (`packaging/check.mjs`) |
 | Smoke | `make package-smoke` | starts the unpacked tree, the AppImage and the deb under Xvfb with the real backend and the embedded PostgreSQL, then one `SIGTERM` (`packaging/smoke.mjs`); Chromium runs with `--no-sandbox` there |

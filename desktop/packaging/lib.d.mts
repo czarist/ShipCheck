@@ -43,3 +43,4 @@ export function verifyAsarIntegrity(
   resourcesParent: string,
   read: (path: string) => Buffer,
 ): Array<{ file: string; ok: boolean; reason: string }>;
+export function backendJarProblem(names: string[], version: string): string | undefined;

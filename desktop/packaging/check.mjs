@@ -5,10 +5,10 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { asarHeaderHash, readWinIntegrity, verifyAsarIntegrity } from './lib.mjs';
+import { asarHeaderHash, backendJarProblem, readWinIntegrity, verifyAsarIntegrity } from './lib.mjs';
 
 const require = createRequire('/opt/desktop/');
 const asar = require('@electron/asar');
@@ -63,6 +63,9 @@ function tree(label, root, exe, javaExe, postgresExe, os) {
   check(file(join(root, 'LICENSES.chromium.html')), `${label}: LICENSES.chromium.html shipped`);
   check(file(join(resources, 'backend', 'jre', 'bin', javaExe)), `${label}: Java runtime shipped`);
   check(file(join(resources, 'backend', 'quarkus-app', 'quarkus-run.jar')), `${label}: backend fast-jar shipped`);
+  const appJars = readdirSync(join(resources, 'backend', 'quarkus-app', 'app')).filter((name) => name.endsWith('.jar'));
+  const jarProblem = backendJarProblem(appJars, version);
+  check(jarProblem === undefined, `${label}: backend jar is shipcheck-backend-${version}.jar${jarProblem ? ` (${jarProblem})` : ''}`);
   for (const program of ['initdb', 'pg_ctl', 'postgres']) {
     check(file(join(resources, 'backend', 'postgres', 'bin', program + postgresExe)), `${label}: PostgreSQL ${program} shipped`);
   }
@@ -170,6 +173,10 @@ if (linux) {
     check(/^Package: shipcheck$/m.test(control), 'deb: package name shipcheck');
     check(new RegExp(`^Version: ${version.split('.').slice(0, 3).join('\\.')}`, 'm').test(control), 'deb: version is the npm version');
     check(/^Architecture: amd64$/m.test(control), 'deb: amd64');
+    const listing = execFileSync('dpkg-deb', ['-c', join(RELEASE, NAMES.deb)], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    const debJars = [...listing.matchAll(/\/quarkus-app\/app\/([^/\s]+\.jar)$/gm)].map((match) => match[1]);
+    const debProblem = backendJarProblem(debJars, version);
+    check(debProblem === undefined, `deb: backend jar is shipcheck-backend-${version}.jar${debProblem ? ` (${debProblem})` : ''}`);
     const depends = (/^Depends: (.*)$/m.exec(control)?.[1] ?? '').split(', ');
     for (const dep of [
       'libgtk-3-0', 'libnotify4', 'libnss3', 'libxss1', 'libxtst6', 'xdg-utils', 'libatspi2.0-0', 'libuuid1',

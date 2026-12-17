@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Security
 
-- D9: the Windows package turns on the Electron fuse `EnableEmbeddedAsarIntegrityValidation`: electron-builder embeds the SHA-256 of the `app.asar` header in `ShipCheck.exe` and Electron refuses a changed archive (proved by hand in Windows Sandbox on 2026-12-17: a changed content byte and a changed header byte both end the app within 2 s with an integrity error; that the intact build starts is still to be proved by the D5 smoke of the next build, D10). Not available on Linux (AppImage, deb), where the fuse stays off. `packaging/check.mjs` reads the fuse and the resource back, and shows that a modified `app.asar` no longer matches the embedded hash. `docs/desktop.md` 0.2.5.
+- D9: the Windows package turns on the Electron fuse `EnableEmbeddedAsarIntegrityValidation`: electron-builder embeds the SHA-256 of the `app.asar` header in `ShipCheck.exe` and Electron refuses a changed archive (proved by hand in Windows Sandbox on 2026-12-17: a changed content byte and a changed header byte both end the app within 2 s with an integrity error; the intact build passed the D5 smoke there after D10). Not available on Linux (AppImage, deb), where the fuse stays off. `packaging/check.mjs` reads the fuse and the resource back, and shows that a modified `app.asar` no longer matches the embedded hash. `docs/desktop.md` 0.2.5.
 
 ### Changed
 
@@ -25,6 +25,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 - The README in Spanish (`README.es.md`), Simplified Chinese (`README.zh-CN.md`), Traditional Chinese (`README.zh-TW.md`), Japanese (`README.ja.md`) and Korean (`README.ko.md`), next to English and Portuguese (Brazil); every README links all seven at the top. Each README's languages section and i18n badge list the seven languages of the interface.
 
 ### Fixed
+
+- D10: `make -C desktop package` rebuilds the backend package image from the current `backend/` (a cached no-op when unchanged) instead of reusing a stale one, and `package-check` fails when the backend jar of a package is not `shipcheck-backend-<VERSION>.jar` (a local 0.3.0.0 installer shipped a 0.1.0.0 backend); the rebuilt Windows installer (asar integrity on) passed the D5 smoke in Windows Sandbox on 2026-12-17.
 
 - X11b: the Security workflow no longer fails on the X11 documentation: two more allowlists in `infra/security/gitleaks.toml` (rule `generic-api-key`, `regexTarget = "match"`, one exact file each, `AGENTS.md` and `CHANGELOG.md`) hide the quoted Debian package text, in the tree and in the history (commit 5b9e7e0).
 - X11: the Security workflow no longer fails on the D6 package names: three allowlists in `infra/security/gitleaks.toml` (rule `generic-api-key`, one exact file each, `regexTarget = "match"` with the exact match text `libsecret-1-0', 'libasound2t64 `) hide the Debian package name in the `.deb` Depends list, which gitleaks read as a credential because of the word "secret" in `libsecret-1-0`.
