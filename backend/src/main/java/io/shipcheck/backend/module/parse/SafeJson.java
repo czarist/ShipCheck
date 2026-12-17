@@ -176,7 +176,11 @@ public final class SafeJson {
      * The member names of one object, kept so that a repeated name is found, in a compact form: the characters of all
      * the names in one array and an open-addressing table of indexes, so that an object of a million short names
      * costs a small multiple of the length of the names themselves and not a {@code String} and a map node for each
-     * one (docs/manifest.md, section 7, "wide objects"). An object with few names allocates almost nothing.
+     * one (docs/manifest.md, section 7, "wide objects"). An object with few names allocates almost nothing. The hash of
+     * a name is not stored: the table is rebuilt from the characters when it grows, so the big arrays are the
+     * characters, the starts and the table (B18: a stored 64-bit hash per name was a fourth 8 MiB array for 700000
+     * names, and in a 64 MB heap of the G1 collector, where each such array takes whole 1 MB regions, the next doubling
+     * found no room in some runs).
      *
      * <p>The names come from the document, so the hash must not be one that a document can make collide: it is a
      * polynomial hash modulo the prime 2^61 - 1 with a base drawn at random for each object, for which two different
@@ -191,7 +195,6 @@ public final class SafeJson {
         private long base;
         private int[] slots;
         private int[] offsets;
-        private long[] hashes;
         private char[] pool;
         private int count;
 
@@ -201,23 +204,16 @@ public final class SafeJson {
                 base = 1_000_003L + (SEED.nextLong() >>> 4) % (PRIME - 2_000_006L);
                 slots = new int[8];
                 offsets = new int[5];
-                hashes = new long[4];
                 pool = new char[32];
             }
-            long hash = hash(name);
             int mask = slots.length - 1;
-            int slot = slotOf(hash, mask);
+            int slot = slotOf(hash(name), mask);
             while (slots[slot] != 0) {
-                int index = slots[slot] - 1;
-                if (hashes[index] == hash && sameAs(index, name)) {
+                if (sameAs(slots[slot] - 1, name)) {
                     return false;
                 }
                 slot = (slot + 1) & mask;
             }
-            if (count == hashes.length) {
-                hashes = Arrays.copyOf(hashes, hashes.length * 2);
-            }
-            hashes[count] = hash;
             int start = offsets[count];
             int end = start + name.length();
             if (end > pool.length) {
@@ -254,7 +250,7 @@ public final class SafeJson {
             int[] bigger = new int[slots.length * 2];
             int mask = bigger.length - 1;
             for (int index = 0; index < count; index++) {
-                int slot = slotOf(hashes[index], mask);
+                int slot = slotOf(hashOfStored(index), mask);
                 while (bigger[slot] != 0) {
                     slot = (slot + 1) & mask;
                 }
@@ -270,6 +266,17 @@ public final class SafeJson {
             }
             // the length is part of the hash, so a name and the same name with trailing characters whose value is zero differ
             return (multiply(hash, base) + name.length()) % PRIME;
+        }
+
+        /** The same hash, of a name already in the pool: it must give what {@link #hash(String)} gave when it was added. */
+        private long hashOfStored(int index) {
+            int start = offsets[index];
+            int length = offsets[index + 1] - start;
+            long hash = 0;
+            for (int i = 0; i < length; i++) {
+                hash = (multiply(hash, base) + pool[start + i] + 1) % PRIME;
+            }
+            return (multiply(hash, base) + length) % PRIME;
         }
 
         /** {@code a * b mod (2^61 - 1)} for {@code a, b < 2^61 - 1}, without a 128-bit type. */

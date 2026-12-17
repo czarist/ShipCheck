@@ -36,6 +36,8 @@ class BuildIntegrityMemoryTest {
         command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
         command.add("-Xmx" + heapMegabytes + "m");
         command.add("-XX:+ExitOnOutOfMemoryError");
+        // the collector is named, not left to the host's CPUs and memory (B18): Serial counts bytes, G1 also regions
+        command.add("-XX:+UseSerialGC");
         command.add("-cp");
         command.add(System.getProperty("java.class.path"));
         command.add("io.shipcheck.backend.modules.build_integrity.BuildIntegrityMemoryProbe");

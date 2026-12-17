@@ -39,11 +39,22 @@ class InputSequenceMemoryTest {
         }
     }
 
+    /**
+     * The collector is named, not left to the host (B18): the JVM picks G1 or Serial from the number of CPUs and the
+     * memory of the machine, and G1 gives a heap of 64 MB 1 MB regions in which an array of 8 MiB takes nine and needs
+     * them side by side, so the same work fitted on one machine and ran out of memory on another. Serial counts the
+     * bytes and nothing else, which is what the sizing in the comment above is about.
+     */
     private Outcome probe(int heapMegabytes, String argument) throws IOException, InterruptedException {
+        return probe(heapMegabytes, argument, "-XX:+UseSerialGC");
+    }
+
+    private Outcome probe(int heapMegabytes, String argument, String collector) throws IOException, InterruptedException {
         List<String> command = new ArrayList<>();
         command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
         command.add("-Xmx" + heapMegabytes + "m");
         command.add("-XX:+ExitOnOutOfMemoryError");
+        command.add(collector);
         command.add("-cp");
         command.add(System.getProperty("java.class.path"));
         command.add("io.shipcheck.backend.modules.input_sequence.InputSequenceMemoryProbe");
@@ -130,6 +141,22 @@ class InputSequenceMemoryTest {
     @Test
     void givenAnObjectOfHundredsOfThousandsOfUniqueNames_whenAnalyzedInTheSizedHeap_thenItIsReadAndForgotten() throws Exception {
         Outcome outcome = probe(HEAP_MEGABYTES, "wide");
+
+        assertEquals(0, outcome.exit(), outcome.output());
+        assertEquals("RESULT codes=[input_sequence.sequence_empty] problems=[] state=empty events=0", outcome.result());
+    }
+
+    /**
+     * B18. The wide object ran out of memory on a GitHub runner (G1, 4 CPUs) and not on others: {@code SafeJson} kept a
+     * 64-bit hash for each name, a fourth array of 8 MiB for 700000 names, and in 1 MB G1 regions the arrays of the
+     * table (nine regions each) left no free regions side by side for the next doubling in some runs. Without the stored
+     * hash the object needs about 55 MB in either collector (before: 61 to 64); it must be read in 60 MB under G1, where
+     * the stored hash made it fail every time.
+     */
+    @Test
+    @Tag("regression")
+    void regression_b18_aWideObjectNeedsRoomForTheNextDoublingOfItsTableUnderG1() throws Exception {
+        Outcome outcome = probe(60, "wide", "-XX:+UseG1GC");
 
         assertEquals(0, outcome.exit(), outcome.output());
         assertEquals("RESULT codes=[input_sequence.sequence_empty] problems=[] state=empty events=0", outcome.result());
