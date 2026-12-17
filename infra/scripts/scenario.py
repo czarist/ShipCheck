@@ -22,13 +22,14 @@ import samples  # noqa: E402
 LABELS = Path(__file__).resolve().parents[1] / "e2e" / "scenarios" / "labels.json"
 PROJECT = "e2e-mcp-flow"
 SAMPLES_ROOT = "/samples"
-MODULES = ("build_integrity", "input_sequence")
+MODULES = ("build_integrity", "input_sequence", "performance_budget")
 SEVERITIES = ("critical", "high", "medium", "low", "info")
 STATUS_ORDER = ("ok", "missing", "optional_missing", "size_mismatch", "hash_mismatch", "case_mismatch", "skipped", "unverified")
 # The samples of the scenario, and which runs of the plan are walked: the folder form of each, the runs that choose the modules, and
 # the run of the zip form with every module (none ticked), so a zip, each module alone and all of them are all seen once.
-REPRESENTATIVE = ("starfall-complete", "starfall-broken", "racer-complete", "racer-broken", "racer-structure")
-AI_RUNS = (("starfall-broken", "folder", ("build_integrity",), "build_integrity"), ("racer-broken", "folder", ("input_sequence",), "input_sequence"))
+REPRESENTATIVE = ("starfall-complete", "starfall-broken", "racer-complete", "racer-broken", "racer-structure", "perf-complete", "perf-broken", "perf-structure")
+AI_RUNS = (("starfall-broken", "folder", ("build_integrity",), "build_integrity"), ("racer-broken", "folder", ("input_sequence",), "input_sequence"),
+           ("perf-broken", "folder", ("performance_budget",), "performance_budget"))
 
 
 class Locale:
@@ -169,6 +170,29 @@ def sequence_lines(w, run):
               f"the {L.get('input_sequence.timeline.title')} chart and {recording['curves']} transfer curves.")
 
 
+def performance_lines(w, run):
+    L = w.locale
+    result = run.get("pb")
+    if result is None:
+        w.add(f"- There is no {L.get('performance_budget.heading')} panel on the page.")
+        return
+    w.add(f"- The {w.label('performance_budget.heading')} panel shows {L.get('performance_budget.totals.found')} {result['capturesTotal']} and "
+          f"{L.get('performance_budget.totals.analyzed')} {result['capturesAnalyzed']}"
+          f"{' (and a note that only some of them were analyzed)' if result['capturesTotal'] > result['capturesAnalyzed'] else ''}, "
+          f"and {w.label('performance_budget.thresholds.heading')} with four values (the first, {L.get('performance_budget.thresholds.min_fps')}, is 30).")
+    w.add(f"- It lists {len(result['captures'])} capture(s) under {w.label('performance_budget.captures.heading')}:")
+    for capture in result["captures"]:
+        state = L.get("performance_budget.state." + capture["state"])
+        if capture["state"] != "ok":
+            w.add(f"  - `{capture['path']}`: {L.get('performance_budget.capture.state')} \"{state}\"; no scene and no chart.")
+            continue
+        scenes = ", ".join(f"`{scene}`" for scene in capture["scenes"])
+        charts = (f"; each scene card has a table of ten rows, the {L.get('performance_budget.timeline.title')} chart and, where the findings name a stretch "
+                  f"under the budget, the {L.get('performance_budget.heatmap.title')} chart") if capture["charts"] else "; each scene card has a table of ten rows"
+        w.add(f"  - `{capture['path']}`: \"{state}\"; {L.get('performance_budget.capture.name')} \"{capture['name']}\", {L.get('performance_budget.capture.frames')} "
+              f"{capture['frames']:,}, {L.get('performance_budget.capture.markers')} {capture['markers']}; {len(capture['scenes'])} scene card(s), in this order: {scenes}{charts}.")
+
+
 def run_step(w, run, ai):
     L = w.locale
     ticked = [L.get("modules.name." + module) for module in run["modules"]]
@@ -188,6 +212,7 @@ def run_step(w, run, ai):
     findings_lines(w, run)
     integrity_lines(w, run)
     sequence_lines(w, run)
+    performance_lines(w, run)
     w.indent = ""
     if ai is not None:
         w.add(f"5. Scroll to {w.label('ai_report.heading').replace('{module}', L.get('modules.name.' + ai))} and click {w.label('ai_report.preview.button')}:")
@@ -221,7 +246,7 @@ def render(source=LABELS):
     w.begin("Create a project", "project-created")
     w.add(f"- In {w.label('projects.create.heading')}, type `{PROJECT}` into {w.label('projects.create.name_label')} and click {w.label('projects.create.submit')}.")
     w.add(f"- The project page opens; its heading contains `{PROJECT}`; the form {w.label('runs.start.heading')} is there.")
-    w.add(f"- Under {w.label('runs.start.modules.legend')} there are exactly {len(MODULES)} choices: {L.get('modules.name.build_integrity')}, {L.get('modules.name.input_sequence')}.")
+    w.add(f"- Under {w.label('runs.start.modules.legend')} there are exactly {len(MODULES)} choices: {', '.join(L.get('modules.name.' + module) for module in MODULES)}.")
     w.screenshot()
 
     w.heading("B. Runs with each module on representative samples")
@@ -233,7 +258,7 @@ def render(source=LABELS):
     w.begin("Settings with AI off", "settings-ai-off")
     w.add(f"- Click {w.label('nav.settings')} in the header. The heading reads \"{L.get('settings.title')}\".")
     w.add(f"- The box {w.label('settings.ai.enabled')} is NOT ticked.")
-    w.add(f"- Under {w.label('settings.modules.heading')} three modules are listed: {L.get('modules.name.core')}, {L.get('modules.name.build_integrity')}, {L.get('modules.name.input_sequence')}.")
+    w.add(f"- Under {w.label('settings.modules.heading')} {len(MODULES) + 1} modules are listed: {', '.join(L.get('modules.name.' + module) for module in ('core',) + MODULES)}.")
     w.screenshot()
     w.begin("Language switch to Brazilian Portuguese and back", "language")
     w.add(f"- Click {w.label('nav.projects')}. In the selector {w.label('app.language.label')} choose \"Português (Brasil)\".")

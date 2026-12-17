@@ -4,8 +4,8 @@ The captures are generated, never committed, so the tests prove that the bytes t
 docs/performance-budget.md 8.2 (frames, scenes, markers, budget, clock), that the numbers of 8.3 and 8.4 follow from them (the
 rules of section 4 are worked again here, on the generated rows, by a few lines of independent code), that the output is
 deterministic, and that the expectations written next to the samples are the findings of the document and parse. Stage 2
-(the smoke, the e2e test and the MCP scenario) is switched on by `samples.PB_WIRED`; this file pins that it is off now and what
-turns on with it. Everything runs in a temporary folder; nothing needs Docker. Run with `make test-infra`.
+(the smoke, the e2e test and the MCP scenario) is switched on by `samples.PB_WIRED`; this file pins that it is on and what it adds to
+the plan. Everything runs in a temporary folder; nothing needs Docker. Run with `make test-infra`.
 """
 import hashlib
 import io
@@ -16,7 +16,6 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
@@ -135,6 +134,19 @@ class Section82(unittest.TestCase):
         self.assertEqual(doc["markers"][2], [rows[2250][0], 2])
         self.assertEqual(doc["markers"][0], [1000000, 0])
         self.assertEqual(complete["budget"], doc["budget"])
+
+    def test_the_sizes_and_hashes_are_the_ones_of_the_table_of_8_2(self):
+        text = section("### 8.2", "### 8.3")
+        found = {m[0]: (int(m[1]), m[2]) for m in re.findall(r"`(complete|broken)` \*\*(\d+) bytes\*\*, `([0-9a-f]{64})`", text)}
+        self.assertEqual(set(found), {"complete", "broken"})
+        for profile, (size, digest, frames, duration) in samples.PB_DOC_FILES.items():
+            self.assertEqual((size, digest), found[profile], profile)
+            self.assertEqual(frames, 3250)
+            self.assertIn(f"`durationMs` {duration}" if profile == "broken" else f"the complete sample has {duration}", DOC)
+
+    def test_the_version_of_the_document_is_the_one_the_index_names(self):
+        self.assertIn(f"| Version | **{samples.PB_DOC_VERSION}** (format version **1**) |", DOC)
+        self.assertEqual(samples.index_of(samples.build_samples(), {})["performanceBudgetDocument"], f"docs/performance-budget.md {samples.PB_DOC_VERSION}")
 
     def test_the_durations_the_document_states(self):
         self.assertIn("`durationMs` 69260", DOC)
@@ -353,8 +365,8 @@ class GeneratedFiles(unittest.TestCase):
             self.assertFalse((Path(folder) / "folders" / "perf-wrapped").exists())
             self.assertFalse((Path(folder) / "folders" / "hostile-perf-too-large").exists())
             index = json.loads((Path(folder) / "samples.json").read_text(encoding="utf-8"))
-            self.assertEqual(index["performanceBudget"]["wired"], False)
-            self.assertEqual(index["performanceBudget"]["plan"], json.loads(json.dumps(samples.pb_plan())))
+            self.assertEqual(index["performanceBudget"], {"wired": True})  # the plan is the `e2e` member only, not a second copy
+            self.assertEqual([r for r in index["e2e"] if r["sample"].startswith("perf-")], json.loads(json.dumps([{**run, "bi": None, "is": None} for run in samples.pb_plan()])))
 
 
 class TheExpectations(unittest.TestCase):
@@ -415,25 +427,32 @@ class TheExpectations(unittest.TestCase):
         self.assertEqual({(c["frames"], c["markers"], c["durationMs"]) for c in many["captures"]}, {(4, 2, 80)})
         self.assertIn("(4 frames, `durationMs` 80)", DOC)
         skipped = next(r for r in self.plan if r["sample"] == "perf-not-candidates")
-        self.assertEqual((skipped["findings"], skipped["pb"], skipped["moduleStatus"]), ([], None, {"performance_budget": "skipped"}))
+        self.assertEqual((skipped["findings"], skipped["pb"], skipped["moduleStatus"]), ([], None, {"build_integrity": "skipped", "input_sequence": "skipped", "performance_budget": "skipped"}))
 
-    def test_the_switch_is_off_and_the_plan_of_the_ui_does_not_ask_for_these_runs(self):
-        self.assertIs(samples.PB_WIRED, False)
-        self.assertFalse([r for r in samples.e2e_plan() if r["sample"].startswith("perf-")])
-        self.assertEqual(json.loads(json.dumps(samples.e2e_plan())), json.loads(json.dumps(samples.index_of(samples.build_samples(), {})["e2e"])))
-        for run in samples.e2e_plan():
-            self.assertNotIn("performance_budget", run["modules"])
-            self.assertNotIn("pb", run)
-
-    def test_the_switch_on_adds_the_runs_with_the_keys_of_the_other_modules_empty(self):
-        with mock.patch.object(samples, "PB_WIRED", True):
-            plan = samples.e2e_plan()
-            index = samples.index_of(samples.build_samples(), {})
+    def test_the_switch_is_on_and_the_plan_of_the_ui_asks_for_these_runs_after_the_older_ones(self):
+        self.assertIs(samples.PB_WIRED, True)
+        plan = samples.e2e_plan()
         added = [r for r in plan if r["sample"].startswith("perf-")]
         self.assertEqual(len(added), len(self.plan))
+        self.assertEqual(plan[len(plan) - len(added):], added)  # appended, in the order of pb_plan()
         self.assertTrue(all(r["bi"] is None and r["is"] is None for r in added))
-        self.assertEqual(index["performanceBudget"]["wired"], True)
-        self.assertEqual(plan[: len(plan) - len(added)], samples.e2e_plan())
+        self.assertEqual(json.loads(json.dumps(plan)), json.loads(json.dumps(samples.index_of(samples.build_samples(), {})["e2e"])))
+
+    def test_every_run_of_the_plan_has_the_three_module_rows_the_page_shows(self):
+        for run in samples.e2e_plan():
+            self.assertEqual(sorted(run["moduleStatus"]), ["build_integrity", "input_sequence", "performance_budget"], run)
+            if run["sample"].startswith("perf-"):
+                self.assertEqual(run["moduleStatus"]["build_integrity"], "skipped")
+                self.assertEqual(run["moduleStatus"]["input_sequence"], "skipped")
+            else:  # an input without captures: the module has nothing to read
+                self.assertEqual(run["moduleStatus"]["performance_budget"], "skipped", run)
+
+    def test_the_syntax_finding_carries_line_1_and_no_other_finding_of_the_sample_has_a_line(self):
+        expected = self.by["perf-structure"].expected
+        self.assertEqual(expected["lines"], [1, None, None, None])
+        self.assertEqual(expected["problems"][0], "syntax")
+        self.assertIn("`syntax` (`location.line` 1)", DOC)
+        self.assertEqual([i for i, p in enumerate(expected["problems"]) if p == "syntax"], [i for i, n in enumerate(expected["lines"]) if n is not None])
 
     def test_the_smoke_of_build_integrity_and_the_old_plan_do_not_see_the_new_samples(self):
         index = samples.index_of(samples.build_samples(), {})

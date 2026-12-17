@@ -1,12 +1,13 @@
 """Smoke checks of the integrated Docker environment (task X2): `make smoke`.
 
-Six commands, all standard library only, all run in the `infra-smoke` container (unprivileged,
+Seven commands, all standard library only, all run in the `infra-smoke` container (unprivileged,
 read-only, on the project network only; no Docker socket):
 
   checks [--frontend] [--external]
                         HTTP checks against the real backend (and, with --frontend, the dev server); --external
                         also requires the origins and Host name of docker-compose.external.yml
   build-integrity       the Build Integrity flow of the sample builds through the real backend (smoke_bi.py, X3 stage 2)
+  performance-budget    the Performance Budget flow of the sample captures through the real backend (smoke_pb.py, X14 stage 2)
   ports                 reads `docker compose ps --format json` on stdin: what is published, and where
   logs                  reads `docker compose logs` on stdin: no secret in the output (CP13)
   container             reads `docker inspect` of the running Electron `external` container on stdin: the flags
@@ -633,6 +634,20 @@ def main(argv, env, stdin, out, err, sleep=time.sleep, clock=time.monotonic):
             bad = [f"{what} HTTP {r.status}" for what, r in client.seen if r.headers.get("cache-control", "").lower() != "no-store"]
             report.check(f"bi.no_store: Cache-Control: no-store on all {len(client.seen)} responses", not bad, "; ".join(bad[:5]))
         return report.finish()
+    if command == "performance-budget" and not flags:
+        if not config.token:
+            print("smoke: SHIPCHECK_SESSION_TOKEN is not set in the smoke container", file=err)
+            return 2
+        client = Client(config.backend_url)
+        if wait_until_ready(client, config, report, sleep, clock):
+            client.seen.clear()
+            # Imported here: `python -I` does not put this folder on the path, and the other commands do not need it.
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import smoke_pb
+            attempt(report, "pb", lambda: smoke_pb.performance_budget_checks(config, report, client, f"{LOOPBACK}:{config.backend_port}", sleep, clock))
+            bad = [f"{what} HTTP {r.status}" for what, r in client.seen if r.headers.get("cache-control", "").lower() != "no-store"]
+            report.check(f"pb.no_store: Cache-Control: no-store on all {len(client.seen)} responses", not bad, "; ".join(bad[:5]))
+        return report.finish()
     if command == "container" and not flags:
         if not config.external_network:
             print("smoke: SMOKE_EXTERNAL_NETWORK is not set in the smoke container", file=err)
@@ -653,7 +668,7 @@ def main(argv, env, stdin, out, err, sleep=time.sleep, clock=time.monotonic):
     if command == "logs" and not flags:
         scan_logs(stdin.read(), report, config.secrets)
         return report.finish()
-    print("usage: smoke.py checks [--frontend] [--external] | build-integrity | ports | logs | container | output", file=err)
+    print("usage: smoke.py checks [--frontend] [--external] | build-integrity | performance-budget | ports | logs | container | output", file=err)
     return 2
 
 

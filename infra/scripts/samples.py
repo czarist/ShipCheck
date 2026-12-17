@@ -219,9 +219,9 @@ PB_SCENES = (("menu", 250), ("forest", 2000), ("boss_arena", 1000))
 PB_BUDGET = {"default": {"minFps": 30, "sustainMs": 1000, "spikeMs": 100, "maxSpikes": 0, "maxDrawCalls": 2500, "maxMemoryMiB": 2048},
              "scenes": [{"id": "boss_arena", "minFps": 45, "sustainMs": 2000, "maxDrawCalls": 3000},
                         {"id": "forest", "maxMemoryGrowthMiBPerMin": 60}]}
-# The size, SHA-256, frames and duration in ms of each generated file: the document gives no size or hash yet ("computed by the
-# reference implementation of P2 and joined to 8.2 in a patch"), so these are what this script writes, checked at every run; the
-# frames (3250) and the durations (65000, 69260) are the document's own (8.3, 8.4).
+# The size, SHA-256, frames and duration in ms of each generated file: the sizes and hashes are those of docs/performance-budget.md 8.2
+# (a test compares them with the document), the frames (3250) and the durations (65000, 69260) are the document's own (8.3, 8.4);
+# checked at every run.
 PB_DOC_FILES = {
     "complete": (107076, "1b8f084b8c8cab935d16e6f166c546c8d889764240f043017f8e60c2b93bbaf3", 3250, 65000),
     "broken": (107084, "99bec3026052ad8b48d56cf478c6789d0d0a6bd82f0c69276a64364d929d7703", 3250, 69260),
@@ -476,7 +476,8 @@ def build_samples():
                "(wrong_type), a format version 2 (unsupported_version) and a valid one without a frame (capture_empty).",
                {pb_names["cut"]: lf(PB_CUT), pb_names["empty"]: lf(PB_EMPTY), pb_names["version2"]: lf(PB_VERSION_2), pb_names["wrongtype"]: lf(PB_WRONG_TYPE)},
                module="performance_budget", expected={"codes": pb_codes("capture_invalid", "capture_empty", "capture_invalid", "capture_invalid"),
-                                                      "problems": ["syntax", None, "unsupported_version", "wrong_type"], "pointers": ["", None, "/formatVersion", ""]}),
+                                                      "problems": ["syntax", None, "unsupported_version", "wrong_type"], "pointers": ["", None, "/formatVersion", ""],
+                                                      "lines": [1, None, None, None]}),
         Sample("perf-many", "PB 8.6", "Seven valid captures of 8.1: the first six are judged, one finding says the seventh was not (captures_not_analyzed).",
                {f"capture-{n}{PB_SUFFIX}": lf(PB_SMALLEST) for n in range(1, 8)}, module="performance_budget",
                expected={"codes": pb_codes("captures_not_analyzed")}),
@@ -484,6 +485,7 @@ def build_samples():
                "__MACOSX, an AppleDouble file): the module is skipped.",
                {name: lf(PB_SMALLEST) for name in ("Playtest.Perf-Capture.JSON", PB_SUFFIX, "a" + PB_SUFFIX + ".txt", "__MACOSX/a" + PB_SUFFIX, "Saved/._a" + PB_SUFFIX)}
                | {MANIFEST_NAME: lf(MINIMAL)}, module="performance_budget", expected={"codes": [], "moduleStatus": "skipped"}),
+        # Deflated on purpose: about 1000:1, the highly compressed path that B17 fixed (it used to read as unreadable).
         Sample("hostile-perf-too-large", "PB 8.6", "A capture of 8 MiB + 1 bytes (the limit is 8 MiB): too_large.",
                {"big" + PB_SUFFIX: pb_hostile_too_large()}, folder=False, deflate=True, hostile=True, module="performance_budget",
                expected={"codes": pb_codes("capture_invalid"), "problems": ["too_large"], "pointers": [""]}),
@@ -561,10 +563,11 @@ def is_broken_result(prefix=""):
 
 
 # --- docs/performance-budget.md 8.3 to 8.6: what the UI must show for the Performance Budget samples (task X14) -----------
-# THE SWITCH. False until the backend module (B14, B15) and the UI (F11) exist: then `make smoke`, `make e2e` and the MCP scenario
-# do not ask for these runs, and samples.json says so (`performanceBudget.wired`). Stage 2 of X14 sets it to True; e2e_plan()
-# then appends pb_plan(), and the e2e spec, the smoke and scenario.py read the same plan.
-PB_WIRED = False
+# THE SWITCH. True since stage 2 of X14: the backend module (B14, B15) and the UI (F11) exist, so e2e_plan() appends pb_plan() and the
+# e2e spec, the smoke and scenario.py read the same plan; samples.json says so (`performanceBudget.wired`). The version of the document
+# is a constant here (the samples container has no docs/ folder); a test compares it with the document's own version row.
+PB_WIRED = True
+PB_DOC_VERSION = "0.1.2"
 
 
 def pb_finding(code, severity, path, **params):
@@ -572,9 +575,10 @@ def pb_finding(code, severity, path, **params):
     return {"code": PB_PREFIX + code, "severity": severity, "path": path, "params": params}
 
 
-def pb_capture(path, state, frames=0, markers=0, duration=0, name=None, scenes=()):
-    """One entry of the result's `captures` (5.2): the scene ids in the order the UI lists them (scenes with findings first)."""
-    return {"path": path, "state": state, "name": name, "frames": frames, "markers": markers, "durationMs": duration, "scenes": list(scenes)}
+def pb_capture(path, state, frames=0, markers=0, duration=0, name=None, scenes=(), charts=False):
+    """One entry of the result's `captures` (5.2): the scene ids in the order the UI lists them (scenes with findings first). `charts`: the
+    capture is long enough (the two sessions of 8.2) for the frame-time timeline of each scene to be pinned (the tiny captures of 8.1 are not)."""
+    return {"path": path, "state": state, "name": name, "frames": frames, "markers": markers, "durationMs": duration, "scenes": list(scenes), "charts": charts}
 
 
 def pb_result(found, analyzed, captures):
@@ -598,16 +602,17 @@ def pb_broken_findings(prefix=""):
 
 
 def pb_broken_result(prefix=""):
-    return pb_result(1, 1, [pb_capture(prefix + PB_FILE, "ok", 3250, 3, 69260, "Racer playtest", ("forest", "boss_arena", "menu"))])
+    return pb_result(1, 1, [pb_capture(prefix + PB_FILE, "ok", 3250, 3, 69260, "Racer playtest", ("forest", "boss_arena", "menu"), True)])
 
 
 def pb_plan():
     """The runs for the Performance Budget samples, in the shape of e2e_plan() (the same keys, plus `pb`): the sample and how it is given,
-    the modules ticked, the findings (code, severity, path, params), the panel and the status of each module row. Not run until PB_WIRED."""
+    the modules ticked, the findings (code, severity, path, params), the panel and the status of each module row."""
     only_pb = ["performance_budget"]
-    rows = {"performance_budget": "completed"}
+    others = {"build_integrity": "skipped", "input_sequence": "skipped"}  # not ticked: they do not run
+    rows = {**others, "performance_budget": "completed"}
     invalid = lambda path, problem, pointer, **extra: pb_finding("capture_invalid", "high", path, captureProblem=problem, capturePointer=pointer, **extra)  # noqa: E731
-    complete = pb_result(1, 1, [pb_capture(PB_FILE, "ok", 3250, 3, 65000, "Racer playtest", ("menu", "forest", "boss_arena"))])
+    complete = pb_result(1, 1, [pb_capture(PB_FILE, "ok", 3250, 3, 65000, "Racer playtest", ("menu", "forest", "boss_arena"), True)])
     structure = [invalid("cut" + PB_SUFFIX, "syntax", ""), pb_finding("capture_empty", "medium", "empty" + PB_SUFFIX),
                  invalid("version2" + PB_SUFFIX, "unsupported_version", "/formatVersion"), invalid("wrongtype" + PB_SUFFIX, "wrong_type", "")]
     structure_result = pb_result(4, 4, [pb_capture("cut" + PB_SUFFIX, "invalid"), pb_capture("empty" + PB_SUFFIX, "empty"),
@@ -622,7 +627,7 @@ def pb_plan():
         ("perf-structure", "folder", only_pb, structure, structure_result, rows),
         ("perf-many", "folder", only_pb, [pb_finding("captures_not_analyzed", "medium", None, capturesTotal=7, maxCaptures=6)], many, rows),
         ("perf-many", "zip", only_pb, [pb_finding("captures_not_analyzed", "medium", None, capturesTotal=7, maxCaptures=6)], many, rows),
-        ("perf-not-candidates", "folder", only_pb, [], None, {"performance_budget": "skipped"}),
+        ("perf-not-candidates", "folder", only_pb, [], None, {**others, "performance_budget": "skipped"}),
     ]
     return [{"sample": sample, "kind": kind, "modules": modules, "findings": found, "pb": panel, "moduleStatus": status}
             for sample, kind, modules, found, panel, status in runs]
@@ -666,7 +671,9 @@ def e2e_plan():
     ]
     plan = [{"sample": sample, "kind": kind, "modules": modules, "findings": found, "bi": bi, "is": sequence, "moduleStatus": rows}
             for sample, kind, modules, found, bi, sequence, rows in runs]
-    if PB_WIRED:  # X14 stage 2: the same runs, with the keys of the other modules empty
+    if PB_WIRED:  # X14 stage 2: the module rows of the older runs gain a third one, and the new runs have the keys of the other modules empty
+        for run in plan:  # no capture in those inputs, so the module has nothing to read (an unticked one does not run)
+            run["moduleStatus"] = {**run["moduleStatus"], "performance_budget": "skipped"}
         plan += [{**run, "bi": None, "is": None} for run in pb_plan()]
     return plan
 
@@ -724,8 +731,8 @@ def index_of(samples, zip_hashes):
         })
     return {"format": "shipcheck.samples", "formatVersion": 1, "manifestDocument": "docs/manifest.md 0.1.0",
             "inputSequenceDocument": "docs/input-sequence.md 0.1.0", "samples": entries, "e2e": e2e_plan(),
-            "performanceBudgetDocument": "docs/performance-budget.md 0.1.0",
-            "performanceBudget": {"wired": PB_WIRED, "plan": pb_plan()}}
+            "performanceBudgetDocument": f"docs/performance-budget.md {PB_DOC_VERSION}",
+            "performanceBudget": {"wired": PB_WIRED}}
 
 
 def render_index(samples, zip_hashes):

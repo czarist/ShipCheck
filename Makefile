@@ -35,7 +35,7 @@ WORKFLOWS := $(wildcard .github/workflows/*.yml .github/workflows/*.yaml)
 .PHONY: help info config lint-workflows check-compose check-stack check-infra test-infra \
         test test-all ci-test $(addprefix test-,$(LANES)) version check-version up down smoke \
         preflight port-check-backend port-check-frontend up-run up-failed \
-        smoke-checks smoke-build-integrity smoke-ports smoke-logs e2e e2e-image samples-export env check-stack-external release-check release-build release-windows release-notes \
+        smoke-checks smoke-build-integrity smoke-performance-budget smoke-ports smoke-logs e2e e2e-image samples-export env check-stack-external release-check release-build release-windows release-notes \
         test-infra-python test-infra-probe test-infra-stack test-infra-security license-check notices notices-check
 
 help:
@@ -159,8 +159,8 @@ version: check-version
 # `make up`    PostgreSQL (internal only), the dev backend (published as 127.0.0.1:$BACKEND_PORT only) and, by
 #              default, the Angular dev server (127.0.0.1:$FRONTEND_PORT; its proxy adds the token);
 #              `make up FRONTEND=0` (or no, false) starts the backend only
-# `make smoke` `make up`, then the checks of infra/scripts/smoke.py and the Build Integrity flow of the sample builds
-#              (infra/scripts/smoke_bi.py; `make samples` first), inside the project network; every check
+# `make smoke` `make up`, then the checks of infra/scripts/smoke.py, the Build Integrity flow of the sample builds and the
+#              Performance Budget flow of the sample captures (infra/scripts/smoke_bi.py, smoke_pb.py; `make samples` first), inside the project network; every check
 #              runs to the end and the exit status is non-zero when any failed
 # `make down`  removes the containers of postgres, backend and frontend-dev (stopped first); the network and
 #              the volumes stay, never `-v`, never `--remove-orphans`. Lanes share this Compose project and its
@@ -246,7 +246,7 @@ up-failed:
 # The three steps run to the end whatever the earlier ones did (-k), so one run shows every problem; the
 # exit status is non-zero when any step failed.
 smoke: up
-	@$(MAKE) -k --no-print-directory smoke-checks smoke-build-integrity smoke-ports smoke-logs
+	@$(MAKE) -k --no-print-directory smoke-checks smoke-build-integrity smoke-performance-budget smoke-ports smoke-logs
 
 smoke-checks:
 	@$(SMOKE) checks$(if $(FRONTEND_UP), --frontend)$(if $(EXTERNAL_ON), --external)
@@ -255,6 +255,11 @@ smoke-checks:
 # /samples in the backend and here) through the real backend, folder and zip; the AI stays off and is never called.
 smoke-build-integrity:
 	@$(SMOKE) build-integrity
+
+# X14 stage 2: the Performance Budget flow of the sample captures (`make samples` first), through the real backend, folder and zip,
+# limited to the module; the AI stays off and is never called.
+smoke-performance-budget:
+	@$(SMOKE) performance-budget
 
 smoke-ports:
 	@$(STACK) ps --all --format json | $(SMOKE) ports

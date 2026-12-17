@@ -269,6 +269,14 @@ class Scenario(Files):
         self.assertTrue(any(run["modules"] == ["input_sequence"] for run in chosen))
         self.assertTrue(any(run["modules"] == [] and run["kind"] == "zip" for run in chosen))
         self.assertTrue(any(run["sample"] == "racer-complete" and run["modules"] == ["build_integrity"] for run in chosen))
+        self.assertTrue(any(run["modules"] == ["performance_budget"] for run in chosen))
+        # X14: the scenes of each Performance Budget capture, in the order the page lists them, and the findings of the plan are in the text.
+        for run in chosen:
+            for capture in (run.get("pb") or {"captures": []})["captures"]:
+                self.assertIn(f"`{capture['path']}`", text)
+                if capture["state"] == "ok":
+                    self.assertIn(", ".join(f"`{scene}`" for scene in capture["scenes"]), text)
+        self.assertIn("**Performance Budget** panel shows Captures found 1 and Captures analyzed 1", text)
 
     def test_every_step_names_a_screenshot_and_the_whole_flow_is_there(self):
         text = read(E2E / "scenarios" / "full-flow.md")
@@ -280,7 +288,7 @@ class Scenario(Files):
             self.assertIn(title, text)
         for words in ("Preview what will be sent", "Send and write the report", "AI is not available for this report."):
             self.assertIn(words, text)
-        self.assertEqual(text.count("Preview what will be sent"), 2)  # Build Integrity and Input Sequence, AI off
+        self.assertEqual(text.count("Preview what will be sent"), 3)  # Build Integrity, Input Sequence and Performance Budget, AI off
         self.assertNotIn("/api/", text)  # the tester works through the screens, never the API
 
     def test_the_scenario_points_only_at_samples_that_exist(self):

@@ -281,13 +281,13 @@ def run_sample(flow, project_id, sample, kind, path):
     return run_id, problems
 
 
-def ai_checks(flow, run_id):
+def ai_checks(flow, run_id, module=MODULE, tag="bi"):
     """AI off: the preview needs no server, the report cannot be requested and none exists afterwards."""
     report = flow.report
     settings = (flow.call("GET", f"{API}/settings").json() or {}).get("ai")
     off = isinstance(settings, dict) and settings.get("enabled") is False
-    report.check("bi.ai_off: GET /api/v1/settings says ai.enabled false (the smoke never calls an AI server)", off, f"ai {settings!r}")
-    base = f"{API}/runs/{run_id}/modules/{MODULE}/ai-report"
+    report.check(f"{tag}.ai_off: GET /api/v1/settings says ai.enabled false (the smoke never calls an AI server)", off, f"ai {settings!r}")
+    base = f"{API}/runs/{run_id}/modules/{module}/ai-report"
     preview = flow.call("GET", f"{base}/preview")
     body = preview.json() or {}
     members = ("runId", "moduleId", "instructionId", "instruction", "systemMessage", "language", "facts", "truncated")
@@ -295,24 +295,24 @@ def ai_checks(flow, run_id):
     if preview.status != 200:
         wrong.append(f"HTTP {preview.status} {preview.code()}")
     report.check(
-        "bi.ai_preview: GET .../ai-report/preview is 200 with the request it would send, whatever the AI settings (docs/api.md, no server is contacted)",
+        f"{tag}.ai_preview: GET .../ai-report/preview is 200 with the request it would send, whatever the AI settings (docs/api.md, no server is contacted)",
         not wrong, f"missing {wrong}",
     )
     before = flow.call("GET", base)
-    report.check("bi.ai_report_none: GET .../ai-report before any request is 404 ai_report.not_found",
+    report.check(f"{tag}.ai_report_none: GET .../ai-report before any request is 404 ai_report.not_found",
                  before.status == 404 and before.code() == "ai_report.not_found", f"HTTP {before.status} {before.code()}")
     if not off:
-        report.check("bi.ai_report_refused: POST .../ai-report skipped because the AI is not off", False, "AI is enabled, no request is made")
+        report.check(f"{tag}.ai_report_refused: POST .../ai-report skipped because the AI is not off", False, "AI is enabled, no request is made")
         return
     refused = flow.call("POST", base)
-    report.check("bi.ai_report_refused: POST .../ai-report is 409 ai.not_available while the AI is off",
+    report.check(f"{tag}.ai_report_refused: POST .../ai-report is 409 ai.not_available while the AI is off",
                  refused.status == 409 and refused.code() == "ai.not_available", f"HTTP {refused.status} {refused.code()}")
     after = flow.call("GET", base)
-    report.check("bi.ai_no_call: no report exists after the refused POST (404 ai_report.not_found), so no AI call was made",
+    report.check(f"{tag}.ai_no_call: no report exists after the refused POST (404 ai_report.not_found), so no AI call was made",
                  after.status == 404 and after.code() == "ai_report.not_found", f"HTTP {after.status} {after.code()}")
 
 
-def cleanup(flow, project_id):
+def cleanup(flow, project_id, tag="bi"):
     """Delete the project with everything it owns. A run that did not end is cancelled first (a queued one is deleted
     without error); one that is running answers 409 run.in_progress, so the project's own 409 is retried until it ends,
     for at most the run timeout. A project that cannot be removed is said so, with its id."""
@@ -326,7 +326,7 @@ def cleanup(flow, project_id):
         flow.sleep(POLL_INTERVAL_S)
         for run_id in flow.unfinished:
             flow.call("DELETE", f"{API}/runs/{run_id}")
-    flow.report.check("bi.cleanup: DELETE of the smoke project is 204 (its runs and findings go with it)", deleted.status == 204,
+    flow.report.check(f"{tag}.cleanup: DELETE of the smoke project is 204 (its runs and findings go with it)", deleted.status == 204,
                       f"HTTP {deleted.status} {deleted.code()}; the project {project_id} is left in the backend")
 
 

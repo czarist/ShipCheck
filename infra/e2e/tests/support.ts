@@ -9,6 +9,8 @@ export interface Finding {
   code: string;
   severity: string;
   path: string | null;
+  /** Only the Performance Budget runs carry the params (the numbers the page shows for a scene). */
+  params?: Record<string, number | string>;
 }
 export interface BiResult {
   state: string;
@@ -33,6 +35,23 @@ export interface IsResult {
   analyzed: number;
   recordings: IsRecording[];
 }
+export interface PbCapture {
+  path: string;
+  state: string;
+  name: string | null;
+  frames: number;
+  markers: number;
+  durationMs: number;
+  /** The scene ids in the order the page lists them (the scenes with findings first). */
+  scenes: string[];
+  /** The capture is a whole session of 8.2: the frame-time timeline of every scene is pinned (the tiny captures of 8.1 are not). */
+  charts: boolean;
+}
+export interface PbResult {
+  capturesTotal: number;
+  capturesAnalyzed: number;
+  captures: PbCapture[];
+}
 export interface PlannedRun {
   sample: string;
   kind: 'folder' | 'zip';
@@ -40,6 +59,8 @@ export interface PlannedRun {
   findings: Finding[];
   bi: BiResult | null;
   is: IsResult | null;
+  /** Absent in the runs of the other two modules. */
+  pb?: PbResult | null;
   moduleStatus: Record<string, string>;
 }
 export interface SampleIndex {
@@ -47,7 +68,7 @@ export interface SampleIndex {
   e2e: PlannedRun[];
 }
 
-export const MODULES = ['build_integrity', 'input_sequence'] as const;
+export const MODULES = ['build_integrity', 'input_sequence', 'performance_budget'] as const;
 export const SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'] as const;
 
 function required(name: string): string {
@@ -121,6 +142,17 @@ export function t(tag: string, key: string): string {
 export function firstNumber(text: string | null): number {
   const match = /\d+/.exec(text ?? '');
   return match === null ? Number.NaN : Number(match[0]);
+}
+
+/** The first whole number of a text that groups thousands with commas ("3,250 frames"), or NaN. */
+export function groupedNumber(text: string | null): number {
+  const match = /\d[\d,]*/.exec(text ?? '');
+  return match === null ? Number.NaN : Number(match[0].replace(/,/g, ''));
+}
+
+/** A whole number as the English page writes it ("3,400"). */
+export function english(value: number | string): string {
+  return Number(value).toLocaleString('en-US');
 }
 
 export function readIndex(): SampleIndex {

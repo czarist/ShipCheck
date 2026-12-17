@@ -19,6 +19,7 @@ on:
       - 'backend/docker-compose.backend.yml'
       - 'frontend/docker-compose.yml'
       - 'docs/manifest.md'
+      - 'docs/performance-budget.md'
       - 'desktop/README.md'
       - '.env.example'
   pull_request:
@@ -31,6 +32,7 @@ on:
       - 'backend/docker-compose.backend.yml'
       - 'frontend/docker-compose.yml'
       - 'docs/manifest.md'
+      - 'docs/performance-budget.md'
       - 'desktop/README.md'
       - '.env.example'
   workflow_dispatch:

@@ -1,14 +1,15 @@
 // The end-to-end run of task X8 (`make e2e`): the real Electron app (the production build of the frontend served as
 // app://shipcheck, exactly as D2b's `external` run opens it) against the real backend of the integrated stack, through every
 // screen. Everything the run page must show comes from the plan next to the sample generator (infra/scripts/samples.py, written to
-// `samples.json` of the samples volume): the findings (code, severity, path), the Build Integrity panel and the Input Sequence panel.
+// `samples.json` of the samples volume): the findings (code, severity, path), the Build Integrity panel, the Input Sequence panel and the
+// Performance Budget panel (X14).
 // The texts that are compared come from the locale files of the build the page runs; nothing is copied here.
 import { _electron, expect, test, type ConsoleMessage, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {
-  api, beat, config, firstNumber, MODULES, readIndex, samplePath, screenshots, SEVERITIES, slug, snap, t, localeTags,
+  api, beat, config, english, firstNumber, groupedNumber, MODULES, readIndex, samplePath, screenshots, SEVERITIES, slug, snap, t, localeTags,
   type PlannedRun, type SampleIndex,
 } from './support';
 
@@ -224,6 +225,80 @@ async function checkSequences(run: PlannedRun): Promise<void> {
   }
 }
 
+/** The rows of the table of a scene: every one is there (docs/performance-budget.md 5.2). */
+const PB_ROWS = ['frame-time-p50', 'frame-time-p95', 'frame-time-p99', 'frame-time-max', 'low-fps', 'spikes', 'draw-calls', 'memory-peak', 'memory-growth', 'gaps'];
+
+/** A param of a finding of a scene, written as the English page writes a number (the page shows the same value in the table of the scene). */
+function sceneParam(run: PlannedRun, capturePath: string, sceneId: string, code: string, param: string): string | null {
+  const found = run.findings.find((f) => f.code === `performance_budget.${code}` && f.path === capturePath && f.params?.sceneId === sceneId);
+  const value = found?.params?.[param];
+  return value === undefined ? null : english(value);
+}
+
+async function checkPerformance(run: PlannedRun): Promise<void> {
+  const panel = page.locator('section#performance-budget');
+  if (run.pb === null || run.pb === undefined) {
+    await expect(panel, 'no Performance Budget panel').toHaveCount(0);
+    return;
+  }
+  const result = run.pb;
+  await expect(panel.locator('#performance-budget-title')).toHaveText(t('en', 'performance_budget.heading'));
+  await expectNumber(panel.locator('#performance-budget-found'), result.capturesTotal, 'captures found');
+  await expectNumber(panel.locator('#performance-budget-analyzed'), result.capturesAnalyzed, 'captures analyzed');
+  await expect(panel.locator('#performance-budget-not-analyzed')).toHaveCount(result.capturesTotal > result.capturesAnalyzed ? 1 : 0);
+  await expect(panel.locator('#performance-budget-thresholds dd'), 'the four thresholds').toHaveCount(4);
+  expect(firstNumber(await panel.locator('#performance-budget-thresholds dd').first().textContent()), 'the minimum FPS').toBe(30);
+  const captures = panel.locator('li[data-capture]');
+  await expect(captures).toHaveCount(result.captures.length);
+  for (const [position, capture] of result.captures.entries()) {
+    const box = captures.nth(position);
+    await expectText(box.locator('h4'), capture.path, `capture ${position}`);
+    await expect(box.locator('[data-state]').first()).toHaveAttribute('data-state', capture.state);
+    await expect(box.locator('[data-state]').first()).toContainText(t('en', `performance_budget.state.${capture.state}`));
+    const scenes = box.locator('li[data-scene]');
+    if (capture.state !== 'ok') {
+      await expect(scenes, `${capture.path}: no scene`).toHaveCount(0);
+      await expect(box.locator('svg[data-chart]'), `${capture.path}: no chart`).toHaveCount(0);
+      continue;
+    }
+    const facts = box.locator(':scope > dl > dd');
+    await expectText(facts.nth(0), capture.name ?? t('en', 'performance_budget.capture.not_given'), `${capture.path}: name`);
+    expect(groupedNumber(await facts.nth(4).textContent()), `${capture.path}: frames`).toBe(capture.frames);
+    expect(groupedNumber(await facts.nth(5).textContent()), `${capture.path}: markers`).toBe(capture.markers);
+    await expect(scenes, `${capture.path}: the scene cards`).toHaveCount(capture.scenes.length);
+    for (const [s, id] of capture.scenes.entries()) {
+      const card = scenes.nth(s);
+      await expect.poll(async () => clean(await card.locator('h6').first().textContent()), { message: `${capture.path}: scene ${s}` }).toContain(id);
+      await expect(card.locator('[data-part="scene-facts"]'), `${id}: its facts`).not.toBeEmpty();
+      await expect(card.locator('tr[data-row]'), `${id}: the rows of its table`).toHaveCount(PB_ROWS.length);
+      for (const row of PB_ROWS) await expect(card.locator(`tr[data-row="${row}"]`), `${id}: row ${row}`).toHaveCount(1);
+      if (!capture.charts) continue;
+      // The numbers of the findings of the scene are the ones its table shows (8.4), and a scene without the finding says there is none.
+      const cell = (row: string): Locator => card.locator(`tr[data-row="${row}"] td`).first();
+      const rowChecks: [string, string, string, string, string][] = [
+        ['low-fps', 'low_fps_sustained', 'longestLowFpsMs', 'value.low_fps_none', 'stretch'],
+        ['spikes', 'frame_spikes', 'worstFrameMs', 'value.spikes_none', 'spike'],
+        ['draw-calls', 'draw_calls_over', 'peakDrawCalls', '', 'draw calls'],
+        ['gaps', 'capture_gap', 'longestGapMs', 'value.gaps_none', 'gap'],
+        ['memory-growth', 'memory_growth', 'growthBytesPerMinute', 'value.memory_growth_none', 'growth'],
+      ];
+      for (const [row, code, param, none, what] of rowChecks) {
+        const value = sceneParam(run, capture.path, id, code, param);
+        if (value === null) {
+          if (none !== '') await expect(cell(row), `${id}: no ${what}`).toContainText(t('en', `performance_budget.${none}`));
+        } else if (row === 'memory-growth') {
+          await expect(cell(row), `${id}: the ${what}`).not.toContainText(t('en', 'performance_budget.value.memory_growth_none'));
+        } else {
+          await expect(cell(row), `${id}: the ${what}`).toContainText(value);
+        }
+      }
+      await expect(card.locator('svg[data-chart="frame-timeline"]'), `${id}: the frame-time timeline`).toHaveCount(1);
+      const heat = sceneParam(run, capture.path, id, 'low_fps_sustained', 'lowFpsRuns') === null ? 0 : 1;
+      await expect(card.locator('svg[data-chart="low-fps-heatmap"]'), `${id}: the heatmap of the stretches under the budget`).toHaveCount(heat);
+    }
+  }
+}
+
 /** With AI off: the preview is built without a server, the confirmation is refused and no report exists afterwards. */
 async function checkAiOff(runId: string, moduleId: string, step: string): Promise<void> {
   const id = (name: string): string => `#ai-report-${name}-${moduleId}`;
@@ -258,8 +333,13 @@ test('02 create a project', async () => {
   await snap(page, 'project-created');
   projectId = new URL(page.url()).pathname.split('/').pop() ?? '';
   expect(projectId).toMatch(/^[0-9a-f-]{36}$/);
-  await expect(page.locator('#run-modules input[type="checkbox"]'), 'a choice for each module').toHaveCount(MODULES.length);
-  for (const id of MODULES) await expect(page.locator(`label[for="run-module-${id}"]`)).toContainText(t('en', `modules.name.${id}`));
+  // The modules the form must offer are the ones the backend lists (not a number written here); the list of the spec must be the same.
+  const listed = await api('GET', '/modules');
+  expect(listed.status).toBe(200);
+  const offered: string[] = (listed.json?.items ?? []).map((m: { id: string }) => m.id).filter((id: string) => id !== 'core').sort();
+  expect(offered, 'the modules of the backend are the modules of the spec').toEqual([...MODULES].sort());
+  await expect(page.locator('#run-modules input[type="checkbox"]'), 'a choice for each module').toHaveCount(offered.length);
+  for (const id of offered) await expect(page.locator(`label[for="run-module-${id}"]`)).toContainText(t('en', `modules.name.${id}`));
   await snap(page, 'project-new-run-form');
 });
 
@@ -304,6 +384,7 @@ for (const [position, run] of plan.entries()) {
     await checkFindings(run);
     await checkIntegrity(run);
     await checkSequences(run);
+    await checkPerformance(run);
     await snap(page, `${name}-result`);
 
     // The buttons that lead from a panel to its findings.
@@ -313,11 +394,18 @@ for (const [position, run] of plan.entries()) {
       await expect(page.locator('section[aria-labelledby="findings-title"] ul[aria-busy] > li')).toHaveCount(run.findings.length);
       await snap(page, `${name}-filtered-to-module`);
     }
+    if (run.pb != null && run.findings.length > 0 && run.sample === 'perf-broken' && run.kind === 'folder') {
+      await page.locator('#performance-budget-show-findings').click();
+      await expect(page.locator('#filter-module')).toHaveValue('performance_budget');
+      await expect(page.locator('section[aria-labelledby="findings-title"] ul[aria-busy] > li')).toHaveCount(run.findings.length);
+      await snap(page, `${name}-filtered-to-module`);
+    }
     // AI is off by default: the AI report is previewed locally and refused, and no call is made.
     if (run.sample === 'starfall-broken' && run.kind === 'folder' && run.modules.length === 1 && run.bi !== null) {
       await checkAiOff(runId, 'build_integrity', name);
     }
     if (run.sample === 'racer-broken' && run.kind === 'folder') await checkAiOff(runId, 'input_sequence', name);
+    if (run.sample === 'perf-broken' && run.kind === 'folder') await checkAiOff(runId, 'performance_budget', name);
   });
 }
 
@@ -325,7 +413,7 @@ test('90 settings with AI off, and no AI call was made', async () => {
   await page.goto('app://shipcheck/settings');
   await expect(page.locator('h1')).toHaveText(t('en', 'settings.title'));
   await expect(page.locator('#ai-enabled'), 'AI is off').not.toBeChecked();
-  await expect(page.locator('#settings-modules-title ~ ul > li'), 'both modules are listed').toHaveCount(3);
+  await expect(page.locator('#settings-modules-title ~ ul > li'), 'core and every module are listed').toHaveCount(MODULES.length + 1); // core and each module the backend lists (test 02 checked the list)
   await snap(page, 'settings-ai-off');
   const settings = await api('GET', '/settings');
   expect(settings.status).toBe(200);
