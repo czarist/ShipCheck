@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="バックエンドのテスト" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="フロントエンドのテスト" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="デスクトップのテスト" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="バージョン 0.4.0.0" src="https://img.shields.io/badge/version-0.4.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="バージョン 0.5.0.0" src="https://img.shields.io/badge/version-0.5.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="スモークテスト (Linux と Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">変更履歴</a>
 </p>
 
-> **ステータス: 開発初期。** バージョン 0.4.0.0 を Windows と Linux 用インストーラーとともにリリースしており、Build Integrity、Input Sequence、パフォーマンスバジェットの各モジュールが動作します。1.0 より前に変更が入る可能性があります。完了済みの内容は `ROADMAP.md` で確認できます。
+> **ステータス: 開発初期。** バージョン 0.5.0.0 を Windows と Linux 用インストーラーとともにリリースしており、Build Integrity、Input Sequence、パフォーマンスバジェット、音の合図の各モジュールが動作します。1.0 より前に変更が入る可能性があります。完了済みの内容は `ROADMAP.md` で確認できます。
 
 ## 機能
 
@@ -76,9 +76,14 @@
 - **フレーム時間をバジェットと比較。** プレイセッションから書き出したパフォーマンスキャプチャを読み込み、シーンごとにフレーム時間、低 FPS の区間、スパイク、ドローコール、メモリ増加を、設定したバジェットと並べて確認できます。
 - **どこで問題が起きたか。** 各検出結果はシーン、最初のフレーム、時刻を示し、フレーム時間のタイムラインと低 FPS 区間のヒートマップを表示します。
 
+### 音の合図
+
+- **視覚的な代替が必要な音。** プレイセッションから書き出した音の合図のログを読み込み、ゲームプレイ上の合図ごとに、宣言した視覚的な代替が音が鳴るたびに時間枠内に表示されたか、方向のある合図では画面の正しい方向に表示されたかを確認できます。
+- **いつ欠けたか。** 各検出結果はログ、合図、最初に代替が表示されなかった時刻を示し、表示されなかった発生を強調したセッションのタイムラインを表示します。
+
 ### あらゆるエンジンに対応
 
-エンジンは、単一のモジュールインターフェースの背後にあるアダプターを通じて接続されます。特定のエンジンは必須ではなく、フォルダー、zip、またはエクスポートしたログがあれば十分です。新しいモジュール (視覚的な代替手段のない音声の合図、UI のコントラスト、レイアウトのストレス、長時間セッションの安定性) は [docs/modules.md](docs/modules.md) に記載されています。
+エンジンは、単一のモジュールインターフェースの背後にあるアダプターを通じて接続されます。特定のエンジンは必須ではなく、フォルダー、zip、またはエクスポートしたログがあれば十分です。新しいモジュール (UI のコントラスト、レイアウトのストレス、長時間セッションの安定性) は [docs/modules.md](docs/modules.md) に記載されています。
 
 ### 任意の AI、ご自身のサブスクリプションで
 
@@ -151,7 +156,7 @@ Electron (main) ── 空きポート + セッショントークンを選ぶ �
      │                                                        │
      └─ ウィンドウ: Angular UI ── REST + トークン ────────────┤
                                                               ├─ 取り込み: フォルダー / zip (安全な展開)
-                                                              ├─ モジュール: Build Integrity、Input / Sequence、パフォーマンスバジェット (エンジンアダプター)
+                                                              ├─ モジュール: Build Integrity、Input / Sequence、パフォーマンスバジェット、音の合図 (エンジンアダプター)
                                                               │     └─ 決定論的ルール → 検出結果 (コード + パラメーター)
                                                               └─ AiAnalysisService ──▶ お使いの OpenAI 互換 API (任意)
 ```

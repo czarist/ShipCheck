@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="Testes do backend" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="Testes do frontend" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="Testes do desktop" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Versão 0.4.0.0" src="https://img.shields.io/badge/vers%C3%A3o-0.4.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Versão 0.5.0.0" src="https://img.shields.io/badge/vers%C3%A3o-0.5.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="Smoke (Linux e Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Status: início do desenvolvimento.** A versão 0.4.0.0 foi publicada com instaladores para Windows e Linux, e os módulos Build Integrity, Input Sequence e Orçamento de desempenho funcionam. Espere mudanças antes da 1.0; o `ROADMAP.md` mostra o que já está pronto.
+> **Status: início do desenvolvimento.** A versão 0.5.0.0 foi publicada com instaladores para Windows e Linux, e os módulos Build Integrity, Input Sequence, Orçamento de desempenho e Sinais sonoros funcionam. Espere mudanças antes da 1.0; o `ROADMAP.md` mostra o que já está pronto.
 
 ## Funcionalidades
 
@@ -76,9 +76,14 @@
 - **Tempo de quadro contra o seu orçamento.** Carregue capturas de desempenho exportadas de sessões de jogo e veja, por cena, o tempo de quadro, os trechos de FPS baixo, os picos, as chamadas de desenho e o crescimento de memória ao lado do orçamento que você definiu.
 - **Onde deu errado.** Cada achado indica a cena, o primeiro quadro e o tempo, com uma linha do tempo do tempo de quadro e um mapa de calor dos trechos de FPS baixo.
 
+### Sinais sonoros
+
+- **Sons que precisam de alternativa visual.** Carregue logs de sinais sonoros exportados de sessões de jogo e veja, para cada sinal de gameplay, se a alternativa visual declarada apareceu dentro da janela de tempo toda vez que o som tocou e, para um sinal com direção, no lado certo da tela.
+- **Quando faltou.** Cada achado indica o log, o sinal e a primeira vez que ficou sem cobertura, com uma linha do tempo da sessão que destaca as ocorrências descobertas.
+
 ### Qualquer engine
 
-As engines entram por adaptadores atrás de uma única interface de módulos. Nenhuma engine é obrigatória: uma pasta, um zip ou um log exportado bastam. Novos módulos (sons sem alternativa visual, contraste de interface, estresse de layout, estabilidade em sessões longas) estão em [docs/modules.md](docs/modules.md).
+As engines entram por adaptadores atrás de uma única interface de módulos. Nenhuma engine é obrigatória: uma pasta, um zip ou um log exportado bastam. Novos módulos (contraste de interface, estresse de layout, estabilidade em sessões longas) estão em [docs/modules.md](docs/modules.md).
 
 ### IA opcional, com a sua assinatura
 
@@ -151,7 +156,7 @@ Electron (main) ── escolhe uma porta livre + token da sessão ──▶ back
      │                                                               │
      └─ janela: interface Angular ── REST + token ───────────────────┤
                                                                      ├─ entrada: pasta / zip (extração segura)
-                                                                     ├─ módulos: Integridade da build, Input / sequências, Orçamento de desempenho (adaptadores por engine)
+                                                                     ├─ módulos: Integridade da build, Input / sequências, Orçamento de desempenho, Sinais sonoros (adaptadores por engine)
                                                                      │     └─ regras determinísticas → achados (código + parâmetros)
                                                                      └─ AiAnalysisService ──▶ sua API compatível com OpenAI (opcional)
 ```
