@@ -47,6 +47,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] The Linux `.deb` declares the ALSA library it needs (D6)
 - [x] The UI in Spanish, Japanese, Korean, Simplified and Traditional Chinese (F8, D7; the e2e switches through every language, X12)
 - [x] README in Spanish, Simplified Chinese, Traditional Chinese, Japanese and Korean
+- [x] Traditional Chinese system tags (`zh-Hant`, `zh-HK`, `zh-MO`) open the UI in Traditional Chinese (F9, D8)
 - [x] Translation review of the five new languages (F10)
 
 ## Phase 5 – Expansion

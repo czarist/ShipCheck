@@ -69,6 +69,65 @@ describe('resolving a tag (docs/i18n.md)', () => {
   });
 });
 
+describe('resolving a Chinese tag by script (docs/i18n.md 0.5.0 step 2)', () => {
+  const shipped = parseManifest({
+    version: 1,
+    locales: ['en', 'es', 'ja', 'ko', 'pt-BR', 'zh-CN', 'zh-TW'].map((tag) => ({ tag, name: tag })),
+  });
+  const only = (tags: string[]) =>
+    parseManifest({ version: 1, locales: tags.map((tag) => ({ tag, name: tag })) });
+
+  it.each([
+    ['zh-Hant', 'zh-TW'],
+    ['zh-HK', 'zh-TW'],
+    ['zh-MO', 'zh-TW'],
+    ['zh-Hant-TW', 'zh-TW'],
+    ['zh-Hant-HK', 'zh-TW'],
+    ['zh-Hant-CN', 'zh-TW'], // explicit script wins over the region
+    ['zh-Hans', 'zh-CN'],
+    ['zh-SG', 'zh-CN'],
+    ['zh-MY', 'zh-CN'],
+    ['zh-Hans-CN', 'zh-CN'],
+    ['zh-Hans-TW', 'zh-CN'],
+    ['zh', 'zh-CN'],
+    ['zh-XX', 'zh-CN'],
+    ['ZH-hant', 'zh-TW'], // mixed case
+    ['zh-hk', 'zh-TW'],
+    ['ZH-tw', 'zh-TW'],
+    ['zh-CN', 'zh-CN'],
+    ['zh-TW', 'zh-TW'],
+  ])('%s resolves to %s', (input, expected) => {
+    expect(resolveTag(input, shipped)).toBe(expected);
+  });
+
+  it('falls through to truncation and the same language when no entry has the script', () => {
+    expect(resolveTag('zh-Hant', only(['en', 'zh-CN']))).toBe('zh-CN');
+    expect(resolveTag('zh-Hans', only(['en', 'zh-TW']))).toBe('zh-TW');
+    expect(resolveTag('zh-Hant-TW', only(['en', 'zh']))).toBe('zh');
+  });
+
+  it('derives the script of each manifest entry and takes the first in manifest order', () => {
+    expect(resolveTag('zh-HK', only(['en', 'zh-Hant', 'zh-TW']))).toBe('zh-Hant');
+    expect(resolveTag('zh-Hant-HK', only(['en', 'zh-TW', 'zh-Hant']))).toBe('zh-TW');
+    expect(resolveTag('zh-Hant', only(['en', 'zh-TW', 'zh-Hant']))).toBe('zh-Hant'); // exact first
+    expect(resolveTag('zh-SG', only(['en', 'zh-TW', 'zh-Hans', 'zh-CN']))).toBe('zh-Hans');
+  });
+
+  it('keeps the other languages unchanged', () => {
+    for (const [input, expected] of [
+      ['pt-PT', 'pt-BR'],
+      ['pt', 'pt-BR'],
+      ['en-GB', 'en'],
+      ['es-MX', 'es'],
+      ['ja-JP', 'ja'],
+      ['fr', 'en'],
+      ['zhx', 'en'],
+    ]) {
+      expect(resolveTag(input as string, shipped)).toBe(expected);
+    }
+  });
+});
+
 describe('the locale manifest', () => {
   const entries = [{ tag: 'en', name: 'English' }];
 

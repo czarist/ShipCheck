@@ -7,6 +7,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 ### Changed
 
 - F9: `docs/i18n.md` 0.5.0 adds a script-aware step for Chinese to the tag resolution rule: a stored `zh-Hant`, `zh-HK`, `zh-MO`, `zh-Hant-TW` or `zh-Hant-HK` now resolves to `zh-TW` instead of `zh-CN` (frontend resolver updated; the desktop resolver follows in D8).
+- D8: the desktop tag resolver (menus and the fatal dialog's catalogue tag) follows `docs/i18n.md` 0.5.0 step 2: `zh-Hant`, `zh-HK`, `zh-MO`, `zh-Hant-TW` and `zh-Hant-HK` resolve to `zh-TW`, `zh-Hans`, `zh-SG`, `zh-MY` and bare `zh` to `zh-CN`; other languages unchanged.
 - F10: translation review of the five new UI languages, one reviewer per language: 38 strings corrected (es 3, ja 8, ko 24, zh-CN 1, zh-TW 2) for wrong terms, unnatural phrasing and module names that did not follow the glossary; keys and ICU placeholders unchanged.
 - X13: `infra/README.md` says the e2e runs in CI (`.github/workflows/e2e.yml`); the e2e content test now catches a hard-coded language list in the spec or a `t()` limited to known tags.
 
