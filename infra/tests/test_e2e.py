@@ -323,6 +323,21 @@ class TheFilesOfTheRun(unittest.TestCase):
         # No literal text of the page: what is compared comes from the locale files or from the plan.
         self.assertNotRegex(SPEC, r"toHaveText\('[A-Z][a-z]+ [a-z]+")
 
+    def test_the_language_switch_follows_the_build_not_a_list_in_the_spec(self):
+        # Test 91 iterates the manifest of the build; no hard-coded language list may come back.
+        block = SPEC.split("test('91 ", 1)[1].split("\ntest(", 1)[0]
+        self.assertRegex(block, r"for\s*\(\s*const\s+\w+\s+of\s+localeTags\(\)\s*\)")
+        tags = ("es", "ja", "ko", "zh-CN", "zh-TW", "pt-BR")
+        quoted = r"""['"`](?:%s)['"`]""" % "|".join(re.escape(tag) for tag in tags)
+        # An array literal or a union type holding two or more language tags.
+        for source, name in ((SPEC, "e2e.spec.ts"), (SUPPORT, "support.ts")):
+            for bracket in re.findall(r"\[[^\]]*\]", source):
+                self.assertLess(len(re.findall(quoted, bracket)), 2, f"{name}: hard-coded language list {bracket}")
+            for union in re.findall(r"(?:%s)(?:\s*\|\s*(?:%s))+" % (quoted, quoted), source):
+                self.fail(f"{name}: hard-coded language union {union}")
+        # t() takes any tag as a string, not a union of known tags.
+        self.assertRegex(SUPPORT, r"export function t\(\s*tag:\s*string\s*,")
+
 
 if __name__ == "__main__":
     unittest.main()

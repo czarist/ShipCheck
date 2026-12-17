@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- X13: `infra/README.md` says the e2e runs in CI (`.github/workflows/e2e.yml`); the e2e content test now catches a hard-coded language list in the spec or a `t()` limited to known tags.
+
 ## [0.3.0.0] - 2026-12-17
 
 ### Added
