@@ -65,7 +65,7 @@ class HealthAndVersionTest {
                 .contentType("application/json")
                 .header("Cache-Control", "no-store")
                 .body("version", matchesPattern("\\d+\\.\\d+\\.\\d+\\.\\d+"))
-                .body("apiVersion", equalTo("0.5.0"))
+                .body("apiVersion", equalTo("0.6.0"))
                 .body("size()", equalTo(2));
     }
 

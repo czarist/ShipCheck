@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| Version | **0.1.0** (format version **1**) |
-| Status | **draft**, for the owner's approval (B19, stage 1: no code before approval, as for B7, B10 and B13). Every number of the samples (8.2 to 8.4) and of the size arithmetic (5.2) was worked out by hand and re-checked with a scratch script outside the repository; the implementing tasks confirm them. |
+| Version | **0.1.1** (format version **1**) |
+| Status | **approved** by the owner on 2026-12-17 (`DECISIONS.md`, Approvals). B20 confirmed the sizes and hashes of 8.2 and the arithmetic of 5.2 (the test builds 58208 bytes, 1602 values, 6 levels from the real generator with every member at its widest, under the 58498 bytes bound of 5.2, which also counts a `cuesOmitted` of 64 that 64 cues cannot reach) and made 8.6 state the stored order of the findings. |
 | Owner | backend lane (B19) |
 | Consumers | backend (the implementing tasks of section 11), the sample logs of the infra lane, the Audio Cues UI of the frontend lane (timeline), the AI summary |
 | Module | id `audio_cues`, version `0.1.0`, `moduleApi` `0.1` (`docs/module-interface.md` 0.1.6) |
@@ -16,6 +16,7 @@
 | Version | Date | Change |
 | --- | --- | --- |
 | 0.1.0 | 2026-12-17 | First draft (reviewed: worst case 58498 bytes with the state `ok`, decisions AC-15 to AC-18 added, integer division stated): the audio cue log format and its discovery, the cue catalogue (what is essential and what counts as a visual alternative, both declared by the game), the matching and the rules, the structure findings, the result document, the AI summary, the generated sample pair, the decisions for the owner and the proposed delivery. |
+| 0.1.1 | 2026-12-17 | Status approved (owner, 2026-12-17); B20 confirmed 8.2 (sizes 1061 and 1329 bytes, the SHA-256 hashes) and 5.2; 8.6 states that the 20 + 1 problems of the 25-row log are stored in the canonical order of the core (`more_problems` first, then the pointers by code point). No format change. |
 
 ## 1. What this is, and where the logs are
 
@@ -551,7 +552,7 @@ The cues are the five with a finding, in the order of the log (0, 1, 3, 5, 6), t
 | `{H,C,V,E,"log":{"name":""}}` | `invalid_value` | `/log/name` |
 | `{H,C,V,E,"log":{"mood":"x"}}` | `unknown_member` | `/log/mood` |
 | `{H,C,V,E,"x-a":[[[[[[1]]]]]]}` (seven levels) | `too_deep` | `""` |
-| 25 audio rows `["a",0,0]` | 20 x `wrong_type`, then 1 x `more_problems` | `/audioEvents/0/0` ... `/audioEvents/19/0` and `""` |
+| 25 audio rows `["a",0,0]` | 20 x `wrong_type`, then 1 x `more_problems`; the findings are stored in the canonical order of the core (path, line, code, params as canonical JSON by code point), not in the order of the read: `more_problems` (pointer `""`) first, then `/audioEvents/0/0`, `/audioEvents/1/0`, `/audioEvents/10/0` ... `/audioEvents/19/0`, `/audioEvents/2/0` ... `/audioEvents/9/0` | `""` and `/audioEvents/0/0` ... `/audioEvents/19/0` |
 | 100001 audio events `[n,0,0]` (about 1.4 MB) | `too_many_items` | `/audioEvents` |
 | 150001 visual events | `too_many_items` | `/visualEvents` |
 | a version 2 file with 100001 audio events (the version is checked first) | `unsupported_version` | `/formatVersion` |

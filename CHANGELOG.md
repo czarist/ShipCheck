@@ -7,6 +7,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 ### Added
 
 - B19: `docs/audio-cues.md` 0.1.0, a draft for the owner's approval: the audio cue log format (`*.audio-cues.json`, the cue catalogue with declared roles and visual alternatives, microsecond events), the deterministic matching and rules, the eight finding codes, the result document, the optional AI summary and the generated samples of an Audio Cues module (module 2 of `docs/modules.md`). No code and no contract change until the owner approves it (REST 0.6.0 is proposed).
+- B20: Audio Cues module `audio_cues` 0.1.0 (A1 of `docs/audio-cues.md` 0.1.1, now approved): discovery of `*.audio-cues.json`, strict parse and validation on `SafeJson` (8 MiB, 64 cues, 64 visuals, 100000 audio and 150000 visual events, 20 problems), the cue catalogue and event model with its per-direction index, the codes `log_invalid`, `log_empty` and `logs_not_analyzed`, and the result document `audio_cues.summary/1` with the rule statistics still null (the rules come with B21). REST 0.6.0 in `docs/api.md` and `docs/api.openapi.yaml` (all eight codes and the summary schema, behind pending sets); `GET /version` says 0.6.0; `docs/audio-cues.md` 8.6 states the stored order of the findings.
 
 ## [0.4.0.0] - 2026-12-17
 
