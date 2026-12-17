@@ -209,6 +209,99 @@ def is_recordings():
     return files
 
 
+# --- docs/performance-budget.md section 8: the captures of the Performance Budget module (task X14) -------------------------
+PB_SUFFIX = ".perf-capture.json"
+PB_PREFIX = "performance_budget."
+PB_FILE = "playtest" + PB_SUFFIX
+PB_WRAPPER = "Racer-0.2"
+# 8.2: the scenes (id, frames) in order; every number of the generator is an integer.
+PB_SCENES = (("menu", 250), ("forest", 2000), ("boss_arena", 1000))
+PB_BUDGET = {"default": {"minFps": 30, "sustainMs": 1000, "spikeMs": 100, "maxSpikes": 0, "maxDrawCalls": 2500, "maxMemoryMiB": 2048},
+             "scenes": [{"id": "boss_arena", "minFps": 45, "sustainMs": 2000, "maxDrawCalls": 3000},
+                        {"id": "forest", "maxMemoryGrowthMiBPerMin": 60}]}
+# The size, SHA-256, frames and duration in ms of each generated file: the document gives no size or hash yet ("computed by the
+# reference implementation of P2 and joined to 8.2 in a patch"), so these are what this script writes, checked at every run; the
+# frames (3250) and the durations (65000, 69260) are the document's own (8.3, 8.4).
+PB_DOC_FILES = {
+    "complete": (107076, "1b8f084b8c8cab935d16e6f166c546c8d889764240f043017f8e60c2b93bbaf3", 3250, 65000),
+    "broken": (107084, "99bec3026052ad8b48d56cf478c6789d0d0a6bd82f0c69276a64364d929d7703", 3250, 69260),
+}
+# 8.1: the smallest useful capture (the block of the document, with its closing LF).
+PB_SMALLEST = ('{ "format": "shipcheck.perf-capture", "formatVersion": 1,\n'
+               '  "capture": { "name": "Boss fight, first try", "engine": "godot 4.4", "hardware": "Steam Deck" },\n'
+               '  "scenes": ["forest", "boss_arena"],\n'
+               '  "metrics": ["drawCalls"],\n'
+               '  "budget": { "default": { "minFps": 30 },\n'
+               '              "scenes": [ { "id": "boss_arena", "minFps": 45, "sustainMs": 2000, "maxDrawCalls": 3000 } ] },\n'
+               '  "markers": [ [0, 0], [40000, 1] ],\n'
+               '  "frames": [ [0, 20000, 900], [20000, 20000, 900], [40000, 20000, 1800], [60000, 20000, 1850] ] }')
+# 8.6: H and S, and the documents built from them (one line and one LF each).
+PB_H = '"format":"shipcheck.perf-capture","formatVersion":1'
+PB_S = '"scenes":["a"]'
+PB_CUT = '{ "format": '
+PB_WRONG_TYPE = "[]"
+PB_VERSION_2 = '{"format":"shipcheck.perf-capture","formatVersion":2,"frames":[[true]]}'
+PB_EMPTY = "{" + PB_H + "," + PB_S + ',"frames":[]}'
+PB_MAX_BYTES = 8 * 1024 * 1024  # 2.8: the file size limit
+PB_MAX_FRAMES = 250000  # 2.8: the frame limit
+
+
+def pb_session(profile):
+    """The bytes of one generated session of 8.2 and its facts (frames, markers, duration in ms); the pseudo code of the document, line by line."""
+    broken = profile == "broken"
+    scene_of = [name for name, n in PB_SCENES for _ in range(n)]
+    firsts = {}
+    for g, name in enumerate(scene_of):
+        firsts.setdefault(name, g)
+    rows, t, clock = [], 1000000, {}
+    for g, name in enumerate(scene_of):
+        f = g - firsts[name]  # the frame index inside its scene
+        ft = 20000
+        if broken and ((name == "forest" and f in (50, 1950)) or (name == "boss_arena" and 400 <= f <= 549)):
+            ft = 150000 if name == "forest" else 40000
+        dc = {"menu": 200, "forest": 1200, "boss_arena": 1800}[name]
+        if broken and name == "boss_arena" and 380 <= f <= 579:
+            dc = 3400
+        mib = {"menu": 300, "forest": 600 + (f // 20 if broken else 0), "boss_arena": 900}[name]
+        if broken and name == "boss_arena" and f == 801:
+            t += 1000000  # GAP: added to the clock between boss_arena frames 800 and 801
+        clock[g] = t
+        rows.append((t, ft, dc, mib * 1048576))
+        t += ft
+    markers = [[1000000, 0], [clock[250], 1], [clock[2250], 2]]
+    head = ['{', '"format": "shipcheck.perf-capture",', '"formatVersion": 1,', '"capture": {"name": "Racer playtest"},',
+            '"scenes": ["menu", "forest", "boss_arena"],', '"metrics": ["drawCalls", "memoryBytes"],',
+            '"budget": ' + json.dumps(PB_BUDGET) + ',', '"markers": ' + json.dumps(markers) + ',', '"frames": [']
+    body = ",\n".join(f"[{r[0]},{r[1]},{r[2]},{r[3]}]" for r in rows)
+    text = "\n".join(head) + "\n" + body + "\n]\n}\n"
+    span = sum(r[1] for r in rows) + (1000000 if broken else 0)  # the frame times and the gap, in microseconds
+    return text.encode("utf-8"), len(rows), len(markers), (span + 500) // 1000
+
+
+def pb_captures():
+    """Profile -> bytes of the two sessions, after checking size, hash, frames and duration against the table above and section 8.3/8.4."""
+    files = {}
+    for profile, (size, digest, n_frames, duration) in PB_DOC_FILES.items():
+        data, frames, markers, span = pb_session(profile)
+        if (len(data), sha256(data), frames, markers, span) != (size, digest, n_frames, 3, duration):
+            raise AssertionError(f"performance budget session {profile}: {len(data)} bytes, {sha256(data)}, {frames} frames, {markers} markers, {span} ms; "
+                                 f"X14 pins {size}, {digest}, {n_frames}, 3, {duration} (docs/performance-budget.md 8.2 to 8.4)")
+        files[profile] = data
+    return files
+
+
+def pb_hostile_too_large():
+    """8 MiB + 1 bytes of one valid-looking prefix and white space (2.8: too_large, checked from the size before anything is read)."""
+    prefix = b"{" + PB_H.encode() + b"," + PB_S.encode() + b',"frames":[]}'
+    return prefix + b" " * (PB_MAX_BYTES + 1 - len(prefix) - 1) + b"\n"
+
+
+def pb_hostile_too_many_frames():
+    """250001 frames `[n,1]` (about 2.5 MB): too_many_items on /frames."""
+    rows = ",".join(f"[{n},1]" for n in range(PB_MAX_FRAMES + 1))
+    return lf("{" + PB_H + "," + PB_S + ',"frames":[' + rows + "]}")
+
+
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -364,6 +457,40 @@ def build_samples():
                "(sequences_not_analyzed).", {f"session-{n}{IS_SUFFIX}": lf(IS_SMALLEST) for n in range(1, 8)}, module="input_sequence",
                expected={"codes": is_codes("sequences_not_analyzed")}),
     ]
+    captures = pb_captures()
+    pb_codes = lambda *names: [PB_PREFIX + name for name in names]  # noqa: E731
+    pb_broken_codes = pb_codes("capture_gap", "draw_calls_over", "frame_spikes", "low_fps_sustained", "memory_growth")
+    pb_broken_tree = {PB_FILE: captures["broken"]}
+    pb_names = {"cut": "cut" + PB_SUFFIX, "empty": "empty" + PB_SUFFIX, "version2": "version2" + PB_SUFFIX, "wrongtype": "wrongtype" + PB_SUFFIX}
+    samples += [
+        Sample("perf-complete", "PB 8.3", "The complete session: 3250 frames at 50 FPS in three scenes. No finding of performance_budget.",
+               {PB_FILE: captures["complete"]}, module="performance_budget", expected={"codes": []}),
+        Sample("perf-broken", "PB 8.4", "The same session with five faults: two freezes in the forest, 25 FPS for 150 frames and 3400 draw calls in the boss "
+               "arena, a clock gap and a memory leak in the forest (the 5 findings of the document).", pb_broken_tree, module="performance_budget",
+               expected={"codes": pb_broken_codes}),
+        Sample("perf-wrapped", "PB 8.5", "The broken capture packed from the folder Racer-0.2/ with a __MACOSX entry beside it: the findings of 8.4 "
+               "with the prefix on the path (a zip only).",
+               {**wrapped(pb_broken_tree, PB_WRAPPER), "__MACOSX/._" + PB_FILE: lf("AppleDouble-resource-fork")},
+               folder=False, module="performance_budget", expected={"codes": pb_broken_codes, "prefix": PB_WRAPPER + "/"}),
+        Sample("perf-structure", "PB 8.6", "Four captures that are not what they should be: cut off (capture_invalid, syntax, line 1), a top-level array "
+               "(wrong_type), a format version 2 (unsupported_version) and a valid one without a frame (capture_empty).",
+               {pb_names["cut"]: lf(PB_CUT), pb_names["empty"]: lf(PB_EMPTY), pb_names["version2"]: lf(PB_VERSION_2), pb_names["wrongtype"]: lf(PB_WRONG_TYPE)},
+               module="performance_budget", expected={"codes": pb_codes("capture_invalid", "capture_empty", "capture_invalid", "capture_invalid"),
+                                                      "problems": ["syntax", None, "unsupported_version", "wrong_type"], "pointers": ["", None, "/formatVersion", ""]}),
+        Sample("perf-many", "PB 8.6", "Seven valid captures of 8.1: the first six are judged, one finding says the seventh was not (captures_not_analyzed).",
+               {f"capture-{n}{PB_SUFFIX}": lf(PB_SMALLEST) for n in range(1, 8)}, module="performance_budget",
+               expected={"codes": pb_codes("captures_not_analyzed")}),
+        Sample("perf-not-candidates", "PB 8.6", "Valid captures under names that are not candidates (letter case, no stem, another suffix, a manifest, "
+               "__MACOSX, an AppleDouble file): the module is skipped.",
+               {name: lf(PB_SMALLEST) for name in ("Playtest.Perf-Capture.JSON", PB_SUFFIX, "a" + PB_SUFFIX + ".txt", "__MACOSX/a" + PB_SUFFIX, "Saved/._a" + PB_SUFFIX)}
+               | {MANIFEST_NAME: lf(MINIMAL)}, module="performance_budget", expected={"codes": [], "moduleStatus": "skipped"}),
+        Sample("hostile-perf-too-large", "PB 8.6", "A capture of 8 MiB + 1 bytes (the limit is 8 MiB): too_large.",
+               {"big" + PB_SUFFIX: pb_hostile_too_large()}, folder=False, deflate=True, hostile=True, module="performance_budget",
+               expected={"codes": pb_codes("capture_invalid"), "problems": ["too_large"], "pointers": [""]}),
+        Sample("hostile-perf-too-many-frames", "PB 8.6", "A capture of 250001 frames (the limit is 250000): too_many_items.",
+               {"many-frames" + PB_SUFFIX: pb_hostile_too_many_frames()}, folder=False, deflate=True, hostile=True, module="performance_budget",
+               expected={"codes": pb_codes("capture_invalid"), "problems": ["too_many_items"], "pointers": ["/frames"]}),
+    ]
     for sample in samples:
         if sample.folder and any(len(segment.encode()) > NAME_MAX for path in sample.tree for segment in path.split("/")):
             raise AssertionError(f"{sample.name}: a segment is longer than {NAME_MAX} bytes, so it cannot be a folder")
@@ -433,6 +560,74 @@ def is_broken_result(prefix=""):
     return is_result(2, 2, [is_session_recording(prefix + "session-a" + IS_SUFFIX, "a"), is_session_recording(prefix + "session-b" + IS_SUFFIX, "b")])
 
 
+# --- docs/performance-budget.md 8.3 to 8.6: what the UI must show for the Performance Budget samples (task X14) -----------
+# THE SWITCH. False until the backend module (B14, B15) and the UI (F11) exist: then `make smoke`, `make e2e` and the MCP scenario
+# do not ask for these runs, and samples.json says so (`performanceBudget.wired`). Stage 2 of X14 sets it to True; e2e_plan()
+# then appends pb_plan(), and the e2e spec, the smoke and scenario.py read the same plan.
+PB_WIRED = False
+
+
+def pb_finding(code, severity, path, **params):
+    """A finding with the params the document gives (8.4, 8.6); `path` None is the run itself."""
+    return {"code": PB_PREFIX + code, "severity": severity, "path": path, "params": params}
+
+
+def pb_capture(path, state, frames=0, markers=0, duration=0, name=None, scenes=()):
+    """One entry of the result's `captures` (5.2): the scene ids in the order the UI lists them (scenes with findings first)."""
+    return {"path": path, "state": state, "name": name, "frames": frames, "markers": markers, "durationMs": duration, "scenes": list(scenes)}
+
+
+def pb_result(found, analyzed, captures):
+    return {"capturesTotal": found, "capturesAnalyzed": analyzed, "captures": captures}
+
+
+def pb_broken_findings(prefix=""):
+    """8.4, in the canonical order of the core: path, line, code, params (ids omitted)."""
+    path = prefix + PB_FILE
+    return [
+        pb_finding("capture_gap", "medium", path, firstFrameIndex=3051, gaps=1, longestGapMs=1000, sceneId="boss_arena", startMs=65280),
+        pb_finding("draw_calls_over", "medium", path, drawCallsP95=3400, firstFrameIndex=2630, maxDrawCalls=3000, peakDrawCalls=3400,
+                   sceneId="boss_arena", startMs=52860),
+        pb_finding("frame_spikes", "medium", path, firstFrameIndex=300, maxSpikes=0, sceneId="forest", spikeFrames=2, spikeMs=100,
+                   startMs=6000, worstFrameMs=150),
+        pb_finding("low_fps_sustained", "medium", path, firstFrameIndex=2652, longestLowFpsMs=6320, lowFpsRuns=1, lowestFps=25, minFps=45,
+                   sceneId="boss_arena", startMs=53340, sustainMs=2000),
+        pb_finding("memory_growth", "medium", path, firstFrameIndex=250, growthBytesPerMinute=157286400, maxGrowthBytesPerMinute=62914560,
+                   memoryEndBytes=727711744, memoryStartBytes=633339904, sceneId="forest", startMs=5000),
+    ]
+
+
+def pb_broken_result(prefix=""):
+    return pb_result(1, 1, [pb_capture(prefix + PB_FILE, "ok", 3250, 3, 69260, "Racer playtest", ("forest", "boss_arena", "menu"))])
+
+
+def pb_plan():
+    """The runs for the Performance Budget samples, in the shape of e2e_plan() (the same keys, plus `pb`): the sample and how it is given,
+    the modules ticked, the findings (code, severity, path, params), the panel and the status of each module row. Not run until PB_WIRED."""
+    only_pb = ["performance_budget"]
+    rows = {"performance_budget": "completed"}
+    invalid = lambda path, problem, pointer, **extra: pb_finding("capture_invalid", "high", path, captureProblem=problem, capturePointer=pointer, **extra)  # noqa: E731
+    complete = pb_result(1, 1, [pb_capture(PB_FILE, "ok", 3250, 3, 65000, "Racer playtest", ("menu", "forest", "boss_arena"))])
+    structure = [invalid("cut" + PB_SUFFIX, "syntax", ""), pb_finding("capture_empty", "medium", "empty" + PB_SUFFIX),
+                 invalid("version2" + PB_SUFFIX, "unsupported_version", "/formatVersion"), invalid("wrongtype" + PB_SUFFIX, "wrong_type", "")]
+    structure_result = pb_result(4, 4, [pb_capture("cut" + PB_SUFFIX, "invalid"), pb_capture("empty" + PB_SUFFIX, "empty"),
+                                        pb_capture("version2" + PB_SUFFIX, "invalid"), pb_capture("wrongtype" + PB_SUFFIX, "invalid")])
+    many = pb_result(7, 6, [pb_capture(f"capture-{n}{PB_SUFFIX}", "ok", 4, 2, 80, "Boss fight, first try", ("forest", "boss_arena")) for n in range(1, 7)])
+    runs = [
+        ("perf-complete", "folder", only_pb, [], complete, rows),
+        ("perf-complete", "zip", only_pb, [], complete, rows),
+        ("perf-broken", "folder", only_pb, pb_broken_findings(), pb_broken_result(), rows),
+        ("perf-broken", "zip", only_pb, pb_broken_findings(), pb_broken_result(), rows),
+        ("perf-wrapped", "zip", only_pb, pb_broken_findings(PB_WRAPPER + "/"), pb_broken_result(PB_WRAPPER + "/"), rows),
+        ("perf-structure", "folder", only_pb, structure, structure_result, rows),
+        ("perf-many", "folder", only_pb, [pb_finding("captures_not_analyzed", "medium", None, capturesTotal=7, maxCaptures=6)], many, rows),
+        ("perf-many", "zip", only_pb, [pb_finding("captures_not_analyzed", "medium", None, capturesTotal=7, maxCaptures=6)], many, rows),
+        ("perf-not-candidates", "folder", only_pb, [], None, {"performance_budget": "skipped"}),
+    ]
+    return [{"sample": sample, "kind": kind, "modules": modules, "findings": found, "pb": panel, "moduleStatus": status}
+            for sample, kind, modules, found, panel, status in runs]
+
+
 def e2e_plan():
     """The runs of `make e2e`, in order: the sample and how it is given, the modules ticked in the new-run form (none ticked: all of
     them), and everything the run page must show: the findings (code, severity, path; `None` is the run itself), the Build Integrity
@@ -469,8 +664,11 @@ def e2e_plan():
         ("racer-broken", "zip", [], [missing] + is_broken_findings(), bi_result("missing"), is_broken_result(),
          {"build_integrity": "completed", "input_sequence": "completed"}),
     ]
-    return [{"sample": sample, "kind": kind, "modules": modules, "findings": found, "bi": bi, "is": sequence, "moduleStatus": rows}
+    plan = [{"sample": sample, "kind": kind, "modules": modules, "findings": found, "bi": bi, "is": sequence, "moduleStatus": rows}
             for sample, kind, modules, found, bi, sequence, rows in runs]
+    if PB_WIRED:  # X14 stage 2: the same runs, with the keys of the other modules empty
+        plan += [{**run, "bi": None, "is": None} for run in pb_plan()]
+    return plan
 
 
 def ordered(tree):
@@ -525,7 +723,9 @@ def index_of(samples, zip_hashes):
             "expected": sample.expected,
         })
     return {"format": "shipcheck.samples", "formatVersion": 1, "manifestDocument": "docs/manifest.md 0.1.0",
-            "inputSequenceDocument": "docs/input-sequence.md 0.1.0", "samples": entries, "e2e": e2e_plan()}
+            "inputSequenceDocument": "docs/input-sequence.md 0.1.0", "samples": entries, "e2e": e2e_plan(),
+            "performanceBudgetDocument": "docs/performance-budget.md 0.1.0",
+            "performanceBudget": {"wired": PB_WIRED, "plan": pb_plan()}}
 
 
 def render_index(samples, zip_hashes):

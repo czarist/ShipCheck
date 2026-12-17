@@ -125,6 +125,8 @@ Not shipped, on purpose: "a billion-element array header" (the format has no suc
 
 **`make samples-export DEST=<folder>`** copies `folders/`, `zips/` and `samples.json` to a folder of the host (a tar streamed out of the volume, nothing bind-mounted writable), without the hostile samples, so they can be opened by hand in an installed ShipCheck (the picker takes the folders and the zips).
 
+**Performance Budget samples (X14 stage 1).** `make samples` also writes eight captures of `docs/performance-budget.md` section 8, byte for byte from `infra/scripts/samples.py` (the sessions of 8.2: `perf-complete` and `perf-broken`, 3250 frames each, with their size and SHA-256 pinned in `PB_DOC_FILES`; `perf-wrapped`, the broken capture in a zip with a wrapper folder and a `__MACOSX` entry; `perf-structure`, `perf-many` and `perf-not-candidates` for 8.6; the zip-only `hostile-perf-too-large` and `hostile-perf-too-many-frames`). Their expected findings (codes and the params of 8.3, 8.4 and 8.6) are `samples.pb_plan()`, written to `samples.json` as `performanceBudget.plan`. **They are not demanded yet:** `samples.PB_WIRED` is `False`, so `samples.e2e_plan()`, the smoke and the MCP scenario do not ask for these runs; the backend module and its screen do not exist. Stage 2 (after B15 and F11) sets `PB_WIRED = True`, which appends the plan to `e2e_plan()`, and wires the smoke, `make e2e` and `infra/e2e/scenarios/full-flow.md`.
+
 **`make e2e`** drives the real Electron app (the production build of the frontend served as `app://shipcheck`, as the D2b `external` run opens it) with Playwright under Xvfb, in the network of the stack, against the real backend. Sequence:
 
 ```text
