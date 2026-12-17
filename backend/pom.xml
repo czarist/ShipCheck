@@ -7,7 +7,7 @@
   <groupId>io.shipcheck</groupId>
   <artifactId>shipcheck-backend</artifactId>
   <!-- The next line is rewritten by `make version` (root VERSION, four parts); keep the marker. -->
-  <version>0.3.0.0</version> <!-- shipcheck:version -->
+  <version>0.3.1.0</version> <!-- shipcheck:version -->
   <packaging>jar</packaging>
   <name>ShipCheck backend</name>
 

@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.3.1.0] - 2026-12-17
+
 ### Security
 
 - D9: the Windows package turns on the Electron fuse `EnableEmbeddedAsarIntegrityValidation`: electron-builder embeds the SHA-256 of the `app.asar` header in `ShipCheck.exe` and Electron refuses a changed archive (proved by hand in Windows Sandbox on 2026-12-17: a changed content byte and a changed header byte both end the app within 2 s with an integrity error; the intact build passed the D5 smoke there after D10). Not available on Linux (AppImage, deb), where the fuse stays off. `packaging/check.mjs` reads the fuse and the resource back, and shows that a modified `app.asar` no longer matches the embedded hash. `docs/desktop.md` 0.2.5.
