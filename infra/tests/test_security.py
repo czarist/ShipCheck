@@ -597,11 +597,26 @@ class SecretPlant(unittest.TestCase):
         with self.assertRaises(security.InputError):
             security.allowlisted_values("[[allowlists]\n")
 
+    def test_an_allowlist_may_target_the_match_and_no_other_part(self):
+        template = ('[[allowlists]]\ncondition = "AND"\ntargetRules = ["generic-api-key"]\nregexTarget = "{target}"\n'
+                    "paths = ['''^a\\.ts$''']\nregexes = ['''^key-1', 'name-2 $''']\n")
+        expected = [("a.ts", "key-1', 'name-2 ")]
+        self.assertEqual(security.allowlisted_values(template.format(target="match")), expected)
+        self.assertEqual(security.allowlisted_values(template.format(target="secret")), expected)
+        for target in ("line", "path", "other"):
+            with self.subTest(target=target):
+                with self.assertRaises(security.InputError):
+                    security.allowlisted_values(template.format(target=target))
+        # the plant holds the whole match text, then a different token
+        lines = security.secret_plant(template.format(target="match"))["a.ts"].splitlines()
+        self.assertEqual(lines[1], "  'key-1', 'name-2 | libasound2',")
+        self.assertRegex(lines[2], r"^const OTHER_TOKEN = '[A-Za-z0-9]{40}';$")
+
     def test_the_configuration_of_the_repository_hides_one_value_in_one_file_per_allowlist(self):
         values = security.allowlisted_values(CONFIG.read_text(encoding="utf-8"))
-        self.assertEqual(len(values), 14)
-        self.assertEqual(len({path for path, _ in values}), 14)  # one entry per file
-        self.assertEqual(len(set(values)), 14)  # a made-up value may repeat across files, a (file, value) pair never
+        self.assertEqual(len(values), 17)
+        self.assertEqual(len({path for path, _ in values}), 17)  # one entry per file
+        self.assertEqual(len(set(values)), 17)  # a made-up value may repeat across files, a (file, value) pair never
         for path, value in values:
             with self.subTest(path=path):
                 self.assertNotIn("*", path)

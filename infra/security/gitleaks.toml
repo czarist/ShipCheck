@@ -6,7 +6,10 @@
 # Rules for this file (checked by infra/tests/test_security_files.py):
 #   - an allowlist for a rule hides ONE value in ONE file: an exact path (`^...$`) AND the exact text of the
 #     made-up secret (`^...$`, `condition = "AND"`, the default `regexTarget` that is the secret itself), so a
-#     real secret in the same file, of the same kind or another, is still reported;
+#     real secret in the same file, of the same kind or another, is still reported; when the secret alone is too
+#     short to be a safe value (under 16 characters), the entry may instead set `regexTarget = "match"` and give
+#     the exact text of the whole match of the rule (still one exact path, one exact anchored value of at least
+#     16 characters); no other `regexTarget` is allowed;
 #   - the value is a made-up string that looks like a credential (a test constant or a documentation example),
 #     never a working one; add the entry only after looking at it;
 #   - there is no directory, pattern or whole-file allowlist for test files: a new fake token fails the scan
@@ -120,3 +123,27 @@ condition = "AND"
 targetRules = ["generic-api-key"]
 paths = ['''^backend/Dockerfile$''']
 regexes = ['''^0144068502a1eddd2a0280ede10ef607d1ec592ce819940991203941564e8e76$''']
+
+[[allowlists]]
+description = "Debian package name libasound2t64 in the .deb Depends list of the electron-builder config (desktop lane, D6), the whole match is hidden because the word secret in libsecret-1-0 made gitleaks read the next name as a key: not a credential"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^desktop/electron-builder\.config\.cjs$''']
+regexTarget = "match"
+regexes = ['''^libsecret-1-0', 'libasound2t64 $''']
+
+[[allowlists]]
+description = "Debian package name libasound2t64 in the .deb Depends list checked by the packaging check (desktop lane, D6), the whole match is hidden because the word secret in libsecret-1-0 made gitleaks read the next name as a key: not a credential"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^desktop/packaging/check\.mjs$''']
+regexTarget = "match"
+regexes = ['''^libsecret-1-0', 'libasound2t64 $''']
+
+[[allowlists]]
+description = "Debian package name libasound2t64 in the .deb Depends list asserted by the packaging unit test (desktop lane, D6), the whole match is hidden because the word secret in libsecret-1-0 made gitleaks read the next name as a key: not a credential"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^desktop/tests/unit/packaging\.test\.ts$''']
+regexTarget = "match"
+regexes = ['''^libsecret-1-0', 'libasound2t64 $''']

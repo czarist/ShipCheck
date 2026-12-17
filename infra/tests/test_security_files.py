@@ -217,7 +217,7 @@ class GitleaksConfig(unittest.TestCase):
 
     def test_an_allowlist_names_one_file_one_value_and_one_rule_and_says_why(self):
         entries = self.config["allowlists"]
-        self.assertEqual(len(entries), 15)  # site/, the six made-up values of D1 and the frontend, the seven of the backend tests and the pinned checksum of its Dockerfile
+        self.assertEqual(len(entries), 18)  # site/, the six made-up values of D1 and the frontend, the seven of the backend tests, the pinned checksum of its Dockerfile and the three Debian package names of D6
         for entry in entries:
             with self.subTest(description=entry["description"][:50]):
                 self.assertGreater(len(entry["description"]), 30)
@@ -227,7 +227,10 @@ class GitleaksConfig(unittest.TestCase):
                     self.assertEqual(path, "^site/")  # the one allowlist for every rule: a folder outside the project
                     continue
                 # Both conditions must hold, and the default target of `regexes` (the secret itself) is not changed.
-                self.assertEqual(sorted(entry), ["condition", "description", "paths", "regexes", "targetRules"])
+                target = entry.get("regexTarget", "secret")
+                self.assertIn(target, ("secret", "match"))  # no other regexTarget
+                wanted = ["condition", "description", "paths", "regexes", "targetRules"] + (["regexTarget"] if "regexTarget" in entry else [])
+                self.assertEqual(sorted(entry), sorted(wanted))
                 self.assertEqual(entry["condition"], "AND")
                 self.assertEqual(entry["targetRules"], ["generic-api-key"])
                 # An exact file: anchored, dots escaped, nothing that matches more than itself.
@@ -235,7 +238,10 @@ class GitleaksConfig(unittest.TestCase):
                 self.assertNotRegex(path.replace("\\.", ""), r"[.*+?|()\[\]{}]")
                 # An exact value: the same rule, and the selftest can plant it.
                 (value,) = entry["regexes"]
-                self.assertRegex(security.literal(value), r"^[A-Za-z0-9_-]{16,}$")
+                if target == "match":
+                    self.assertRegex(security.literal(value), r"^[A-Za-z0-9_', -]{16,}$")
+                else:
+                    self.assertRegex(security.literal(value), r"^[A-Za-z0-9_-]{16,}$")
 
     def test_no_file_is_allowlisted_twice_and_no_test_directory_is(self):
         paths = [entry["paths"][0] for entry in self.config["allowlists"] if "targetRules" in entry]
@@ -250,9 +256,9 @@ class GitleaksConfig(unittest.TestCase):
         text = read(SECURITY / "gitleaks.toml")
         planted = security.secret_plant(text)
         allowlisted = security.allowlisted_values(text)
-        self.assertEqual(len(allowlisted), 14)
+        self.assertEqual(len(allowlisted), 17)
         for path, value in allowlisted:
-            self.assertIn(f"'{value}'", planted[path])
+            self.assertIn(value, planted[path])
         self.assertIn(security.SELFTEST_UNLISTED, planted)
         self.assertNotIn(security.SELFTEST_UNLISTED, [path for path, _ in allowlisted])
         self.assertRegex(security.SELFTEST_UNLISTED, r"^(desktop|frontend)/")  # the same kind of file as the allowlisted ones

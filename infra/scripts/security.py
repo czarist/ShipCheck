@@ -488,21 +488,27 @@ def literal(pattern: str) -> str:
     return re.sub(r"\\(.)", r"\1", inner)
 
 
-def allowlisted_values(config_text: str) -> list[tuple[str, str]]:
-    """(file, value) of every allowlist that hides a rule's finding: one exact file AND one exact value."""
+def allowlisted_entries(config_text: str) -> list[tuple[str, str, str]]:
+    """(file, value, target) of every allowlist that hides a rule's finding: one exact file AND one exact value,
+    of the secret itself or of the whole match of the rule (`regexTarget = "match"`); no other target."""
     try:
         config = tomllib.loads(config_text)
     except tomllib.TOMLDecodeError as error:
         raise InputError(f"gitleaks.toml is not TOML: {clean(error, 80)}") from None
-    values: list[tuple[str, str]] = []
+    values: list[tuple[str, str, str]] = []
     for entry in config.get("allowlists") or []:
         if not entry.get("targetRules"):
             continue  # the entry for site/ names no rule
         paths, regexes = entry.get("paths") or [], entry.get("regexes") or []
-        if len(paths) != 1 or len(regexes) != 1 or entry.get("condition") != "AND" or entry.get("regexTarget", "secret") != "secret":
-            raise InputError("gitleaks.toml: an allowlist for a rule must name one path and one value of the secret, with condition AND")
-        values.append((literal(paths[0]), literal(regexes[0])))
+        if len(paths) != 1 or len(regexes) != 1 or entry.get("condition") != "AND" or entry.get("regexTarget", "secret") not in ("secret", "match"):
+            raise InputError("gitleaks.toml: an allowlist for a rule must name one path and one value of the secret or of the match, with condition AND")
+        values.append((literal(paths[0]), literal(regexes[0]), entry.get("regexTarget", "secret")))
     return values
+
+
+def allowlisted_values(config_text: str) -> list[tuple[str, str]]:
+    """(file, value) of every allowlist that hides a rule's finding."""
+    return [(file, value) for file, value, _ in allowlisted_entries(config_text)]
 
 
 def derived_token(label: str, length: int) -> str:
@@ -528,9 +534,11 @@ def secret_plant(config_text: str) -> dict[str, str]:
         SELFTEST_IGNORE_FILE: f"{SELFTEST_IGNORED}:github-pat:2\n",
         SELFTEST_UNLISTED: f"// {SELFTEST_NOTE}\nconst TOKEN = '{derived_token('unlisted', 40)}';\n",
     }
-    for file, value in allowlisted_values(config_text):
+    for file, value, target in allowlisted_entries(config_text):
         other = derived_token(f"other:{file}", 40)
-        files[file] = f"// {SELFTEST_NOTE}\nconst TOKEN = '{value}';\nconst OTHER_TOKEN = '{other}';\n"
+        # A match value is the text of the whole match, which ends before the rest of the quoted list item.
+        first = f"  '{value}| libasound2'," if target == "match" else f"const TOKEN = '{value}';"
+        files[file] = f"// {SELFTEST_NOTE}\n{first}\nconst OTHER_TOKEN = '{other}';\n"
     return files
 
 
