@@ -401,7 +401,7 @@ export interface components {
             version: string;
             /**
              * @description Equals `info.version` of this document.
-             * @example 0.5.0
+             * @example 0.6.0
              */
             apiVersion: string;
         };
@@ -829,6 +829,18 @@ export interface components {
                 memoryEndBytes?: components["schemas"]["FindingParamMemoryEndBytes"];
                 gaps?: components["schemas"]["FindingParamGaps"];
                 longestGapMs?: components["schemas"]["FindingParamLongestGapMs"];
+                logProblem?: components["schemas"]["FindingParamLogProblem"];
+                logPointer?: components["schemas"]["FindingParamLogPointer"];
+                maxLogs?: components["schemas"]["FindingParamMaxLogs"];
+                logsTotal?: components["schemas"]["FindingParamLogsTotal"];
+                cueId?: components["schemas"]["FindingParamCueId"];
+                windowMs?: components["schemas"]["FindingParamWindowMs"];
+                occurrences?: components["schemas"]["FindingParamOccurrences"];
+                missed?: components["schemas"]["FindingParamMissed"];
+                directionLost?: components["schemas"]["FindingParamDirectionLost"];
+                maxUncoveredPermille?: components["schemas"]["FindingParamMaxUncoveredPermille"];
+                firstOccurrenceIndex?: components["schemas"]["FindingParamFirstOccurrenceIndex"];
+                firstOccurrenceMs?: components["schemas"]["FindingParamFirstOccurrenceMs"];
             } & {
                 [key: string]: unknown;
             };
@@ -852,7 +864,7 @@ export interface components {
          *     catalogue table of `docs/api.md`. The param naming rules are in the description of this document.
          * @enum {string}
          */
-        FindingCode: "core.files_limit_exceeded" | "core.bytes_limit_exceeded" | "core.entry_skipped" | "core.input_empty" | "core.run_failed" | "core.module_failed" | "core.findings_truncated" | "build_integrity.manifest_missing" | "build_integrity.manifest_ambiguous" | "build_integrity.manifest_invalid" | "build_integrity.file_missing" | "build_integrity.file_size_mismatch" | "build_integrity.file_hash_mismatch" | "build_integrity.file_case_mismatch" | "build_integrity.file_skipped" | "build_integrity.unexpected_file" | "build_integrity.broken_reference" | "build_integrity.hash_not_checked" | "build_integrity.hashing_limited" | "build_integrity.skip_list_truncated" | "input_sequence.sequence_invalid" | "input_sequence.sequence_empty" | "input_sequence.sequences_not_analyzed" | "input_sequence.dead_zone_large" | "input_sequence.dead_zone_small" | "input_sequence.axes_dead_zone_mismatch" | "input_sequence.axis_asymmetric" | "input_sequence.axes_range_mismatch" | "input_sequence.response_slow" | "input_sequence.input_ignored" | "performance_budget.capture_invalid" | "performance_budget.capture_empty" | "performance_budget.captures_not_analyzed" | "performance_budget.frames_without_scene" | "performance_budget.low_fps_sustained" | "performance_budget.frame_spikes" | "performance_budget.draw_calls_over" | "performance_budget.memory_over" | "performance_budget.memory_growth" | "performance_budget.capture_gap" | "performance_budget.scene_not_captured";
+        FindingCode: "core.files_limit_exceeded" | "core.bytes_limit_exceeded" | "core.entry_skipped" | "core.input_empty" | "core.run_failed" | "core.module_failed" | "core.findings_truncated" | "build_integrity.manifest_missing" | "build_integrity.manifest_ambiguous" | "build_integrity.manifest_invalid" | "build_integrity.file_missing" | "build_integrity.file_size_mismatch" | "build_integrity.file_hash_mismatch" | "build_integrity.file_case_mismatch" | "build_integrity.file_skipped" | "build_integrity.unexpected_file" | "build_integrity.broken_reference" | "build_integrity.hash_not_checked" | "build_integrity.hashing_limited" | "build_integrity.skip_list_truncated" | "input_sequence.sequence_invalid" | "input_sequence.sequence_empty" | "input_sequence.sequences_not_analyzed" | "input_sequence.dead_zone_large" | "input_sequence.dead_zone_small" | "input_sequence.axes_dead_zone_mismatch" | "input_sequence.axis_asymmetric" | "input_sequence.axes_range_mismatch" | "input_sequence.response_slow" | "input_sequence.input_ignored" | "performance_budget.capture_invalid" | "performance_budget.capture_empty" | "performance_budget.captures_not_analyzed" | "performance_budget.frames_without_scene" | "performance_budget.low_fps_sustained" | "performance_budget.frame_spikes" | "performance_budget.draw_calls_over" | "performance_budget.memory_over" | "performance_budget.memory_growth" | "performance_budget.capture_gap" | "performance_budget.scene_not_captured" | "audio_cues.log_invalid" | "audio_cues.log_empty" | "audio_cues.logs_not_analyzed" | "audio_cues.cue_without_alternative" | "audio_cues.cue_never_covered" | "audio_cues.cue_sometimes_missed" | "audio_cues.cue_direction_lost" | "audio_cues.cue_not_exercised";
         /**
          * @description `params.maxFiles` of `core.files_limit_exceeded`: the limit on the number of entries of an input (files and skipped entries; directories are not counted) that stopped the ingestion.
          * @example 200000
@@ -1166,8 +1178,74 @@ export interface components {
             schema: "performance_budget.summary/1";
             document: components["schemas"]["PerformanceBudgetSummary"];
         };
+        /**
+         * @description `state` of a log in `AudioCuesSummary`: `ok` (read, valid, at least one audio event), `empty` (valid, no audio event), `invalid` (a finding explains it). Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11).
+         * @enum {string}
+         */
+        AudioCuesState: "ok" | "empty" | "invalid";
+        /** @description The two `shipcheck.audio-cues.*` properties in force for the run (`docs/audio-cues.md` 3.3). */
+        AudioCuesThresholds: {
+            windowMs: number;
+            maxUncoveredPermille: number;
+        };
+        /** @description The labels of the log (`docs/audio-cues.md` 2.3): untrusted text, at most 120 code points each. */
+        AudioCuesLogLabels: {
+            name: string | null;
+            engine: string | null;
+            build: string | null;
+        };
+        /** @description The shape of the session in 16 slots of equal time (`docs/audio-cues.md` 5.2): `audio` counts the audio events of every cue in each slot, `uncovered` the occurrences of essential cues that were missed or lost their direction. */
+        AudioCuesTimeline: {
+            audio: number[];
+            uncovered: number[];
+        };
+        /** @description The summary of one cue that the game declares `gameplay` (`docs/audio-cues.md` 5.2). `windowMs`, `covered`, `directionLost`, `missed` and `uncoveredMs` are `null` only where the evidence is missing; the document never says 0 or fine for a statistic that was not computed. `covered`, `directionLost` and `missed` add up to `occurrences`; `uncoveredMs` holds the times of at most the first eight uncovered occurrences. */
+        AudioCuesCue: {
+            id: string;
+            directional: boolean;
+            windowMs: number | null;
+            alternatives: number;
+            occurrences: number;
+            covered: number | null;
+            directionLost: number | null;
+            missed: number | null;
+            uncoveredMs: number[] | null;
+        };
+        /** @description One log judged. For `invalid` the labels and the timeline are `null`, the list is empty and the numbers 0; for `empty` the timeline is `null`, there is no cue and `durationMs` is 0 (`docs/audio-cues.md` 5.2). `path` and the labels are untrusted text. */
+        AudioCuesEntry: {
+            path: string;
+            state: components["schemas"]["AudioCuesState"];
+            log: components["schemas"]["AudioCuesLogLabels"] | null;
+            declaredCues: number;
+            declaredVisuals: number;
+            audioEvents: number;
+            visualEvents: number;
+            flavorOccurrences: number;
+            durationMs: number;
+            timeline: components["schemas"]["AudioCuesTimeline"] | null;
+            cues: components["schemas"]["AudioCuesCue"][];
+            cuesOmitted: number;
+        };
+        /** @description The document `audio_cues.summary/1` (the schema name is not a member). Semantics: `docs/audio-cues.md` 5.2. `thresholds` holds the two values in force. */
+        AudioCuesSummary: {
+            logsTotal: number;
+            logsAnalyzed: number;
+            thresholds: components["schemas"]["AudioCuesThresholds"] | null;
+            logs: components["schemas"]["AudioCuesEntry"][];
+        };
+        AudioCuesResult: {
+            runId: components["schemas"]["Id"];
+            moduleId: components["schemas"]["ModuleId"];
+            moduleVersion: components["schemas"]["SemVer"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            schema: "audio_cues.summary/1";
+            document: components["schemas"]["AudioCuesSummary"];
+        };
         /** @description The result document of a module, with the schema that names it. One named schema per known document; a client that does not know a `schema` shows nothing for the result. */
-        ModuleResult: components["schemas"]["BuildIntegrityResult"] | components["schemas"]["InputSequenceResult"] | components["schemas"]["PerformanceBudgetResult"];
+        ModuleResult: components["schemas"]["BuildIntegrityResult"] | components["schemas"]["InputSequenceResult"] | components["schemas"]["PerformanceBudgetResult"] | components["schemas"]["AudioCuesResult"];
         AiReportFact: {
             label: string;
             value: string;
@@ -1558,6 +1636,66 @@ export interface components {
          * @example 1000
          */
         FindingParamLongestGapMs: number;
+        /**
+         * @description `params.logProblem` of `audio_cues.log_invalid`: why the log is not valid (`docs/audio-cues.md`, 2.9). The values are those of `sequenceProblem` and `captureProblem`, declared apart because a param name has one meaning. `more_problems` says that the log has more problems than the 20 reported; `unreadable` says that the file was skipped by the ingestion or could not be read. Response-only enum.
+         * @enum {string}
+         */
+        FindingParamLogProblem: "syntax" | "encoding" | "too_large" | "too_deep" | "too_many_items" | "too_long" | "duplicate_key" | "unknown_member" | "missing_member" | "wrong_type" | "invalid_value" | "duplicate_name" | "invalid_reference" | "time_order" | "unsupported_version" | "unreadable" | "more_problems";
+        /**
+         * @description `params.logPointer` of `audio_cues.log_invalid`: an RFC 6901 pointer to the wrong member of the log, or to the member that should exist; `""` for the whole document. An invented member name is cut.
+         * @example /audioEvents/12/0
+         */
+        FindingParamLogPointer: string;
+        /**
+         * @description `params.maxLogs` of `audio_cues.logs_not_analyzed`: how many logs a run judges (6).
+         * @example 6
+         */
+        FindingParamMaxLogs: number;
+        /**
+         * @description `params.logsTotal` of `audio_cues.logs_not_analyzed`: how many logs the input has, more than `maxLogs`.
+         * @example 9
+         */
+        FindingParamLogsTotal: number;
+        /**
+         * @description `params.cueId` of the rule findings of `audio_cues`: the id of the cue in the log. Data, shown as it is.
+         * @example enemy_footstep_near
+         */
+        FindingParamCueId: string;
+        /**
+         * @description `params.windowMs` of the rule findings of `audio_cues`: the window in force for the cue, in milliseconds; a visual event is in time when it is at most this far from the sound, before or after.
+         * @example 200
+         */
+        FindingParamWindowMs: number;
+        /**
+         * @description `params.occurrences` of the rule findings of `audio_cues`: how many times the cue occurs in the log (at least 1 for every code but `cue_without_alternative`, which can say 0).
+         * @example 6
+         */
+        FindingParamOccurrences: number;
+        /**
+         * @description `params.missed` of `audio_cues.cue_sometimes_missed`: how many occurrences had no alternative in time.
+         * @example 2
+         */
+        FindingParamMissed: number;
+        /**
+         * @description `params.directionLost` of `audio_cues.cue_direction_lost`: how many occurrences had an alternative in time that did not say where the sound came from.
+         * @example 2
+         */
+        FindingParamDirectionLost: number;
+        /**
+         * @description `params.maxUncoveredPermille` of `audio_cues.cue_sometimes_missed` and `audio_cues.cue_direction_lost`: the share of the occurrences of a cue, in permille, that may be missed or lose their direction before it is a finding.
+         * @example 0
+         */
+        FindingParamMaxUncoveredPermille: number;
+        /**
+         * @description `params.firstOccurrenceIndex` of the rule findings of `audio_cues`: the 0-based index in `audioEvents` of the first occurrence the finding is about (the first missed one, or for `cue_direction_lost` the first that lost its direction).
+         * @example 12
+         */
+        FindingParamFirstOccurrenceIndex: number;
+        /**
+         * @description `params.firstOccurrenceMs` of the rule findings of `audio_cues`: the time of that occurrence from the origin of the log, in milliseconds.
+         * @example 40000
+         */
+        FindingParamFirstOccurrenceMs: number;
     };
     responses: {
         /** @description An invalid query parameter (`validation.failed`, every violation at once, `field` is `/query/<name>`). */

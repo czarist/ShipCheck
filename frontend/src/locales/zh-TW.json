@@ -96,6 +96,100 @@
     },
     "title": "ShipCheck – 獨立遊戲 QA 工具"
   },
+  "audio_cues": {
+    "chart": {
+      "show_table": "以表格顯示"
+    },
+    "cue": {
+      "alternatives": "視覺替代",
+      "alternatives_value": "已宣告 {count, number} 個替代",
+      "covered": "及時有替代",
+      "direction": "方向",
+      "direction_lost": "及時有替代，但方向遺失",
+      "directional": "有方向：替代還必須顯示聲音來自哪個方向",
+      "missed": "沒有及時的替代",
+      "not_directional": "無方向",
+      "not_judged": "未判定：規則尚未計算此提示的數值。這並不表示通過。",
+      "occurrences": "播放次數",
+      "times_more": "{total, number} 個沒有替代的時間點中，只列出前 {shown, number} 個。",
+      "times_none": "無",
+      "title": "提示 {id}",
+      "uncovered_times": "最先出現沒有替代的時間點",
+      "window": "時間窗口",
+      "window_value": "聲音前後各 {ms, number} ms"
+    },
+    "cues": {
+      "heading": "關鍵提示",
+      "none": "此記錄檔沒有宣告任何關鍵提示，因此沒有判定任何內容。",
+      "omitted": "另有 {count, number} 個提示未在此列出。"
+    },
+    "duration": {
+      "seconds": "{seconds, number} 秒"
+    },
+    "failed": "無法載入音訊提示的結果。",
+    "heading": "音訊提示",
+    "limit_note": "一次執行最多分析 {maxLogs, number} 個記錄檔，每個記錄檔最多描述 {maxCues, number} 個關鍵提示，每個提示最多列出前 {maxTimes, number} 個沒有替代的時間點。詳細內容請見發現清單。",
+    "log": {
+      "audio_events": "音訊事件",
+      "build": "組建",
+      "declared_cues": "已宣告的提示",
+      "declared_visuals": "已宣告的視覺替代",
+      "duration": "時長",
+      "empty_note": "此記錄檔有效，但沒有音訊事件，因此沒有檢查任何提示。",
+      "engine": "引擎",
+      "flavor": "非關鍵提示的事件（只計數，不判定）",
+      "invalid_note": "此記錄檔無法使用。原因見發現，且沒有對它執行任何規則。",
+      "name": "名稱",
+      "not_given": "未提供",
+      "state": "狀態",
+      "visual_events": "視覺事件"
+    },
+    "logs": {
+      "heading": "逐個記錄檔"
+    },
+    "none": "在此輸入中找不到音訊提示記錄檔。",
+    "not_analyzed": "{total, number} 個記錄檔中只分析了 {analyzed, number} 個；其餘的依路徑順序被排除在外。",
+    "not_judged": "未判定",
+    "number": "{value, number}",
+    "pointer_root": "整個記錄檔",
+    "scope_note": "音訊提示記錄檔（名為 *.audio-cues.json 的檔案）只會當作資料讀取，不會被執行，也不會播放任何聲音。回報的內容來自遊戲自行寫出的記錄檔，ShipCheck 不會驗證。",
+    "show_findings": "顯示此模組的發現",
+    "state": {
+      "empty": "沒有音訊事件",
+      "invalid": "無效",
+      "ok": "有效",
+      "unknown": "未知狀態"
+    },
+    "thresholds": {
+      "heading": "生效的規則",
+      "max_uncovered": "允許沒有替代的出現比例（千分比）",
+      "not_judged": "未判定：此結果尚未執行規則，因此沒有生效的值，也沒有計算任何統計。這並不表示通過。",
+      "note": "這兩個值適用於所有沒有自訂時間窗口的關鍵提示。每個提示的卡片會顯示適用於它的窗口。",
+      "window": "視覺替代的時間窗口"
+    },
+    "timeline": {
+      "alt": "工作階段的音訊事件分為 {total, number} 等份，共 {audio, number} 個。有 {uncovered, number} 次關鍵提示的出現沒有可用的視覺替代，第一次出現在第 {slice, number} 段。",
+      "alt_clear": "工作階段的音訊事件分為若干等份，共 {audio, number} 個。沒有任何關鍵提示的出現缺少可用的視覺替代。",
+      "col_audio": "音訊事件",
+      "col_slice": "工作階段分段",
+      "col_time": "時間",
+      "col_uncovered": "沒有替代的出現",
+      "end": "工作階段結束（{seconds, number} 秒）",
+      "legend": "長條：音訊事件。醒目的色帶和窄長條：沒有替代的出現。下方刻度：它們的時間點。",
+      "slice": "第 {n, number} 段，共 {total, number} 段",
+      "start": "工作階段開始",
+      "time": "{from, number} 至 {to, number} 秒",
+      "title": "工作階段中的音訊事件"
+    },
+    "totals": {
+      "analyzed": "已分析的記錄檔",
+      "found": "找到的記錄檔",
+      "heading": "記錄檔"
+    },
+    "value": {
+      "ms": "{value, number} ms"
+    }
+  },
   "backend": {
     "config_invalid": {
       "description": "本機引擎拒絕了其設定。",
@@ -237,6 +331,48 @@
     "violation": "此值無效（代碼：{code}）。"
   },
   "findings": {
+    "audio_cues": {
+      "cue_direction_lost": {
+        "description": "提示 {cueId} 有方向，播放了 {occurrences, number} 次。其中 {directionLost, number} 次在前後 {windowMs, number} ms 內有視覺替代，但沒有顯示聲音來自哪個方向（規則允許千分之 {maxUncoveredPermille, number}）。第一次是記錄檔中的第 {firstOccurrenceIndex, number} 個音訊事件（從 0 開始計數），發生在 {firstOccurrenceMs, number} ms。",
+        "remediation": "請在替代中顯示方向（例如在聲音所在一側的螢幕邊緣顯示指示）。",
+        "title": "關鍵提示的方向遺失"
+      },
+      "cue_never_covered": {
+        "description": "提示 {cueId} 播放了 {occurrences, number} 次，但在任何一次播放前後 {windowMs, number} ms 內都沒有出現視覺替代。第一次是記錄檔中的第 {firstOccurrenceIndex, number} 個音訊事件（從 0 開始計數），發生在 {firstOccurrenceMs, number} ms。",
+        "remediation": "請確認遊戲在聲音播放時會顯示替代，而且記錄檔有記錄下來。",
+        "title": "關鍵提示從未有過及時的替代"
+      },
+      "cue_not_exercised": {
+        "description": "提示 {cueId} 有視覺替代，但在工作階段中從未播放，因此沒有檢查過這個替代。",
+        "remediation": "請玩到該提示發聲的部分，然後重新錄製工作階段。",
+        "title": "關鍵提示從未播放"
+      },
+      "cue_sometimes_missed": {
+        "description": "提示 {cueId} 播放了 {occurrences, number} 次，其中 {missed, number} 次在前後 {windowMs, number} ms 內沒有視覺替代（規則允許千分之 {maxUncoveredPermille, number}）。第一次是記錄檔中的第 {firstOccurrenceIndex, number} 個音訊事件（從 0 開始計數），發生在 {firstOccurrenceMs, number} ms。",
+        "remediation": "請查看遊戲在那一刻做了什麼：畫面上有其他效果時，或聲音在某種狀態下播放時，替代可能被略過。",
+        "title": "關鍵提示有時缺少替代"
+      },
+      "cue_without_alternative": {
+        "description": "遊戲宣告為關鍵的提示 {cueId} 沒有視覺替代，聽不到聲音的玩家得不到任何提示。它在工作階段中播放了 {occurrences, number} 次。",
+        "remediation": "請新增視覺替代（圖示、螢幕邊緣指示、字幕或閃光）並為該提示登錄；如果遊戲並不需要它，請把該提示宣告為非關鍵。",
+        "title": "關鍵提示沒有視覺替代"
+      },
+      "log_empty": {
+        "description": "記錄檔有效，但沒有任何音訊事件，因此沒有檢查任何提示。",
+        "remediation": "請錄製一次遊戲播放聲音的工作階段，然後重新匯出記錄檔。",
+        "title": "記錄檔中沒有音訊事件"
+      },
+      "log_invalid": {
+        "description": "記錄檔無法使用：{logProblem}。記錄檔中的位置（JSON Pointer）：{logPointer}",
+        "remediation": "請修正記錄檔；無效的記錄檔不會執行任何規則。",
+        "title": "音訊提示記錄檔無法使用"
+      },
+      "logs_not_analyzed": {
+        "description": "輸入中有 {logsTotal, number} 個記錄檔，但一次執行最多分析 {maxLogs, number} 個：依路徑順序判定了前面的記錄檔。",
+        "remediation": "請用記錄檔較少的資料夾再次執行檢查，以查看其餘記錄檔。",
+        "title": "並非所有記錄檔都已分析"
+      }
+    },
     "build_integrity": {
       "broken_reference": {
         "description": "此檔案參照了 {referenceTarget}，但建置中沒有該檔案。",
@@ -640,11 +776,13 @@
   },
   "modules": {
     "description": {
+      "audio_cues": "在遊玩工作階段的記錄檔中檢查對遊玩重要的聲音是否也有視覺替代。",
       "build_integrity": "將建置與其資訊清單進行比對。",
       "input_sequence": "檢查控制器、鍵盤與滑鼠輸入的錄製。",
       "performance_budget": "對照預算檢查遊玩工作階段的影格時間、繪製呼叫與記憶體。"
     },
     "name": {
+      "audio_cues": "音訊提示",
       "build_integrity": "建置完整性",
       "core": "核心",
       "input_sequence": "Input Sequence",
@@ -1090,6 +1228,25 @@
     "limited_by": {
       "bytes": "位元組上限（{maxHashedBytes, number} 位元組）",
       "time": "時間上限"
+    },
+    "log_problem": {
+      "duplicate_key": "物件中有重複的名稱",
+      "duplicate_name": "提示或視覺的名稱被使用了兩次",
+      "encoding": "文字不是有效的 UTF-8",
+      "invalid_reference": "事件或提示參照了記錄檔中沒有宣告的提示或視覺",
+      "invalid_value": "有不允許的值",
+      "missing_member": "缺少必要的成員",
+      "more_problems": "問題比已回報的 20 個更多",
+      "syntax": "JSON 格式有誤",
+      "time_order": "事件的時間沒有依順序排列",
+      "too_deep": "巢狀層級過深",
+      "too_large": "檔案過大",
+      "too_long": "文字過長",
+      "too_many_items": "項目過多",
+      "unknown_member": "有不屬於該格式的成員",
+      "unreadable": "無法讀取檔案",
+      "unsupported_version": "不支援該格式版本",
+      "wrong_type": "值的類型不正確"
     },
     "manifest_problem": {
       "duplicate_key": "物件中有重複的名稱",

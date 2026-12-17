@@ -1037,6 +1037,10 @@
   --fa: "\f110";
 }
 
+.fa-location-arrow {
+  --fa: "\f124";
+}
+
 .fa-circle-play {
   --fa: "\f144";
 }

@@ -159,3 +159,26 @@ describe.each([
     expect(l.captureMetric('gpuTimeUs')).toBe('gpuTimeUs');
   });
 });
+
+describe.each([
+  ['en', en],
+  ['pt-BR', ptBR],
+] as const)('EnumLabels of Audio Cues in %s', (tag, catalogue) => {
+  const labels = async (): Promise<EnumLabels> => {
+    await startI18n({ hint: tag });
+    return TestBed.inject(EnumLabels);
+  };
+
+  it('labels the module, what it checks and the state of a log from the locale file', async () => {
+    const l = await labels();
+    expect(l.moduleName('audio_cues')).toBe(catalogue.modules.name.audio_cues);
+    expect(l.moduleDescription('audio_cues')).toBe(catalogue.modules.description.audio_cues);
+    for (const value of ['ok', 'empty', 'invalid'] as const)
+      expect(l.logState(value)).toBe(catalogue.audio_cues.state[value]);
+  });
+
+  it('writes a state this build does not know as a generic "unknown" text', async () => {
+    const l = await labels();
+    expect(l.logState('half')).toBe(catalogue.audio_cues.state.unknown);
+  });
+});

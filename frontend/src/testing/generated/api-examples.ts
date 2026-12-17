@@ -97,7 +97,7 @@ export const API_EXAMPLES = {
     "200": {
       "versions": {
         "version": "0.1.0.0",
-        "apiVersion": "0.5.0"
+        "apiVersion": "0.6.0"
       }
     },
     "401": {
@@ -2444,6 +2444,22 @@ export const API_EXAMPLES = {
       "builtIn": {
         "items": [
           {
+            "id": "audio_cues",
+            "version": "0.1.0",
+            "state": "ready",
+            "aiReport": true,
+            "findingCodes": [
+              "audio_cues.cue_direction_lost",
+              "audio_cues.cue_never_covered",
+              "audio_cues.cue_not_exercised",
+              "audio_cues.cue_sometimes_missed",
+              "audio_cues.cue_without_alternative",
+              "audio_cues.log_empty",
+              "audio_cues.log_invalid",
+              "audio_cues.logs_not_analyzed"
+            ]
+          },
+          {
             "id": "build_integrity",
             "version": "0.1.0",
             "state": "ready",
@@ -2907,6 +2923,122 @@ export const API_EXAMPLES = {
                 }
               ],
               "scenesOmitted": 0
+            }
+          ]
+        }
+      },
+      "recordedAudioSession": {
+        "runId": "019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f",
+        "moduleId": "audio_cues",
+        "moduleVersion": "0.1.0",
+        "schema": "audio_cues.summary/1",
+        "document": {
+          "logsTotal": 1,
+          "logsAnalyzed": 1,
+          "thresholds": {
+            "windowMs": 200,
+            "maxUncoveredPermille": 0
+          },
+          "logs": [
+            {
+              "path": "session.audio-cues.json",
+              "state": "ok",
+              "log": {
+                "name": "Dungeon run",
+                "engine": null,
+                "build": null
+              },
+              "declaredCues": 5,
+              "declaredVisuals": 5,
+              "audioEvents": 13,
+              "visualEvents": 11,
+              "flavorOccurrences": 4,
+              "durationMs": 55000,
+              "timeline": {
+                "audio": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  2,
+                  0,
+                  1,
+                  1,
+                  1,
+                  1,
+                  1,
+                  0,
+                  1,
+                  1,
+                  1
+                ],
+                "uncovered": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              },
+              "cues": [
+                {
+                  "id": "enemy_footstep_near",
+                  "directional": true,
+                  "windowMs": 200,
+                  "alternatives": 1,
+                  "occurrences": 4,
+                  "covered": 4,
+                  "directionLost": 0,
+                  "missed": 0,
+                  "uncoveredMs": []
+                },
+                {
+                  "id": "objective_complete",
+                  "directional": false,
+                  "windowMs": 200,
+                  "alternatives": 2,
+                  "occurrences": 2,
+                  "covered": 2,
+                  "directionLost": 0,
+                  "missed": 0,
+                  "uncoveredMs": []
+                },
+                {
+                  "id": "door_open",
+                  "directional": false,
+                  "windowMs": 500,
+                  "alternatives": 1,
+                  "occurrences": 2,
+                  "covered": 2,
+                  "directionLost": 0,
+                  "missed": 0,
+                  "uncoveredMs": []
+                },
+                {
+                  "id": "timer_expired",
+                  "directional": false,
+                  "windowMs": 200,
+                  "alternatives": 1,
+                  "occurrences": 1,
+                  "covered": 1,
+                  "directionLost": 0,
+                  "missed": 0,
+                  "uncoveredMs": []
+                }
+              ],
+              "cuesOmitted": 0
             }
           ]
         }

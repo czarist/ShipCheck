@@ -554,6 +554,7 @@ describe('MockApi findings, artifacts and modules', () => {
   it('answers the module catalogue, and the findings of a contract example', () => {
     const api = new MockApi();
     expect(get(api, '/modules').data.items.map((m: { id: string }) => m.id)).toEqual([
+      'audio_cues',
       'build_integrity',
       'core',
       'input_sequence',
@@ -605,7 +606,7 @@ describe('MockApi and the examples of API 0.3.0', () => {
   it('serves the version example with the contract version of the generated client', () => {
     const version = get(new MockApi(), '/version').data;
     expect(version).toEqual(API_EXAMPLES.getVersion['200'].versions);
-    expect(API_CONTRACT_VERSION).toBe('0.5.0');
+    expect(API_CONTRACT_VERSION).toBe('0.6.0');
   });
 });
 
@@ -1240,6 +1241,12 @@ describe('MockApi moduleIds and the Input Sequence module (API 0.4.0)', () => {
       expect.objectContaining({ moduleId: 'core', status: 'completed' }),
       expect.objectContaining({ moduleId: 'input_sequence', status: 'completed', hasResult: true }),
       expect.objectContaining({
+        moduleId: 'audio_cues',
+        status: 'skipped',
+        findings: 0,
+        hasResult: false,
+      }),
+      expect.objectContaining({
         moduleId: 'build_integrity',
         status: 'skipped',
         findings: 0,
@@ -1269,7 +1276,7 @@ describe('MockApi moduleIds and the Input Sequence module (API 0.4.0)', () => {
       (get(api, `/runs/${empty.id}`).data.modules as { moduleId: string; status: string }[]).filter(
         (row) => row.status === 'skipped',
       ),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
   });
 
   it('names the instruction of the module in the AI report and its preview', () => {

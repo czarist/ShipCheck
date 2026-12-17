@@ -193,6 +193,9 @@ export class CodeMessages {
     // The same for a capture of the Performance Budget module (docs/api.md 0.5.0).
     if (code === 'performance_budget.capture_invalid' && params['capturePointer'] === '')
       return { ...params, capturePointer: this.i18n.t('performance_budget.pointer_root') };
+    // And for a log of the Audio Cues module (docs/api.md 0.6.0).
+    if (code === 'audio_cues.log_invalid' && params['logPointer'] === '')
+      return { ...params, logPointer: this.i18n.t('audio_cues.pointer_root') };
     return params;
   }
 

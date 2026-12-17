@@ -1,0 +1,362 @@
+<ng-template #notJudged>
+  <span class="text-muted" data-part="not-judged">{{ 'audio_cues.not_judged' | t }}</span>
+</ng-template>
+
+@if (visible()) {
+  <section
+    class="flex flex-col gap-4"
+    aria-labelledby="audio-cues-title"
+    id="audio-cues"
+    data-aos="fade-up"
+  >
+    <h2 id="audio-cues-title" class="text-xl font-semibold">
+      {{ 'audio_cues.heading' | t }}
+    </h2>
+    <p id="audio-cues-scope-note" class="max-w-prose text-sm text-muted">
+      {{ 'audio_cues.scope_note' | t }}
+    </p>
+
+    @let state = result();
+    @switch (state.kind) {
+      @case ('loading') {
+        <p class="flex items-center gap-2 text-muted" role="status">
+          <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+          <span>{{ 'common.loading' | t }}</span>
+        </p>
+      }
+      @case ('failed') {
+        <app-failure-alert
+          [failure]="state.failure"
+          [heading]="'audio_cues.failed' | t"
+          [retryable]="true"
+          (retry)="reload()"
+        />
+      }
+      @case ('ready') {
+        @if (state.data; as summary) {
+          <div class="card flex flex-col gap-5">
+            <section class="flex flex-col gap-2" aria-labelledby="audio-cues-totals-title">
+              <h3 id="audio-cues-totals-title" class="text-lg font-semibold">
+                {{ 'audio_cues.totals.heading' | t }}
+              </h3>
+              <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
+                <dt class="text-muted">{{ 'audio_cues.totals.found' | t }}</dt>
+                <dd id="audio-cues-found">
+                  {{ 'audio_cues.number' | t: { value: summary.logsTotal } }}
+                </dd>
+                <dt class="text-muted">{{ 'audio_cues.totals.analyzed' | t }}</dt>
+                <dd id="audio-cues-analyzed">
+                  {{ 'audio_cues.number' | t: { value: summary.logsAnalyzed } }}
+                </dd>
+              </dl>
+              @if (summary.logsTotal > summary.logsAnalyzed) {
+                <div class="flex items-start gap-3 border-l-4 border-l-accent pl-3" role="note">
+                  <i class="fas fa-triangle-exclamation mt-1 text-warning" aria-hidden="true"></i>
+                  <p id="audio-cues-not-analyzed">
+                    {{
+                      'audio_cues.not_analyzed'
+                        | t: { analyzed: summary.logsAnalyzed, total: summary.logsTotal }
+                    }}
+                  </p>
+                </div>
+              }
+            </section>
+
+            <section class="flex flex-col gap-2" aria-labelledby="audio-cues-thresholds-title">
+              <h3 id="audio-cues-thresholds-title" class="text-lg font-semibold">
+                {{ 'audio_cues.thresholds.heading' | t }}
+              </h3>
+              @if (summary.thresholds; as thresholds) {
+                <dl
+                  id="audio-cues-thresholds"
+                  class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]"
+                >
+                  <dt class="text-muted">{{ 'audio_cues.thresholds.window' | t }}</dt>
+                  <dd>{{ 'audio_cues.value.ms' | t: { value: thresholds.windowMs } }}</dd>
+                  <dt class="text-muted">{{ 'audio_cues.thresholds.max_uncovered' | t }}</dt>
+                  <dd>{{ 'audio_cues.number' | t: { value: thresholds.maxUncoveredPermille } }}</dd>
+                </dl>
+                <p class="max-w-prose text-sm text-muted">
+                  {{ 'audio_cues.thresholds.note' | t }}
+                </p>
+              } @else {
+                <p id="audio-cues-thresholds-not-judged" class="flex items-start gap-3">
+                  <i class="fas fa-circle-question mt-1 text-muted" aria-hidden="true"></i>
+                  <span>{{ 'audio_cues.thresholds.not_judged' | t }}</span>
+                </p>
+              }
+            </section>
+
+            @if (summary.logs.length === 0) {
+              <p id="audio-cues-none" class="text-muted">{{ 'audio_cues.none' | t }}</p>
+            } @else {
+              <section class="flex flex-col gap-3" aria-labelledby="audio-cues-list-title">
+                <h3 id="audio-cues-list-title" class="text-lg font-semibold">
+                  {{ 'audio_cues.logs.heading' | t }}
+                </h3>
+                <ul class="flex flex-col gap-4">
+                  @for (entry of summary.logs; track entry.path; let i = $index) {
+                    <li
+                      class="flex flex-col gap-3 rounded-md border border-line bg-bg p-3"
+                      [attr.data-log]="i"
+                      [attr.aria-labelledby]="'audio-cues-log-' + i"
+                    >
+                      <div class="flex flex-wrap items-start justify-between gap-3">
+                        <h4
+                          [id]="'audio-cues-log-' + i"
+                          class="min-w-0 break-all font-mono text-sm font-semibold"
+                        >
+                          <bdi>{{ neutral(entry.path) }}</bdi>
+                        </h4>
+                        <span
+                          class="inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-accent px-2.5 py-0.5 text-sm font-semibold"
+                          [attr.data-state]="entry.state"
+                        >
+                          @switch (entry.state) {
+                            @case ('ok') {
+                              <i class="fas fa-circle-check" aria-hidden="true"></i>
+                            }
+                            @case ('empty') {
+                              <i class="fas fa-circle-minus" aria-hidden="true"></i>
+                            }
+                            @case ('invalid') {
+                              <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                            }
+                            @default {
+                              <i class="fas fa-circle-question" aria-hidden="true"></i>
+                            }
+                          }
+                          <span>
+                            <span class="sr-only">{{ 'audio_cues.log.state' | t }} </span>
+                            {{ labels.logState(entry.state) }}
+                          </span>
+                        </span>
+                      </div>
+
+                      @if (entry.state === 'invalid') {
+                        <p class="max-w-prose" role="note">
+                          {{ 'audio_cues.log.invalid_note' | t }}
+                        </p>
+                      } @else if (entry.state === 'empty') {
+                        <p class="max-w-prose" role="note">
+                          {{ 'audio_cues.log.empty_note' | t }}
+                        </p>
+                      } @else {
+                        <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
+                          <dt class="text-muted">{{ 'audio_cues.log.name' | t }}</dt>
+                          <dd>
+                            @if (entry.log?.name; as name) {
+                              <bdi class="break-words">{{ neutral(name) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{ 'audio_cues.log.not_given' | t }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'audio_cues.log.engine' | t }}</dt>
+                          <dd>
+                            @if (entry.log?.engine; as engine) {
+                              <bdi class="break-words">{{ neutral(engine) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{ 'audio_cues.log.not_given' | t }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'audio_cues.log.build' | t }}</dt>
+                          <dd>
+                            @if (entry.log?.build; as build) {
+                              <bdi class="break-words">{{ neutral(build) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{ 'audio_cues.log.not_given' | t }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'audio_cues.log.declared_cues' | t }}</dt>
+                          <dd>{{ 'audio_cues.number' | t: { value: entry.declaredCues } }}</dd>
+                          <dt class="text-muted">{{ 'audio_cues.log.declared_visuals' | t }}</dt>
+                          <dd>{{ 'audio_cues.number' | t: { value: entry.declaredVisuals } }}</dd>
+                          <dt class="text-muted">{{ 'audio_cues.log.audio_events' | t }}</dt>
+                          <dd>{{ 'audio_cues.number' | t: { value: entry.audioEvents } }}</dd>
+                          <dt class="text-muted">{{ 'audio_cues.log.visual_events' | t }}</dt>
+                          <dd>{{ 'audio_cues.number' | t: { value: entry.visualEvents } }}</dd>
+                          <dt class="text-muted">{{ 'audio_cues.log.flavor' | t }}</dt>
+                          <dd>{{ 'audio_cues.number' | t: { value: entry.flavorOccurrences } }}</dd>
+                          <dt class="text-muted">{{ 'audio_cues.log.duration' | t }}</dt>
+                          <dd>
+                            {{
+                              'audio_cues.duration.seconds'
+                                | t: { seconds: secondsOfMs(entry.durationMs) }
+                            }}
+                          </dd>
+                        </dl>
+
+                        @if (entry.timeline) {
+                          <section
+                            class="flex flex-col gap-2"
+                            [attr.aria-labelledby]="'audio-cues-timeline-' + i"
+                            data-section="timeline"
+                          >
+                            <h5 [id]="'audio-cues-timeline-' + i" class="font-semibold">
+                              {{ 'audio_cues.timeline.title' | t }}
+                            </h5>
+                            <app-audio-timeline
+                              [timeline]="entry.timeline"
+                              [durationMs]="entry.durationMs"
+                              [marks]="marksByLog()[i] ?? []"
+                            />
+                          </section>
+                        }
+
+                        <h5 class="font-semibold">{{ 'audio_cues.cues.heading' | t }}</h5>
+                        @if (entry.cues.length === 0) {
+                          <p class="text-muted" data-part="cues-none">
+                            {{ 'audio_cues.cues.none' | t }}
+                          </p>
+                        } @else {
+                          <ul class="flex flex-col gap-4">
+                            @for (cue of entry.cues; track cue.id; let c = $index) {
+                              <li
+                                class="flex flex-col gap-3 rounded-md border border-line bg-surface p-3"
+                                [attr.data-cue]="c"
+                                [attr.aria-labelledby]="'audio-cues-cue-' + i + '-' + c"
+                              >
+                                <h6 [id]="'audio-cues-cue-' + i + '-' + c" class="font-semibold">
+                                  {{ 'audio_cues.cue.title' | t: { id: isolate(cue.id) } }}
+                                </h6>
+                                @if (!judged(cue)) {
+                                  <p
+                                    class="flex items-start gap-3 border-l-4 border-l-accent pl-3"
+                                    role="note"
+                                    data-part="cue-not-judged"
+                                  >
+                                    <i
+                                      class="fas fa-circle-question mt-1 text-muted"
+                                      aria-hidden="true"
+                                    ></i>
+                                    <span>{{ 'audio_cues.cue.not_judged' | t }}</span>
+                                  </p>
+                                }
+                                <dl
+                                  class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]"
+                                >
+                                  <dt class="text-muted">{{ 'audio_cues.cue.window' | t }}</dt>
+                                  <dd data-part="cue-window">
+                                    @if (cue.windowMs !== null) {
+                                      {{ 'audio_cues.cue.window_value' | t: { ms: cue.windowMs } }}
+                                    } @else {
+                                      <ng-container [ngTemplateOutlet]="notJudged" />
+                                    }
+                                  </dd>
+                                  <dt class="text-muted">{{ 'audio_cues.cue.direction' | t }}</dt>
+                                  <dd data-part="cue-direction">
+                                    @if (cue.directional) {
+                                      <i class="fas fa-location-arrow mr-1" aria-hidden="true"></i>
+                                      {{ 'audio_cues.cue.directional' | t }}
+                                    } @else {
+                                      {{ 'audio_cues.cue.not_directional' | t }}
+                                    }
+                                  </dd>
+                                  <dt class="text-muted">
+                                    {{ 'audio_cues.cue.alternatives' | t }}
+                                  </dt>
+                                  <dd data-part="cue-alternatives">
+                                    {{
+                                      'audio_cues.cue.alternatives_value'
+                                        | t: { count: cue.alternatives }
+                                    }}
+                                  </dd>
+                                  <dt class="text-muted">{{ 'audio_cues.cue.occurrences' | t }}</dt>
+                                  <dd data-part="cue-occurrences">
+                                    {{ 'audio_cues.number' | t: { value: cue.occurrences } }}
+                                  </dd>
+                                  <dt class="text-muted">{{ 'audio_cues.cue.covered' | t }}</dt>
+                                  <dd data-part="cue-covered">
+                                    @if (cue.covered !== null) {
+                                      {{ 'audio_cues.number' | t: { value: cue.covered } }}
+                                    } @else {
+                                      <ng-container [ngTemplateOutlet]="notJudged" />
+                                    }
+                                  </dd>
+                                  @if (cue.directional) {
+                                    <dt class="text-muted">
+                                      {{ 'audio_cues.cue.direction_lost' | t }}
+                                    </dt>
+                                    <dd data-part="cue-direction-lost">
+                                      @if (cue.directionLost !== null) {
+                                        {{ 'audio_cues.number' | t: { value: cue.directionLost } }}
+                                      } @else {
+                                        <ng-container [ngTemplateOutlet]="notJudged" />
+                                      }
+                                    </dd>
+                                  }
+                                  <dt class="text-muted">{{ 'audio_cues.cue.missed' | t }}</dt>
+                                  <dd data-part="cue-missed">
+                                    @if (cue.missed !== null) {
+                                      {{ 'audio_cues.number' | t: { value: cue.missed } }}
+                                    } @else {
+                                      <ng-container [ngTemplateOutlet]="notJudged" />
+                                    }
+                                  </dd>
+                                  <dt class="text-muted">
+                                    {{ 'audio_cues.cue.uncovered_times' | t }}
+                                  </dt>
+                                  <dd data-part="cue-times">
+                                    @if (cue.uncoveredMs === null) {
+                                      <ng-container [ngTemplateOutlet]="notJudged" />
+                                    } @else if (cue.uncoveredMs.length === 0) {
+                                      <span class="text-muted">{{
+                                        'audio_cues.cue.times_none' | t
+                                      }}</span>
+                                    } @else {
+                                      <ul class="flex flex-wrap gap-x-4">
+                                        @for (ms of cue.uncoveredMs; track $index) {
+                                          <li>{{ 'audio_cues.value.ms' | t: { value: ms } }}</li>
+                                        }
+                                      </ul>
+                                      @if (moreTimes(cue) > 0) {
+                                        <p class="text-sm text-muted" data-part="cue-times-more">
+                                          {{
+                                            'audio_cues.cue.times_more'
+                                              | t
+                                                : {
+                                                    shown: cue.uncoveredMs.length,
+                                                    total: uncoveredOf(cue) ?? 0,
+                                                  }
+                                          }}
+                                        </p>
+                                      }
+                                    }
+                                  </dd>
+                                </dl>
+                              </li>
+                            }
+                          </ul>
+                        }
+                        @if (entry.cuesOmitted > 0) {
+                          <p class="text-sm text-muted" data-part="cues-omitted">
+                            {{ 'audio_cues.cues.omitted' | t: { count: entry.cuesOmitted } }}
+                          </p>
+                        }
+                      }
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+
+            <p class="max-w-prose text-sm text-muted">
+              {{ 'audio_cues.limit_note' | t: limits }}
+            </p>
+            <div>
+              <button
+                type="button"
+                class="btn-secondary"
+                id="audio-cues-show-findings"
+                (click)="showFindings.emit()"
+              >
+                <i class="fas fa-list" aria-hidden="true"></i>
+                <span>{{ 'audio_cues.show_findings' | t }}</span>
+              </button>
+            </div>
+          </div>
+        }
+      }
+    }
+  </section>
+}

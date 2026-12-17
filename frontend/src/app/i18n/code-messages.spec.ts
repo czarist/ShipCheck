@@ -427,10 +427,94 @@ const PERFORMANCE_BUDGET_CASES: readonly (readonly [string, Record<string, unkno
   ],
   ['performance_budget.scene_not_captured', { sceneId: 'menu' }],
 ];
+/** `logProblem` of `audio_cues.log_invalid`: the same 17 values, as the param of its own (docs/api.md 0.6.0). */
+const AUDIO_CUES_CASES: readonly (readonly [string, Record<string, unknown>])[] = [
+  ...SEQUENCE_PROBLEMS.map(
+    (logProblem) =>
+      ['audio_cues.log_invalid', { logProblem, logPointer: '/audioEvents/3' }] as const,
+  ),
+  ['audio_cues.log_invalid', { logProblem: 'syntax', logPointer: '' }],
+  ['audio_cues.log_empty', {}],
+  ['audio_cues.logs_not_analyzed', { maxLogs: 6, logsTotal: 9 }],
+  ['audio_cues.logs_not_analyzed', { maxLogs: 6, logsTotal: 7 }],
+  ['audio_cues.cue_without_alternative', { cueId: 'low_health_beep', occurrences: 4 }],
+  ['audio_cues.cue_without_alternative', { cueId: 'boss_roar', occurrences: 1 }],
+  ['audio_cues.cue_without_alternative', { cueId: 'boss_roar', occurrences: 0 }],
+  [
+    'audio_cues.cue_never_covered',
+    {
+      cueId: 'timer_expired',
+      windowMs: 200,
+      occurrences: 1,
+      firstOccurrenceIndex: 12,
+      firstOccurrenceMs: 55000,
+    },
+  ],
+  [
+    'audio_cues.cue_never_covered',
+    {
+      cueId: 'timer_expired',
+      windowMs: 200,
+      occurrences: 3,
+      firstOccurrenceIndex: 2,
+      firstOccurrenceMs: 5000,
+    },
+  ],
+  [
+    'audio_cues.cue_sometimes_missed',
+    {
+      cueId: 'objective_complete',
+      windowMs: 200,
+      occurrences: 3,
+      missed: 1,
+      maxUncoveredPermille: 0,
+      firstOccurrenceIndex: 9,
+      firstOccurrenceMs: 45000,
+    },
+  ],
+  [
+    'audio_cues.cue_sometimes_missed',
+    {
+      cueId: 'objective_complete',
+      windowMs: 500,
+      occurrences: 20,
+      missed: 12,
+      maxUncoveredPermille: 100,
+      firstOccurrenceIndex: 9,
+      firstOccurrenceMs: 45000,
+    },
+  ],
+  [
+    'audio_cues.cue_direction_lost',
+    {
+      cueId: 'enemy_footstep_near',
+      windowMs: 200,
+      occurrences: 6,
+      directionLost: 1,
+      maxUncoveredPermille: 0,
+      firstOccurrenceIndex: 4,
+      firstOccurrenceMs: 20000,
+    },
+  ],
+  [
+    'audio_cues.cue_direction_lost',
+    {
+      cueId: 'enemy_footstep_near',
+      windowMs: 200,
+      occurrences: 6,
+      directionLost: 4,
+      maxUncoveredPermille: 0,
+      firstOccurrenceIndex: 4,
+      firstOccurrenceMs: 20000,
+    },
+  ],
+  ['audio_cues.cue_not_exercised', { cueId: 'boss_roar' }],
+];
 const FINDING_CASES: readonly (readonly [string, Record<string, unknown>])[] = [
   ...BUILD_INTEGRITY_CASES,
   ...INPUT_SEQUENCE_CASES,
   ...PERFORMANCE_BUDGET_CASES,
+  ...AUDIO_CUES_CASES,
   ['core.files_limit_exceeded', { maxFiles: 200000 }],
   ['core.bytes_limit_exceeded', { maxBytes: 21474836480 }],
   ...SKIP_REASONS.map((skipReason) => ['core.entry_skipped', { skipReason }] as const),
@@ -719,6 +803,39 @@ describe.each(['en', 'pt-BR'])(
       });
       expect(at.description).toContain('/events/12/3');
       expect(at.description).not.toContain(i18n.format('input_sequence.pointer_root'));
+    });
+
+    it('never ends the sentence of an invalid audio cue log with an empty position, and writes the problem as words', async () => {
+      await startI18n({ hint: tag });
+      const codes = TestBed.inject(CodeMessages);
+      const i18n = TestBed.inject(I18nService);
+      const whole = codes.findingText('audio_cues.log_invalid', {
+        logProblem: 'unreadable',
+        logPointer: '',
+      });
+      expect(whole.description).toContain(i18n.format('audio_cues.pointer_root'));
+      expect(whole.description).toContain(i18n.format('values.log_problem.unreadable'));
+      expect(whole.description).not.toMatch(/[:] *$/);
+      const at = codes.findingText('audio_cues.log_invalid', {
+        logProblem: 'time_order',
+        logPointer: '/audioEvents/12/0',
+      });
+      expect(at.description).toContain('/audioEvents/12/0');
+      expect(at.description).not.toContain(i18n.format('audio_cues.pointer_root'));
+    });
+
+    it('writes the first occurrence and its time in a finding of an essential cue, and isolates the cue id', async () => {
+      await startI18n({ hint: tag });
+      const text = TestBed.inject(CodeMessages).findingText('audio_cues.cue_never_covered', {
+        cueId: 'boss_roar',
+        windowMs: 200,
+        occurrences: 3,
+        firstOccurrenceIndex: 2,
+        firstOccurrenceMs: 5000,
+      });
+      expect(text.description).toContain('⁨boss_roar⁩');
+      expect(text.description).toContain(tag === 'en' ? '5,000' : '5.000');
+      expect(text.description).toContain('200');
     });
 
     it('isolates the device and control names of a finding, which come from the recording, in the sentence', async () => {

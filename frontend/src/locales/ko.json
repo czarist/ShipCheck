@@ -96,6 +96,100 @@
     },
     "title": "ShipCheck – 인디 게임 QA"
   },
+  "audio_cues": {
+    "chart": {
+      "show_table": "표로 보기"
+    },
+    "cue": {
+      "alternatives": "시각 대체 수단",
+      "alternatives_value": "선언된 대체 수단 {count, number}개",
+      "covered": "제때 대체 수단 있음",
+      "direction": "방향",
+      "direction_lost": "제때 대체 수단 있음, 방향 전달 안 됨",
+      "directional": "방향성 있음: 대체 수단이 소리가 나는 방향도 보여 주어야 합니다",
+      "missed": "제때 대체 수단 없음",
+      "not_directional": "방향성 없음",
+      "not_judged": "판정 안 됨: 규칙이 아직 이 신호의 수치를 계산하지 않았습니다. 통과를 뜻하지 않습니다.",
+      "occurrences": "재생된 횟수",
+      "times_more": "대체 수단이 없었던 시각 {total, number}개 중 처음 {shown, number}개만 표시합니다.",
+      "times_none": "없음",
+      "title": "신호 {id}",
+      "uncovered_times": "대체 수단이 없었던 처음 시각",
+      "window": "시간 범위",
+      "window_value": "소리 전후 {ms, number} ms"
+    },
+    "cues": {
+      "heading": "필수 신호",
+      "none": "이 로그에는 선언된 필수 신호가 없어서 판정한 것이 없습니다.",
+      "omitted": "신호 {count, number}개가 더 있지만 여기에는 표시하지 않습니다."
+    },
+    "duration": {
+      "seconds": "{seconds, number}초"
+    },
+    "failed": "오디오 신호 결과를 불러오지 못했습니다.",
+    "heading": "오디오 신호",
+    "limit_note": "한 번의 실행은 로그를 최대 {maxLogs, number}개까지 분석하고, 로그마다 필수 신호를 최대 {maxCues, number}개까지 설명하며, 신호마다 대체 수단이 없었던 시각을 처음 {maxTimes, number}개까지 보여 줍니다. 자세한 내용은 발견 사항 목록에 있습니다.",
+    "log": {
+      "audio_events": "오디오 이벤트",
+      "build": "빌드",
+      "declared_cues": "선언된 신호",
+      "declared_visuals": "선언된 시각 대체 수단",
+      "duration": "길이",
+      "empty_note": "이 로그는 유효하지만 오디오 이벤트가 없어서 확인한 신호가 없습니다.",
+      "engine": "엔진",
+      "flavor": "필수가 아닌 신호의 이벤트(세기만 하고 판정하지 않음)",
+      "invalid_note": "이 로그는 사용할 수 없었습니다. 이유는 발견 사항에 있으며, 이 로그에는 규칙이 실행되지 않았습니다.",
+      "name": "이름",
+      "not_given": "표시되지 않음",
+      "state": "상태",
+      "visual_events": "시각 이벤트"
+    },
+    "logs": {
+      "heading": "로그별 결과"
+    },
+    "none": "이 입력에서 오디오 신호 로그를 찾지 못했습니다.",
+    "not_analyzed": "로그 {total, number}개 중 {analyzed, number}개만 분석했습니다. 나머지는 경로 순서에 따라 제외되었습니다.",
+    "not_judged": "판정 안 됨",
+    "number": "{value, number}",
+    "pointer_root": "로그 전체",
+    "scope_note": "오디오 신호 로그(이름이 *.audio-cues.json인 파일)는 데이터로만 읽으며 실행하지 않고 소리도 재생하지 않습니다. 보고되는 내용은 게임이 직접 기록한 로그에서 나온 것이며 ShipCheck가 검증하지 않습니다.",
+    "show_findings": "이 모듈의 발견 사항 보기",
+    "state": {
+      "empty": "오디오 이벤트 없음",
+      "invalid": "유효하지 않음",
+      "ok": "유효",
+      "unknown": "알 수 없는 상태"
+    },
+    "thresholds": {
+      "heading": "적용 중인 규칙",
+      "max_uncovered": "대체 수단 없이 허용하는 발생 비율(천분율)",
+      "not_judged": "판정 안 됨: 이 결과에는 아직 규칙이 실행되지 않아 적용 중인 값도 없고 계산된 통계도 없습니다. 통과를 뜻하지 않습니다.",
+      "note": "이 두 값은 자체 시간 범위를 지정하지 않은 모든 필수 신호에 적용됩니다. 각 신호의 카드에는 그 신호에 적용되는 범위가 표시됩니다.",
+      "window": "시각 대체 수단을 인정하는 시간 범위"
+    },
+    "timeline": {
+      "alt": "세션의 오디오 이벤트를 {total, number}등분한 그래프로, 모두 {audio, number}개입니다. 필수 신호의 발생 {uncovered, number}건에 쓸 수 있는 시각 대체 수단이 없었고, 첫 번째는 {slice, number}번째 구간에 있습니다.",
+      "alt_clear": "세션의 오디오 이벤트를 등분한 그래프로, 모두 {audio, number}개입니다. 쓸 수 있는 시각 대체 수단이 없었던 필수 신호의 발생은 없습니다.",
+      "col_audio": "오디오 이벤트",
+      "col_slice": "세션 구간",
+      "col_time": "시간",
+      "col_uncovered": "대체 수단이 없었던 발생",
+      "end": "세션 끝({seconds, number}초)",
+      "legend": "막대: 오디오 이벤트. 강조한 띠와 가는 막대: 대체 수단이 없었던 발생. 아래 눈금: 그 시각.",
+      "slice": "{n, number} / {total, number}",
+      "start": "세션 시작",
+      "time": "{from, number}~{to, number}초",
+      "title": "세션 동안의 오디오 이벤트"
+    },
+    "totals": {
+      "analyzed": "분석한 로그",
+      "found": "찾은 로그",
+      "heading": "로그"
+    },
+    "value": {
+      "ms": "{value, number} ms"
+    }
+  },
   "backend": {
     "config_invalid": {
       "description": "로컬 엔진이 설정을 거부했습니다.",
@@ -237,6 +331,48 @@
     "violation": "이 값이 올바르지 않습니다(코드: {code})."
   },
   "findings": {
+    "audio_cues": {
+      "cue_direction_lost": {
+        "description": "신호 {cueId}는 방향성이 있고 {occurrences, number}번 재생되었습니다. 그중 {directionLost, number}번은 전후 {windowMs, number} ms 안에 시각 대체 수단이 있었지만 소리가 나는 방향을 보여 주지 않았습니다(규칙의 허용치는 천분의 {maxUncoveredPermille, number}입니다). 첫 번째는 로그의 {firstOccurrenceIndex, number}번째 오디오 이벤트(0부터 셉니다)이며 {firstOccurrenceMs, number} ms 시점입니다.",
+        "remediation": "대체 수단에 방향을 표시하세요(예: 소리가 나는 쪽 화면 가장자리에 표시).",
+        "title": "필수 신호의 방향이 전달되지 않습니다"
+      },
+      "cue_never_covered": {
+        "description": "신호 {cueId}는 {occurrences, number}번 재생되었지만, 어느 재생에서도 전후 {windowMs, number} ms 안에 시각 대체 수단이 나타나지 않았습니다. 첫 번째는 로그의 {firstOccurrenceIndex, number}번째 오디오 이벤트(0부터 셉니다)이며 {firstOccurrenceMs, number} ms 시점입니다.",
+        "remediation": "소리가 날 때 게임이 대체 수단을 보여 주는지, 그리고 로그에 그것이 기록되는지 확인하세요.",
+        "title": "필수 신호에 제때 나온 대체 수단이 한 번도 없습니다"
+      },
+      "cue_not_exercised": {
+        "description": "신호 {cueId}에는 시각 대체 수단이 있지만 세션 중 한 번도 재생되지 않아서 그 대체 수단을 확인하지 못했습니다.",
+        "remediation": "이 신호가 나는 부분을 플레이하고 세션을 다시 기록하세요.",
+        "title": "필수 신호가 한 번도 재생되지 않았습니다"
+      },
+      "cue_sometimes_missed": {
+        "description": "신호 {cueId}는 {occurrences, number}번 재생되었고, 그중 {missed, number}번은 전후 {windowMs, number} ms 안에 시각 대체 수단이 없었습니다(규칙의 허용치는 천분의 {maxUncoveredPermille, number}입니다). 첫 번째는 로그의 {firstOccurrenceIndex, number}번째 오디오 이벤트(0부터 셉니다)이며 {firstOccurrenceMs, number} ms 시점입니다.",
+        "remediation": "그 시점에 게임이 무엇을 하는지 살펴보세요. 화면에 다른 효과가 있을 때나 특정 상태에서 소리가 날 때 대체 수단이 생략될 수 있습니다.",
+        "title": "필수 신호에 대체 수단이 빠질 때가 있습니다"
+      },
+      "cue_without_alternative": {
+        "description": "게임이 필수로 선언한 신호 {cueId}에는 시각 대체 수단이 없어서, 소리를 들을 수 없는 플레이어는 아무 알림도 받지 못합니다. 이 신호는 세션 중 {occurrences, number}번 재생되었습니다.",
+        "remediation": "시각 대체 수단(아이콘, 화면 가장자리 표시, 자막, 화면 깜빡임 등)을 추가해 그 신호에 등록하세요. 게임에 필요하지 않은 신호라면 필수가 아닌 신호로 선언하세요.",
+        "title": "필수 신호에 시각 대체 수단이 없습니다"
+      },
+      "log_empty": {
+        "description": "로그는 유효하지만 오디오 이벤트가 하나도 없어서 확인한 신호가 없습니다.",
+        "remediation": "게임이 소리를 재생하는 세션을 기록한 뒤 로그를 다시 내보내세요.",
+        "title": "로그에 오디오 이벤트가 없습니다"
+      },
+      "log_invalid": {
+        "description": "로그를 사용할 수 없습니다: {logProblem}. 로그 안의 위치(JSON Pointer): {logPointer}",
+        "remediation": "로그를 고치세요. 유효하지 않은 로그에는 규칙이 실행되지 않습니다.",
+        "title": "오디오 신호 로그를 사용할 수 없습니다"
+      },
+      "logs_not_analyzed": {
+        "description": "입력에 로그가 {logsTotal, number}개 있지만 한 번의 실행은 최대 {maxLogs, number}개까지만 분석합니다. 경로 순서로 앞에 있는 로그부터 판정했습니다.",
+        "remediation": "나머지를 확인하려면 로그가 더 적은 폴더로 검사를 다시 실행하세요.",
+        "title": "모든 로그를 분석하지는 않았습니다"
+      }
+    },
     "build_integrity": {
       "broken_reference": {
         "description": "이 파일이 참조하는 대상({referenceTarget})이 빌드에 없습니다.",
@@ -640,11 +776,13 @@
   },
   "modules": {
     "description": {
+      "audio_cues": "플레이에 중요한 소리에 시각적 대체 수단도 있는지 플레이 세션 로그로 확인합니다.",
       "build_integrity": "빌드를 매니페스트와 비교합니다.",
       "input_sequence": "컨트롤러, 키보드, 마우스 입력의 기록을 검사합니다.",
       "performance_budget": "플레이 세션의 프레임 시간, 드로 콜, 메모리를 예산과 비교해 검사합니다."
     },
     "name": {
+      "audio_cues": "오디오 신호",
       "build_integrity": "빌드 무결성",
       "core": "코어",
       "input_sequence": "Input Sequence",
@@ -1090,6 +1228,25 @@
     "limited_by": {
       "bytes": "바이트 제한({maxHashedBytes, number}바이트)",
       "time": "시간 제한"
+    },
+    "log_problem": {
+      "duplicate_key": "객체 안에서 이름이 반복됩니다",
+      "duplicate_name": "신호 또는 시각 요소의 이름이 두 번 쓰였습니다",
+      "encoding": "텍스트가 올바른 UTF-8이 아닙니다",
+      "invalid_reference": "이벤트나 신호가 로그에 선언되지 않은 신호 또는 시각 요소를 가리킵니다",
+      "invalid_value": "허용되지 않는 값이 있습니다",
+      "missing_member": "필수 멤버가 없습니다",
+      "more_problems": "보고된 20개보다 문제가 더 많습니다",
+      "syntax": "JSON 형식이 올바르지 않습니다",
+      "time_order": "이벤트의 시각이 순서대로 정렬되어 있지 않습니다",
+      "too_deep": "중첩이 너무 깊습니다",
+      "too_large": "파일이 너무 큽니다",
+      "too_long": "텍스트가 너무 깁니다",
+      "too_many_items": "항목이 너무 많습니다",
+      "unknown_member": "형식에 없는 멤버가 있습니다",
+      "unreadable": "파일을 읽을 수 없었습니다",
+      "unsupported_version": "지원하지 않는 형식 버전입니다",
+      "wrong_type": "값의 형식이 올바르지 않습니다"
     },
     "manifest_problem": {
       "duplicate_key": "객체에 같은 이름이 반복됩니다",

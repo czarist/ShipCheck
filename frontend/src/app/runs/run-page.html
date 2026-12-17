@@ -159,6 +159,14 @@
         />
       }
 
+      @if (audioRow(); as row) {
+        <app-audio-cues-panel
+          [runId]="runId()"
+          [row]="row"
+          (showFindings)="showModuleFindings('audio_cues')"
+        />
+      }
+
       @for (moduleId of aiModules(); track moduleId) {
         <app-ai-report-panel [runId]="runId()" [moduleId]="moduleId" />
       }

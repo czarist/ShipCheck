@@ -96,6 +96,100 @@
     },
     "title": "ShipCheck – control de calidad para juegos indie"
   },
+  "audio_cues": {
+    "chart": {
+      "show_table": "Mostrar como tabla"
+    },
+    "cue": {
+      "alternatives": "Alternativas visuales",
+      "alternatives_value": "{count, plural, one {# alternativa declarada} many {# de alternativas declaradas} other {# alternativas declaradas}}",
+      "covered": "Con alternativa a tiempo",
+      "direction": "Dirección",
+      "direction_lost": "Alternativa a tiempo, dirección perdida",
+      "directional": "Direccional: la alternativa también debe mostrar de dónde viene el sonido",
+      "missed": "Sin alternativa a tiempo",
+      "not_directional": "No direccional",
+      "not_judged": "No evaluado: las reglas aún no han calculado los números de esta señal. Esto no es una aprobación.",
+      "occurrences": "Veces que sonó",
+      "times_more": "Solo se listan los primeros {shown, number} de {total, number} momentos sin cobertura.",
+      "times_none": "Ninguno",
+      "title": "Señal {id}",
+      "uncovered_times": "Primeros momentos sin cobertura",
+      "window": "Ventana de tiempo",
+      "window_value": "{ms, number} ms antes o después del sonido"
+    },
+    "cues": {
+      "heading": "Señales esenciales",
+      "none": "El registro no declara ninguna señal esencial, así que no se evaluó nada.",
+      "omitted": "{count, plural, one {Una señal más no se muestra} many {# de señales más no se muestran} other {# señales más no se muestran}} aquí."
+    },
+    "duration": {
+      "seconds": "{seconds, number} s"
+    },
+    "failed": "No se pudo cargar el resultado de las Señales de audio.",
+    "heading": "Señales de audio",
+    "limit_note": "Una ejecución analiza como máximo {maxLogs, number} registros y describe como máximo {maxCues, number} señales esenciales de cada uno, con los primeros {maxTimes, number} momentos sin cobertura de cada señal. La lista de hallazgos tiene los detalles.",
+    "log": {
+      "audio_events": "Eventos de audio",
+      "build": "Build",
+      "declared_cues": "Señales declaradas",
+      "declared_visuals": "Alternativas visuales declaradas",
+      "duration": "Duración",
+      "empty_note": "Este registro es válido pero no tiene eventos de audio, así que no se comprobó ninguna señal.",
+      "engine": "Motor",
+      "flavor": "Eventos de señales no esenciales (se cuentan, nunca se evalúan)",
+      "invalid_note": "No se pudo usar este registro. El motivo está en los hallazgos y no se ejecutó ninguna regla sobre él.",
+      "name": "Nombre",
+      "not_given": "No indicado",
+      "state": "Estado",
+      "visual_events": "Eventos visuales"
+    },
+    "logs": {
+      "heading": "Registro por registro"
+    },
+    "none": "No se encontró ningún registro de señales de audio en esta entrada.",
+    "not_analyzed": "Solo se analizaron {analyzed, number} de {total, number} registros; los demás, en el orden de sus rutas, quedaron fuera.",
+    "not_judged": "No evaluado",
+    "number": "{value, number}",
+    "pointer_root": "todo el registro",
+    "scope_note": "Los registros de señales de audio (archivos llamados *.audio-cues.json) se leen como datos y nunca se ejecutan, y no se reproduce ningún audio. Lo que se informa viene de esos registros, que escribe el propio juego, y ShipCheck no lo verifica.",
+    "show_findings": "Mostrar los hallazgos de este módulo",
+    "state": {
+      "empty": "Sin eventos de audio",
+      "invalid": "No válido",
+      "ok": "Válido",
+      "unknown": "Estado desconocido"
+    },
+    "thresholds": {
+      "heading": "Reglas en vigor",
+      "max_uncovered": "Apariciones sin cobertura permitidas (por mil)",
+      "not_judged": "No evaluado: las reglas aún no se han ejecutado sobre este resultado, así que no hay valores en vigor ni se calculó ninguna estadística. Esto no es una aprobación.",
+      "note": "Estos dos valores se aplican a toda señal esencial que no define su propia ventana. La tarjeta de cada señal muestra la ventana que le corresponde.",
+      "window": "Ventana de tiempo para una alternativa visual"
+    },
+    "timeline": {
+      "alt": "Eventos de audio de la sesión en {total, number} partes iguales, {audio, number} en total. {uncovered, plural, one {# aparición de una señal esencial quedó} many {# de apariciones de señales esenciales quedaron} other {# apariciones de señales esenciales quedaron}} sin una alternativa visual utilizable; la primera está en la parte {slice, number}.",
+      "alt_clear": "Eventos de audio de la sesión en partes iguales, {audio, number} en total. Ninguna aparición de una señal esencial quedó sin una alternativa visual utilizable.",
+      "col_audio": "Eventos de audio",
+      "col_slice": "Parte de la sesión",
+      "col_time": "Tiempo",
+      "col_uncovered": "Apariciones sin cobertura",
+      "end": "Fin de la sesión ({seconds, number} s)",
+      "legend": "Barras: eventos de audio. Banda resaltada y barra estrecha: apariciones sin cobertura. Marcas debajo: sus momentos.",
+      "slice": "{n, number} de {total, number}",
+      "start": "Inicio de la sesión",
+      "time": "{from, number} a {to, number} s",
+      "title": "Eventos de audio a lo largo de la sesión"
+    },
+    "totals": {
+      "analyzed": "Registros analizados",
+      "found": "Registros encontrados",
+      "heading": "Registros"
+    },
+    "value": {
+      "ms": "{value, number} ms"
+    }
+  },
   "backend": {
     "config_invalid": {
       "description": "El motor local rechazó su configuración.",
@@ -237,6 +331,48 @@
     "violation": "Este valor no es válido (código: {code})."
   },
   "findings": {
+    "audio_cues": {
+      "cue_direction_lost": {
+        "description": "La señal {cueId} es direccional y sonó {occurrences, plural, one {# vez} many {# de veces} other {# veces}}. En {directionLost, plural, one {# de ellas} many {# de ellas} other {# de ellas}} hubo una alternativa visual a menos de {windowMs, number} ms que no mostraba de dónde venía el sonido; las reglas permiten {maxUncoveredPermille, number} por mil. La primera es el evento de audio {firstOccurrenceIndex, number} del registro (contando desde 0), en {firstOccurrenceMs, number} ms.",
+        "remediation": "Muestra la dirección en la alternativa (por ejemplo, un indicador en el borde de la pantalla del lado del sonido).",
+        "title": "Se pierde la dirección de una señal esencial"
+      },
+      "cue_never_covered": {
+        "description": "La señal {cueId} sonó {occurrences, plural, one {# vez} many {# de veces} other {# veces}} y no apareció ninguna alternativa visual a menos de {windowMs, number} ms de ninguna de ellas. La primera es el evento de audio {firstOccurrenceIndex, number} del registro (contando desde 0), en {firstOccurrenceMs, number} ms.",
+        "remediation": "Comprueba que el juego muestra la alternativa cuando suena el sonido y que el registro la anota.",
+        "title": "Una señal esencial nunca tiene alternativa a tiempo"
+      },
+      "cue_not_exercised": {
+        "description": "La señal {cueId} tiene una alternativa visual, pero nunca sonó en la sesión, así que la alternativa no se comprobó.",
+        "remediation": "Juega la parte del juego en la que suena la señal y vuelve a grabar la sesión.",
+        "title": "Una señal esencial nunca sonó"
+      },
+      "cue_sometimes_missed": {
+        "description": "La señal {cueId} sonó {occurrences, plural, one {# vez} many {# de veces} other {# veces}} y {missed, plural, one {# de ellas} many {# de ellas} other {# de ellas}} se quedó sin alternativa visual a menos de {windowMs, number} ms; las reglas permiten {maxUncoveredPermille, number} por mil. La primera es el evento de audio {firstOccurrenceIndex, number} del registro (contando desde 0), en {firstOccurrenceMs, number} ms.",
+        "remediation": "Mira qué hace el juego en ese momento: la alternativa puede omitirse cuando hay otros efectos en pantalla o cuando el sonido suena en cierto estado.",
+        "title": "A una señal esencial a veces le falta la alternativa"
+      },
+      "cue_without_alternative": {
+        "description": "La señal {cueId}, que el juego declara esencial, no tiene alternativa visual, así que un jugador que no la oye no recibe ningún aviso. Sonó {occurrences, plural, one {# vez} many {# de veces} other {# veces}} en la sesión.",
+        "remediation": "Añade una alternativa visual (un icono, un indicador en el borde de la pantalla, un subtítulo o un destello) y lístala para la señal, o declara la señal como no esencial si el juego no la necesita.",
+        "title": "Una señal esencial no tiene alternativa visual"
+      },
+      "log_empty": {
+        "description": "El registro es válido pero no tiene ningún evento de audio, así que no se comprobó ninguna señal.",
+        "remediation": "Graba una sesión en la que el juego reproduzca sus sonidos y vuelve a exportar el registro.",
+        "title": "El registro no tiene eventos de audio"
+      },
+      "log_invalid": {
+        "description": "El registro no se puede usar: {logProblem}. Posición en el registro (JSON Pointer): {logPointer}",
+        "remediation": "Corrige el registro; no se ejecuta ninguna regla sobre un registro que no es válido.",
+        "title": "El registro de señales de audio no se puede usar"
+      },
+      "logs_not_analyzed": {
+        "description": "La entrada tiene {logsTotal, plural, one {# registro} many {# de registros} other {# registros}}, pero una ejecución analiza como máximo {maxLogs, number}: se evaluaron los primeros, en el orden de sus rutas.",
+        "remediation": "Vuelve a ejecutar la comprobación sobre una carpeta con menos registros para ver el resto.",
+        "title": "No se analizaron todos los registros"
+      }
+    },
     "build_integrity": {
       "broken_reference": {
         "description": "Este archivo hace referencia a {referenceTarget}, que la build no contiene.",
@@ -640,11 +776,13 @@
   },
   "modules": {
     "description": {
+      "audio_cues": "Comprueba que los sonidos que importan para jugar también tengan una alternativa visual, en registros de sesiones de juego.",
       "build_integrity": "Compara la build con su manifiesto.",
       "input_sequence": "Comprueba grabaciones de entrada de mando, teclado y ratón.",
       "performance_budget": "Compara con un presupuesto el tiempo de fotograma, las llamadas de dibujo y la memoria de sesiones de juego."
     },
     "name": {
+      "audio_cues": "Señales de audio",
       "build_integrity": "Integridad de la build",
       "core": "Núcleo",
       "input_sequence": "Input Sequence",
@@ -1090,6 +1228,25 @@
     "limited_by": {
       "bytes": "límite de bytes ({maxHashedBytes, number} bytes)",
       "time": "límite de tiempo"
+    },
+    "log_problem": {
+      "duplicate_key": "un nombre se repite en un objeto",
+      "duplicate_name": "el nombre de una señal o de un visual se usa dos veces",
+      "encoding": "el texto no es UTF-8 válido",
+      "invalid_reference": "un evento o una señal se refiere a una señal o un visual que el registro no declara",
+      "invalid_value": "un valor no está permitido",
+      "missing_member": "falta un miembro obligatorio",
+      "more_problems": "hay más problemas que los 20 notificados",
+      "syntax": "el JSON está mal formado",
+      "time_order": "los tiempos de los eventos no están en orden",
+      "too_deep": "el anidamiento es demasiado profundo",
+      "too_large": "el archivo es demasiado grande",
+      "too_long": "un texto es demasiado largo",
+      "too_many_items": "hay demasiados elementos",
+      "unknown_member": "un miembro no forma parte del formato",
+      "unreadable": "no se pudo leer el archivo",
+      "unsupported_version": "la versión del formato no es compatible",
+      "wrong_type": "un valor tiene el tipo equivocado"
     },
     "manifest_problem": {
       "duplicate_key": "un nombre se repite en un objeto",

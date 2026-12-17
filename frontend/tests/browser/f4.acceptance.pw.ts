@@ -276,7 +276,9 @@ test.describe('F4 acceptance: keyboard use', () => {
     const { api } = sequenceApi();
     await start(page, server.origin, api, `/projects/${STARFALL}`);
     await expect(page.locator('#run-modules')).toBeVisible();
-    await tabTo(page, '#run-module-build_integrity');
+    await tabTo(page, '#run-module-audio_cues');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#run-module-build_integrity')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.locator('#run-module-input_sequence')).toBeFocused();
     await page.keyboard.press('Space');

@@ -314,6 +314,7 @@ function isModuleResult(value: unknown): boolean {
   if (value['schema'] === 'input_sequence.summary/1') return isInputSequenceSummary(document);
   if (value['schema'] === 'performance_budget.summary/1')
     return isPerformanceBudgetSummary(document);
+  if (value['schema'] === 'audio_cues.summary/1') return isAudioCuesSummary(document);
   if (value['schema'] !== 'build_integrity.summary/1') return true;
   return (
     isText(document['manifestState']) &&
@@ -496,6 +497,51 @@ function isPerformanceBudgetSummary(document: Record<string, unknown>): boolean 
     hasInts(document['thresholds'], ['minFps', 'sustainMs', 'spikeMs', 'maxSpikes']) &&
     Array.isArray(document['captures']) &&
     document['captures'].every(isPerformanceEntry)
+  );
+}
+
+const isAudioCue = (cue: unknown): boolean =>
+  isRecord(cue) &&
+  isText(cue['id']) &&
+  typeof cue['directional'] === 'boolean' &&
+  isIntOrNull(cue['windowMs']) &&
+  isInt(cue['alternatives']) &&
+  isInt(cue['occurrences']) &&
+  isIntOrNull(cue['covered']) &&
+  isIntOrNull(cue['directionLost']) &&
+  isIntOrNull(cue['missed']) &&
+  (cue['uncoveredMs'] === null ||
+    (Array.isArray(cue['uncoveredMs']) && cue['uncoveredMs'].every(isInt)));
+
+const isAudioEntry = (entry: unknown): boolean =>
+  isRecord(entry) &&
+  isText(entry['path']) &&
+  isText(entry['state']) &&
+  (entry['log'] === null ||
+    (isRecord(entry['log']) &&
+      isTextOrNull(entry['log']['name']) &&
+      isTextOrNull(entry['log']['engine']) &&
+      isTextOrNull(entry['log']['build']))) &&
+  ['declaredCues', 'declaredVisuals', 'audioEvents', 'visualEvents', 'flavorOccurrences'].every(
+    (member) => isInt(entry[member]),
+  ) &&
+  isInt(entry['durationMs']) &&
+  isInt(entry['cuesOmitted']) &&
+  (entry['timeline'] === null ||
+    (isRecord(entry['timeline']) &&
+      isIntList(entry['timeline']['audio'], 16) &&
+      isIntList(entry['timeline']['uncovered'], 16))) &&
+  Array.isArray(entry['cues']) &&
+  entry['cues'].every(isAudioCue);
+
+/** What the Audio Cues panel reads: `docs/audio-cues.md` 5.2, every member checked. */
+function isAudioCuesSummary(document: Record<string, unknown>): boolean {
+  return (
+    isInt(document['logsTotal']) &&
+    isInt(document['logsAnalyzed']) &&
+    hasInts(document['thresholds'], ['windowMs', 'maxUncoveredPermille']) &&
+    Array.isArray(document['logs']) &&
+    document['logs'].every(isAudioEntry)
   );
 }
 

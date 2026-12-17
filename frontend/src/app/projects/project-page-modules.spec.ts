@@ -49,6 +49,7 @@ describe('ProjectPage module choice (F4, REST 0.4.0 moduleIds)', () => {
       `${en.runs.start.modules.hint} ${en.runs.start.modules.core_note}`,
     );
     expect(all(group, 'input[type="checkbox"]').map((input) => input.id)).toEqual([
+      'run-module-audio_cues',
       'run-module-build_integrity',
       'run-module-input_sequence',
       'run-module-performance_budget',
@@ -237,7 +238,7 @@ describe('ProjectPage module choice (F4, REST 0.4.0 moduleIds)', () => {
     submit(form(el));
     await idle(fixture);
     expect(text(el.querySelector('#run-modules-error'))).toBe(en.violations.validation.empty);
-    expect(document.activeElement).toBe(box(el, 'build_integrity'));
+    expect(document.activeElement).toBe(box(el, 'audio_cues'));
   });
 
   it('moves the focus to the module choice, which comes first in the form, when the path is refused as well', async () => {

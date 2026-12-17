@@ -96,6 +96,100 @@
     },
     "title": "ShipCheck – QA for indie games"
   },
+  "audio_cues": {
+    "chart": {
+      "show_table": "Show as a table"
+    },
+    "cue": {
+      "alternatives": "Visual alternatives",
+      "alternatives_value": "{count, plural, one {# alternative declared} other {# alternatives declared}}",
+      "covered": "With an alternative in time",
+      "direction": "Direction",
+      "direction_lost": "Alternative in time, direction lost",
+      "directional": "Directional: the alternative must also show where the sound comes from",
+      "missed": "Without an alternative in time",
+      "not_directional": "Not directional",
+      "not_judged": "Not judged: the rules have not computed the numbers of this cue yet. This is not a pass.",
+      "occurrences": "Times it played",
+      "times_more": "Only the first {shown, number} of {total, number} uncovered times are listed.",
+      "times_none": "None",
+      "title": "Cue {id}",
+      "uncovered_times": "First uncovered times",
+      "window": "Time window",
+      "window_value": "{ms, number} ms before or after the sound"
+    },
+    "cues": {
+      "heading": "Essential cues",
+      "none": "The log declares no essential cue, so nothing was judged.",
+      "omitted": "{count, plural, one {# more cue is} other {# more cues are}} not listed here."
+    },
+    "duration": {
+      "seconds": "{seconds, number} s"
+    },
+    "failed": "The Audio cues result could not be loaded.",
+    "heading": "Audio cues",
+    "limit_note": "A run analyzes at most {maxLogs, number} logs and describes at most {maxCues, number} essential cues of each, with the first {maxTimes, number} uncovered times of each cue. The findings list has the details.",
+    "log": {
+      "audio_events": "Audio events",
+      "build": "Build",
+      "declared_cues": "Cues declared",
+      "declared_visuals": "Visual alternatives declared",
+      "duration": "Duration",
+      "empty_note": "This log is valid but has no audio events, so no cue was checked.",
+      "engine": "Engine",
+      "flavor": "Events of cues that are not essential (counted, never judged)",
+      "invalid_note": "This log could not be used. The reason is in the findings, and no rule ran on it.",
+      "name": "Name",
+      "not_given": "Not given",
+      "state": "State",
+      "visual_events": "Visual events"
+    },
+    "logs": {
+      "heading": "Log by log"
+    },
+    "none": "No audio cue log was found in this input.",
+    "not_analyzed": "Only {analyzed, number} of {total, number} logs were analyzed; the others, in the order of their paths, were left out.",
+    "not_judged": "Not judged",
+    "number": "{value, number}",
+    "pointer_root": "the whole log",
+    "scope_note": "Audio cue logs (files named *.audio-cues.json) are read as data and never run, and no audio is played. What is reported comes from those logs, which the game writes itself, and is not verified by ShipCheck.",
+    "show_findings": "Show the findings of this module",
+    "state": {
+      "empty": "No audio events",
+      "invalid": "Not valid",
+      "ok": "Valid",
+      "unknown": "Unknown state"
+    },
+    "thresholds": {
+      "heading": "Rules in force",
+      "max_uncovered": "Uncovered occurrences allowed (per thousand)",
+      "not_judged": "Not judged: the rules have not run on this result yet, so no values are in force and no statistic was computed. This is not a pass.",
+      "note": "These two values apply to every essential cue that does not set its own window. The card of each cue shows the window that applies to it.",
+      "window": "Time window for a visual alternative"
+    },
+    "timeline": {
+      "alt": "Audio events of the session in {total, number} equal parts, {audio, number} in all. {uncovered, plural, one {# occurrence of an essential cue was} other {# occurrences of essential cues were}} left without a usable visual alternative; the first is in part {slice, number}.",
+      "alt_clear": "Audio events of the session in equal parts, {audio, number} in all. No occurrence of an essential cue was left without a usable visual alternative.",
+      "col_audio": "Audio events",
+      "col_slice": "Part of the session",
+      "col_time": "Time",
+      "col_uncovered": "Uncovered occurrences",
+      "end": "End of the session ({seconds, number} s)",
+      "legend": "Bars: audio events. Highlighted band and narrow bar: uncovered occurrences. Ticks below: their times.",
+      "slice": "{n, number} of {total, number}",
+      "start": "Start of the session",
+      "time": "{from, number} to {to, number} s",
+      "title": "Audio events over the session"
+    },
+    "totals": {
+      "analyzed": "Logs analyzed",
+      "found": "Logs found",
+      "heading": "Logs"
+    },
+    "value": {
+      "ms": "{value, number} ms"
+    }
+  },
   "backend": {
     "config_invalid": {
       "description": "The local engine rejected its configuration.",
@@ -237,6 +331,48 @@
     "violation": "This value is not valid (code: {code})."
   },
   "findings": {
+    "audio_cues": {
+      "cue_direction_lost": {
+        "description": "The cue {cueId} is directional and played {occurrences, plural, one {# time} other {# times}}. {directionLost, plural, one {# time} other {# times}} it had a visual alternative within {windowMs, number} ms that did not show where the sound came from; the rules allow {maxUncoveredPermille, number} per thousand. The first one is audio event {firstOccurrenceIndex, number} of the log (counting from 0), at {firstOccurrenceMs, number} ms.",
+        "remediation": "Show the direction in the alternative (for example an indicator at the edge of the screen on the side of the sound).",
+        "title": "The direction of an essential cue is lost"
+      },
+      "cue_never_covered": {
+        "description": "The cue {cueId} played {occurrences, plural, one {# time} other {# times}} and no visual alternative appeared within {windowMs, number} ms of any of them. The first one is audio event {firstOccurrenceIndex, number} of the log (counting from 0), at {firstOccurrenceMs, number} ms.",
+        "remediation": "Check that the game shows the alternative when the sound plays, and that the log records it.",
+        "title": "An essential cue never has an alternative in time"
+      },
+      "cue_not_exercised": {
+        "description": "The cue {cueId} has a visual alternative, but it never played in the session, so the alternative was not checked.",
+        "remediation": "Play the part of the game where the cue sounds and record the session again.",
+        "title": "An essential cue never played"
+      },
+      "cue_sometimes_missed": {
+        "description": "The cue {cueId} played {occurrences, plural, one {# time} other {# times}} and {missed, plural, one {# of them} other {# of them}} had no visual alternative within {windowMs, number} ms; the rules allow {maxUncoveredPermille, number} per thousand. The first one is audio event {firstOccurrenceIndex, number} of the log (counting from 0), at {firstOccurrenceMs, number} ms.",
+        "remediation": "Look at what the game does at that moment: the alternative may be skipped when other effects are on screen or when the sound plays in a certain state.",
+        "title": "An essential cue is sometimes missed"
+      },
+      "cue_without_alternative": {
+        "description": "The cue {cueId}, which the game declares essential, has no visual alternative, so a player who cannot hear it gets no signal. It played {occurrences, plural, one {# time} other {# times}} in the session.",
+        "remediation": "Add a visual alternative (an icon, a screen-edge indicator, a caption or a flash) and list it for the cue, or declare the cue as not essential if the game does not need it.",
+        "title": "An essential cue has no visual alternative"
+      },
+      "log_empty": {
+        "description": "The log is valid but has no audio event, so no cue was checked.",
+        "remediation": "Record a session in which the game plays its sounds and export the log again.",
+        "title": "The log has no audio events"
+      },
+      "log_invalid": {
+        "description": "The log cannot be used: {logProblem}. Position in the log (JSON Pointer): {logPointer}",
+        "remediation": "Fix the log; no rule runs on a log that is not valid.",
+        "title": "Audio cue log cannot be used"
+      },
+      "logs_not_analyzed": {
+        "description": "The input has {logsTotal, plural, one {# log} other {# logs}}, but a run analyzes at most {maxLogs, number}: the first ones, in the order of their paths, were judged.",
+        "remediation": "Run the check again on a folder with fewer logs to see the rest.",
+        "title": "Not all logs were analyzed"
+      }
+    },
     "build_integrity": {
       "broken_reference": {
         "description": "This file refers to {referenceTarget}, which the build does not have.",
@@ -640,11 +776,13 @@
   },
   "modules": {
     "description": {
+      "audio_cues": "Checks that sounds that matter to play also have a visual alternative, in logs of play sessions.",
       "build_integrity": "Compares the build with its manifest.",
       "input_sequence": "Checks recordings of controller, keyboard and mouse input.",
       "performance_budget": "Checks frame time, draw calls and memory of play sessions against a budget."
     },
     "name": {
+      "audio_cues": "Audio cues",
       "build_integrity": "Build Integrity",
       "core": "Core",
       "input_sequence": "Input Sequence",
@@ -1090,6 +1228,25 @@
     "limited_by": {
       "bytes": "byte limit ({maxHashedBytes, number} bytes)",
       "time": "time limit"
+    },
+    "log_problem": {
+      "duplicate_key": "a name is repeated in an object",
+      "duplicate_name": "a cue or visual name is used twice",
+      "encoding": "the text is not valid UTF-8",
+      "invalid_reference": "an event or a cue refers to a cue or visual that the log does not declare",
+      "invalid_value": "a value is not allowed",
+      "missing_member": "a required member is missing",
+      "more_problems": "there are more problems than the 20 reported",
+      "syntax": "the JSON is malformed",
+      "time_order": "the times of the events are not in order",
+      "too_deep": "the nesting is too deep",
+      "too_large": "the file is too large",
+      "too_long": "a text is too long",
+      "too_many_items": "there are too many items",
+      "unknown_member": "a member is not part of the format",
+      "unreadable": "the file could not be read",
+      "unsupported_version": "the format version is not supported",
+      "wrong_type": "a value has the wrong type"
     },
     "manifest_problem": {
       "duplicate_key": "a name is repeated in an object",

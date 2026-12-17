@@ -28,6 +28,7 @@
       "prefix": "performance_budget.state",
       "extra": ["unknown"]
     },
+    { "schema": "AudioCuesState", "prefix": "audio_cues.state", "extra": ["unknown"] },
     { "schema": "AiReportStatus", "prefix": "ai_report.status", "extra": ["unknown"] },
     {
       "schema": "AiReportFailureStatus",

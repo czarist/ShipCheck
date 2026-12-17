@@ -96,6 +96,100 @@
     },
     "title": "ShipCheck – インディーゲームの QA"
   },
+  "audio_cues": {
+    "chart": {
+      "show_table": "表で表示"
+    },
+    "cue": {
+      "alternatives": "視覚的な代替",
+      "alternatives_value": "宣言された代替: {count, number} 件",
+      "covered": "時間内に代替あり",
+      "direction": "方向",
+      "direction_lost": "時間内に代替あり、方向は伝わらず",
+      "directional": "方向あり: 代替は音がどちらから来たかも示す必要があります",
+      "missed": "時間内に代替なし",
+      "not_directional": "方向なし",
+      "not_judged": "未判定: この合図の数値はまだルールによって計算されていません。合格という意味ではありません。",
+      "occurrences": "再生された回数",
+      "times_more": "代替がなかった {total, number} 件の時刻のうち、最初の {shown, number} 件だけを表示しています。",
+      "times_none": "なし",
+      "title": "合図 {id}",
+      "uncovered_times": "代替がなかった最初の時刻",
+      "window": "時間の範囲",
+      "window_value": "音の前後 {ms, number} ms"
+    },
+    "cues": {
+      "heading": "重要な合図",
+      "none": "このログには重要な合図が宣言されていないため、何も判定されませんでした。",
+      "omitted": "ほかの {count, number} 件の合図はここに表示されていません。"
+    },
+    "duration": {
+      "seconds": "{seconds, number} 秒"
+    },
+    "failed": "音の合図の結果を読み込めませんでした。",
+    "heading": "音の合図",
+    "limit_note": "1 回の実行で分析するログは最大 {maxLogs, number} 件、ログごとに説明する重要な合図は最大 {maxCues, number} 件で、各合図の代替がなかった時刻は最初の {maxTimes, number} 件まで表示します。詳細は検出結果の一覧にあります。",
+    "log": {
+      "audio_events": "音声イベント",
+      "build": "ビルド",
+      "declared_cues": "宣言された合図",
+      "declared_visuals": "宣言された視覚的な代替",
+      "duration": "長さ",
+      "empty_note": "このログは有効ですが音声イベントがないため、合図は確認されませんでした。",
+      "engine": "エンジン",
+      "flavor": "重要でない合図のイベント（数えるだけで判定しません）",
+      "invalid_note": "このログは使用できませんでした。理由は検出結果にあり、このログにはルールが実行されていません。",
+      "name": "名前",
+      "not_given": "記載なし",
+      "state": "状態",
+      "visual_events": "視覚イベント"
+    },
+    "logs": {
+      "heading": "ログごとの結果"
+    },
+    "none": "この入力には音の合図のログが見つかりませんでした。",
+    "not_analyzed": "{total, number} 件のログのうち {analyzed, number} 件だけを分析しました。残りはパスの順で対象外になりました。",
+    "not_judged": "未判定",
+    "number": "{value, number}",
+    "pointer_root": "ログ全体",
+    "scope_note": "音の合図のログ（*.audio-cues.json という名前のファイル）はデータとして読み取るだけで、実行されることも音が再生されることもありません。報告される内容はゲーム自身が書き出したログによるもので、ShipCheck は検証していません。",
+    "show_findings": "このモジュールの検出結果を表示",
+    "state": {
+      "empty": "音声イベントなし",
+      "invalid": "無効",
+      "ok": "有効",
+      "unknown": "不明な状態"
+    },
+    "thresholds": {
+      "heading": "適用中のルール",
+      "max_uncovered": "代替がなくても許容する発生の割合（千分率）",
+      "not_judged": "未判定: この結果にはまだルールが実行されていないため、適用中の値はなく、統計も計算されていません。合格という意味ではありません。",
+      "note": "この 2 つの値は、独自の時間の範囲を持たないすべての重要な合図に適用されます。各合図のカードには、その合図に適用される範囲が表示されます。",
+      "window": "視覚的な代替を許容する時間の範囲"
+    },
+    "timeline": {
+      "alt": "セッションの音声イベントを {total, number} 等分した図で、合計 {audio, number} 件です。重要な合図のうち {uncovered, number} 件の発生に使える視覚的な代替がなく、最初のものは {slice, number} 番目の区間にあります。",
+      "alt_clear": "セッションの音声イベントを等分した図で、合計 {audio, number} 件です。使える視覚的な代替がなかった重要な合図の発生はありません。",
+      "col_audio": "音声イベント",
+      "col_slice": "セッションの区間",
+      "col_time": "時間",
+      "col_uncovered": "代替のなかった発生",
+      "end": "セッションの終了（{seconds, number} 秒）",
+      "legend": "棒: 音声イベント。強調した帯と細い棒: 代替のなかった発生。下の目盛り: その時刻。",
+      "slice": "{n, number} / {total, number}",
+      "start": "セッションの開始",
+      "time": "{from, number} 〜 {to, number} 秒",
+      "title": "セッション中の音声イベント"
+    },
+    "totals": {
+      "analyzed": "分析したログ",
+      "found": "見つかったログ",
+      "heading": "ログ"
+    },
+    "value": {
+      "ms": "{value, number} ms"
+    }
+  },
   "backend": {
     "config_invalid": {
       "description": "ローカルエンジンが設定を受け付けませんでした。",
@@ -237,6 +331,48 @@
     "violation": "この値は正しくありません(コード: {code})。"
   },
   "findings": {
+    "audio_cues": {
+      "cue_direction_lost": {
+        "description": "合図 {cueId} は方向ありで、{occurrences, number} 回再生されました。そのうち {directionLost, number} 回は前後 {windowMs, number} ms 以内に視覚的な代替がありましたが、音がどちらから来たかを示していませんでした（ルールの許容は千分の {maxUncoveredPermille, number} です）。最初のものはログの {firstOccurrenceIndex, number} 番目の音声イベント（0 から数えます）で、{firstOccurrenceMs, number} ms の時点です。",
+        "remediation": "代替に方向を示してください（たとえば、音のする側の画面端にインジケーターを出します）。",
+        "title": "重要な合図の方向が伝わっていません"
+      },
+      "cue_never_covered": {
+        "description": "合図 {cueId} は {occurrences, number} 回再生されましたが、どの再生の前後 {windowMs, number} ms 以内にも視覚的な代替は現れませんでした。最初のものはログの {firstOccurrenceIndex, number} 番目の音声イベント（0 から数えます）で、{firstOccurrenceMs, number} ms の時点です。",
+        "remediation": "音が鳴るときにゲームが代替を表示していること、そしてログにそれが記録されていることを確認してください。",
+        "title": "重要な合図に時間内の代替が一度もありません"
+      },
+      "cue_not_exercised": {
+        "description": "合図 {cueId} には視覚的な代替がありますが、セッション中に一度も再生されなかったため、その代替は確認されていません。",
+        "remediation": "この合図が鳴る場面をプレイして、セッションを記録し直してください。",
+        "title": "重要な合図が一度も再生されませんでした"
+      },
+      "cue_sometimes_missed": {
+        "description": "合図 {cueId} は {occurrences, number} 回再生され、そのうち {missed, number} 回は前後 {windowMs, number} ms 以内に視覚的な代替がありませんでした（ルールの許容は千分の {maxUncoveredPermille, number} です）。最初のものはログの {firstOccurrenceIndex, number} 番目の音声イベント（0 から数えます）で、{firstOccurrenceMs, number} ms の時点です。",
+        "remediation": "その時点でゲームが何をしているか確認してください。ほかの演出が画面に出ているときや、特定の状態で音が鳴るときに、代替が省かれている可能性があります。",
+        "title": "重要な合図に代替がないことがあります"
+      },
+      "cue_without_alternative": {
+        "description": "ゲームが重要と宣言している合図 {cueId} には視覚的な代替がないため、音が聞こえないプレイヤーには何の知らせも届きません。この合図はセッション中に {occurrences, number} 回再生されました。",
+        "remediation": "視覚的な代替（アイコン、画面端のインジケーター、字幕、フラッシュなど）を追加してその合図に登録するか、ゲームに不要であれば重要でない合図として宣言してください。",
+        "title": "重要な合図に視覚的な代替がありません"
+      },
+      "log_empty": {
+        "description": "ログは有効ですが音声イベントが 1 件もないため、合図は確認されませんでした。",
+        "remediation": "ゲームが音を再生するセッションを記録し、ログを書き出し直してください。",
+        "title": "ログに音声イベントがありません"
+      },
+      "log_invalid": {
+        "description": "ログを使用できません: {logProblem}。ログ内の位置（JSON Pointer）: {logPointer}",
+        "remediation": "ログを修正してください。無効なログにはルールが実行されません。",
+        "title": "音の合図のログを使用できません"
+      },
+      "logs_not_analyzed": {
+        "description": "入力には {logsTotal, number} 件のログがありますが、1 回の実行で分析するのは最大 {maxLogs, number} 件です。パスの順で先頭のものが判定されました。",
+        "remediation": "残りを確認するには、ログの数が少ないフォルダーでもう一度チェックを実行してください。",
+        "title": "すべてのログは分析されませんでした"
+      }
+    },
     "build_integrity": {
       "broken_reference": {
         "description": "このファイルは {referenceTarget} を参照していますが、ビルドにはありません。",
@@ -640,11 +776,13 @@
   },
   "modules": {
     "description": {
+      "audio_cues": "プレイに重要な音に視覚的な代替もあるかを、プレイセッションのログで確認します。",
       "build_integrity": "ビルドをそのマニフェストと照合します。",
       "input_sequence": "コントローラー、キーボード、マウスの入力の記録をチェックします。",
       "performance_budget": "プレイセッションのフレーム時間、描画コール、メモリをバジェットと照らして確認します。"
     },
     "name": {
+      "audio_cues": "音の合図",
       "build_integrity": "ビルド整合性",
       "core": "コア",
       "input_sequence": "Input Sequence",
@@ -1090,6 +1228,25 @@
     "limited_by": {
       "bytes": "バイト数の上限({maxHashedBytes, number} バイト)",
       "time": "時間の上限"
+    },
+    "log_problem": {
+      "duplicate_key": "オブジェクト内で名前が重複しています",
+      "duplicate_name": "合図または視覚の名前が重複しています",
+      "encoding": "テキストが有効な UTF-8 ではありません",
+      "invalid_reference": "イベントまたは合図が、ログで宣言されていない合図や視覚を参照しています",
+      "invalid_value": "許可されていない値があります",
+      "missing_member": "必須のメンバーがありません",
+      "more_problems": "報告された 20 件より多くの問題があります",
+      "syntax": "JSON の形式が正しくありません",
+      "time_order": "イベントの時刻が順番に並んでいません",
+      "too_deep": "入れ子が深すぎます",
+      "too_large": "ファイルが大きすぎます",
+      "too_long": "テキストが長すぎます",
+      "too_many_items": "項目が多すぎます",
+      "unknown_member": "形式に含まれないメンバーがあります",
+      "unreadable": "ファイルを読み取れませんでした",
+      "unsupported_version": "この形式のバージョンには対応していません",
+      "wrong_type": "値の型が正しくありません"
     },
     "manifest_problem": {
       "duplicate_key": "オブジェクト内で名前が重複しています",

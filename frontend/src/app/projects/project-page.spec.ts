@@ -720,6 +720,7 @@ describe('ProjectPage choosers in the keyboard order and the descriptions (F3 re
     const { el } = await openDesktop();
     const order = all(el, 'form input, form button').map((control) => text(control) || control.id);
     expect(order).toEqual([
+      'run-module-audio_cues',
       'run-module-build_integrity',
       'run-module-input_sequence',
       'run-module-performance_budget',

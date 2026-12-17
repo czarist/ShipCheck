@@ -36,6 +36,10 @@ export type PerformanceBudgetSummary = Schemas['PerformanceBudgetSummary'];
 export type PerformanceBudgetEntry = Schemas['PerformanceBudgetEntry'];
 export type PerformanceBudgetScene = Schemas['PerformanceBudgetScene'];
 export type PerformanceBudgetBudget = Schemas['PerformanceBudgetBudget'];
+export type AudioCuesSummary = Schemas['AudioCuesSummary'];
+export type AudioCuesEntry = Schemas['AudioCuesEntry'];
+export type AudioCuesCue = Schemas['AudioCuesCue'];
+export type AudioCuesThresholds = Schemas['AudioCuesThresholds'];
 export type AiReportPreview = Schemas['AiReportPreview'];
 export type AiReport = Schemas['AiReport'];
 

@@ -28,6 +28,7 @@ import { isolate, neutralize } from '../i18n/bidi';
 import { CodeMessages, type FindingText } from '../i18n/code-messages';
 import { EnumLabels } from '../i18n/enum-labels';
 import { TranslatePipe } from '../i18n/translate.pipe';
+import { AudioCuesPanel } from '../audio-cues/audio-cues-panel';
 import { AiReportPanel } from '../ai-report/ai-report-panel';
 import { BuildIntegrityPanel } from '../integrity/build-integrity-panel';
 import { InputSequencePanel } from '../input-sequence/input-sequence-panel';
@@ -66,6 +67,7 @@ const isActive = (run: Run): boolean => run.status === 'queued' || run.status ==
   selector: 'app-run-page',
   imports: [
     AiReportPanel,
+    AudioCuesPanel,
     BuildIntegrityPanel,
     BytesPipe,
     InputSequencePanel,
@@ -134,6 +136,16 @@ export class RunPage {
       state.data.modules.find(
         (row) =>
           row.moduleId === 'performance_budget' && row.status === 'completed' && row.hasResult,
+      ) ?? null
+    );
+  });
+  /** The row of the module `audio_cues` when it has a result to show. */
+  protected readonly audioRow = computed(() => {
+    const state = this.run();
+    if (state.kind !== 'ready') return null;
+    return (
+      state.data.modules.find(
+        (row) => row.moduleId === 'audio_cues' && row.status === 'completed' && row.hasResult,
       ) ?? null
     );
   });

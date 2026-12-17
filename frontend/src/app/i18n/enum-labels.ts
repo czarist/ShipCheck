@@ -108,6 +108,8 @@ export class EnumLabels {
         return this.i18n.t('modules.name.input_sequence');
       case 'performance_budget':
         return this.i18n.t('modules.name.performance_budget');
+      case 'audio_cues':
+        return this.i18n.t('modules.name.audio_cues');
       default:
         return id;
     }
@@ -122,6 +124,8 @@ export class EnumLabels {
         return this.i18n.t('modules.description.input_sequence');
       case 'performance_budget':
         return this.i18n.t('modules.description.performance_budget');
+      case 'audio_cues':
+        return this.i18n.t('modules.description.audio_cues');
       default:
         return null;
     }
@@ -319,6 +323,20 @@ export class EnumLabels {
         return this.i18n.t('performance_budget.metric.memory_bytes');
       default:
         return value;
+    }
+  }
+
+  /** `state` of a log in the Audio Cues result. */
+  logState(value: string): string {
+    switch (value) {
+      case 'ok':
+        return this.i18n.t('audio_cues.state.ok');
+      case 'empty':
+        return this.i18n.t('audio_cues.state.empty');
+      case 'invalid':
+        return this.i18n.t('audio_cues.state.invalid');
+      default:
+        return this.i18n.t('audio_cues.state.unknown');
     }
   }
 }
