@@ -336,7 +336,7 @@ class B2AcceptanceIT {
         Integer exit = desktop.waitForExit(STOP_GRACE);
 
         assertNotNull(exit, "the backend must exit within STOP_GRACE_MS of SIGTERM");
-        assertTrue(desktop.stdout().contains("stopped in"), "the shutdown ran: " + desktop.stdout());
+        assertTrue(desktop.stdout().contains("stopped in"), "the shutdown ran (exit " + exit + "): " + desktop.stdout() + "\nSTDERR:\n" + desktop.stderr());
         assertThrows(IOException.class, () -> connect(InetAddress.getLoopbackAddress(), port));
         assertNoSecrets("desktop stdout after the stop", desktop.stdout(), token, password);
         assertNoSecrets("desktop stderr after the stop", desktop.stderr(), token, password);

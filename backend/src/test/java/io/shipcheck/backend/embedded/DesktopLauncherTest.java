@@ -453,10 +453,54 @@ class DesktopLauncherTest {
         Thread.sleep(200);
         assertEquals(0, database.stops, "Quarkus is still stopping: the run in progress needs the database");
         launcher.applicationStopped();
+        awaitDatabaseStops(1);
+        onExit.accept(0, null);
         hook.join(5000);
 
         assertFalse(hook.isAlive());
         assertEquals(1, database.stops);
+    }
+
+    /** Regression test B16: the SIGTERM hook ended the JVM between the stop of Quarkus and its "stopped in" line. */
+    @Test
+    void givenAStopOfQuarkusThatHasNotReturnedYet_whenTheVmShutsDown_thenTheHookWaitsForTheApplicationToReturnBeforeTheJvmEnds()
+            throws Exception {
+        DesktopLauncher launcher = launcher(Duration.ofSeconds(30), Duration.ofSeconds(30));
+        launcher.run();
+        Thread hook = hooks.get(0);
+        hook.start();
+        launcher.applicationStopped();
+        awaitDatabaseStops(1);
+
+        hook.join(300);
+        assertTrue(hook.isAlive(), "the database is stopped, but Quarkus has not written its last line: the JVM must live on");
+
+        onExit.accept(0, null);
+        hook.join(5000);
+
+        assertFalse(hook.isAlive());
+        assertEquals(List.of(), exits, "System.exit inside a shutdown would never return");
+    }
+
+    @Test
+    void givenAnApplicationThatStoppedButNeverReturns_whenTheVmShutsDown_thenTheHookEndsAtTheHookWait() throws Exception {
+        DesktopLauncher launcher = launcher(Duration.ofSeconds(30), Duration.ofMillis(400));
+        launcher.run();
+        launcher.applicationStopped();
+        long begin = System.nanoTime();
+
+        hooks.get(0).run();
+
+        assertEquals(1, database.stops);
+        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - begin) < 3000, "the extra wait is inside the hook wait");
+    }
+
+    private void awaitDatabaseStops(int stops) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (database.stops < stops && System.nanoTime() < deadline) {
+            Thread.sleep(10);
+        }
+        assertEquals(stops, database.stops);
     }
 
     @Test

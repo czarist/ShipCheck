@@ -90,6 +90,9 @@ public final class DesktopLauncher {
     private final PrintStream err;
     private final CountDownLatch applicationStopped = new CountDownLatch(1);
 
+    /** Counted when Quarkus has returned from its stop, after its last log line (the exit callback of {@code Quarkus.run}). */
+    private final CountDownLatch applicationExited = new CountDownLatch(1);
+
     /** The status a JVM ends with after SIGTERM (128 + 15), for the halt that cuts a hook that never returns. */
     private static final int HALT_CODE_OF_A_SIGNAL = 143;
 
@@ -229,6 +232,7 @@ public final class DesktopLauncher {
     private void onApplicationExit(Integer code, Throwable failure) {
         int exitCode = failure != null && DatabaseFailures.isDatabaseFailure(failure) ? ExitCodes.DATABASE : code;
         applicationStopped.countDown();
+        applicationExited.countDown();
         if (!vmShuttingDown) {
             environment.exit().accept(exitCode);
         }
@@ -294,12 +298,19 @@ public final class DesktopLauncher {
         // a start in progress is ended at once; a hook of another component that never returns is cut by the watchdog
         database.cancel();
         armWatchdog(HALT_CODE_OF_A_SIGNAL);
+        long deadline = System.nanoTime() + environment.hookWait().toNanos();
         try {
             if (applicationRunning && !applicationStopped.await(environment.hookWait().toMillis(), TimeUnit.MILLISECONDS)) {
                 err.println("WARN the application did not stop in time; the embedded database is stopped anyway");
             }
             if (!stopDatabase(environment.stopBudget())) {
                 err.println("WARN the embedded database did not stop in time; the next start stops it");
+            }
+            // Quarkus logs "stopped in" after its observers and may return from its own hook before that line is
+            // written (its hook skips the wait once the application is cleared): the JVM must not end before the
+            // application has returned from its stop, within the same hook wait as above.
+            if (applicationRunning) {
+                applicationExited.await(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

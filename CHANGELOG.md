@@ -12,6 +12,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 - B15: Performance Budget rules and AI summary (P2 and P3 of `docs/performance-budget.md` 0.1.2): sustained low FPS on a 500 ms window, frame-time spikes, draw-call ceiling, memory ceiling and growth, gaps and uncaptured scenes (seven codes), the per-scene statistics and `thresholds` of the result document, the properties `shipcheck.performance-budget.{min-fps,sustain-ms,spike-ms,max-spikes}`, the AI summary (`performance_budget.report/1`, `aiReport` true), the sample captures pinned by size and SHA-256 in 8.2, and REST 0.5.0 fixes within the release (`values.capture_problem.*`).
 - F11: Performance Budget results screen on the run page (P4 of `docs/performance-budget.md`): a card per scene with the statistics, each beside the budget in force, the low-FPS stretches as a heatmap from `lowFps.spans`, the frame-time timeline from `strip`, "not judged" (never zeros) while the rules have not written the numbers, the AI summary through the existing panel, and the module choice in the new-run form; REST client regenerated for 0.5.0; texts of the 11 `performance_budget.*` codes, `values.capture_problem.*` and the screen in en, es, ja, ko, pt-BR, zh-CN and zh-TW (the module name is translated, unlike Input Sequence).
 
+### Fixed
+
+- B16: the SIGTERM shutdown hook of the `desktop` profile no longer lets the JVM end before Quarkus returns from its stop (its "stopped in" line was sometimes lost under load, and `B2AcceptanceIT` failed on it); regression test in `DesktopLauncherTest`.
+
 ## [0.3.1.0] - 2026-12-17
 
 ### Security

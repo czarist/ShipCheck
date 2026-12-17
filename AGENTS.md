@@ -133,6 +133,7 @@ Change to an approved contract: the implementer **stops** and tells the coordina
 | B13 | backend | Performance Budget: `docs/performance-budget.md` 0.1.0 draft (capture file format, budget definition, deterministic rules, findings, result document, AI summary, limits, samples, decisions for the owner), shown to the owner before any code; module 3 of `docs/modules.md` | Phase 5 |
 | B14 | backend | Performance Budget, format and parse (`docs/performance-budget.md` section 11 "P1"): the document's status set to approved; REST 0.5.0 merged into `docs/api.md` + `docs/api.openapi.yaml` (the eleven codes, param schemas, `PerformanceBudgetSummary` in `ModuleResult`); the module bean, discovery PB1, `selfCheck`, strict parse PB2 on `SafeJson`, model PB3, the four structure codes, the result document with statistics and `thresholds` `null`; golden, parser, hostile, memory, discovery and result-size tests | Phase 5 |
 | B15 | backend | Performance Budget, rules and AI summary (P2 + P3): PB4 to PB8 and their seven codes and severities, the four properties, the statistics and `thresholds` of the result document, the sample captures as golden files (sizes and hashes into 8.2, the hand-worked numbers of section 8 confirmed or patched); the `ReportEnricher`, facts and instruction `performance_budget.report/1`, `aiReport` true | Phase 5 |
+| B16 | backend | The SIGTERM acceptance test (`B2AcceptanceIT`, "stops within the grace and logs the stop") no longer flakes under load: it failed on GitHub CI (main, 815d5e8) and locally with "stopped in" missing from stdout; root cause found and fixed without loosening what it proves | Phase 5 |
 | F11 | frontend | Performance Budget UI (P4): client regenerated for REST 0.5.0; per-scene cards, the low-FPS heatmap from `lowFps.spans`, the frame-time timeline from `strip`, the budget beside each number, findings with first frame and time, the AI summary with its preview; texts of the new codes and params in every shipped locale | Phase 5 |
 | X14 | infra | Performance Budget samples and end-to-end (P5): `make samples` writes `perf-complete`, `perf-broken` and the wrapped zip by script from section 8.2 (and the invalid documents of 8.6); the sample expectations, the smoke of the full flow, the e2e runs on the new samples with the expected codes and screenshots, the MCP scenario regenerated | Phase 5 |
 | D10b | desktop | The D10 sentence of `docs/desktop.md` no longer reads as a sandbox claim, which the smoke-windows content test forbids (Desktop CI red on c2b0bcd) | Phase 4 |
@@ -158,7 +159,7 @@ Within a cell, tasks run sequentially in the order written. Cells in the same wa
 | 7 | — | — | D5 | X7 (after D5) |
 | 8 | — | F6, F7, F8 | D6, D7 | X8, X9, X10, X11, X12 |
 | 9 | — | F9, F10 | D9, D8 (after F9), D10, D10b | X11b, X13 |
-| 10 | B13, B14, B15 | F11 (after B14) | — | X14 (after B15 and F11) |
+| 10 | B13, B14, B15, B16 | F11 (after B14), F12 | — | X14 (after B15 and F11) |
 
 Dependencies not visible in the table:
 
