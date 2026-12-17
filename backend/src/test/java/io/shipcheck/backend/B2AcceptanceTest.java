@@ -48,7 +48,7 @@ class B2AcceptanceTest {
         authed().get("/api/v1/version").then()
                 .statusCode(200)
                 .body("version", matchesPattern("\\d+\\.\\d+\\.\\d+\\.\\d+"))
-                .body("apiVersion", equalTo("0.4.0"));
+                .body("apiVersion", equalTo("0.5.0"));
     }
 
     @Test

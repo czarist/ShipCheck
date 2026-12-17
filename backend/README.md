@@ -247,6 +247,27 @@ A value outside its range stops the start with an error that names the property 
 
 **Tests.** `modules/input_sequence/RecordingReaderTest` (every `sequenceProblem`, the table of section 8.6, the limits at their edge), `DiscoveryTest`, `InputSequenceModuleTest` (the samples and their goldens `src/test/resources/golden/input-sequence-*`, discovery, failed reads, the stop of the run, the self check, the thresholds), `SampleRecordingsTest` (the generator of section 8.2 reproduces the sizes and SHA-256 of the three sessions; `SampleRecordings` builds them in memory, the same bytes `B10AcceptanceTest` writes to a real folder and zip), `InputSequenceResultSizeTest` (the worst case is computed), `InputSequenceMemoryTest` (a child JVM with `-Xmx64m` runs `InputSequenceMemoryProbe` on the hostile files; the 24 MB control must fail), `InputSequencePerformanceTest` (500000 rows under 30 s, with the rules on four shapes), `api/StartRunTest`, `model/RunLifecycleIntegrationTest`, `core/RunPipelineIntegrationTest`, `it/InputSequencePropertiesIT`, `B10AcceptanceTest`; B11 adds `RulesTest` (each threshold and evidence minimum just below, at and above), `RulesReferenceTest` (an independent naive model against `Rules` on the samples and 400 random recordings), `ReportFactsTest` and `ai/InputSequencePromptRenderingTest` (the facts, and the worst case through the real renderer), `InputSequenceThresholdsAppliedTest` (the properties reach the rules) and `B11AcceptanceTest` (`docs/testing.md`).
 
+## Performance Budget (B14, B15)
+
+The module `performance_budget` (`docs/performance-budget.md`, REST 0.5.0) reads the performance captures of a play session (`*.perf-capture.json`, at most six judged per run) and says, per scene, where its budget was broken. B14 delivered the discovery, the strict reader on `SafeJson`, the model of scenes and visits (`Model`) and the structure findings; B15 the rules, the properties and the AI summary.
+
+| Where (`io.shipcheck.backend.modules.performance_budget.`) | What it holds |
+| --- | --- |
+| `PerformanceBudgetModule` | The descriptor with the eleven codes, the self check (a constant capture through the reader, the model, the nearest-rank percentile, the 500 ms window rule and the exact rate; `check(...)` is the seam), the failed-read rule (a skipped entry, an I/O error, another size: `unreadable`) and `ReportEnricher` |
+| `Rules` | PB4 to PB8, pure and deterministic, integers only: the 500 ms window by two pointers inside a segment (a gap of more than 250000 microseconds or a visit ends a segment), the stretches, spikes, the 95th percentile of draw calls, the memory ceiling and the growth within a visit (exact `BigInteger` rate), gaps, scenes without a frame, the budget in force (scene entry over `default` over the property), the statistics and the strip of the result document |
+| `Thresholds`, `PerformanceBudgetConfig` | The four properties and their ranges |
+| `ReportFacts` | The AI summary: instruction `performance_budget.report/1` and at most 29 facts (`input`, `thresholds`, `omitted`, `scene1` to `scene10`, `finding1` to `finding16`), each value cut at 360 characters with the path last |
+| `Summary` | The result document `performance_budget.summary/1` (at most 3 scenes per capture, the scenes with findings first) |
+
+| Property | Default | Range |
+| --- | --- | --- |
+| `shipcheck.performance-budget.min-fps` | `30` | 1 to 1000 |
+| `shipcheck.performance-budget.sustain-ms` | `1000` | 0 to 600000 |
+| `shipcheck.performance-budget.spike-ms` | `100` | 1 to 60000 |
+| `shipcheck.performance-budget.max-spikes` | `0` | 0 to 1000000 |
+
+They judge a scene whose capture carries no budget member for them (a member of the capture wins); there is no default draw-call, memory or growth ceiling. A value outside its range stops the start with an error that names the property (`it/PerformanceBudgetPropertiesIT`); `PerformanceBudgetThresholdsAppliedTest` proves that they reach the rules. **Tests.** `modules/performance_budget/` (`CaptureReaderTest`, `DiscoveryTest`, `ModelTest`, `RulesTest` for the windows, every rule at its edge, budget resolution and properties, `ReportFactsTest` with the golden prompt and the worst case, `PerformanceBudgetModuleTest` with the goldens `src/test/resources/golden/performance-budget-*`, `SampleCapturesTest` with the size and SHA-256 of the samples, `PerformanceBudgetResultSizeTest` with the worst case of 5.2, `PerformanceBudgetMemoryTest` with the two control runs), `B14AcceptanceTest` and `B15AcceptanceTest`.
+
 ## AI report (B9)
 
 The AI report of a module in a run (`docs/manifest.md` section 6, REST 0.3.0): the user previews what would be sent, asks for the report, and polls it; the answer is plain text beside the findings and changes none of them. `build_integrity` (B9) and `input_sequence` (B11) can write one (`GET /modules` says `aiReport` true because they implement `ReportEnricher`).

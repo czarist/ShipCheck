@@ -1,0 +1,52 @@
+[
+  {
+    "code": "performance_budget.capture_invalid",
+    "severity": "high",
+    "params": {
+      "capturePointer": "",
+      "captureProblem": "syntax"
+    },
+    "path": "a-bad.perf-capture.json",
+    "line": 2,
+    "excerpt": null
+  },
+  {
+    "code": "performance_budget.capture_empty",
+    "severity": "medium",
+    "params": {},
+    "path": "b-empty.perf-capture.json",
+    "line": null,
+    "excerpt": null
+  },
+  {
+    "code": "performance_budget.frames_without_scene",
+    "severity": "low",
+    "params": {
+      "unscopedFrames": 2
+    },
+    "path": "c-unscoped.perf-capture.json",
+    "line": null,
+    "excerpt": null
+  },
+  {
+    "code": "performance_budget.scene_not_captured",
+    "severity": "medium",
+    "params": {
+      "sceneId": "a"
+    },
+    "path": "c-unscoped.perf-capture.json",
+    "line": null,
+    "excerpt": null
+  },
+  {
+    "code": "performance_budget.capture_invalid",
+    "severity": "high",
+    "params": {
+      "capturePointer": "/markers/0/1",
+      "captureProblem": "invalid_reference"
+    },
+    "path": "d-ref.perf-capture.json",
+    "line": null,
+    "excerpt": null
+  }
+]

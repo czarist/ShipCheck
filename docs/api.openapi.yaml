@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ShipCheck local API
-  version: 0.4.0
+  version: 0.5.0
   summary: REST contract of the ShipCheck backend, scope 0.4 (health, version, settings, projects, runs, artifacts, findings, modules, module results, AI reports, errors).
   description: |
     Machine-readable twin of `docs/api.md`; both files carry the same version and must agree.
@@ -10,7 +10,7 @@ info:
     codes and `ParamExpectedType` `array`; nothing that exists changes. 0.3.0 (B7 stage 2) added the result document of a
     module (`GET /runs/{runId}/modules/{moduleId}/result`), the AI report operations, five error codes,
     `RunModule.hasResult`, `Module.aiReport` and the finding codes of the module `build_integrity`.
-    Status: approved 0.4.0 (0.4.0 is a minor, additive release, published whole by B10, which implemented part of it,
+    Status: approved 0.5.0 (0.5.0 is a minor, additive release, published whole by B14, which implemented part of it and B15 the rest; 0.4.0 is a minor, additive release, published whole by B10, which implemented part of it,
     and B11 the rest (both are implemented); 0.3.0 is a minor, additive release, see above; 0.2.0 only added to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules; 0.2.2 changes no wire shape and states what the first implementation of the `POST` and the worker settled: see the changelog and "Settled by the first implementation" of `docs/api.md`; 0.2.3 changes no response shape and no endpoint, member, code or status, but tightens what `PATCH /settings` accepts: which base URLs and which keys are `validation.invalid_url` and `validation.invalid_characters`, and at most 20 `validation.unknown_field` violations per request; see the changelog). Owner: backend lane.
     Errors carry a stable `code` and `params`, never display text; the frontend translates them.
     404, 405 and 413 apply to every path. A 405 carries an `Allow` header listing the methods the path supports.
@@ -204,10 +204,10 @@ paths:
               schema: { $ref: "#/components/schemas/VersionInfo" }
               examples:
                 versions:
-                  summary: Application 0.1.0.0 serving contract 0.4.0.
+                  summary: Application 0.1.0.0 serving contract 0.5.0.
                   value:
                     version: "0.1.0.0"
-                    apiVersion: "0.4.0"
+                    apiVersion: "0.5.0"
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1490,6 +1490,22 @@ paths:
                           - input_sequence.sequence_empty
                           - input_sequence.sequence_invalid
                           - input_sequence.sequences_not_analyzed
+                      - id: performance_budget
+                        version: "0.1.0"
+                        state: ready
+                        aiReport: true
+                        findingCodes:
+                          - performance_budget.capture_empty
+                          - performance_budget.capture_gap
+                          - performance_budget.capture_invalid
+                          - performance_budget.captures_not_analyzed
+                          - performance_budget.draw_calls_over
+                          - performance_budget.frame_spikes
+                          - performance_budget.frames_without_scene
+                          - performance_budget.low_fps_sustained
+                          - performance_budget.memory_growth
+                          - performance_budget.memory_over
+                          - performance_budget.scene_not_captured
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1588,6 +1604,40 @@ paths:
                               response: null
                               curve: [0, 0, 0, 15, 93, 171, 249, 327, 406, 484, 562, 640, 718, 796, 874, 968]
                           controlsOmitted: 0
+                recordedPlaytest:
+                  summary: One capture judged, one scene with frames (the members of the rules are `null` only where the evidence is missing or the metric is absent; the complete documents of the samples are in `docs/performance-budget.md` 8.3 and 8.4).
+                  value:
+                    runId: 019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f
+                    moduleId: performance_budget
+                    moduleVersion: "0.1.0"
+                    schema: performance_budget.summary/1
+                    document:
+                      capturesTotal: 1
+                      capturesAnalyzed: 1
+                      thresholds: { minFps: 30, sustainMs: 1000, spikeMs: 100, maxSpikes: 0 }
+                      captures:
+                        - path: playtest.perf-capture.json
+                          state: ok
+                          capture: { name: Racer playtest, engine: godot 4.4, hardware: Steam Deck }
+                          metrics: [drawCalls, memoryBytes]
+                          frames: 3250
+                          markers: 0
+                          unscopedFrames: 0
+                          durationMs: 65000
+                          scenes:
+                            - id: session
+                              visits: 1
+                              frames: 3250
+                              durationMs: 65000
+                              budget: { minFps: 30, sustainMs: 1000, spikeMs: 100, maxSpikes: 0, maxDrawCalls: null, maxMemoryBytes: null, maxGrowthBytesPerMinute: null }
+                              frameTimeUs: { p50: 20000, p95: 20000, p99: 20000, max: 20000 }
+                              lowFps: null
+                              spikes: { frames: 0, worstMs: null }
+                              drawCalls: { p50: 1200, p95: 1200, peak: 1200 }
+                              memory: { peakBytes: 943718400, startBytes: null, endBytes: null, growthBytesPerMinute: null }
+                              gaps: null
+                              strip: { avgUs: [20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000], maxUs: [20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000, 20000] }
+                          scenesOmitted: 0
                 noManifest:
                   summary: The build has no manifest.
                   value:
@@ -2147,7 +2197,7 @@ components:
           type: string
           pattern: '^\d+\.\d+\.\d+$'
           description: Equals `info.version` of this document.
-          examples: ["0.4.0"]
+          examples: ["0.5.0"]
     Settings:
       type: object
       required: [language, ai]
@@ -2794,6 +2844,62 @@ components:
               $ref: "#/components/schemas/FindingParamUnansweredOnsets"
             maxUnansweredPermille:
               $ref: "#/components/schemas/FindingParamMaxUnansweredPermille"
+            captureProblem:
+              $ref: "#/components/schemas/FindingParamCaptureProblem"
+            capturePointer:
+              $ref: "#/components/schemas/FindingParamCapturePointer"
+            sceneId:
+              $ref: "#/components/schemas/FindingParamSceneId"
+            maxCaptures:
+              $ref: "#/components/schemas/FindingParamMaxCaptures"
+            capturesTotal:
+              $ref: "#/components/schemas/FindingParamCapturesTotal"
+            unscopedFrames:
+              $ref: "#/components/schemas/FindingParamUnscopedFrames"
+            minFps:
+              $ref: "#/components/schemas/FindingParamMinFps"
+            sustainMs:
+              $ref: "#/components/schemas/FindingParamSustainMs"
+            lowFpsRuns:
+              $ref: "#/components/schemas/FindingParamLowFpsRuns"
+            longestLowFpsMs:
+              $ref: "#/components/schemas/FindingParamLongestLowFpsMs"
+            lowestFps:
+              $ref: "#/components/schemas/FindingParamLowestFps"
+            firstFrameIndex:
+              $ref: "#/components/schemas/FindingParamFirstFrameIndex"
+            startMs:
+              $ref: "#/components/schemas/FindingParamStartMs"
+            spikeMs:
+              $ref: "#/components/schemas/FindingParamSpikeMs"
+            maxSpikes:
+              $ref: "#/components/schemas/FindingParamMaxSpikes"
+            spikeFrames:
+              $ref: "#/components/schemas/FindingParamSpikeFrames"
+            worstFrameMs:
+              $ref: "#/components/schemas/FindingParamWorstFrameMs"
+            maxDrawCalls:
+              $ref: "#/components/schemas/FindingParamMaxDrawCalls"
+            drawCallsP95:
+              $ref: "#/components/schemas/FindingParamDrawCallsP95"
+            peakDrawCalls:
+              $ref: "#/components/schemas/FindingParamPeakDrawCalls"
+            maxMemoryBytes:
+              $ref: "#/components/schemas/FindingParamMaxMemoryBytes"
+            peakMemoryBytes:
+              $ref: "#/components/schemas/FindingParamPeakMemoryBytes"
+            maxGrowthBytesPerMinute:
+              $ref: "#/components/schemas/FindingParamMaxGrowthBytesPerMinute"
+            growthBytesPerMinute:
+              $ref: "#/components/schemas/FindingParamGrowthBytesPerMinute"
+            memoryStartBytes:
+              $ref: "#/components/schemas/FindingParamMemoryStartBytes"
+            memoryEndBytes:
+              $ref: "#/components/schemas/FindingParamMemoryEndBytes"
+            gaps:
+              $ref: "#/components/schemas/FindingParamGaps"
+            longestGapMs:
+              $ref: "#/components/schemas/FindingParamLongestGapMs"
         location:
           $ref: "#/components/schemas/FindingLocation"
         evidence:
@@ -2856,6 +2962,17 @@ components:
         - input_sequence.axes_range_mismatch
         - input_sequence.response_slow
         - input_sequence.input_ignored
+        - performance_budget.capture_invalid
+        - performance_budget.capture_empty
+        - performance_budget.captures_not_analyzed
+        - performance_budget.frames_without_scene
+        - performance_budget.low_fps_sustained
+        - performance_budget.frame_spikes
+        - performance_budget.draw_calls_over
+        - performance_budget.memory_over
+        - performance_budget.memory_growth
+        - performance_budget.capture_gap
+        - performance_budget.scene_not_captured
     FindingParamMaxFiles:
       type: integer
       minimum: 1
@@ -3106,16 +3223,212 @@ components:
         moduleVersion: { $ref: "#/components/schemas/SemVer" }
         schema: { type: string, const: "input_sequence.summary/1" }
         document: { $ref: "#/components/schemas/InputSequenceSummary" }
+    PerformanceBudgetState:
+      type: string
+      enum: [ok, empty, invalid]
+      description: "`state` of a capture in `PerformanceBudgetSummary`: `ok` (read, valid, at least one frame), `empty` (valid, no frame), `invalid` (a finding explains it). Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11)."
+    PerformanceBudgetThresholds:
+      type: object
+      required: [minFps, sustainMs, spikeMs, maxSpikes]
+      description: "The four `shipcheck.performance-budget.*` properties in force for the run (`docs/performance-budget.md` 3.3)."
+      properties:
+        minFps: { type: integer, minimum: 1, maximum: 1000 }
+        sustainMs: { type: integer, minimum: 0, maximum: 600000 }
+        spikeMs: { type: integer, minimum: 1, maximum: 60000 }
+        maxSpikes: { type: integer, minimum: 0, maximum: 1000000 }
+    PerformanceBudgetCaptureLabels:
+      type: object
+      required: [name, engine, hardware]
+      description: "The labels of the capture (`docs/performance-budget.md` 2.3): untrusted text, at most 120 code points each."
+      properties:
+        name: { type: [string, "null"], maxLength: 120 }
+        engine: { type: [string, "null"], maxLength: 120 }
+        hardware: { type: [string, "null"], maxLength: 120 }
+    PerformanceBudgetBudget:
+      type: object
+      required: [minFps, sustainMs, spikeMs, maxSpikes, maxDrawCalls, maxMemoryBytes, maxGrowthBytesPerMinute]
+      description: "The budget in force of a scene (`docs/performance-budget.md` 3.2 and 3.3): each member an integer, or `null` when the rule is off. The memory members are in bytes."
+      properties:
+        minFps: { type: [integer, "null"], minimum: 1, maximum: 1000 }
+        sustainMs: { type: [integer, "null"], minimum: 0, maximum: 600000 }
+        spikeMs: { type: [integer, "null"], minimum: 1, maximum: 60000 }
+        maxSpikes: { type: [integer, "null"], minimum: 0, maximum: 1000000 }
+        maxDrawCalls: { type: [integer, "null"], minimum: 1, maximum: 100000000 }
+        maxMemoryBytes: { type: [integer, "null"], minimum: 1, maximum: 1099511627776 }
+        maxGrowthBytesPerMinute: { type: [integer, "null"], minimum: 1, maximum: 9007199254740991 }
+    PerformanceBudgetFrameTime:
+      type: object
+      required: [p50, p95, p99, max]
+      description: "Nearest-rank percentiles and the maximum of the frame time of a scene, in microseconds."
+      properties:
+        p50: { type: integer, minimum: 1, maximum: 60000000 }
+        p95: { type: integer, minimum: 1, maximum: 60000000 }
+        p99: { type: integer, minimum: 1, maximum: 60000000 }
+        max: { type: integer, minimum: 1, maximum: 60000000 }
+    PerformanceBudgetLowFps:
+      type: object
+      required: [runs, longestMs, lowestFps, firstFrameIndex, startMs, spans]
+      description: "The counting low-FPS stretches of a scene (`docs/performance-budget.md` 4.3). `spans` are the first four in time order, each `[startMs, durationMs]`; `runs` is the full count."
+      properties:
+        runs: { type: integer, minimum: 1 }
+        longestMs: { type: integer, minimum: 0 }
+        lowestFps: { type: integer, minimum: 0, maximum: 1000 }
+        firstFrameIndex: { type: integer, minimum: 0 }
+        startMs: { type: integer, minimum: 0 }
+        spans:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items:
+            type: array
+            minItems: 2
+            maxItems: 2
+            items: { type: integer, minimum: 0 }
+    PerformanceBudgetSpikes:
+      type: object
+      required: [frames, worstMs]
+      properties:
+        frames: { type: integer, minimum: 0 }
+        worstMs: { type: [integer, "null"], minimum: 0 }
+    PerformanceBudgetDrawCalls:
+      type: object
+      required: [p50, p95, peak]
+      properties:
+        p50: { type: integer, minimum: 0 }
+        p95: { type: integer, minimum: 0 }
+        peak: { type: integer, minimum: 0 }
+    PerformanceBudgetMemory:
+      type: object
+      required: [peakBytes, startBytes, endBytes, growthBytesPerMinute]
+      description: "Without evidence or without growth the last three are `null` (`docs/performance-budget.md` 4.6)."
+      properties:
+        peakBytes: { type: integer, minimum: 0 }
+        startBytes: { type: [integer, "null"], minimum: 0 }
+        endBytes: { type: [integer, "null"], minimum: 0 }
+        growthBytesPerMinute: { type: [integer, "null"], minimum: 0, maximum: 9007199254740991 }
+    PerformanceBudgetGaps:
+      type: object
+      required: [count, longestMs]
+      properties:
+        count: { type: integer, minimum: 1 }
+        longestMs: { type: integer, minimum: 0 }
+    PerformanceBudgetStrip:
+      type: object
+      required: [avgUs, maxUs]
+      description: "The frames of the scene in order, over all its visits, in 16 slots: the integer mean and the maximum of the frame time in microseconds; `null` for an empty slot."
+      properties:
+        avgUs:
+          type: array
+          minItems: 16
+          maxItems: 16
+          items: { type: [integer, "null"], minimum: 1 }
+        maxUs:
+          type: array
+          minItems: 16
+          maxItems: 16
+          items: { type: [integer, "null"], minimum: 1 }
+    PerformanceBudgetScene:
+      type: object
+      required: [id, visits, frames, durationMs, budget, frameTimeUs, lowFps, spikes, drawCalls, memory, gaps, strip]
+      description: "The summary of one scene that has at least one frame (`docs/performance-budget.md` 5.2). Every member after `durationMs` is `null` only where the evidence is missing or the metric is absent; the document never says 0 or fine for a statistic that was not computed."
+      properties:
+        id: { type: string, pattern: '^[a-z][a-z0-9_]{0,31}$' }
+        visits: { type: integer, minimum: 1 }
+        frames: { type: integer, minimum: 1 }
+        durationMs: { type: integer, minimum: 0 }
+        budget:
+          oneOf:
+            - $ref: "#/components/schemas/PerformanceBudgetBudget"
+            - type: "null"
+        frameTimeUs:
+          oneOf:
+            - $ref: "#/components/schemas/PerformanceBudgetFrameTime"
+            - type: "null"
+        lowFps:
+          oneOf:
+            - $ref: "#/components/schemas/PerformanceBudgetLowFps"
+            - type: "null"
+        spikes:
+          oneOf:
+            - $ref: "#/components/schemas/PerformanceBudgetSpikes"
+            - type: "null"
+        drawCalls:
+          oneOf:
+            - $ref: "#/components/schemas/PerformanceBudgetDrawCalls"
+            - type: "null"
+        memory:
+          oneOf:
+            - $ref: "#/components/schemas/PerformanceBudgetMemory"
+            - type: "null"
+        gaps:
+          oneOf:
+            - $ref: "#/components/schemas/PerformanceBudgetGaps"
+            - type: "null"
+        strip:
+          oneOf:
+            - $ref: "#/components/schemas/PerformanceBudgetStrip"
+            - type: "null"
+    PerformanceBudgetEntry:
+      type: object
+      required: [path, state, capture, metrics, frames, markers, unscopedFrames, durationMs, scenes, scenesOmitted]
+      description: "One capture judged. For `invalid` the labels are `null`, the lists empty and the numbers 0; for `empty` there is no scene and `durationMs` is 0 (`docs/performance-budget.md` 5.2). `path` and the labels are untrusted text."
+      properties:
+        path: { type: string, maxLength: 1024 }
+        state: { $ref: "#/components/schemas/PerformanceBudgetState" }
+        capture:
+          oneOf:
+            - $ref: "#/components/schemas/PerformanceBudgetCaptureLabels"
+            - type: "null"
+        metrics:
+          type: array
+          maxItems: 2
+          items: { type: string, enum: [drawCalls, memoryBytes] }
+        frames: { type: integer, minimum: 0, maximum: 250000 }
+        markers: { type: integer, minimum: 0, maximum: 10000 }
+        unscopedFrames: { type: integer, minimum: 0, maximum: 250000 }
+        durationMs: { type: integer, minimum: 0 }
+        scenes:
+          type: array
+          maxItems: 3
+          items: { $ref: "#/components/schemas/PerformanceBudgetScene" }
+        scenesOmitted: { type: integer, minimum: 0, maximum: 32 }
+    PerformanceBudgetSummary:
+      type: object
+      required: [capturesTotal, capturesAnalyzed, thresholds, captures]
+      description: "The document `performance_budget.summary/1` (the schema name is not a member). Semantics: `docs/performance-budget.md` 5.2. `thresholds` holds the four values in force."
+      properties:
+        capturesTotal: { type: integer, minimum: 1 }
+        capturesAnalyzed: { type: integer, minimum: 1, maximum: 6 }
+        thresholds:
+          oneOf:
+            - $ref: "#/components/schemas/PerformanceBudgetThresholds"
+            - type: "null"
+        captures:
+          type: array
+          minItems: 1
+          maxItems: 6
+          items: { $ref: "#/components/schemas/PerformanceBudgetEntry" }
+    PerformanceBudgetResult:
+      type: object
+      required: [runId, moduleId, moduleVersion, schema, document]
+      properties:
+        runId: { $ref: "#/components/schemas/Id" }
+        moduleId: { $ref: "#/components/schemas/ModuleId" }
+        moduleVersion: { $ref: "#/components/schemas/SemVer" }
+        schema: { type: string, const: "performance_budget.summary/1" }
+        document: { $ref: "#/components/schemas/PerformanceBudgetSummary" }
     ModuleResult:
       description: The result document of a module, with the schema that names it. One named schema per known document; a client that does not know a `schema` shows nothing for the result.
       oneOf:
         - $ref: "#/components/schemas/BuildIntegrityResult"
         - $ref: "#/components/schemas/InputSequenceResult"
+        - $ref: "#/components/schemas/PerformanceBudgetResult"
       discriminator:
         propertyName: schema
         mapping:
           "build_integrity.summary/1": "#/components/schemas/BuildIntegrityResult"
           "input_sequence.summary/1": "#/components/schemas/InputSequenceResult"
+          "performance_budget.summary/1": "#/components/schemas/PerformanceBudgetResult"
     AiReportFact:
       type: object
       required: [label, value]
@@ -3390,3 +3703,146 @@ components:
       maximum: 1000
       description: "`params.maxUnansweredPermille` of `input_sequence.input_ignored`: the share of unanswered presses, in permille, from which the finding is raised (200 by default)."
       examples: [200]
+    FindingParamCaptureProblem:
+      type: string
+      enum: [syntax, encoding, too_large, too_deep, too_many_items, too_long, duplicate_key, unknown_member, missing_member, wrong_type, invalid_value, duplicate_name, invalid_reference, time_order, unsupported_version, unreadable, more_problems]
+      description: "`params.captureProblem` of `performance_budget.capture_invalid`: why the capture is not valid (`docs/performance-budget.md`, 2.9). The values are those of `sequenceProblem`, declared apart because a param name has one meaning. `more_problems` says that the capture has more problems than the 20 reported; `unreadable` says that the file was skipped by the ingestion or could not be read. Response-only enum."
+    FindingParamCapturePointer:
+      type: string
+      maxLength: 128
+      description: "`params.capturePointer` of `performance_budget.capture_invalid`: an RFC 6901 pointer to the wrong member of the capture, or to the member that should exist; `\"\"` for the whole document. An invented member name is cut."
+      examples: ["/frames/12/0"]
+    FindingParamSceneId:
+      type: string
+      pattern: '^[a-z][a-z0-9_]{0,31}$'
+      description: "`params.sceneId` of the rule findings of `performance_budget`: the id of the scene in the capture. Data, shown as it is."
+      examples: [boss_arena]
+    FindingParamMaxCaptures:
+      type: integer
+      minimum: 1
+      description: "`params.maxCaptures` of `performance_budget.captures_not_analyzed`: how many captures a run judges (6)."
+      examples: [6]
+    FindingParamCapturesTotal:
+      type: integer
+      minimum: 7
+      description: "`params.capturesTotal` of `performance_budget.captures_not_analyzed`: how many captures the input has, more than `maxCaptures`."
+      examples: [9]
+    FindingParamUnscopedFrames:
+      type: integer
+      minimum: 1
+      description: "`params.unscopedFrames` of `performance_budget.frames_without_scene`: how many frames start before the first marker."
+      examples: [12]
+    FindingParamMinFps:
+      type: integer
+      minimum: 1
+      maximum: 1000
+      description: "`params.minFps` of `performance_budget.low_fps_sustained`: the FPS budget in force for the scene."
+      examples: [45]
+    FindingParamSustainMs:
+      type: integer
+      minimum: 0
+      maximum: 600000
+      description: "`params.sustainMs` of `performance_budget.low_fps_sustained`: how long a stretch under the budget may last, in milliseconds."
+      examples: [2000]
+    FindingParamLowFpsRuns:
+      type: integer
+      minimum: 1
+      description: "`params.lowFpsRuns` of `performance_budget.low_fps_sustained`: how many stretches under the budget counted."
+      examples: [1]
+    FindingParamLongestLowFpsMs:
+      type: integer
+      minimum: 0
+      description: "`params.longestLowFpsMs` of `performance_budget.low_fps_sustained`: the duration of the longest counting stretch, in milliseconds."
+      examples: [6320]
+    FindingParamLowestFps:
+      type: integer
+      minimum: 0
+      maximum: 1000
+      description: "`params.lowestFps` of `performance_budget.low_fps_sustained`: the lowest FPS (a whole number, the floor) over the counting stretches."
+      examples: [25]
+    FindingParamFirstFrameIndex:
+      type: integer
+      minimum: 0
+      description: "`params.firstFrameIndex` of the rule findings of `performance_budget`: the 0-based index in `frames` of the first frame of the stretch or event the finding is about."
+      examples: [2652]
+    FindingParamStartMs:
+      type: integer
+      minimum: 0
+      description: "`params.startMs` of the rule findings of `performance_budget`: the time of that frame from the origin of the capture, in milliseconds."
+      examples: [53340]
+    FindingParamSpikeMs:
+      type: integer
+      minimum: 1
+      maximum: 60000
+      description: "`params.spikeMs` of `performance_budget.frame_spikes`: the frame time over which a frame is a spike, in milliseconds."
+      examples: [100]
+    FindingParamMaxSpikes:
+      type: integer
+      minimum: 0
+      description: "`params.maxSpikes` of `performance_budget.frame_spikes`: how many spike frames a scene may have."
+      examples: [0]
+    FindingParamSpikeFrames:
+      type: integer
+      minimum: 1
+      description: "`params.spikeFrames` of `performance_budget.frame_spikes`: how many frames of the scene are spikes."
+      examples: [2]
+    FindingParamWorstFrameMs:
+      type: integer
+      minimum: 0
+      description: "`params.worstFrameMs` of `performance_budget.frame_spikes`: the longest frame of the scene, in milliseconds."
+      examples: [150]
+    FindingParamMaxDrawCalls:
+      type: integer
+      minimum: 0
+      description: "`params.maxDrawCalls` of `performance_budget.draw_calls_over`: the draw-call ceiling in force."
+      examples: [3000]
+    FindingParamDrawCallsP95:
+      type: integer
+      minimum: 0
+      description: "`params.drawCallsP95` of `performance_budget.draw_calls_over`: the nearest-rank 95th percentile of the draw calls of the scene."
+      examples: [3400]
+    FindingParamPeakDrawCalls:
+      type: integer
+      minimum: 0
+      description: "`params.peakDrawCalls` of `performance_budget.draw_calls_over`: the largest draw-call count of the scene."
+      examples: [3400]
+    FindingParamMaxMemoryBytes:
+      type: integer
+      minimum: 0
+      description: "`params.maxMemoryBytes` of `performance_budget.memory_over`: the memory ceiling in force, in bytes."
+      examples: [2147483648]
+    FindingParamPeakMemoryBytes:
+      type: integer
+      minimum: 0
+      description: "`params.peakMemoryBytes` of `performance_budget.memory_over`: the largest memory held in the scene, in bytes."
+      examples: [2500000000]
+    FindingParamMaxGrowthBytesPerMinute:
+      type: integer
+      minimum: 0
+      description: "`params.maxGrowthBytesPerMinute` of `performance_budget.memory_growth`: the growth limit in force, in bytes per minute."
+      examples: [62914560]
+    FindingParamGrowthBytesPerMinute:
+      type: integer
+      minimum: 0
+      description: "`params.growthBytesPerMinute` of `performance_budget.memory_growth`: the growth rate that was measured, in bytes per minute."
+      examples: [157286400]
+    FindingParamMemoryStartBytes:
+      type: integer
+      minimum: 0
+      description: "`params.memoryStartBytes` of `performance_budget.memory_growth`: the median memory of the first tenth of the visit, in bytes."
+      examples: [633339904]
+    FindingParamMemoryEndBytes:
+      type: integer
+      minimum: 0
+      description: "`params.memoryEndBytes` of `performance_budget.memory_growth`: the median memory of the last tenth of the visit, in bytes."
+      examples: [727711744]
+    FindingParamGaps:
+      type: integer
+      minimum: 1
+      description: "`params.gaps` of `performance_budget.capture_gap`: how many gaps of more than 250 ms the scene has inside one visit."
+      examples: [1]
+    FindingParamLongestGapMs:
+      type: integer
+      minimum: 0
+      description: "`params.longestGapMs` of `performance_budget.capture_gap`: the longest gap, in milliseconds."
+      examples: [1000]

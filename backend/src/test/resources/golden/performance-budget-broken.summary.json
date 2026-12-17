@@ -1,0 +1,275 @@
+{
+  "captures": [
+    {
+      "capture": {
+        "engine": null,
+        "hardware": null,
+        "name": "Racer playtest"
+      },
+      "durationMs": 69260,
+      "frames": 3250,
+      "markers": 3,
+      "metrics": [
+        "drawCalls",
+        "memoryBytes"
+      ],
+      "path": "playtest.perf-capture.json",
+      "scenes": [
+        {
+          "budget": {
+            "maxDrawCalls": 2500,
+            "maxGrowthBytesPerMinute": 62914560,
+            "maxMemoryBytes": 2147483648,
+            "maxSpikes": 0,
+            "minFps": 30,
+            "spikeMs": 100,
+            "sustainMs": 1000
+          },
+          "drawCalls": {
+            "p50": 1200,
+            "p95": 1200,
+            "peak": 1200
+          },
+          "durationMs": 40260,
+          "frameTimeUs": {
+            "max": 150000,
+            "p50": 20000,
+            "p95": 20000,
+            "p99": 20000
+          },
+          "frames": 2000,
+          "gaps": null,
+          "id": "forest",
+          "lowFps": null,
+          "memory": {
+            "endBytes": 727711744,
+            "growthBytesPerMinute": 157286400,
+            "peakBytes": 732954624,
+            "startBytes": 633339904
+          },
+          "spikes": {
+            "frames": 2,
+            "worstMs": 150
+          },
+          "strip": {
+            "avgUs": [
+              21040,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              21040
+            ],
+            "maxUs": [
+              150000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              150000
+            ]
+          },
+          "visits": 1
+        },
+        {
+          "budget": {
+            "maxDrawCalls": 3000,
+            "maxGrowthBytesPerMinute": null,
+            "maxMemoryBytes": 2147483648,
+            "maxSpikes": 0,
+            "minFps": 45,
+            "spikeMs": 100,
+            "sustainMs": 2000
+          },
+          "drawCalls": {
+            "p50": 1800,
+            "p95": 3400,
+            "peak": 3400
+          },
+          "durationMs": 23000,
+          "frameTimeUs": {
+            "max": 40000,
+            "p50": 20000,
+            "p95": 40000,
+            "p99": 40000
+          },
+          "frames": 1000,
+          "gaps": {
+            "count": 1,
+            "longestMs": 1000
+          },
+          "id": "boss_arena",
+          "lowFps": {
+            "firstFrameIndex": 2652,
+            "longestMs": 6320,
+            "lowestFps": 25,
+            "runs": 1,
+            "spans": [
+              [
+                53340,
+                6320
+              ]
+            ],
+            "startMs": 53340
+          },
+          "memory": {
+            "endBytes": null,
+            "growthBytesPerMinute": null,
+            "peakBytes": 943718400,
+            "startBytes": null
+          },
+          "spikes": {
+            "frames": 0,
+            "worstMs": null
+          },
+          "strip": {
+            "avgUs": [
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              32063,
+              40000,
+              35873,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000
+            ],
+            "maxUs": [
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              40000,
+              40000,
+              40000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000
+            ]
+          },
+          "visits": 1
+        },
+        {
+          "budget": {
+            "maxDrawCalls": 2500,
+            "maxGrowthBytesPerMinute": null,
+            "maxMemoryBytes": 2147483648,
+            "maxSpikes": 0,
+            "minFps": 30,
+            "spikeMs": 100,
+            "sustainMs": 1000
+          },
+          "drawCalls": {
+            "p50": 200,
+            "p95": 200,
+            "peak": 200
+          },
+          "durationMs": 5000,
+          "frameTimeUs": {
+            "max": 20000,
+            "p50": 20000,
+            "p95": 20000,
+            "p99": 20000
+          },
+          "frames": 250,
+          "gaps": null,
+          "id": "menu",
+          "lowFps": null,
+          "memory": {
+            "endBytes": null,
+            "growthBytesPerMinute": null,
+            "peakBytes": 314572800,
+            "startBytes": null
+          },
+          "spikes": {
+            "frames": 0,
+            "worstMs": null
+          },
+          "strip": {
+            "avgUs": [
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000
+            ],
+            "maxUs": [
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000,
+              20000
+            ]
+          },
+          "visits": 1
+        }
+      ],
+      "scenesOmitted": 0,
+      "state": "ok",
+      "unscopedFrames": 0
+    }
+  ],
+  "capturesAnalyzed": 1,
+  "capturesTotal": 1,
+  "thresholds": {
+    "maxSpikes": 0,
+    "minFps": 30,
+    "spikeMs": 100,
+    "sustainMs": 1000
+  }
+}

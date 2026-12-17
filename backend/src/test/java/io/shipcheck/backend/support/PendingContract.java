@@ -7,17 +7,17 @@ import java.util.stream.Collectors;
 
 /**
  * What a wave publishes in the contract before the task that implements it lands (REST 0.3.0 was published whole and
- * implemented by B7, B8 and B9; REST 0.4.0 was published whole by B10 and finished by B11). The contract tests hold
- * these sets apart from what the code declares, so a contract that grows ahead of the code cannot hide a defect:
- * {@code declared} and {@code pending} codes are disjoint and together they are the contract. A pending code is held
- * to the contract as a declared one is: its severities and params must be the ones of its row in {@code docs/api.md}
- * and of the schemas of {@code docs/api.openapi.yaml}. A task that implements a part removes it from here and declares
- * it in its module, with the same specification. Nothing is pending now: B11 declared the seven codes of the Input
- * Sequence rules and the AI summary of {@code input_sequence}.
+ * implemented by B7, B8 and B9; REST 0.4.0 was published whole by B10 and finished by B11; REST 0.5.0 is published whole
+ * by B14 and finished by B15). The contract tests hold these sets apart from what the code declares, so a contract that
+ * grows ahead of the code cannot hide a defect: {@code declared} and {@code pending} codes are disjoint and together
+ * they are the contract. A pending code is held to the contract as a declared one is: its severities and params must be
+ * the ones of its row in {@code docs/api.md} and of the schemas of {@code docs/api.openapi.yaml}. A task that implements
+ * a part removes it from here and declares it in its module, with the same specification. Nothing is pending now: B15
+ * declared the seven codes of the Performance Budget rules and its AI summary.
  */
 public final class PendingContract {
 
-    /** Modules of the contract that the application does not register yet (none). */
+    /** Modules of the contract that the application does not register yet (none: B14 registered Performance Budget). */
     public static final Set<String> MODULES = Set.of();
 
     /** Finding codes of the contract that no registered module declares yet, with their severities and params (none). */
@@ -32,8 +32,7 @@ public final class PendingContract {
 
     /**
      * Modules whose AI report the contract shows (the example says {@code aiReport: true}) and that the application
-     * does not produce yet: {@code aiReport} is false for them in the running list of modules (none: B9 and B11
-     * implemented the AI reports of both modules).
+     * does not produce yet: {@code aiReport} is false for them in the running list of modules (none: B9, B11 and B15 implemented the AI reports of the three modules).
      */
     public static final Set<String> AI_REPORT_MODULES = Set.of();
 

@@ -1,0 +1,80 @@
+[
+  {
+    "code": "performance_budget.capture_gap",
+    "severity": "medium",
+    "params": {
+      "firstFrameIndex": 3051,
+      "gaps": 1,
+      "longestGapMs": 1000,
+      "sceneId": "boss_arena",
+      "startMs": 65280
+    },
+    "path": "playtest.perf-capture.json",
+    "line": null,
+    "excerpt": null
+  },
+  {
+    "code": "performance_budget.draw_calls_over",
+    "severity": "medium",
+    "params": {
+      "drawCallsP95": 3400,
+      "firstFrameIndex": 2630,
+      "maxDrawCalls": 3000,
+      "peakDrawCalls": 3400,
+      "sceneId": "boss_arena",
+      "startMs": 52860
+    },
+    "path": "playtest.perf-capture.json",
+    "line": null,
+    "excerpt": null
+  },
+  {
+    "code": "performance_budget.frame_spikes",
+    "severity": "medium",
+    "params": {
+      "firstFrameIndex": 300,
+      "maxSpikes": 0,
+      "sceneId": "forest",
+      "spikeFrames": 2,
+      "spikeMs": 100,
+      "startMs": 6000,
+      "worstFrameMs": 150
+    },
+    "path": "playtest.perf-capture.json",
+    "line": null,
+    "excerpt": null
+  },
+  {
+    "code": "performance_budget.low_fps_sustained",
+    "severity": "medium",
+    "params": {
+      "firstFrameIndex": 2652,
+      "longestLowFpsMs": 6320,
+      "lowFpsRuns": 1,
+      "lowestFps": 25,
+      "minFps": 45,
+      "sceneId": "boss_arena",
+      "startMs": 53340,
+      "sustainMs": 2000
+    },
+    "path": "playtest.perf-capture.json",
+    "line": null,
+    "excerpt": null
+  },
+  {
+    "code": "performance_budget.memory_growth",
+    "severity": "medium",
+    "params": {
+      "firstFrameIndex": 250,
+      "growthBytesPerMinute": 157286400,
+      "maxGrowthBytesPerMinute": 62914560,
+      "memoryEndBytes": 727711744,
+      "memoryStartBytes": 633339904,
+      "sceneId": "forest",
+      "startMs": 5000
+    },
+    "path": "playtest.perf-capture.json",
+    "line": null,
+    "excerpt": null
+  }
+]

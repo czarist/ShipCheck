@@ -1,0 +1,136 @@
+{
+  "captures": [
+    {
+      "capture": null,
+      "durationMs": 0,
+      "frames": 0,
+      "markers": 0,
+      "metrics": [],
+      "path": "a-bad.perf-capture.json",
+      "scenes": [],
+      "scenesOmitted": 0,
+      "state": "invalid",
+      "unscopedFrames": 0
+    },
+    {
+      "capture": {
+        "engine": null,
+        "hardware": null,
+        "name": null
+      },
+      "durationMs": 0,
+      "frames": 0,
+      "markers": 0,
+      "metrics": [],
+      "path": "b-empty.perf-capture.json",
+      "scenes": [],
+      "scenesOmitted": 0,
+      "state": "empty",
+      "unscopedFrames": 0
+    },
+    {
+      "capture": {
+        "engine": null,
+        "hardware": null,
+        "name": null
+      },
+      "durationMs": 260,
+      "frames": 3,
+      "markers": 1,
+      "metrics": [],
+      "path": "c-unscoped.perf-capture.json",
+      "scenes": [
+        {
+          "budget": {
+            "maxDrawCalls": null,
+            "maxGrowthBytesPerMinute": null,
+            "maxMemoryBytes": null,
+            "maxSpikes": 0,
+            "minFps": 30,
+            "spikeMs": 100,
+            "sustainMs": 1000
+          },
+          "drawCalls": null,
+          "durationMs": 10,
+          "frameTimeUs": {
+            "max": 10000,
+            "p50": 10000,
+            "p95": 10000,
+            "p99": 10000
+          },
+          "frames": 1,
+          "gaps": null,
+          "id": "b",
+          "lowFps": null,
+          "memory": null,
+          "spikes": {
+            "frames": 0,
+            "worstMs": null
+          },
+          "strip": {
+            "avgUs": [
+              10000,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ],
+            "maxUs": [
+              10000,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null,
+              null
+            ]
+          },
+          "visits": 1
+        }
+      ],
+      "scenesOmitted": 0,
+      "state": "ok",
+      "unscopedFrames": 2
+    },
+    {
+      "capture": null,
+      "durationMs": 0,
+      "frames": 0,
+      "markers": 0,
+      "metrics": [],
+      "path": "d-ref.perf-capture.json",
+      "scenes": [],
+      "scenesOmitted": 0,
+      "state": "invalid",
+      "unscopedFrames": 0
+    }
+  ],
+  "capturesAnalyzed": 4,
+  "capturesTotal": 4,
+  "thresholds": {
+    "maxSpikes": 0,
+    "minFps": 30,
+    "spikeMs": 100,
+    "sustainMs": 1000
+  }
+}
