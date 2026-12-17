@@ -136,6 +136,7 @@ Change to an approved contract: the implementer **stops** and tells the coordina
 | B16 | backend | The SIGTERM acceptance test (`B2AcceptanceIT`, "stops within the grace and logs the stop") no longer flakes under load: it failed on GitHub CI (main, 815d5e8) and locally with "stopped in" missing from stdout; root cause found and fixed without loosening what it proves | Phase 5 |
 | B17 | backend | A Performance Budget capture over 8 MiB inside a highly compressed zip (about 1000:1) was reported as `unreadable` with `core.entry_skipped` and `core.input_empty` instead of the `too_large` of `docs/performance-budget.md` 8.6 (found by X14 stage 2); root cause found, behavior and documents made to agree, regression test named after it | Phase 5 |
 | B18 | backend | The memory test `InputSequenceMemoryTest` "an object of hundreds of thousands of unique names ... read and forgotten" no longer fails with `OutOfMemoryError` in its sized heap: it failed once on GitHub CI (main, 4df0420) while the same commit passed on dev; root cause found and fixed without raising the heap or weakening what it proves | Phase 5 |
+| B19 | backend | Audio Cues: `docs/audio-cues.md` 0.1.0 draft (event log format, cue and visual event matching, the definition of an essential cue, deterministic rules, findings, result document, AI summary, limits, samples, decisions for the owner), shown to the owner before any code; module 2 of `docs/modules.md` | Phase 5 |
 | F11 | frontend | Performance Budget UI (P4): client regenerated for REST 0.5.0; per-scene cards, the low-FPS heatmap from `lowFps.spans`, the frame-time timeline from `strip`, the budget beside each number, findings with first frame and time, the AI summary with its preview; texts of the new codes and params in every shipped locale | Phase 5 |
 | F12 | frontend | The `project-page.spec.ts` test "sends the path without the quotes ... keeps asking until it ends" no longer flakes under load (it asserts a transient announcer message that the 5 ms poll can replace first); root cause fixed without weakening what it proves | Phase 5 |
 | X14 | infra | Performance Budget samples and end-to-end (P5): `make samples` writes `perf-complete`, `perf-broken` and the wrapped zip by script from section 8.2 (and the invalid documents of 8.6); the sample expectations, the smoke of the full flow, the e2e runs on the new samples with the expected codes and screenshots, the MCP scenario regenerated | Phase 5 |
@@ -163,6 +164,7 @@ Within a cell, tasks run sequentially in the order written. Cells in the same wa
 | 8 | — | F6, F7, F8 | D6, D7 | X8, X9, X10, X11, X12 |
 | 9 | — | F9, F10 | D9, D8 (after F9), D10, D10b | X11b, X13 |
 | 10 | B13, B14, B15, B16, B17, B18 | F11 (after B14), F12 | — | X14 (after B15 and F11) |
+| 11 | B19 | — | — | — |
 
 Dependencies not visible in the table:
 

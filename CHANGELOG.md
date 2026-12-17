@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- B19: `docs/audio-cues.md` 0.1.0, a draft for the owner's approval: the audio cue log format (`*.audio-cues.json`, the cue catalogue with declared roles and visual alternatives, microsecond events), the deterministic matching and rules, the eight finding codes, the result document, the optional AI summary and the generated samples of an Audio Cues module (module 2 of `docs/modules.md`). No code and no contract change until the owner approves it (REST 0.6.0 is proposed).
+
 ## [0.4.0.0] - 2026-12-17
 
 ### Added
