@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.3.0.0] - 2026-12-17
+
 ### Added
 
 - F8: the UI ships five more languages, Spanish (`es`), Japanese (`ja`), Korean (`ko`), Simplified Chinese (`zh-CN`) and Traditional Chinese (`zh-TW`), next to English and Portuguese (Brazil): locale files and manifest entries only, no code change; the picker, the checks (I18N-01 to I18N-11) and the per-locale tests cover them. `docs/i18n.md` lists them in "Tags" (no contract version change: "Adding a language").

@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="백엔드 테스트" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="프론트엔드 테스트" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="데스크톱 테스트" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="버전 0.2.2.1" src="https://img.shields.io/badge/version-0.2.2.1-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="버전 0.3.0.0" src="https://img.shields.io/badge/version-0.3.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="스모크 테스트 (Linux 및 Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">변경 이력</a>
 </p>
 
-> **상태: 초기 개발 단계.** 버전 0.2.2.1이 Windows 및 Linux용 설치 프로그램과 함께 출시되었으며, Build Integrity 모듈과 Input Sequence 모듈이 동작합니다. 1.0 이전에는 변경이 있을 수 있습니다. 완료된 항목은 `ROADMAP.md`에서 확인할 수 있습니다.
+> **상태: 초기 개발 단계.** 버전 0.3.0.0이 Windows 및 Linux용 설치 프로그램과 함께 출시되었으며, Build Integrity 모듈과 Input Sequence 모듈이 동작합니다. 1.0 이전에는 변경이 있을 수 있습니다. 완료된 항목은 `ROADMAP.md`에서 확인할 수 있습니다.
 
 ## 주요 기능
 
