@@ -1,6 +1,6 @@
 # Candidate Modules – ShipCheck
 
-Brainstorm of analyzer modules, not a specification. The MVP builds **#4 (Build Integrity)** and **#1 + #5 (Input / Sequence)**; the rest are Phase 5 candidates. Tools named here (LiteLLM, JMS, Jenkins, Godot) are examples: where this file conflicts with `docs/SPEC.md`, `AGENTS.md` or `DECISIONS.md`, those win.
+Brainstorm of analyzer modules, not a specification. The MVP builds **#4 (Build Integrity)** and **#1 + #5 (Input / Sequence)**; Phase 5 built **#3 (Performance Budget, `docs/performance-budget.md`)** and specifies **#2 (Audio Cues, `docs/audio-cues.md`)**; the rest are Phase 5 candidates. Tools named here (LiteLLM, JMS, Jenkins, Godot) are examples: where this file conflicts with `docs/SPEC.md`, `AGENTS.md` or `DECISIONS.md`, those win.
 
 ### 1. Controller Sensitivity Curve and Dead Zone Validator
 
@@ -14,7 +14,7 @@ Brainstorm of analyzer modules, not a specification. The MVP builds **#4 (Build 
 
 1. **User and problem**: QA or the developer during accessibility polish. Addresses the problem of “a deaf player or someone playing at low volume does not notice that an enemy is behind them / a door opened / the timer ran out”.
 2. **Concrete demo example**: A game event log with “enemy_footstep_near” and “objective_complete_sfx” without any corresponding visual event within ±200 ms of the same frame. The tool lists the unmatched cues.
-3. **Workflow**: Quarkus parses the event log (deterministically) and correlates audio timestamps with visual/UI events. AI classifies criticality (“gameplay-critical” vs “flavor”) and describes the impact. Angular displays an interactive timeline with highlighted gaps.
+3. **Workflow**: Quarkus parses the event log (deterministically) and correlates audio timestamps with visual/UI events. The game declares each cue `gameplay` or `flavor`; AI only describes the impact (`docs/audio-cues.md`, AC-2). Angular displays an interactive timeline with highlighted gaps.
 4. **MVP**: Works with simulated logs or logs from a minigame alone. No deep engine integration.
 5. **Test + risk**: Unit and integration tests validate temporal correlation. Risk: defining “essential” clearly enough to avoid noise (requires clear rules + AI feedback).
 
