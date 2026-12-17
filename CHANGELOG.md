@@ -14,6 +14,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Fixed
 
+- B17: a highly compressed zip entry (for example 8 MiB + 1 bytes of spaces, deflated about 1000:1) is no longer skipped as `unreadable` by the ingestion: the extractor stopped with "the data ends before the compressed stream does" when the inflater had consumed all its input but still held output that did not fit the last buffer. Such an entry is now extracted, so the Performance Budget capture gets its documented `too_large` (`docs/performance-budget.md` 8.6); no document or contract changes.
 - B16: the SIGTERM shutdown hook of the `desktop` profile no longer lets the JVM end before Quarkus returns from its stop (its "stopped in" line was sometimes lost under load, and `B2AcceptanceIT` failed on it); regression test in `DesktopLauncherTest`.
 - F12: the project page test "sends the path without the quotes ... keeps asking until it ends" no longer reads the one-message live region at an arbitrary moment (the 5 ms poll could replace "The run was queued." first); it records every announcement and asserts the queued and the finished ones; 20 consecutive runs pass.
 

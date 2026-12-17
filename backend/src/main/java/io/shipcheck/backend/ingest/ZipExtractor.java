@@ -303,11 +303,11 @@ final class ZipExtractor {
             int idle = 0;
             while (true) {
                 session.checkpoint();
-                if (inflater.needsInput()) {
+                // All the input may be consumed while the inflater still holds output it could not fit in the last
+                // buffer (a long match at the end of a highly compressed entry): only an inflate that yields nothing
+                // with no input left proves the data ended early.
+                if (inflater.needsInput() && fed < record.compressedSize()) {
                     long left = record.compressedSize() - fed;
-                    if (left <= 0) {
-                        throw new ZipFormatException("the data ends before the compressed stream does");
-                    }
                     int count = (int) Math.min(input.length, left);
                     archive.read(start + fed, input, 0, count);
                     fed += count;
@@ -318,6 +318,9 @@ final class ZipExtractor {
                     count = inflater.inflate(output);
                 } catch (DataFormatException e) {
                     throw new ZipFormatException("the data does not inflate");
+                }
+                if (count == 0 && !inflater.finished() && inflater.needsInput() && fed >= record.compressedSize()) {
+                    throw new ZipFormatException("the data ends before the compressed stream does");
                 }
                 idle = count > 0 || inflater.needsInput() ? 0 : idle + 1;
                 if (idle > MAX_IDLE_ROUNDS) {

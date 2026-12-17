@@ -570,6 +570,31 @@ class ZipIngestTest {
         }
     }
 
+    @Test
+    void regression_b17_givenAnEntryOfSpacesJustOver8MiBDeflatedAboutOneThousandToOne_whenIngestedWithTheDefaults_thenItIsKept() throws IOException {
+        byte[] spaces = new byte[8 * 1024 * 1024 + 1];
+        java.util.Arrays.fill(spaces, (byte) ' ');
+        IngestLimits limits = IngestLimits.DEFAULTS.withMinFreeBytes(0);
+
+        try (IngestResult result = ingest(zip(Spec.deflated("x.perf-capture.json", spaces)), limits)) {
+            assertEquals(Set.of(), skipped());
+            assertEquals(List.of("x.perf-capture.json"), harness.store.paths());
+        }
+    }
+
+    @Test
+    void regression_b17_givenHighlyCompressedEntriesOfEveryTailLength_whenIngested_thenAllAreKept() throws IOException {
+        IngestLimits limits = IngestLimits.DEFAULTS.withMinFreeBytes(0);
+        for (int size : new int[] {8 * 1024 * 1024, 8 * 1024 * 1024 - 1, 9 * 1024 * 1024, 65_536, 65_537, 131_072}) {
+            byte[] spaces = new byte[size];
+            java.util.Arrays.fill(spaces, (byte) ' ');
+            try (IngestResult result = ingest(zip(Spec.deflated("m" + size + ".json", spaces)), limits)) {
+                assertEquals(Set.of(), skipped(), "size " + size);
+                assertEquals(size, harness.store.sizeOf("m" + size + ".json"), "size " + size);
+            }
+        }
+    }
+
     // ---- lying headers -------------------------------------------------------------------------
 
     @Test

@@ -55,6 +55,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 ## Phase 5 – Expansion
 - [x] Performance Budget: format approved (B13), module with rules and AI summary (B14, B15), results screen (F11), samples (X14 stage 1)
 - [x] Two flaky tests fixed at the root: the desktop stop log line (B16, a real shutdown race) and a frontend announcer test (F12)
+- [x] A highly compressed zip entry over a module's size limit is read and judged `too_large`, not skipped as `unreadable` (B17, a zip reader bug)
 - New modules from `docs/modules.md` (audio cues, UI contrast, layout stress, long-session stability)
 
 **Internal MVP**: Phase 2 complete
