@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Changed
 
+- F9: `docs/i18n.md` 0.5.0 adds a script-aware step for Chinese to the tag resolution rule: a stored `zh-Hant`, `zh-HK`, `zh-MO`, `zh-Hant-TW` or `zh-Hant-HK` now resolves to `zh-TW` instead of `zh-CN` (frontend resolver updated; the desktop resolver follows in D8).
 - X13: `infra/README.md` says the e2e runs in CI (`.github/workflows/e2e.yml`); the e2e content test now catches a hard-coded language list in the spec or a `t()` limited to known tags.
 
 ## [0.3.0.0] - 2026-12-17
