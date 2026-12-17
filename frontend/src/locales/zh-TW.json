@@ -1,0 +1,964 @@
+{
+  "ai_report": {
+    "confirm": "傳送並撰寫報告",
+    "done": "AI 報告：{status}。",
+    "failed_load": "無法載入 AI 報告。",
+    "failure": {
+      "cause": "詳細資訊：{cause}",
+      "heading": "無法撰寫報告",
+      "status": "原因：{status}"
+    },
+    "failure_cause": {
+      "bad_content_type": "回應不是 JSON",
+      "bad_encoding": "回應使用了不支援的編碼",
+      "bad_json": "無法讀取回應",
+      "busy": "另一個 AI 要求正在執行",
+      "cancelled": "要求已取消",
+      "connect_timeout": "連線時間過長",
+      "disabled": "AI 已關閉",
+      "dns": "找不到伺服器名稱",
+      "empty_answer": "回應中沒有文字",
+      "http_client_error": "伺服器拒絕了要求（HTTP 4xx）",
+      "http_server_error": "伺服器發生錯誤（HTTP 5xx）",
+      "internal": "發生內部錯誤",
+      "missing_setting": "缺少設定（位址、模型或金鑰）",
+      "network": "發生網路錯誤",
+      "rate_limited": "伺服器要求放慢速度（頻率限制）",
+      "read_timeout": "伺服器回應時間過長",
+      "redirect": "伺服器嘗試重新導向，這是不允許的",
+      "request_too_large": "要求過大",
+      "response_too_large": "回應過大",
+      "total_timeout": "要求耗時過長",
+      "unknown": "此版本無法辨識的錯誤",
+      "url_insecure": "位址必須使用 https（本機可使用 http）",
+      "url_invalid": "AI 位址無效",
+      "url_unsafe": "AI 位址指向不允許的位置"
+    },
+    "failure_status": {
+      "disabled": "AI 已關閉",
+      "interrupted": "應用程式已停止，報告因此中斷",
+      "not_configured": "AI 尚未完整設定",
+      "refused": "AI 伺服器拒絕了要求",
+      "timeout": "AI 伺服器回應時間過長",
+      "unavailable": "無法使用 AI 伺服器",
+      "unknown": "此版本無法辨識的錯誤"
+    },
+    "heading": "AI 報告：{module}",
+    "intro": "您設定的 AI 伺服器可以針對這些結果撰寫簡短報告。在您確認之前不會傳送任何內容，而且 AI 絕不會變更嚴重程度。",
+    "not_available": "此報告無法使用 AI。",
+    "open_settings": "開啟設定",
+    "pending": "正在撰寫報告。此頁面會自動重新檢查。",
+    "preview": {
+      "button": "預覽將傳送的內容",
+      "changed": "自您開啟預覽後，將傳送的內容已變更，例如語言。請重新閱讀並確認。",
+      "facts": "事實（{count, number}）",
+      "facts_empty": "沒有事實。",
+      "facts_truncated": "由於大小限制，部分事實已省略。",
+      "failed": "無法載入預覽。",
+      "heading": "將傳送至您的 AI 伺服器的內容",
+      "hide": "隱藏預覽",
+      "instruction": "指示",
+      "language": "回應語言：{language}",
+      "opened": "預覽已開啟。請閱讀將傳送的內容，然後確認或隱藏。",
+      "system_message": "系統訊息"
+    },
+    "request_failed": "無法要求報告。",
+    "result": {
+      "created": "已於 {when, date, medium} {when, time, short} 要求",
+      "facts_sent": "已傳送 {sent, plural, other {# 筆事實}}。",
+      "facts_truncated": "由於大小限制，部分事實已省略。",
+      "text_label": "報告內文"
+    },
+    "retry": "重新撰寫報告",
+    "status": {
+      "failed": "失敗",
+      "pending": "撰寫中",
+      "ready": "就緒",
+      "unknown": "未知"
+    },
+    "still_pending": "報告耗時較長，可能仍會完成。",
+    "still_pending_action": "重新檢查"
+  },
+  "app": {
+    "health": {
+      "checking": "正在檢查本機引擎...",
+      "down": "本機引擎正在執行，但尚未就緒。",
+      "unknown": "本機引擎回報了此版本無法辨識的狀態。",
+      "up": "本機引擎已就緒。"
+    },
+    "language": {
+      "changed": "語言已變更為 {name}。",
+      "label": "語言"
+    },
+    "name": "ShipCheck",
+    "skip_link": {
+      "action": "跳到主要內容"
+    },
+    "title": "ShipCheck – 獨立遊戲 QA 工具"
+  },
+  "backend": {
+    "config_invalid": {
+      "description": "本機引擎拒絕了其設定。",
+      "title": "引擎設定無效"
+    },
+    "contract_mismatch": {
+      "description": "本機引擎的回應不符預期（HTTP {status, number}）。",
+      "title": "引擎回應不符預期"
+    },
+    "crashed": {
+      "description": "本機引擎反覆停止（{restarts, plural, other {重新啟動 # 次}}）。",
+      "title": "引擎反覆停止"
+    },
+    "database_failed": {
+      "description": "無法啟動本機資料庫。",
+      "title": "資料庫無法啟動"
+    },
+    "exited_early": {
+      "description": "本機引擎在啟動時停止（結束代碼 {exitCode, number}，{attempts, plural, other {嘗試 # 次}}）。",
+      "title": "引擎在啟動時停止"
+    },
+    "not_found": {
+      "description": "找不到本機引擎。請重新安裝 ShipCheck。",
+      "title": "找不到本機引擎"
+    },
+    "port_unavailable": {
+      "description": "沒有可用的本機連接埠。",
+      "title": "沒有可用的連接埠"
+    },
+    "start_failed": {
+      "description": "無法啟動本機引擎。",
+      "title": "引擎無法啟動"
+    },
+    "start_timeout": {
+      "description": "本機引擎在 {seconds, plural, other {# 秒}}後仍未就緒。",
+      "title": "引擎啟動時間過長"
+    }
+  },
+  "client_errors": {
+    "desktop_busy": "已有選擇視窗開啟。請先完成或關閉它。",
+    "desktop_dialog_failed": "選擇視窗未提供可用的路徑。請改為手動輸入路徑。",
+    "desktop_incompatible": {
+      "description": "桌面應用程式與其介面來自不同版本，因此無法使用本機引擎。請安裝相符版本的 ShipCheck。",
+      "title": "應用程式版本不相容"
+    },
+    "desktop_not_applicable": "應用程式正在關閉，因此無法開啟選擇視窗。",
+    "locale_load_failed": "無法載入 {name} 的語言檔案。語言未變更。",
+    "no_response": "本機引擎沒有回應。",
+    "timeout": "本機引擎回應時間過長。",
+    "unreadable_response": "本機引擎傳回了無法讀取的回應。"
+  },
+  "common": {
+    "cancel": "取消",
+    "delete": "刪除",
+    "loading": "載入中...",
+    "pager": {
+      "aria_label": "頁面",
+      "next": "下一頁",
+      "previous": "上一頁",
+      "range": "第 {from, number} 至 {to, number} 筆，共 {total, number} 筆"
+    },
+    "retry": "重試"
+  },
+  "dialog": {
+    "about": {
+      "close": "關閉",
+      "detail": "以 MIT 授權條款發行的自由開放原始碼軟體。",
+      "message": "ShipCheck {version}",
+      "title": "關於 ShipCheck"
+    },
+    "pick_file": {
+      "filter_zip": "Zip 壓縮檔",
+      "select": "選取檔案",
+      "title": "選擇建置的 zip 檔案"
+    },
+    "pick_folder": {
+      "select": "選取資料夾",
+      "title": "選擇建置資料夾"
+    }
+  },
+  "errors": {
+    "ai": {
+      "not_available": "無法使用 AI：{reason}。"
+    },
+    "ai_report": {
+      "in_progress": "此模組的 AI 報告正在撰寫中。",
+      "not_found": "尚未要求此模組的 AI 報告。"
+    },
+    "auth": {
+      "token_invalid": "本機引擎拒絕了工作階段權杖。",
+      "token_missing": "應用程式無法向本機引擎驗證身分（缺少權杖）。"
+    },
+    "input": {
+      "archive_unreadable": "檔案是空的，或不是可讀取的 zip 壓縮檔。",
+      "kind_mismatch": "此路徑是{actualKind}，與您選擇的輸入類型不符。",
+      "not_found": "此電腦上的這個路徑不存在任何內容。",
+      "not_readable": "ShipCheck 沒有權限讀取此路徑。"
+    },
+    "method": {
+      "not_allowed": "此處不允許這個動作（允許的方法：{allowed}）。"
+    },
+    "module_run": {
+      "in_progress": "模組尚未完成。請在執行結束後再試一次。",
+      "not_found": "此模組在這次執行中沒有結果。"
+    },
+    "project": {
+      "not_found": "找不到此專案。它可能已被刪除。"
+    },
+    "request": {
+      "host_not_allowed": "本機引擎不接受來自此位址的要求。",
+      "malformed": "無法讀取要求。",
+      "too_large": "要求超過 {max, number} 位元組的上限。",
+      "unsupported_media_type": "不支援此要求格式（預期：{expected}）。"
+    },
+    "resource": {
+      "not_found": "找不到所要求的資源。"
+    },
+    "run": {
+      "in_progress": "此執行仍在處理中，目前無法移除。請在完成後再試一次。",
+      "not_found": "找不到此執行。它可能已被刪除。"
+    },
+    "server": {
+      "internal": "本機引擎發生未預期的錯誤。詳細資訊請見記錄檔。"
+    },
+    "validation": {
+      "failed": "{violationsCount, plural, other {# 個值無效。}}請檢查欄位後再試一次。"
+    }
+  },
+  "fallback": {
+    "backend": {
+      "description": "本機引擎發生故障（代碼：{code}）。",
+      "title": "引擎故障"
+    },
+    "error": "發生錯誤（代碼：{code}）。",
+    "finding": {
+      "description": "此版本的應用程式無法辨識這項發現（代碼：{code}）。",
+      "title": "無法辨識的發現"
+    },
+    "violation": "此值無效（代碼：{code}）。"
+  },
+  "findings": {
+    "build_integrity": {
+      "broken_reference": {
+        "description": "此檔案參照了 {referenceTarget}，但建置中沒有該檔案。",
+        "remediation": "加入被參照的檔案，或修正該參照。",
+        "title": "參照了不存在的檔案"
+      },
+      "file_case_mismatch": {
+        "description": "預期的檔案（群組 {fileGroup}）不存在，但 {foundPath} 僅在大小寫或 Unicode 形式上與其不同。在區分大小寫的系統上會失敗。",
+        "remediation": "將檔案重新命名為資訊清單中的確切路徑。",
+        "title": "檔案名稱的大小寫不同"
+      },
+      "file_hash_mismatch": {
+        "description": "檔案（群組 {fileGroup}）的 SHA-256 為 {actualSha256}，但資訊清單宣告的是 {expectedSha256}。",
+        "remediation": "重新建置檔案；若此變更是刻意的，請更新資訊清單中的雜湊值。",
+        "title": "檔案內容與資訊清單不符"
+      },
+      "file_missing": {
+        "description": "資訊清單要求群組 {fileGroup} 的一個檔案，但建置中沒有該檔案。",
+        "remediation": "將檔案加入建置，或在資訊清單中將其標示為選用。",
+        "title": "缺少必要檔案"
+      },
+      "file_size_mismatch": {
+        "description": "檔案（群組 {fileGroup}）有 {actualBytes, number} 位元組，但資訊清單宣告的是 {expectedBytes, number} 位元組。",
+        "remediation": "重新建置檔案；若此變更是刻意的，請更新資訊清單中的大小。",
+        "title": "檔案大小不正確"
+      },
+      "file_skipped": {
+        "description": "此檔案或其上層資料夾（群組 {fileGroup}）未被讀取：{skipReason}。",
+        "title": "檔案未被讀取"
+      },
+      "hash_not_checked": {
+        "description": "檔案（群組 {fileGroup}）宣告了雜湊值，但無法讀取以計算雜湊。",
+        "title": "未檢查檔案雜湊值"
+      },
+      "hashing_limited": {
+        "description": "雜湊計算在{limitedBy}時停止；{notChecked, plural, other {# 個檔案}}未計算雜湊。",
+        "title": "雜湊計算受到限制"
+      },
+      "manifest_ambiguous": {
+        "description": "找到 {candidatesTotal, plural, other {# 個資訊清單}}（{candidates}），因此未使用任何一個。",
+        "remediation": "在建置中只保留一個 shipcheck.manifest.json。",
+        "title": "有多個建置資訊清單"
+      },
+      "manifest_invalid": {
+        "description": "無法使用資訊清單：{manifestProblem}。資訊清單中的位置（JSON Pointer）：{manifestPointer}",
+        "remediation": "請修正資訊清單；在其有效之前不會進行任何比對。",
+        "title": "建置資訊清單無效"
+      },
+      "manifest_missing": {
+        "description": "輸入的根目錄或其下一層資料夾中沒有 shipcheck.manifest.json，因此無法進行比對。",
+        "remediation": "加入一個列出建置必須包含之檔案的資訊清單。",
+        "title": "沒有建置資訊清單"
+      },
+      "skip_list_truncated": {
+        "description": "擷取時略過的項目清單不完整，因此此處回報的遺失檔案可能就是其中之一。",
+        "title": "略過檔案清單不完整"
+      },
+      "unexpected_file": {
+        "description": "建置中有資訊清單未列出的檔案。",
+        "remediation": "將檔案列入資訊清單，或從建置中移除。",
+        "title": "檔案未列於資訊清單"
+      }
+    },
+    "core": {
+      "bytes_limit_exceeded": {
+        "description": "解壓縮此壓縮檔將寫入超過 {maxBytes, number} 位元組，因此 ShipCheck 已停止。分析不完整。",
+        "remediation": "請使用較小的壓縮檔，或將執行指向已解壓縮檔案的資料夾。",
+        "title": "輸入過大，無法解壓縮"
+      },
+      "entry_skipped": {
+        "description": "ShipCheck 未讀取此項目，原因是{skipReason}。",
+        "remediation": "在建置中重新命名或移除此項目；若需要檢查，請再次執行分析。",
+        "title": "有項目未被讀取"
+      },
+      "files_limit_exceeded": {
+        "description": "輸入的檔案超過 {maxFiles, plural, other {# 個}}，因此 ShipCheck 已停止讀取。分析不完整。",
+        "remediation": "請將執行指向較小的資料夾或壓縮檔，或將建置分成多個部分。",
+        "title": "輸入中的檔案過多"
+      },
+      "findings_truncated": {
+        "description": "代碼 {findingCode} 產生的發現超過上限：保留 {keptPerCode, plural, other {# 筆}}，省略 {dropped, plural, other {# 筆}}。",
+        "title": "部分發現已省略"
+      },
+      "input_empty": {
+        "description": "ShipCheck 在此輸入中找不到可分析的內容。",
+        "remediation": "請確認路徑指向建置，且建置不是空的。",
+        "title": "輸入中沒有可讀取的檔案"
+      },
+      "module_failed": {
+        "description": "模組 {module} 已停止，原因是{cause}。它先前已回報的發現會保留。",
+        "remediation": "請再次執行分析。若再次失敗，請查看記錄檔。",
+        "title": "分析模組失敗"
+      },
+      "run_failed": {
+        "description": "執行已停止，原因是{cause}。",
+        "remediation": "請檢查輸入並開始新的執行。詳細資訊請見記錄檔。",
+        "title": "執行失敗"
+      }
+    },
+    "input_sequence": {
+      "axes_dead_zone_mismatch": {
+        "description": "裝置 {deviceId} 的搖桿 {stickName} 在 x 軸的死區為千分之 {xDeadZonePermille, number}，在 y 軸為千分之 {yDeadZonePermille, number}；可接受的最大差異為千分之 {maxDeadZoneGapPermille, number}。",
+        "remediation": "請讓搖桿的兩個軸使用相同的死區，或使用圓形死區。",
+        "title": "搖桿兩個軸的死區不同"
+      },
+      "axes_range_mismatch": {
+        "description": "在裝置 {deviceId} 的搖桿 {stickName} 上，x 軸達到千分之 {xReachPermille, number}，y 軸達到千分之 {yReachPermille, number}；可接受的最大差異為千分之 {maxAxisGapPermille, number}。這是較弱的證據：玩家可能沒有朝該方向推到底。",
+        "remediation": "請檢查裝置的校正，並重新錄製，將搖桿在兩個軸上都推到底。",
+        "title": "搖桿兩個軸達到的距離不同"
+      },
+      "axis_asymmetric": {
+        "description": "裝置 {deviceId} 的控制項 {controlName} 在正方向達到千分之 {reachPositivePermille, number}，在負方向達到千分之 {reachNegativePermille, number}；可接受的最大差異為千分之 {maxAsymmetryPermille, number}。這是較弱的證據：玩家可能沒有朝該方向推到底。",
+        "remediation": "請檢查裝置的校正，並重新錄製，將控制項朝兩個方向都推到底。",
+        "title": "軸在一個方向比另一個方向達到更遠"
+      },
+      "dead_zone_large": {
+        "description": "裝置 {deviceId} 的控制項 {controlName} 忽略了其範圍千分之 {deadZonePermille, number} 的穩定輸入；上限為千分之 {maxDeadZonePermille, number}。",
+        "remediation": "請降低遊戲中此控制項的死區。",
+        "title": "死區過大"
+      },
+      "dead_zone_small": {
+        "description": "裝置 {deviceId} 的控制項 {controlName} 將靜止時的雜訊轉為移動：遊戲對最高千分之 {leakPermille, number} 的輸入做出了回應，而靜止雜訊預期最高為千分之 {restNoisePermille, number}。",
+        "remediation": "請稍微提高遊戲的死區，讓靜止的控制項不會漂移。",
+        "title": "死區過小"
+      },
+      "input_ignored": {
+        "description": "對於裝置 {deviceId} 的控制項 {controlName} 的 {onsets, number} 次按下，遊戲有 {unansweredOnsets, number} 次沒有回應；可接受的最大比例為千分之 {maxUnansweredPermille, number}。",
+        "remediation": "請確認遊戲忙碌時（載入、選單、焦點切換）輸入仍能傳達到遊戲。",
+        "title": "遊戲忽略了部分按下動作"
+      },
+      "response_slow": {
+        "description": "裝置 {deviceId} 的控制項 {controlName} 的按下動作中，有 95% 在 {responseP95Ms, number} 毫秒內得到遊戲回應，高於 {maxResponseMs, number} 的上限。",
+        "remediation": "請檢查裝置與遊戲之間是否有輸入緩衝或影格延遲。",
+        "title": "遊戲對輸入的回應緩慢"
+      },
+      "sequence_empty": {
+        "description": "錄製內容有效，但兩個輸入清單中都沒有任何資料列，因此無法測量。",
+        "remediation": "請錄製一段含有輸入的工作階段，或移除此檔案。",
+        "title": "錄製內容沒有資料列"
+      },
+      "sequence_invalid": {
+        "description": "無法使用錄製內容：{sequenceProblem}。錄製內容中的位置（JSON Pointer）：{sequencePointer}",
+        "remediation": "請修正錄製內容；規則不會對無效的錄製內容執行。",
+        "title": "無法使用錄製內容"
+      },
+      "sequences_not_analyzed": {
+        "description": "輸入有 {sequencesTotal, plural, other {# 份錄製}}，但每次執行最多只分析 {maxSequences, number} 份：已依路徑順序判斷前面的錄製。",
+        "remediation": "請在錄製較少的資料夾上再次執行檢查，以查看其餘內容。",
+        "title": "並非所有錄製都已分析"
+      }
+    }
+  },
+  "input_sequence": {
+    "chart": {
+      "show_table": "以表格顯示"
+    },
+    "control_type": {
+      "axis": "軸",
+      "button": "按鈕",
+      "trigger": "扳機",
+      "unknown": "未知類型"
+    },
+    "controls": {
+      "applied": "回應資料列",
+      "caption": "{path} 各控制項的測量結果",
+      "control": "控制項",
+      "dead_zone": "死區（千分比）",
+      "device": "裝置",
+      "not_applicable": "不適用",
+      "not_measured": "未測量",
+      "raw": "原始資料列",
+      "reach_negative": "負向達到值（千分比）",
+      "reach_positive": "正向達到值（千分比）",
+      "response": "回應時間，第 95 百分位數（毫秒）",
+      "type": "類型",
+      "unanswered": "未回應的按下次數",
+      "unanswered_value": "{onsets, number} 次中有 {unanswered, number} 次"
+    },
+    "controls_omitted": "另有 {count, plural, other {# 個控制項}}未在此列出。",
+    "curve": {
+      "alt": "轉換曲線：遊戲套用的值對應原始值，兩者皆為千分比，原始值分成 {steps, number} 個區間。{measured, number} 個區間有樣本，其餘留空。",
+      "col_applied": "套用值（千分比）",
+      "col_raw": "原始值（千分比）",
+      "legend": "橫軸：原始值。縱軸：套用值。單位為千分比，0 至 1000。虛線表示套用值等於原始值之處。",
+      "no_samples": "沒有樣本",
+      "step": "{from, number} 至 {to, number}",
+      "title": "轉換曲線"
+    },
+    "curves": {
+      "heading": "轉換曲線"
+    },
+    "device": "{id}（{kind}）：{controls, plural, other {# 個控制項}}",
+    "device_kind": {
+      "gamepad": "遊戲手把",
+      "keyboard": "鍵盤",
+      "mouse": "滑鼠",
+      "unknown": "未知裝置"
+    },
+    "duration": {
+      "minutes": "{minutes, number} 分 {seconds, number} 秒",
+      "seconds": "{seconds, number} 秒"
+    },
+    "failed": "無法載入 Input Sequence 結果。",
+    "heading": "Input Sequence",
+    "limit_note": "每次執行最多分析 6 份錄製，且每份最多描述 8 個控制項。詳細資訊請見發現清單。",
+    "none": "在此輸入中找不到任何錄製。",
+    "not_analyzed": "{total, number} 份錄製中只分析了 {analyzed, number} 份；其餘依路徑順序已省略。",
+    "number": "{value, number}",
+    "pointer_root": "整份錄製",
+    "recording": {
+      "applied": "遊戲回應的資料列",
+      "devices": "裝置",
+      "duration": "時間長度",
+      "empty_note": "此錄製有效，但沒有資料列，因此未測量任何內容。",
+      "events": "原始輸入的資料列",
+      "invalid_note": "無法使用此錄製。原因在發現中，且未對其執行任何規則。",
+      "name": "名稱",
+      "not_given": "未提供",
+      "profile": "設定檔",
+      "state": "狀態"
+    },
+    "recordings": {
+      "heading": "逐份錄製檢視"
+    },
+    "scope_note": "控制器、鍵盤與滑鼠輸入的錄製（名為 *.input-sequence.json 的檔案）只會當作資料讀取，絕不會執行。回報的內容來自這些檔案，ShipCheck 不會加以驗證。",
+    "show_findings": "顯示此模組的發現",
+    "state": {
+      "empty": "空白",
+      "invalid": "無效",
+      "ok": "有效",
+      "unknown": "未知狀態"
+    },
+    "thresholds": {
+      "heading": "目前生效的門檻",
+      "max_asymmetry": "最大不對稱（千分比）",
+      "max_axis_gap": "軸之間的最大差距（千分比）",
+      "max_dead_zone": "最大死區（千分比）",
+      "max_dead_zone_gap": "軸之間的最大死區差距（千分比）",
+      "max_response": "最慢回應（毫秒）",
+      "max_unanswered": "未回應按下次數的最大比例（千分比）",
+      "rest_noise": "靜止雜訊（千分比）",
+      "severe_dead_zone": "嚴重死區（千分比）"
+    },
+    "timeline": {
+      "alt": "錄製期間的原始輸入資料列。最繁忙的區段從 {from, number} 秒到 {to, number} 秒，其中的資料列數：{count, number}。",
+      "alt_none": "錄製期間的原始輸入資料列：沒有任何資料列。",
+      "col_rows": "原始輸入的資料列",
+      "col_slice": "錄製的區段",
+      "slice": "{from, number} 秒至 {to, number} 秒",
+      "title": "隨時間變化的活動"
+    },
+    "totals": {
+      "analyzed": "已分析的錄製",
+      "found": "找到的錄製",
+      "heading": "總計"
+    }
+  },
+  "integrity": {
+    "build": {
+      "format_version": "格式版本",
+      "heading": "建置",
+      "manifest_path": "資訊清單檔案",
+      "name": "名稱",
+      "platform": "平台",
+      "unknown": "無法取得",
+      "version": "版本"
+    },
+    "failed": "無法載入建置完整性結果。",
+    "groups": {
+      "empty": "此群組中沒有預期的檔案。",
+      "files": "{count, plural, other {# 個預期檔案}}",
+      "heading": "群組"
+    },
+    "heading": "建置完整性",
+    "limit_note": "此檢視顯示總計、各群組的數量與發現，不會列出每個預期檔案及其狀態。",
+    "manifest_state": {
+      "ambiguous": "有多個資訊清單",
+      "invalid": "資訊清單無效",
+      "missing": "沒有資訊清單",
+      "ok": "資訊清單有效",
+      "unknown": "未知狀態"
+    },
+    "note": {
+      "ambiguous": "找到多個資訊清單，因此未使用任何一個，也未進行任何比對。",
+      "invalid": "無法使用資訊清單，因此未進行任何比對。發現中說明了問題所在。",
+      "missing": "建置中沒有資訊清單，因此未進行任何比對。發現中說明了所需的內容。"
+    },
+    "number": "{value, number}",
+    "pointer_root": "整份資訊清單",
+    "scope_note": "建置完整性會依建置自身的資訊清單檢查建置的檔案。這是封裝檢查，不是竄改或惡意程式檢查。",
+    "show_findings": "顯示這些發現",
+    "state_label": "資訊清單",
+    "status": {
+      "case_mismatch": "大小寫錯誤",
+      "hash_mismatch": "雜湊值錯誤",
+      "heading": "依狀態分類的預期檔案",
+      "missing": "遺失",
+      "ok": "相符",
+      "optional_missing": "選用，遺失",
+      "share": "{total, number} 中的 {count, number}",
+      "size_mismatch": "大小錯誤",
+      "skipped": "未讀取",
+      "unknown": "未知狀態",
+      "unverified": "未驗證"
+    },
+    "totals": {
+      "broken_references": "失效的參照",
+      "expected": "預期檔案",
+      "hashed_bytes": "已計算雜湊的資料",
+      "heading": "總計",
+      "unexpected": "未列出的檔案",
+      "unexpected_not_checked": "未檢查：資訊清單未要求檢查"
+    },
+    "truncated": "部分發現未保留（每個代碼上限為 1,000 筆）。上方的總計是精確的；發現清單並不完整。",
+    "truncated_unknown": "無法確認發現清單是否完整。"
+  },
+  "menu": {
+    "edit": {
+      "copy": "複製(&C)",
+      "cut": "剪下(&T)",
+      "paste": "貼上(&P)",
+      "redo": "取消復原(&R)",
+      "select_all": "全選(&A)",
+      "title": "編輯(&E)",
+      "undo": "復原(&U)"
+    },
+    "file": {
+      "quit": "結束(&Q)",
+      "title": "檔案(&F)"
+    },
+    "help": {
+      "about": "關於 ShipCheck(&A)",
+      "open_logs": "開啟記錄檔資料夾(&L)",
+      "title": "說明(&H)"
+    },
+    "view": {
+      "fullscreen": "切換全螢幕(&F)",
+      "language": "語言(&L)",
+      "title": "檢視(&V)",
+      "zoom_in": "放大(&I)",
+      "zoom_out": "縮小(&O)",
+      "zoom_reset": "實際大小(&Z)"
+    }
+  },
+  "modules": {
+    "description": {
+      "build_integrity": "將建置與其資訊清單進行比對。",
+      "input_sequence": "檢查控制器、鍵盤與滑鼠輸入的錄製。"
+    },
+    "name": {
+      "build_integrity": "建置完整性",
+      "core": "核心",
+      "input_sequence": "Input Sequence"
+    },
+    "state": {
+      "ready": "就緒",
+      "unavailable": "無法使用"
+    },
+    "status": {
+      "completed": "已完成",
+      "failed": "失敗",
+      "running": "執行中",
+      "skipped": "已略過"
+    }
+  },
+  "nav": {
+    "main": {
+      "aria_label": "主要"
+    },
+    "projects": "專案",
+    "settings": "設定"
+  },
+  "page_title": {
+    "failed": "後端未啟動",
+    "project": "專案",
+    "projects": "專案",
+    "restarting": "正在重新啟動後端",
+    "run": "執行",
+    "settings": "設定",
+    "starting": "啟動中",
+    "template": "{page} - ShipCheck"
+  },
+  "projects": {
+    "back": "所有專案",
+    "create": {
+      "done": "已建立專案 {name}。",
+      "failed": "無法建立專案。",
+      "heading": "新增專案",
+      "name_hint": "最多 120 個字元。",
+      "name_label": "專案名稱",
+      "submit": "建立專案"
+    },
+    "delete": {
+      "done": "已刪除專案 {name}。",
+      "failed": "無法刪除專案。",
+      "message": "專案 {name} 及其所有執行、檔案與發現都將被刪除。此動作無法復原。",
+      "title": "要刪除此專案嗎？"
+    },
+    "description": "專案會將分析同一款遊戲建置的執行歸為一組。",
+    "empty": {
+      "description": "建立專案即可開始檢查建置。",
+      "title": "尚無專案"
+    },
+    "item": {
+      "created": "建立於 {when, date, medium}",
+      "delete_label": "刪除專案 {name}",
+      "last_run": "上次執行：",
+      "runs": "{count, plural, other {# 次執行}}"
+    },
+    "list": {
+      "failed": "無法載入專案。",
+      "heading": "您的專案"
+    },
+    "page": {
+      "failed": "無法載入專案。"
+    },
+    "sort": {
+      "label": "排序方式",
+      "name_asc": "名稱，A 到 Z",
+      "name_desc": "名稱，Z 到 A",
+      "newest": "最新的在前",
+      "oldest": "最舊的在前"
+    },
+    "title": "專案"
+  },
+  "results": {
+    "artifacts": {
+      "empty": "沒有讀取任何檔案。",
+      "failed": "無法載入檔案。",
+      "heading": "已讀取的檔案（{count, number}）",
+      "sort": {
+        "path_asc": "路徑，A 到 Z",
+        "path_desc": "路徑，Z 到 A",
+        "size_asc": "最小的在前",
+        "size_desc": "最大的在前"
+      }
+    },
+    "filters": {
+      "all_codes": "所有代碼",
+      "all_modules": "所有模組",
+      "clear": "清除篩選",
+      "code": "發現代碼",
+      "heading": "篩選發現",
+      "module": "模組",
+      "path_prefix": "路徑開頭為",
+      "severity": "嚴重程度"
+    },
+    "finding": {
+      "code": "代碼",
+      "evidence": "檔案中的證據",
+      "line": "第 {line} 行",
+      "location": "位置",
+      "location_run": "整個執行",
+      "module": "模組",
+      "remediation": "建議處理方式："
+    },
+    "findings": {
+      "empty_description": "分析工具在這次執行中沒有發現需要回報的內容。",
+      "empty_filtered_description": "變更或清除篩選條件以查看更多發現。",
+      "empty_filtered_title": "沒有符合篩選條件的發現",
+      "empty_title": "沒有發現",
+      "failed": "無法載入發現。",
+      "heading": "發現"
+    },
+    "severity": {
+      "critical": "嚴重",
+      "high": "高",
+      "info": "資訊",
+      "low": "低",
+      "medium": "中"
+    },
+    "sort": {
+      "code_asc": "代碼，A 到 Z",
+      "code_desc": "代碼，Z 到 A",
+      "label": "排序方式",
+      "path_asc": "路徑，A 到 Z",
+      "path_desc": "路徑，Z 到 A",
+      "severity_asc": "嚴重程度低的在前",
+      "severity_desc": "嚴重程度高的在前"
+    }
+  },
+  "runs": {
+    "announce": {
+      "finished": "{path} 的執行已結束：{status}。"
+    },
+    "cancel": {
+      "done": "已取消執行。"
+    },
+    "delete": {
+      "done": "已刪除執行。",
+      "message": "{path} 的執行及其檔案與發現都將被刪除。此動作無法復原。",
+      "title": "要刪除此執行嗎？"
+    },
+    "empty": {
+      "description": "請在上方開始執行以分析建置。",
+      "title": "尚無執行"
+    },
+    "engine": {
+      "generic": "通用（不指定遊戲引擎）"
+    },
+    "incomplete": {
+      "description": "某項限制中止了輸入的讀取，因此部分檔案未被分析。此處沒有問題的結果，並不代表建置是乾淨的。與該限制相關的發現列於下方。",
+      "title": "輸入未被完整讀取"
+    },
+    "input_kind": {
+      "folder": "資料夾",
+      "zip": "Zip 檔案"
+    },
+    "item": {
+      "artifacts": "{count, plural, other {# 個檔案}}",
+      "cancel": "取消執行",
+      "cancel_label": "取消執行：{path}",
+      "created": "建立於 {when, date, medium} {when, time, short}",
+      "delete_label": "刪除 {path} 的執行",
+      "findings": "{count, plural, other {# 筆發現}}",
+      "open": "檢視結果",
+      "open_label": "檢視結果：{path} 的執行"
+    },
+    "list": {
+      "failed": "無法載入執行。",
+      "heading": "執行"
+    },
+    "modules": {
+      "empty": "尚未啟動任何模組。",
+      "findings": "發現",
+      "heading": "分析模組",
+      "module": "模組",
+      "status": "狀態",
+      "version": "版本"
+    },
+    "page": {
+      "back": "返回專案",
+      "failed": "無法載入執行。",
+      "in_progress": "此執行仍在處理中。下方的結果會隨著產生而更新。",
+      "title": "執行結果"
+    },
+    "phase": {
+      "analyzing": "分析中",
+      "ingesting": "正在讀取輸入"
+    },
+    "remove": {
+      "failed": "無法移除執行。"
+    },
+    "start": {
+      "choose_file": "選擇 zip",
+      "choose_folder": "選擇資料夾",
+      "description": "執行會讀取此電腦上的資料夾或 zip 檔案並進行檢查。檔案只會被讀取，絕不會被執行。",
+      "done": "執行已加入佇列。",
+      "failed": "無法開始執行。",
+      "heading": "開始執行",
+      "kind_label": "輸入類型",
+      "modules": {
+        "core_note": "核心檢查一律會執行。",
+        "failed": "無法載入模組清單。執行時將使用所有模組。",
+        "hint": "不選擇任何項目即執行所有模組。",
+        "legend": "要執行的模組",
+        "unavailable": "{name}（無法使用）"
+      },
+      "path_hint": "輸入或貼上完整路徑。路徑前後的引號會被移除。",
+      "path_label": "此電腦上的路徑",
+      "picker_hint": "在此選擇的路徑會填入欄位，且仍可編輯。",
+      "submit": "開始執行"
+    },
+    "status": {
+      "completed": "已完成",
+      "failed": "失敗",
+      "queued": "已排入佇列",
+      "running": "執行中"
+    },
+    "status_with_phase": "{status} · {phase}",
+    "summary": {
+      "by_severity": "依嚴重程度分類的發現",
+      "counts": "總計",
+      "counts_value": "{files, plural, other {# 個檔案}}，{findings, plural, other {# 筆發現}}",
+      "created": "建立時間",
+      "engine": "遊戲引擎",
+      "finished": "結束時間",
+      "input": "輸入",
+      "started": "開始時間"
+    },
+    "when": "{when, date, medium} {when, time, short}"
+  },
+  "settings": {
+    "ai": {
+      "api_key": "API 金鑰",
+      "api_key_missing": "尚未儲存金鑰。請在此輸入，以儲存在此電腦上。",
+      "api_key_saved": "金鑰已儲存在此電腦上，且不會再次顯示。輸入新的金鑰即可取代。",
+      "base_url": "服務位址（基底 URL）",
+      "base_url_clears_key": "變更位址會移除已儲存的金鑰。請在下方重新輸入金鑰，或保持 AI 關閉。",
+      "base_url_hint": "相容 OpenAI 的聊天補全 API 位址，例如 https://api.example.com/v1。僅此電腦（localhost）接受純 http。",
+      "description": "選用。沒有它也能取得所有結果。啟用後，只有發現所附的簡短摘錄可能會傳送至您設定的服務。",
+      "enabled": "使用 AI 輔助",
+      "enabled_hint": "只有在設定了位址、模型與金鑰後才能開啟。",
+      "heading": "AI 輔助",
+      "model": "模型",
+      "remove_key": "儲存時移除已儲存的金鑰"
+    },
+    "description": "這裡的所有內容都儲存在此電腦上。",
+    "failed": "無法載入設定。",
+    "language": {
+      "description": "整個應用程式的語言。變更會立即生效。",
+      "heading": "語言"
+    },
+    "modules": {
+      "description": "分析建置的模組。此清單為唯讀。",
+      "failed": "無法載入模組。",
+      "heading": "分析模組"
+    },
+    "save": "儲存設定",
+    "save_failed": "無法儲存設定。",
+    "saved": "設定已儲存。",
+    "title": "設定"
+  },
+  "startup": {
+    "hint": "詳細資訊請見記錄檔資料夾。請從「說明」選單開啟。",
+    "restarting": "本機引擎已停止，正在重新啟動（第 {attempt, number} 次嘗試）。",
+    "retry": "重試",
+    "starting": "正在啟動本機引擎..."
+  },
+  "values": {
+    "actual_kind": {
+      "file": "檔案",
+      "folder": "資料夾",
+      "other": "其他項目（不是一般檔案或資料夾）"
+    },
+    "cause": {
+      "input_unavailable": "無法再存取輸入",
+      "internal": "發生未預期的內部錯誤",
+      "interrupted": "執行期間應用程式被關閉或重新啟動",
+      "no_space": "磁碟可用空間不足",
+      "timeout": "耗時超過允許的時間"
+    },
+    "expected": {
+      "array": "清單",
+      "boolean": "true 或 false",
+      "integer": "整數",
+      "object": "物件",
+      "string": "文字"
+    },
+    "limited_by": {
+      "bytes": "位元組上限（{maxHashedBytes, number} 位元組）",
+      "time": "時間上限"
+    },
+    "manifest_problem": {
+      "duplicate_key": "物件中有重複的名稱",
+      "duplicate_path": "同一個檔案被列出兩次",
+      "encoding": "文字不是有效的 UTF-8",
+      "invalid_path": "路徑無效",
+      "invalid_value": "值不被允許",
+      "missing_member": "缺少必要的成員",
+      "more_problems": "問題多於所回報的 20 個",
+      "syntax": "JSON 格式錯誤",
+      "too_deep": "巢狀層級過深",
+      "too_large": "檔案過大",
+      "too_long": "文字過長",
+      "too_many_items": "項目過多",
+      "unknown_member": "有成員不屬於此格式",
+      "unreadable": "無法讀取檔案",
+      "unsupported_version": "不支援此格式版本",
+      "wrong_type": "值的類型錯誤"
+    },
+    "missing": {
+      "api_key": "API 金鑰",
+      "base_url": "基底 URL",
+      "model": "模型"
+    },
+    "reason": {
+      "disabled": "它在設定中已關閉",
+      "not_configured": "它已開啟，但缺少位址、模型或金鑰"
+    },
+    "sequence_problem": {
+      "duplicate_key": "物件中有重複的名稱",
+      "duplicate_name": "裝置或控制項名稱被使用了兩次",
+      "encoding": "文字不是有效的 UTF-8",
+      "invalid_reference": "某個資料列參照了錄製中未宣告的裝置或控制項",
+      "invalid_value": "值不被允許",
+      "missing_member": "缺少必要的成員",
+      "more_problems": "問題多於所回報的 20 個",
+      "syntax": "JSON 格式錯誤",
+      "time_order": "資料列的時間順序不正確",
+      "too_deep": "巢狀層級過深",
+      "too_large": "檔案過大",
+      "too_long": "文字過長",
+      "too_many_items": "項目過多",
+      "unknown_member": "有成員不屬於此格式",
+      "unreadable": "無法讀取檔案",
+      "unsupported_version": "不支援此格式版本",
+      "wrong_type": "值的類型錯誤"
+    },
+    "skip_reason": {
+      "absolute_path": "其路徑是絕對路徑，而不是相對於輸入的路徑",
+      "duplicate_name": "另一個項目有相同的名稱",
+      "encrypted": "它已加密",
+      "invalid_name": "其名稱無效",
+      "path_too_long": "其路徑過長",
+      "path_traversal": "其路徑試圖跳出輸入的範圍",
+      "ratio_exceeded": "它展開後的大小遠超過壓縮大小所允許的範圍",
+      "special_file": "它是特殊檔案，例如裝置或管道",
+      "symlink": "它是符號連結",
+      "too_deep": "它的巢狀層級過深",
+      "too_large": "它過大",
+      "unreadable": "無法讀取它",
+      "unsupported_compression": "它使用了不支援的壓縮方法"
+    }
+  },
+  "violations": {
+    "settings": {
+      "ai_incomplete": "缺少{missing}時，無法開啟 AI。"
+    },
+    "validation": {
+      "empty": "此值不可為空。",
+      "insecure_url": "請使用 https，僅此電腦（localhost）可使用 http。",
+      "invalid_characters": "此值含有不允許的字元。名稱不可包含控制字元或會改變文字方向的字元；金鑰僅接受可列印的 ASCII 字元，且不可有空格。",
+      "invalid_language": "不支援此語言。",
+      "invalid_path": "請輸入此電腦上從根目錄開始的完整路徑（例如 /home/you/build 或 C:\\builds\\game）。不接受含有 .. 的路徑。",
+      "invalid_type": "此值必須是{expected}。",
+      "invalid_url": "請輸入有效的網址：僅限 ASCII 字元，不可包含認證資訊、查詢字串或片段，也不可是連結本機、未指定、多點傳播或中繼資料主機。",
+      "invalid_value": "此值不是允許的值之一。",
+      "out_of_range": "請使用 {min, number} 至 {max, number} 之間的數字。",
+      "required": "此值為必填。",
+      "too_long": "最多使用 {max, plural, other {# 個字元}}。",
+      "unknown_field": "無法辨識此欄位。"
+    }
+  }
+}

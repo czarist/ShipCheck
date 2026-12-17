@@ -148,7 +148,15 @@ describe('appConfig', () => {
     TestBed.configureTestingModule({ providers: [...appConfig.providers] });
     await TestBed.inject(ApplicationInitStatus).donePromise;
     const i18n = TestBed.inject(I18nService);
-    expect(i18n.locales().map((entry) => entry.tag)).toEqual(['en', 'pt-BR']);
+    expect(i18n.locales().map((entry) => entry.tag)).toEqual([
+      'en',
+      'es',
+      'ja',
+      'ko',
+      'pt-BR',
+      'zh-CN',
+      'zh-TW',
+    ]);
     expect(i18n.active()).toBe('pt-BR');
   });
 });

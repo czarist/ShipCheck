@@ -1,0 +1,964 @@
+{
+  "ai_report": {
+    "confirm": "Enviar y redactar el informe",
+    "done": "Informe de IA: {status}.",
+    "failed_load": "No se pudo cargar el informe de IA.",
+    "failure": {
+      "cause": "Detalle: {cause}",
+      "heading": "No se pudo redactar el informe",
+      "status": "Motivo: {status}"
+    },
+    "failure_cause": {
+      "bad_content_type": "la respuesta no era JSON",
+      "bad_encoding": "la respuesta tenía una codificación no admitida",
+      "bad_json": "no se pudo leer la respuesta",
+      "busy": "había otra solicitud de IA en curso",
+      "cancelled": "la solicitud se canceló",
+      "connect_timeout": "la conexión tardó demasiado",
+      "disabled": "la IA está desactivada",
+      "dns": "no se encontró el nombre del servidor",
+      "empty_answer": "la respuesta no tenía texto",
+      "http_client_error": "el servidor rechazó la solicitud (HTTP 4xx)",
+      "http_server_error": "el servidor falló (HTTP 5xx)",
+      "internal": "ocurrió un error interno",
+      "missing_setting": "falta un ajuste (dirección, modelo o clave)",
+      "network": "ocurrió un error de red",
+      "rate_limited": "el servidor pidió reducir el ritmo (límite de solicitudes)",
+      "read_timeout": "el servidor tardó demasiado en responder",
+      "redirect": "el servidor intentó redirigir, algo que no se permite",
+      "request_too_large": "la solicitud era demasiado grande",
+      "response_too_large": "la respuesta era demasiado grande",
+      "total_timeout": "la solicitud tardó demasiado",
+      "unknown": "un error que esta versión no conoce",
+      "url_insecure": "la dirección debe usar https (o http en este equipo)",
+      "url_invalid": "la dirección de la IA no es válida",
+      "url_unsafe": "la dirección de la IA apunta a un lugar que no se permite"
+    },
+    "failure_status": {
+      "disabled": "la IA está desactivada",
+      "interrupted": "el informe se interrumpió porque la aplicación se detuvo",
+      "not_configured": "la IA no está configurada por completo",
+      "refused": "el servidor de IA rechazó la solicitud",
+      "timeout": "el servidor de IA tardó demasiado",
+      "unavailable": "no se pudo usar el servidor de IA",
+      "unknown": "un error que esta versión no conoce"
+    },
+    "heading": "Informe de IA: {module}",
+    "intro": "Un servidor de IA configurado previamente puede redactar un breve informe sobre estos resultados. No se envía nada hasta confirmarlo, y la IA nunca cambia una gravedad.",
+    "not_available": "La IA no está disponible para este informe.",
+    "open_settings": "Abrir los ajustes",
+    "pending": "El informe se está redactando. Esta página vuelve a comprobarlo sola.",
+    "preview": {
+      "button": "Ver lo que se enviará",
+      "changed": "Lo que se enviaría cambió desde que se abrió la vista previa, por ejemplo el idioma. Revisarlo de nuevo y confirmar.",
+      "facts": "Datos ({count, number})",
+      "facts_empty": "Sin datos.",
+      "facts_truncated": "Se omitieron algunos datos por los límites de tamaño.",
+      "failed": "No se pudo cargar la vista previa.",
+      "heading": "Lo que se enviaría a su servidor de IA",
+      "hide": "Ocultar la vista previa",
+      "instruction": "Instrucción",
+      "language": "Idioma de la respuesta: {language}",
+      "opened": "Vista previa abierta. Revisar lo que se enviaría y luego confirmar u ocultarla.",
+      "system_message": "Mensaje del sistema"
+    },
+    "request_failed": "No se pudo solicitar el informe.",
+    "result": {
+      "created": "Solicitado el {when, date, medium} a las {when, time, short}",
+      "facts_sent": "{sent, plural, one {Se envió # dato.} many {Se enviaron # de datos.} other {Se enviaron # datos.}}",
+      "facts_truncated": "Se omitieron algunos datos por los límites de tamaño.",
+      "text_label": "Texto del informe"
+    },
+    "retry": "Redactar el informe de nuevo",
+    "status": {
+      "failed": "Fallido",
+      "pending": "En redacción",
+      "ready": "Listo",
+      "unknown": "Desconocido"
+    },
+    "still_pending": "El informe está tardando. Aún puede terminar.",
+    "still_pending_action": "Comprobar de nuevo"
+  },
+  "app": {
+    "health": {
+      "checking": "Comprobando el motor local...",
+      "down": "El motor local está en ejecución, pero no está listo.",
+      "unknown": "El motor local respondió con un estado que esta versión no conoce.",
+      "up": "El motor local está listo."
+    },
+    "language": {
+      "changed": "Idioma cambiado a {name}.",
+      "label": "Idioma"
+    },
+    "name": "ShipCheck",
+    "skip_link": {
+      "action": "Saltar al contenido principal"
+    },
+    "title": "ShipCheck – control de calidad para juegos indie"
+  },
+  "backend": {
+    "config_invalid": {
+      "description": "El motor local rechazó su configuración.",
+      "title": "Configuración del motor no válida"
+    },
+    "contract_mismatch": {
+      "description": "El motor local respondió de forma inesperada (HTTP {status, number}).",
+      "title": "Respuesta inesperada del motor"
+    },
+    "crashed": {
+      "description": "El motor local se detuvo repetidamente ({restarts, plural, one {# reinicio} many {# de reinicios} other {# reinicios}}).",
+      "title": "El motor se detuvo repetidamente"
+    },
+    "database_failed": {
+      "description": "No se pudo iniciar la base de datos local.",
+      "title": "No se pudo iniciar la base de datos"
+    },
+    "exited_early": {
+      "description": "El motor local se detuvo al iniciarse (código de salida {exitCode, number}, {attempts, plural, one {# intento} many {# de intentos} other {# intentos}}).",
+      "title": "El motor se detuvo al iniciarse"
+    },
+    "not_found": {
+      "description": "Falta el motor local. Reinstalar ShipCheck.",
+      "title": "Motor local no encontrado"
+    },
+    "port_unavailable": {
+      "description": "No había ningún puerto local libre.",
+      "title": "Sin puerto libre"
+    },
+    "start_failed": {
+      "description": "No se pudo lanzar el motor local.",
+      "title": "No se pudo iniciar el motor"
+    },
+    "start_timeout": {
+      "description": "El motor local no estaba listo tras {seconds, plural, one {# segundo} many {# de segundos} other {# segundos}}.",
+      "title": "El motor tardó demasiado en iniciarse"
+    }
+  },
+  "client_errors": {
+    "desktop_busy": "Ya hay un selector abierto. Terminarlo o cerrarlo primero.",
+    "desktop_dialog_failed": "El selector no devolvió una ruta utilizable. Escribir la ruta a mano.",
+    "desktop_incompatible": {
+      "description": "La aplicación de escritorio y su interfaz son de versiones distintas, por lo que no se puede usar el motor local. Instalar una versión de ShipCheck que coincida.",
+      "title": "Versión de la aplicación incompatible"
+    },
+    "desktop_not_applicable": "La aplicación se está cerrando, por lo que no se puede abrir ningún selector.",
+    "locale_load_failed": "No se pudieron cargar los archivos de idioma de {name}. El idioma no se cambió.",
+    "no_response": "El motor local no respondió.",
+    "timeout": "El motor local tardó demasiado en responder.",
+    "unreadable_response": "El motor local envió una respuesta que no se pudo leer."
+  },
+  "common": {
+    "cancel": "Cancelar",
+    "delete": "Eliminar",
+    "loading": "Cargando...",
+    "pager": {
+      "aria_label": "Páginas",
+      "next": "Siguiente",
+      "previous": "Anterior",
+      "range": "{from, number} a {to, number} de {total, number}"
+    },
+    "retry": "Intentar de nuevo"
+  },
+  "dialog": {
+    "about": {
+      "close": "Cerrar",
+      "detail": "Software libre y de código abierto bajo la licencia MIT.",
+      "message": "ShipCheck {version}",
+      "title": "Acerca de ShipCheck"
+    },
+    "pick_file": {
+      "filter_zip": "Archivos zip",
+      "select": "Seleccionar archivo",
+      "title": "Elegir el archivo zip de la build"
+    },
+    "pick_folder": {
+      "select": "Seleccionar carpeta",
+      "title": "Elegir la carpeta de la build"
+    }
+  },
+  "errors": {
+    "ai": {
+      "not_available": "La IA no está disponible: {reason}."
+    },
+    "ai_report": {
+      "in_progress": "Ya se está redactando un informe de IA para este módulo.",
+      "not_found": "No se solicitó ningún informe de IA para este módulo."
+    },
+    "auth": {
+      "token_invalid": "El motor local rechazó el token de sesión.",
+      "token_missing": "La aplicación no pudo autenticarse con el motor local (falta el token)."
+    },
+    "input": {
+      "archive_unreadable": "El archivo está vacío o no es un archivo zip legible.",
+      "kind_mismatch": "La ruta es {actualKind}, lo que no coincide con el tipo de entrada elegido.",
+      "not_found": "No existe nada en esta ruta de este equipo.",
+      "not_readable": "ShipCheck no tiene permiso para leer esta ruta."
+    },
+    "method": {
+      "not_allowed": "Esta acción no se permite aquí (métodos permitidos: {allowed})."
+    },
+    "module_run": {
+      "in_progress": "El módulo aún no ha terminado. Intentarlo de nuevo cuando finalice la ejecución.",
+      "not_found": "Este módulo no tiene resultado en esta ejecución."
+    },
+    "project": {
+      "not_found": "No se encontró este proyecto. Es posible que se haya eliminado."
+    },
+    "request": {
+      "host_not_allowed": "El motor local no acepta solicitudes desde esta dirección.",
+      "malformed": "No se pudo leer la solicitud.",
+      "too_large": "La solicitud supera el límite de {max, number} bytes.",
+      "unsupported_media_type": "El formato de la solicitud no se admite (se esperaba: {expected})."
+    },
+    "resource": {
+      "not_found": "No se encontró el recurso solicitado."
+    },
+    "run": {
+      "in_progress": "La ejecución aún se está procesando y no se puede quitar ahora. Intentarlo de nuevo cuando termine.",
+      "not_found": "No se encontró esta ejecución. Es posible que se haya eliminado."
+    },
+    "server": {
+      "internal": "El motor local encontró un error inesperado. Los detalles están en los registros."
+    },
+    "validation": {
+      "failed": "{violationsCount, plural, one {# valor no es válido.} many {# de valores no son válidos.} other {# valores no son válidos.}} Revisar los campos e intentarlo de nuevo."
+    }
+  },
+  "fallback": {
+    "backend": {
+      "description": "El motor local falló (código: {code}).",
+      "title": "Fallo del motor"
+    },
+    "error": "Algo salió mal (código: {code}).",
+    "finding": {
+      "description": "Esta versión de la aplicación no conoce este hallazgo (código: {code}).",
+      "title": "Hallazgo no reconocido"
+    },
+    "violation": "Este valor no es válido (código: {code})."
+  },
+  "findings": {
+    "build_integrity": {
+      "broken_reference": {
+        "description": "Este archivo hace referencia a {referenceTarget}, que la build no contiene.",
+        "remediation": "Añadir el archivo referenciado o corregir la referencia.",
+        "title": "Referencia a un archivo ausente"
+      },
+      "file_case_mismatch": {
+        "description": "El archivo esperado (grupo {fileGroup}) no está, pero {foundPath} coincide salvo por las mayúsculas y minúsculas o la forma Unicode. Esto falla en un sistema que distingue mayúsculas de minúsculas.",
+        "remediation": "Renombrar el archivo con la ruta exacta del manifiesto.",
+        "title": "El nombre del archivo difiere en mayúsculas y minúsculas"
+      },
+      "file_hash_mismatch": {
+        "description": "El SHA-256 del archivo (grupo {fileGroup}) es {actualSha256}, pero el manifiesto declara {expectedSha256}.",
+        "remediation": "Recompilar el archivo, o actualizar el hash en el manifiesto si el cambio es intencionado.",
+        "title": "El contenido del archivo difiere del manifiesto"
+      },
+      "file_missing": {
+        "description": "El manifiesto exige un archivo del grupo {fileGroup} que la build no contiene.",
+        "remediation": "Añadir el archivo a la build, o marcarlo como opcional en el manifiesto.",
+        "title": "Falta un archivo obligatorio"
+      },
+      "file_size_mismatch": {
+        "description": "El archivo (grupo {fileGroup}) tiene {actualBytes, number} bytes, pero el manifiesto declara {expectedBytes, number} bytes.",
+        "remediation": "Recompilar el archivo, o actualizar el tamaño en el manifiesto si el cambio es intencionado.",
+        "title": "El archivo tiene un tamaño incorrecto"
+      },
+      "file_skipped": {
+        "description": "El archivo, o una carpeta superior (grupo {fileGroup}), no se leyó: {skipReason}.",
+        "title": "Archivo no leído"
+      },
+      "hash_not_checked": {
+        "description": "El archivo (grupo {fileGroup}) declara un hash, pero no se pudo leer para calcularlo.",
+        "title": "Hash del archivo sin comprobar"
+      },
+      "hashing_limited": {
+        "description": "El cálculo de hashes se detuvo en el {limitedBy}; {notChecked, plural, one {# archivo no se procesó} many {# de archivos no se procesaron} other {# archivos no se procesaron}}.",
+        "title": "El cálculo de hashes quedó limitado"
+      },
+      "manifest_ambiguous": {
+        "description": "{candidatesTotal, plural, one {Se encontró # manifiesto} many {Se encontraron # de manifiestos} other {Se encontraron # manifiestos}} ({candidates}), por lo que no se usó ninguno.",
+        "remediation": "Mantener un único shipcheck.manifest.json en la build.",
+        "title": "Más de un manifiesto de la build"
+      },
+      "manifest_invalid": {
+        "description": "No se puede usar el manifiesto: {manifestProblem}. Posición en el manifiesto (JSON Pointer): {manifestPointer}",
+        "remediation": "Corregir el manifiesto; no se comparó nada mientras no sea válido.",
+        "title": "El manifiesto de la build no es válido"
+      },
+      "manifest_missing": {
+        "description": "La entrada no tiene shipcheck.manifest.json en su raíz ni un nivel más abajo, por lo que no se pudo comparar nada.",
+        "remediation": "Añadir un manifiesto que enumere los archivos que debe contener la build.",
+        "title": "Sin manifiesto de la build"
+      },
+      "skip_list_truncated": {
+        "description": "La lista de entradas que la ingesta omitió está incompleta, por lo que un archivo ausente indicado aquí podría ser una de ellas.",
+        "title": "La lista de archivos omitidos está incompleta"
+      },
+      "unexpected_file": {
+        "description": "La build contiene un archivo que el manifiesto no enumera.",
+        "remediation": "Incluir el archivo en el manifiesto, o quitarlo de la build.",
+        "title": "Archivo no enumerado en el manifiesto"
+      }
+    },
+    "core": {
+      "bytes_limit_exceeded": {
+        "description": "Extraer el archivo comprimido escribiría más de {maxBytes, number} bytes, por lo que ShipCheck se detuvo. El análisis está incompleto.",
+        "remediation": "Usar un archivo comprimido más pequeño, o apuntar la ejecución a la carpeta con los archivos ya extraídos.",
+        "title": "La entrada es demasiado grande para extraerla"
+      },
+      "entry_skipped": {
+        "description": "ShipCheck no leyó esta entrada porque {skipReason}.",
+        "remediation": "Renombrar o quitar la entrada en la build y volver a ejecutar el análisis si debe comprobarse.",
+        "title": "Una entrada no se leyó"
+      },
+      "files_limit_exceeded": {
+        "description": "La entrada tiene más de {maxFiles, plural, one {# archivo} many {# de archivos} other {# archivos}}, por lo que ShipCheck dejó de leerla. El análisis está incompleto.",
+        "remediation": "Apuntar la ejecución a una carpeta o un archivo comprimido más pequeño, o dividir la build en partes.",
+        "title": "Demasiados archivos en la entrada"
+      },
+      "findings_truncated": {
+        "description": "El código {findingCode} produjo más hallazgos que el límite: {keptPerCode, plural, one {se conservó #} many {se conservaron #} other {se conservaron #}} y {dropped, plural, one {se omitió #} many {se omitieron #} other {se omitieron #}}.",
+        "title": "Se omitieron algunos hallazgos"
+      },
+      "input_empty": {
+        "description": "ShipCheck no encontró nada que analizar en esta entrada.",
+        "remediation": "Comprobar que la ruta apunta a la build y que la build no está vacía.",
+        "title": "La entrada no tiene archivos legibles"
+      },
+      "module_failed": {
+        "description": "El módulo {module} se detuvo porque {cause}. Se conservan los hallazgos que ya había notificado.",
+        "remediation": "Volver a ejecutar el análisis. Si falla de nuevo, consultar los registros.",
+        "title": "Un módulo de análisis falló"
+      },
+      "run_failed": {
+        "description": "La ejecución se detuvo porque {cause}.",
+        "remediation": "Comprobar la entrada e iniciar una nueva ejecución. Los detalles están en los registros.",
+        "title": "La ejecución falló"
+      }
+    },
+    "input_sequence": {
+      "axes_dead_zone_mismatch": {
+        "description": "El stick {stickName} del dispositivo {deviceId} tiene una zona muerta de {xDeadZonePermille, number} por mil en su eje x y de {yDeadZonePermille, number} en su eje y; la diferencia máxima aceptada es {maxDeadZoneGapPermille, number}.",
+        "remediation": "Usar la misma zona muerta en ambos ejes del stick, o una zona muerta circular.",
+        "title": "Los dos ejes de un stick tienen zonas muertas distintas"
+      },
+      "axes_range_mismatch": {
+        "description": "En el stick {stickName} del dispositivo {deviceId}, el eje x llega a {xReachPermille, number} por mil y el eje y a {yReachPermille, number}; la diferencia máxima aceptada es {maxAxisGapPermille, number}. Es una evidencia débil: puede que el jugador no haya empujado en esa dirección.",
+        "remediation": "Revisar la calibración del dispositivo y grabar de nuevo moviendo el stick por completo en ambos ejes.",
+        "title": "Los dos ejes de un stick alcanzan distancias distintas"
+      },
+      "axis_asymmetric": {
+        "description": "El control {controlName} del dispositivo {deviceId} llega a {reachPositivePermille, number} por mil en sentido positivo y a {reachNegativePermille, number} en sentido negativo; la diferencia máxima aceptada es {maxAsymmetryPermille, number}. Es una evidencia débil: puede que el jugador no haya empujado en esa dirección.",
+        "remediation": "Revisar la calibración del dispositivo y grabar de nuevo empujando el control por completo en ambos sentidos.",
+        "title": "Un eje llega más lejos en un sentido que en el otro"
+      },
+      "dead_zone_large": {
+        "description": "El control {controlName} del dispositivo {deviceId} ignoró una entrada constante de {deadZonePermille, number} por mil de su rango; el límite es {maxDeadZonePermille, number}.",
+        "remediation": "Reducir la zona muerta del juego para este control.",
+        "title": "La zona muerta es demasiado grande"
+      },
+      "dead_zone_small": {
+        "description": "El control {controlName} del dispositivo {deviceId} convirtió el ruido en reposo en movimiento: el juego respondió a entradas de hasta {leakPermille, number} por mil, mientras que se espera ruido en reposo de hasta {restNoisePermille, number}.",
+        "remediation": "Aumentar un poco la zona muerta del juego para que un control en reposo no se desvíe.",
+        "title": "La zona muerta es demasiado pequeña"
+      },
+      "input_ignored": {
+        "description": "El juego no respondió a {unansweredOnsets, number} de las {onsets, number} pulsaciones del control {controlName} del dispositivo {deviceId}; la proporción máxima aceptada es {maxUnansweredPermille, number} por mil.",
+        "remediation": "Comprobar que la entrada llega al juego mientras está ocupado (cargas, menús, cambios de foco).",
+        "title": "El juego ignora algunas pulsaciones"
+      },
+      "response_slow": {
+        "description": "En el 95 por ciento de las pulsaciones del control {controlName} del dispositivo {deviceId}, el juego respondió en {responseP95Ms, number} milisegundos o menos, lo que supera el límite de {maxResponseMs, number}.",
+        "remediation": "Buscar almacenamiento en búfer de la entrada o un retraso de fotogramas entre el dispositivo y el juego.",
+        "title": "El juego responde con lentitud a la entrada"
+      },
+      "sequence_empty": {
+        "description": "La grabación es válida, pero no tiene filas en ninguna de las dos listas de entrada, por lo que no se pudo medir nada.",
+        "remediation": "Grabar una sesión con algo de entrada, o quitar el archivo.",
+        "title": "La grabación no tiene filas"
+      },
+      "sequence_invalid": {
+        "description": "No se puede usar la grabación: {sequenceProblem}. Posición en la grabación (JSON Pointer): {sequencePointer}",
+        "remediation": "Corregir la grabación; no se aplica ninguna regla a una grabación que no es válida.",
+        "title": "No se puede usar la grabación"
+      },
+      "sequences_not_analyzed": {
+        "description": "La entrada tiene {sequencesTotal, plural, one {# grabación} many {# de grabaciones} other {# grabaciones}}, pero una ejecución analiza como máximo {maxSequences, number}: se evaluaron las primeras, según el orden de sus rutas.",
+        "remediation": "Volver a ejecutar la comprobación sobre una carpeta con menos grabaciones para ver el resto.",
+        "title": "No se analizaron todas las grabaciones"
+      }
+    }
+  },
+  "input_sequence": {
+    "chart": {
+      "show_table": "Mostrar como tabla"
+    },
+    "control_type": {
+      "axis": "Eje",
+      "button": "Botón",
+      "trigger": "Gatillo",
+      "unknown": "Tipo desconocido"
+    },
+    "controls": {
+      "applied": "Filas de respuesta",
+      "caption": "Mediciones por control de {path}",
+      "control": "Control",
+      "dead_zone": "Zona muerta (por mil)",
+      "device": "Dispositivo",
+      "not_applicable": "No aplicable",
+      "not_measured": "Sin medir",
+      "raw": "Filas sin procesar",
+      "reach_negative": "Alcance negativo (por mil)",
+      "reach_positive": "Alcance positivo (por mil)",
+      "response": "Respuesta, percentil 95 (ms)",
+      "type": "Tipo",
+      "unanswered": "Pulsaciones sin respuesta",
+      "unanswered_value": "{unanswered, number} de {onsets, number}"
+    },
+    "controls_omitted": "{count, plural, one {Hay # control más que no se muestra aquí.} many {Hay # de controles más que no se muestran aquí.} other {Hay # controles más que no se muestran aquí.}}",
+    "curve": {
+      "alt": "Curva de transferencia: el valor que aplicó el juego frente al valor sin procesar, ambos por mil, en {steps, number} pasos del valor sin procesar. {measured, number} pasos tienen muestras; los demás quedan vacíos.",
+      "col_applied": "Valor aplicado (por mil)",
+      "col_raw": "Valor sin procesar (por mil)",
+      "legend": "Horizontal: valor sin procesar. Vertical: valor aplicado. Por mil, de 0 a 1000. La línea discontinua es donde el valor aplicado es igual al sin procesar.",
+      "no_samples": "Sin muestras",
+      "step": "{from, number} a {to, number}",
+      "title": "Curva de transferencia"
+    },
+    "curves": {
+      "heading": "Curvas de transferencia"
+    },
+    "device": "{id} ({kind}): {controls, plural, one {# control} many {# de controles} other {# controles}}",
+    "device_kind": {
+      "gamepad": "Mando",
+      "keyboard": "Teclado",
+      "mouse": "Ratón",
+      "unknown": "Dispositivo desconocido"
+    },
+    "duration": {
+      "minutes": "{minutes, number} min {seconds, number} s",
+      "seconds": "{seconds, number} s"
+    },
+    "failed": "No se pudo cargar el resultado de Input Sequence.",
+    "heading": "Input Sequence",
+    "limit_note": "Una ejecución analiza como máximo 6 grabaciones y describe como máximo 8 controles de cada una. La lista de hallazgos tiene los detalles.",
+    "none": "No se encontró ninguna grabación en esta entrada.",
+    "not_analyzed": "Solo se analizaron {analyzed, number} de {total, number} grabaciones; las demás, según el orden de sus rutas, se dejaron fuera.",
+    "number": "{value, number}",
+    "pointer_root": "toda la grabación",
+    "recording": {
+      "applied": "Filas de la respuesta del juego",
+      "devices": "Dispositivos",
+      "duration": "Duración",
+      "empty_note": "Esta grabación es válida, pero no tiene filas, por lo que no se midió nada.",
+      "events": "Filas de entrada sin procesar",
+      "invalid_note": "No se pudo usar esta grabación. El motivo está en los hallazgos y no se aplicó ninguna regla.",
+      "name": "Nombre",
+      "not_given": "No indicado",
+      "profile": "Perfil",
+      "state": "Estado"
+    },
+    "recordings": {
+      "heading": "Grabación por grabación"
+    },
+    "scope_note": "Las grabaciones de entrada de mando, teclado y ratón (archivos con nombre *.input-sequence.json) se leen como datos y nunca se ejecutan. Lo que se notifica proviene de esos archivos y ShipCheck no lo verifica.",
+    "show_findings": "Mostrar los hallazgos de este módulo",
+    "state": {
+      "empty": "Vacía",
+      "invalid": "No válida",
+      "ok": "Válida",
+      "unknown": "Estado desconocido"
+    },
+    "thresholds": {
+      "heading": "Umbrales en vigor",
+      "max_asymmetry": "Mayor asimetría (por mil)",
+      "max_axis_gap": "Mayor diferencia entre ejes (por mil)",
+      "max_dead_zone": "Mayor zona muerta (por mil)",
+      "max_dead_zone_gap": "Mayor diferencia de zona muerta entre ejes (por mil)",
+      "max_response": "Respuesta más lenta (ms)",
+      "max_unanswered": "Mayor proporción de pulsaciones sin respuesta (por mil)",
+      "rest_noise": "Ruido en reposo (por mil)",
+      "severe_dead_zone": "Zona muerta grave (por mil)"
+    },
+    "timeline": {
+      "alt": "Filas de entrada sin procesar a lo largo de la grabación. El tramo con más actividad va de {from, number} s a {to, number} s. Filas en él: {count, number}.",
+      "alt_none": "Filas de entrada sin procesar a lo largo de la grabación: no hay ninguna.",
+      "col_rows": "Filas de entrada sin procesar",
+      "col_slice": "Tramo de la grabación",
+      "slice": "{from, number} s a {to, number} s",
+      "title": "Actividad a lo largo del tiempo"
+    },
+    "totals": {
+      "analyzed": "Grabaciones analizadas",
+      "found": "Grabaciones encontradas",
+      "heading": "Totales"
+    }
+  },
+  "integrity": {
+    "build": {
+      "format_version": "Versión del formato",
+      "heading": "Build",
+      "manifest_path": "Archivo de manifiesto",
+      "name": "Nombre",
+      "platform": "Plataforma",
+      "unknown": "No disponible",
+      "version": "Versión"
+    },
+    "failed": "No se pudo cargar el resultado de Integridad de la build.",
+    "groups": {
+      "empty": "No se esperan archivos en este grupo.",
+      "files": "{count, plural, one {# archivo esperado} many {# de archivos esperados} other {# archivos esperados}}",
+      "heading": "Grupos"
+    },
+    "heading": "Integridad de la build",
+    "limit_note": "Esta vista muestra totales, recuentos por grupo y hallazgos. No enumera cada archivo esperado con su estado.",
+    "manifest_state": {
+      "ambiguous": "Más de un manifiesto",
+      "invalid": "Manifiesto no válido",
+      "missing": "Sin manifiesto",
+      "ok": "Manifiesto válido",
+      "unknown": "estado desconocido"
+    },
+    "note": {
+      "ambiguous": "Se encontró más de un manifiesto, por lo que no se usó ninguno y no se comparó nada.",
+      "invalid": "No se pudo usar el manifiesto, por lo que no se comparó nada. Los hallazgos indican qué falla.",
+      "missing": "La build no tiene manifiesto, por lo que no se comparó nada. Los hallazgos indican qué hace falta."
+    },
+    "number": "{value, number}",
+    "pointer_root": "todo el manifiesto",
+    "scope_note": "La integridad de la build comprueba los archivos de la build frente a su propio manifiesto. Es una comprobación de empaquetado, no una comprobación de manipulación ni de malware.",
+    "show_findings": "Mostrar estos hallazgos",
+    "state_label": "Manifiesto",
+    "status": {
+      "case_mismatch": "Mayúsculas y minúsculas incorrectas",
+      "hash_mismatch": "Hash incorrecto",
+      "heading": "Archivos esperados por estado",
+      "missing": "Ausente",
+      "ok": "Coincide",
+      "optional_missing": "Opcional, ausente",
+      "share": "{count, number} de {total, number}",
+      "size_mismatch": "Tamaño incorrecto",
+      "skipped": "No leído",
+      "unknown": "estado desconocido",
+      "unverified": "Sin verificar"
+    },
+    "totals": {
+      "broken_references": "Referencias rotas",
+      "expected": "Archivos esperados",
+      "hashed_bytes": "Datos con hash calculado",
+      "heading": "Totales",
+      "unexpected": "Archivos no enumerados",
+      "unexpected_not_checked": "Sin comprobar: el manifiesto no lo solicita"
+    },
+    "truncated": "No se conservaron algunos hallazgos (el límite es 1000 por código). Los totales de arriba son exactos; la lista de hallazgos no está completa.",
+    "truncated_unknown": "No se pudo comprobar si la lista de hallazgos está completa."
+  },
+  "menu": {
+    "edit": {
+      "copy": "&Copiar",
+      "cut": "Cor&tar",
+      "paste": "&Pegar",
+      "redo": "&Rehacer",
+      "select_all": "&Seleccionar todo",
+      "title": "&Editar",
+      "undo": "&Deshacer"
+    },
+    "file": {
+      "quit": "&Salir",
+      "title": "&Archivo"
+    },
+    "help": {
+      "about": "&Acerca de ShipCheck",
+      "open_logs": "Abrir carpeta de &registros",
+      "title": "A&yuda"
+    },
+    "view": {
+      "fullscreen": "Alternar pantalla &completa",
+      "language": "&Idioma",
+      "title": "&Ver",
+      "zoom_in": "A&mpliar",
+      "zoom_out": "&Reducir",
+      "zoom_reset": "&Tamaño real"
+    }
+  },
+  "modules": {
+    "description": {
+      "build_integrity": "Compara la build con su manifiesto.",
+      "input_sequence": "Comprueba grabaciones de entrada de mando, teclado y ratón."
+    },
+    "name": {
+      "build_integrity": "Integridad de la build",
+      "core": "Núcleo",
+      "input_sequence": "Input Sequence"
+    },
+    "state": {
+      "ready": "Listo",
+      "unavailable": "No disponible"
+    },
+    "status": {
+      "completed": "Completado",
+      "failed": "Fallido",
+      "running": "En ejecución",
+      "skipped": "Omitido"
+    }
+  },
+  "nav": {
+    "main": {
+      "aria_label": "Principal"
+    },
+    "projects": "Proyectos",
+    "settings": "Ajustes"
+  },
+  "page_title": {
+    "failed": "El backend no se inició",
+    "project": "Proyecto",
+    "projects": "Proyectos",
+    "restarting": "Reiniciando el backend",
+    "run": "Ejecución",
+    "settings": "Ajustes",
+    "starting": "Iniciando",
+    "template": "{page} - ShipCheck"
+  },
+  "projects": {
+    "back": "Todos los proyectos",
+    "create": {
+      "done": "Proyecto {name} creado.",
+      "failed": "No se pudo crear el proyecto.",
+      "heading": "Nuevo proyecto",
+      "name_hint": "Hasta 120 caracteres.",
+      "name_label": "Nombre del proyecto",
+      "submit": "Crear proyecto"
+    },
+    "delete": {
+      "done": "Proyecto {name} eliminado.",
+      "failed": "No se pudo eliminar el proyecto.",
+      "message": "Se eliminarán el proyecto {name} y todas sus ejecuciones, archivos y hallazgos. Esta acción no se puede deshacer.",
+      "title": "¿Eliminar este proyecto?"
+    },
+    "description": "Un proyecto agrupa las ejecuciones que analizan las builds de un juego.",
+    "empty": {
+      "description": "Crear un proyecto para empezar a comprobar una build.",
+      "title": "Aún no hay proyectos"
+    },
+    "item": {
+      "created": "Creado el {when, date, medium}",
+      "delete_label": "Eliminar el proyecto {name}",
+      "last_run": "Última ejecución:",
+      "runs": "{count, plural, one {# ejecución} many {# de ejecuciones} other {# ejecuciones}}"
+    },
+    "list": {
+      "failed": "No se pudieron cargar los proyectos.",
+      "heading": "Proyectos"
+    },
+    "page": {
+      "failed": "No se pudo cargar el proyecto."
+    },
+    "sort": {
+      "label": "Ordenar por",
+      "name_asc": "Nombre, de la A a la Z",
+      "name_desc": "Nombre, de la Z a la A",
+      "newest": "Más recientes primero",
+      "oldest": "Más antiguos primero"
+    },
+    "title": "Proyectos"
+  },
+  "results": {
+    "artifacts": {
+      "empty": "No se leyó ningún archivo.",
+      "failed": "No se pudieron cargar los archivos.",
+      "heading": "Archivos leídos ({count, number})",
+      "sort": {
+        "path_asc": "Ruta, de la A a la Z",
+        "path_desc": "Ruta, de la Z a la A",
+        "size_asc": "Más pequeños primero",
+        "size_desc": "Más grandes primero"
+      }
+    },
+    "filters": {
+      "all_codes": "Todos los códigos",
+      "all_modules": "Todos los módulos",
+      "clear": "Borrar filtros",
+      "code": "Código del hallazgo",
+      "heading": "Filtrar hallazgos",
+      "module": "Módulo",
+      "path_prefix": "La ruta empieza por",
+      "severity": "Gravedad"
+    },
+    "finding": {
+      "code": "Código",
+      "evidence": "Evidencia del archivo",
+      "line": "línea {line}",
+      "location": "Ubicación",
+      "location_run": "Toda la ejecución",
+      "module": "Módulo",
+      "remediation": "Qué hacer:"
+    },
+    "findings": {
+      "empty_description": "Los analizadores no encontraron nada que notificar en esta ejecución.",
+      "empty_filtered_description": "Cambiar o borrar los filtros para ver más hallazgos.",
+      "empty_filtered_title": "Ningún hallazgo coincide con los filtros",
+      "empty_title": "Sin hallazgos",
+      "failed": "No se pudieron cargar los hallazgos.",
+      "heading": "Hallazgos"
+    },
+    "severity": {
+      "critical": "Crítica",
+      "high": "Alta",
+      "info": "Informativa",
+      "low": "Baja",
+      "medium": "Media"
+    },
+    "sort": {
+      "code_asc": "Código, de la A a la Z",
+      "code_desc": "Código, de la Z a la A",
+      "label": "Ordenar por",
+      "path_asc": "Ruta, de la A a la Z",
+      "path_desc": "Ruta, de la Z a la A",
+      "severity_asc": "Menos graves primero",
+      "severity_desc": "Más graves primero"
+    }
+  },
+  "runs": {
+    "announce": {
+      "finished": "La ejecución sobre {path} terminó: {status}."
+    },
+    "cancel": {
+      "done": "La ejecución se canceló."
+    },
+    "delete": {
+      "done": "La ejecución se eliminó.",
+      "message": "Se eliminarán la ejecución sobre {path} y sus archivos y hallazgos. Esta acción no se puede deshacer.",
+      "title": "¿Eliminar esta ejecución?"
+    },
+    "empty": {
+      "description": "Iniciar una ejecución arriba para analizar una build.",
+      "title": "Aún no hay ejecuciones"
+    },
+    "engine": {
+      "generic": "Genérico (sin motor de juego específico)"
+    },
+    "incomplete": {
+      "description": "Un límite detuvo la lectura de la entrada, por lo que algunos archivos no se analizaron. Un resultado sin problemas aquí no significa que la build esté limpia. Los hallazgos sobre el límite se enumeran más abajo.",
+      "title": "La entrada no se leyó por completo"
+    },
+    "input_kind": {
+      "folder": "Carpeta",
+      "zip": "Archivo zip"
+    },
+    "item": {
+      "artifacts": "{count, plural, one {# archivo} many {# de archivos} other {# archivos}}",
+      "cancel": "Cancelar ejecución",
+      "cancel_label": "Cancelar ejecución sobre {path}",
+      "created": "Creada el {when, date, medium} a las {when, time, short}",
+      "delete_label": "Eliminar la ejecución sobre {path}",
+      "findings": "{count, plural, one {# hallazgo} many {# de hallazgos} other {# hallazgos}}",
+      "open": "Ver resultados",
+      "open_label": "Ver resultados de la ejecución sobre {path}"
+    },
+    "list": {
+      "failed": "No se pudieron cargar las ejecuciones.",
+      "heading": "Ejecuciones"
+    },
+    "modules": {
+      "empty": "Aún no ha empezado ningún módulo.",
+      "findings": "Hallazgos",
+      "heading": "Módulos de análisis",
+      "module": "Módulo",
+      "status": "Estado",
+      "version": "Versión"
+    },
+    "page": {
+      "back": "Volver al proyecto",
+      "failed": "No se pudo cargar la ejecución.",
+      "in_progress": "Esta ejecución aún se está procesando. Los resultados de abajo se actualizan a medida que llegan.",
+      "title": "Resultados de la ejecución"
+    },
+    "phase": {
+      "analyzing": "Analizando",
+      "ingesting": "Leyendo la entrada"
+    },
+    "remove": {
+      "failed": "No se pudo quitar la ejecución."
+    },
+    "start": {
+      "choose_file": "Elegir zip",
+      "choose_folder": "Elegir carpeta",
+      "description": "Una ejecución lee una carpeta o un archivo zip de este equipo y lo comprueba. Los archivos solo se leen, nunca se ejecutan.",
+      "done": "La ejecución se puso en cola.",
+      "failed": "No se pudo iniciar la ejecución.",
+      "heading": "Iniciar una ejecución",
+      "kind_label": "Tipo de entrada",
+      "modules": {
+        "core_note": "Las comprobaciones del núcleo siempre se ejecutan.",
+        "failed": "No se pudo cargar la lista de módulos. La ejecución usará todos los módulos.",
+        "hint": "No elegir ninguno para ejecutar todos los módulos.",
+        "legend": "Módulos que ejecutar",
+        "unavailable": "{name} (no disponible)"
+      },
+      "path_hint": "Escribir o pegar la ruta completa. Las comillas alrededor se quitan.",
+      "path_label": "Ruta en este equipo",
+      "picker_hint": "Una ruta elegida aquí rellena el campo y aún se puede editar.",
+      "submit": "Iniciar ejecución"
+    },
+    "status": {
+      "completed": "Completada",
+      "failed": "Fallida",
+      "queued": "En cola",
+      "running": "En ejecución"
+    },
+    "status_with_phase": "{status} · {phase}",
+    "summary": {
+      "by_severity": "Hallazgos por gravedad",
+      "counts": "Totales",
+      "counts_value": "{files, plural, one {# archivo} many {# de archivos} other {# archivos}}, {findings, plural, one {# hallazgo} many {# de hallazgos} other {# hallazgos}}",
+      "created": "Creada",
+      "engine": "Motor de juego",
+      "finished": "Finalizada",
+      "input": "Entrada",
+      "started": "Iniciada"
+    },
+    "when": "{when, date, medium} a las {when, time, short}"
+  },
+  "settings": {
+    "ai": {
+      "api_key": "Clave de API",
+      "api_key_missing": "No hay ninguna clave guardada. Escribirla aquí para almacenarla en este equipo.",
+      "api_key_saved": "Hay una clave guardada en este equipo y no se vuelve a mostrar. Escribir una nueva para reemplazarla.",
+      "base_url": "Dirección del servicio (URL base)",
+      "base_url_clears_key": "Cambiar la dirección elimina la clave guardada. Escribir la clave de nuevo abajo, o dejar la IA desactivada.",
+      "base_url_hint": "De una API de chat completions compatible con OpenAI, por ejemplo https://api.example.com/v1. Solo se acepta http sin cifrar para este equipo (localhost).",
+      "description": "Opcional. Todos los resultados existen sin ella. Si está activada, solo los breves fragmentos que contienen los hallazgos pueden enviarse al servicio configurado.",
+      "enabled": "Usar asistencia de IA",
+      "enabled_hint": "Solo se puede activar cuando hay una dirección, un modelo y una clave configurados.",
+      "heading": "Asistencia de IA",
+      "model": "Modelo",
+      "remove_key": "Quitar la clave guardada al guardar"
+    },
+    "description": "Todo lo de aquí se almacena en este equipo.",
+    "failed": "No se pudieron cargar los ajustes.",
+    "language": {
+      "description": "El idioma de toda la aplicación. Un cambio se aplica de inmediato.",
+      "heading": "Idioma"
+    },
+    "modules": {
+      "description": "Los módulos que analizan builds. Esta lista es de solo lectura.",
+      "failed": "No se pudieron cargar los módulos.",
+      "heading": "Módulos de análisis"
+    },
+    "save": "Guardar ajustes",
+    "save_failed": "No se pudieron guardar los ajustes.",
+    "saved": "Ajustes guardados.",
+    "title": "Ajustes"
+  },
+  "startup": {
+    "hint": "Los detalles están en la carpeta de registros. Abrirla desde el menú Ayuda.",
+    "restarting": "El motor local se detuvo y se está reiniciando (intento {attempt, number}).",
+    "retry": "Intentar de nuevo",
+    "starting": "Iniciando el motor local..."
+  },
+  "values": {
+    "actual_kind": {
+      "file": "un archivo",
+      "folder": "una carpeta",
+      "other": "otra cosa (ni un archivo normal ni una carpeta)"
+    },
+    "cause": {
+      "input_unavailable": "ya no se pudo acceder a la entrada",
+      "internal": "se produjo un error interno inesperado",
+      "interrupted": "la aplicación se cerró o se reinició mientras se ejecutaba",
+      "no_space": "no había suficiente espacio libre en disco",
+      "timeout": "tardó más del tiempo permitido"
+    },
+    "expected": {
+      "array": "una lista",
+      "boolean": "verdadero o falso",
+      "integer": "un número entero",
+      "object": "un objeto",
+      "string": "texto"
+    },
+    "limited_by": {
+      "bytes": "límite de bytes ({maxHashedBytes, number} bytes)",
+      "time": "límite de tiempo"
+    },
+    "manifest_problem": {
+      "duplicate_key": "un nombre se repite en un objeto",
+      "duplicate_path": "el mismo archivo está enumerado dos veces",
+      "encoding": "el texto no es UTF-8 válido",
+      "invalid_path": "una ruta no es válida",
+      "invalid_value": "un valor no está permitido",
+      "missing_member": "falta un miembro obligatorio",
+      "more_problems": "hay más problemas que los 20 notificados",
+      "syntax": "el JSON está mal formado",
+      "too_deep": "el anidamiento es demasiado profundo",
+      "too_large": "el archivo es demasiado grande",
+      "too_long": "un texto es demasiado largo",
+      "too_many_items": "hay demasiados elementos",
+      "unknown_member": "un miembro no forma parte del formato",
+      "unreadable": "no se pudo leer el archivo",
+      "unsupported_version": "la versión del formato no se admite",
+      "wrong_type": "un valor tiene el tipo incorrecto"
+    },
+    "missing": {
+      "api_key": "la clave de API",
+      "base_url": "la URL base",
+      "model": "el modelo"
+    },
+    "reason": {
+      "disabled": "está desactivada en los ajustes",
+      "not_configured": "está activada, pero falta la dirección, el modelo o la clave"
+    },
+    "sequence_problem": {
+      "duplicate_key": "un nombre se repite en un objeto",
+      "duplicate_name": "un nombre de dispositivo o de control se usa dos veces",
+      "encoding": "el texto no es UTF-8 válido",
+      "invalid_reference": "una fila hace referencia a un dispositivo o control que la grabación no declara",
+      "invalid_value": "un valor no está permitido",
+      "missing_member": "falta un miembro obligatorio",
+      "more_problems": "hay más problemas que los 20 notificados",
+      "syntax": "el JSON está mal formado",
+      "time_order": "los tiempos de las filas no están en orden",
+      "too_deep": "el anidamiento es demasiado profundo",
+      "too_large": "el archivo es demasiado grande",
+      "too_long": "un texto es demasiado largo",
+      "too_many_items": "hay demasiados elementos",
+      "unknown_member": "un miembro no forma parte del formato",
+      "unreadable": "no se pudo leer el archivo",
+      "unsupported_version": "la versión del formato no se admite",
+      "wrong_type": "un valor tiene el tipo incorrecto"
+    },
+    "skip_reason": {
+      "absolute_path": "su ruta es absoluta en lugar de relativa a la entrada",
+      "duplicate_name": "otra entrada tiene el mismo nombre",
+      "encrypted": "está cifrada",
+      "invalid_name": "su nombre no es válido",
+      "path_too_long": "su ruta es demasiado larga",
+      "path_traversal": "su ruta intenta salir de la entrada",
+      "ratio_exceeded": "se expande mucho más de lo que permite su tamaño comprimido",
+      "special_file": "es un archivo especial, como un dispositivo o una tubería",
+      "symlink": "es un enlace simbólico",
+      "too_deep": "está anidada a demasiada profundidad",
+      "too_large": "es demasiado grande",
+      "unreadable": "no se pudo leer",
+      "unsupported_compression": "usa un método de compresión que no se admite"
+    }
+  },
+  "violations": {
+    "settings": {
+      "ai_incomplete": "La IA no se puede activar sin {missing}."
+    },
+    "validation": {
+      "empty": "Este valor no puede estar vacío.",
+      "insecure_url": "Usar https, o http solo para este equipo (localhost).",
+      "invalid_characters": "Este valor tiene un carácter que no se permite. Un nombre no puede tener caracteres de control ni caracteres que cambien la dirección del texto; una clave solo acepta caracteres ASCII imprimibles, sin espacios.",
+      "invalid_language": "Este idioma no se admite.",
+      "invalid_path": "Introducir la ruta completa en este equipo, empezando por la raíz (por ejemplo /home/usuario/build o C:\\builds\\game). No se aceptan rutas con partes ..",
+      "invalid_type": "Este valor debe ser {expected}.",
+      "invalid_url": "Introducir una dirección web válida: solo caracteres ASCII, sin credenciales, cadena de consulta ni fragmento, y que no sea un host de enlace local, no especificado, multicast ni de metadatos.",
+      "invalid_value": "Este valor no es uno de los valores permitidos.",
+      "out_of_range": "Usar un número de {min, number} a {max, number}.",
+      "required": "Este valor es obligatorio.",
+      "too_long": "Usar como máximo {max, plural, one {# carácter} many {# de caracteres} other {# caracteres}}.",
+      "unknown_field": "Este campo no se reconoce."
+    }
+  }
+}

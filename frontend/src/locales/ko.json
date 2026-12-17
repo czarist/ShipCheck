@@ -1,0 +1,964 @@
+{
+  "ai_report": {
+    "confirm": "전송하고 보고서 작성",
+    "done": "AI 보고서: {status}.",
+    "failed_load": "AI 보고서를 불러오지 못했습니다.",
+    "failure": {
+      "cause": "상세 정보: {cause}",
+      "heading": "보고서를 작성하지 못했습니다",
+      "status": "사유: {status}"
+    },
+    "failure_cause": {
+      "bad_content_type": "응답이 JSON이 아닙니다",
+      "bad_encoding": "응답의 인코딩이 지원되지 않습니다",
+      "bad_json": "응답을 읽을 수 없습니다",
+      "busy": "다른 AI 요청이 실행 중이었습니다",
+      "cancelled": "요청이 취소되었습니다",
+      "connect_timeout": "연결에 너무 오래 걸렸습니다",
+      "disabled": "AI가 꺼져 있습니다",
+      "dns": "서버 이름을 찾을 수 없습니다",
+      "empty_answer": "응답에 텍스트가 없습니다",
+      "http_client_error": "서버가 요청을 거부했습니다(HTTP 4xx)",
+      "http_server_error": "서버에 오류가 발생했습니다(HTTP 5xx)",
+      "internal": "내부 오류가 발생했습니다",
+      "missing_setting": "설정이 누락되었습니다(주소, 모델 또는 키)",
+      "network": "네트워크 오류가 발생했습니다",
+      "rate_limited": "서버가 속도를 늦추라고 요청했습니다(요청 제한)",
+      "read_timeout": "서버의 응답이 너무 오래 걸렸습니다",
+      "redirect": "서버가 리디렉션을 시도했으며 허용되지 않습니다",
+      "request_too_large": "요청이 너무 큽니다",
+      "response_too_large": "응답이 너무 큽니다",
+      "total_timeout": "요청에 너무 오래 걸렸습니다",
+      "unknown": "이 버전에서 알 수 없는 오류입니다",
+      "url_insecure": "주소는 https를 사용해야 합니다(이 컴퓨터에서는 http도 가능)",
+      "url_invalid": "AI 주소가 올바르지 않습니다",
+      "url_unsafe": "AI 주소가 허용되지 않는 위치를 가리킵니다"
+    },
+    "failure_status": {
+      "disabled": "AI가 꺼져 있습니다",
+      "interrupted": "앱이 종료되어 보고서가 중단되었습니다",
+      "not_configured": "AI 설정이 완료되지 않았습니다",
+      "refused": "AI 서버가 요청을 거부했습니다",
+      "timeout": "AI 서버의 응답이 너무 오래 걸렸습니다",
+      "unavailable": "AI 서버를 사용할 수 없습니다",
+      "unknown": "이 버전에서 알 수 없는 오류입니다"
+    },
+    "heading": "AI 보고서: {module}",
+    "intro": "직접 설정한 AI 서버가 이 결과에 대한 짧은 보고서를 작성할 수 있습니다. 확인하기 전에는 아무것도 전송되지 않으며, AI는 심각도를 변경하지 않습니다.",
+    "not_available": "이 보고서에는 AI를 사용할 수 없습니다.",
+    "open_settings": "설정 열기",
+    "pending": "보고서를 작성하는 중입니다. 이 페이지는 자동으로 다시 확인합니다.",
+    "preview": {
+      "button": "전송될 내용 미리 보기",
+      "changed": "미리 보기를 연 이후 전송될 내용이 변경되었습니다(예: 언어). 다시 읽어 보고 확인하세요.",
+      "facts": "사실 정보({count, number})",
+      "facts_empty": "사실 정보가 없습니다.",
+      "facts_truncated": "크기 제한으로 일부 사실 정보가 제외되었습니다.",
+      "failed": "미리 보기를 불러오지 못했습니다.",
+      "heading": "AI 서버로 전송될 내용",
+      "hide": "미리 보기 숨기기",
+      "instruction": "지시문",
+      "language": "응답 언어: {language}",
+      "opened": "미리 보기가 열렸습니다. 전송될 내용을 읽고 확인하거나 숨기세요.",
+      "system_message": "시스템 메시지"
+    },
+    "request_failed": "보고서를 요청하지 못했습니다.",
+    "result": {
+      "created": "요청 시각: {when, date, medium} {when, time, short}",
+      "facts_sent": "{sent, plural, other {사실 정보 #건이}} 전송되었습니다.",
+      "facts_truncated": "크기 제한으로 일부 사실 정보가 제외되었습니다.",
+      "text_label": "보고서 본문"
+    },
+    "retry": "보고서 다시 작성",
+    "status": {
+      "failed": "실패",
+      "pending": "작성 중",
+      "ready": "완료",
+      "unknown": "알 수 없음"
+    },
+    "still_pending": "보고서 작성이 오래 걸리고 있습니다. 아직 완료될 수 있습니다.",
+    "still_pending_action": "다시 확인"
+  },
+  "app": {
+    "health": {
+      "checking": "로컬 엔진을 확인하는 중...",
+      "down": "로컬 엔진이 실행 중이지만 준비되지 않았습니다.",
+      "unknown": "로컬 엔진이 이 버전에서 알 수 없는 상태로 응답했습니다.",
+      "up": "로컬 엔진이 준비되었습니다."
+    },
+    "language": {
+      "changed": "언어가 {name}(으)로 변경되었습니다.",
+      "label": "언어"
+    },
+    "name": "ShipCheck",
+    "skip_link": {
+      "action": "본문으로 건너뛰기"
+    },
+    "title": "ShipCheck – 인디 게임 QA"
+  },
+  "backend": {
+    "config_invalid": {
+      "description": "로컬 엔진이 설정을 거부했습니다.",
+      "title": "엔진 설정이 올바르지 않습니다"
+    },
+    "contract_mismatch": {
+      "description": "로컬 엔진이 예상하지 못한 응답을 보냈습니다(HTTP {status, number}).",
+      "title": "예상하지 못한 엔진 응답"
+    },
+    "crashed": {
+      "description": "로컬 엔진이 반복해서 중지되었습니다({restarts, plural, other {#회 재시작}}).",
+      "title": "엔진이 반복해서 중지되었습니다"
+    },
+    "database_failed": {
+      "description": "로컬 데이터베이스를 시작하지 못했습니다.",
+      "title": "데이터베이스를 시작하지 못했습니다"
+    },
+    "exited_early": {
+      "description": "로컬 엔진이 시작 중에 중지되었습니다(종료 코드 {exitCode, number}, {attempts, plural, other {#회 시도}}).",
+      "title": "엔진이 시작 중에 중지되었습니다"
+    },
+    "not_found": {
+      "description": "로컬 엔진이 없습니다. ShipCheck를 다시 설치하세요.",
+      "title": "로컬 엔진을 찾을 수 없습니다"
+    },
+    "port_unavailable": {
+      "description": "사용 가능한 로컬 포트가 없습니다.",
+      "title": "사용 가능한 포트 없음"
+    },
+    "start_failed": {
+      "description": "로컬 엔진을 실행하지 못했습니다.",
+      "title": "엔진을 시작하지 못했습니다"
+    },
+    "start_timeout": {
+      "description": "로컬 엔진이 {seconds, plural, other {#초}} 후에도 준비되지 않았습니다.",
+      "title": "엔진 시작이 너무 오래 걸립니다"
+    }
+  },
+  "client_errors": {
+    "desktop_busy": "선택 창이 이미 열려 있습니다. 먼저 완료하거나 닫으세요.",
+    "desktop_dialog_failed": "선택 창에서 사용할 수 있는 경로를 받지 못했습니다. 경로를 직접 입력하세요.",
+    "desktop_incompatible": {
+      "description": "데스크톱 앱과 인터페이스의 버전이 서로 달라 로컬 엔진을 사용할 수 없습니다. 일치하는 버전의 ShipCheck를 설치하세요.",
+      "title": "호환되지 않는 앱 버전"
+    },
+    "desktop_not_applicable": "앱이 종료되는 중이므로 선택 창을 열 수 없습니다.",
+    "locale_load_failed": "{name} 언어 파일을 불러오지 못했습니다. 언어가 변경되지 않았습니다.",
+    "no_response": "로컬 엔진이 응답하지 않았습니다.",
+    "timeout": "로컬 엔진의 응답이 너무 오래 걸렸습니다.",
+    "unreadable_response": "로컬 엔진이 읽을 수 없는 응답을 보냈습니다."
+  },
+  "common": {
+    "cancel": "취소",
+    "delete": "삭제",
+    "loading": "불러오는 중...",
+    "pager": {
+      "aria_label": "페이지",
+      "next": "다음",
+      "previous": "이전",
+      "range": "{total, number}개 중 {from, number}~{to, number}번째"
+    },
+    "retry": "다시 시도"
+  },
+  "dialog": {
+    "about": {
+      "close": "닫기",
+      "detail": "MIT 라이선스의 무료 오픈 소스 소프트웨어입니다.",
+      "message": "ShipCheck {version}",
+      "title": "ShipCheck 정보"
+    },
+    "pick_file": {
+      "filter_zip": "Zip 압축 파일",
+      "select": "파일 선택",
+      "title": "빌드 zip 파일 선택"
+    },
+    "pick_folder": {
+      "select": "폴더 선택",
+      "title": "빌드 폴더 선택"
+    }
+  },
+  "errors": {
+    "ai": {
+      "not_available": "AI를 사용할 수 없습니다: {reason}."
+    },
+    "ai_report": {
+      "in_progress": "이 모듈의 AI 보고서가 이미 작성 중입니다.",
+      "not_found": "이 모듈에 요청된 AI 보고서가 없습니다."
+    },
+    "auth": {
+      "token_invalid": "로컬 엔진이 세션 토큰을 거부했습니다.",
+      "token_missing": "앱이 로컬 엔진에 인증하지 못했습니다(토큰 없음)."
+    },
+    "input": {
+      "archive_unreadable": "파일이 비어 있거나 읽을 수 있는 zip 압축 파일이 아닙니다.",
+      "kind_mismatch": "이 경로는 {actualKind}이며 선택한 입력 종류와 일치하지 않습니다.",
+      "not_found": "이 컴퓨터의 이 경로에는 아무것도 없습니다.",
+      "not_readable": "ShipCheck가 이 경로를 읽을 권한이 없습니다."
+    },
+    "method": {
+      "not_allowed": "여기서는 이 작업이 허용되지 않습니다(허용되는 메서드: {allowed})."
+    },
+    "module_run": {
+      "in_progress": "모듈이 아직 끝나지 않았습니다. 실행이 완료된 후 다시 시도하세요.",
+      "not_found": "이 실행에는 이 모듈의 결과가 없습니다."
+    },
+    "project": {
+      "not_found": "프로젝트를 찾을 수 없습니다. 삭제되었을 수 있습니다."
+    },
+    "request": {
+      "host_not_allowed": "로컬 엔진은 이 주소의 요청을 받지 않습니다.",
+      "malformed": "요청을 읽을 수 없습니다.",
+      "too_large": "요청이 {max, number}바이트 제한보다 큽니다.",
+      "unsupported_media_type": "지원되지 않는 요청 형식입니다(필요한 형식: {expected})."
+    },
+    "resource": {
+      "not_found": "요청한 리소스를 찾을 수 없습니다."
+    },
+    "run": {
+      "in_progress": "실행이 아직 처리 중이므로 지금은 제거할 수 없습니다. 완료된 후 다시 시도하세요.",
+      "not_found": "실행을 찾을 수 없습니다. 삭제되었을 수 있습니다."
+    },
+    "server": {
+      "internal": "로컬 엔진에서 예상하지 못한 오류가 발생했습니다. 자세한 내용은 로그에 있습니다."
+    },
+    "validation": {
+      "failed": "{violationsCount, plural, other {#개의 값이 올바르지 않습니다.}} 입력란을 확인하고 다시 시도하세요."
+    }
+  },
+  "fallback": {
+    "backend": {
+      "description": "로컬 엔진에 오류가 발생했습니다(코드: {code}).",
+      "title": "엔진 오류"
+    },
+    "error": "문제가 발생했습니다(코드: {code}).",
+    "finding": {
+      "description": "이 발견 사항은 이 버전의 앱에서 알 수 없습니다(코드: {code}).",
+      "title": "인식할 수 없는 발견 사항"
+    },
+    "violation": "이 값이 올바르지 않습니다(코드: {code})."
+  },
+  "findings": {
+    "build_integrity": {
+      "broken_reference": {
+        "description": "이 파일이 {referenceTarget}을(를) 참조하지만 빌드에 없습니다.",
+        "remediation": "참조된 파일을 추가하거나 참조를 수정하세요.",
+        "title": "없는 파일에 대한 참조"
+      },
+      "file_case_mismatch": {
+        "description": "예상한 파일(그룹 {fileGroup})이 없지만 {foundPath}이(가) 대소문자 또는 유니코드 형식만 다르고 일치합니다. 대소문자를 구분하는 시스템에서는 실패합니다.",
+        "remediation": "파일 이름을 매니페스트의 정확한 경로로 변경하세요.",
+        "title": "파일 이름의 대소문자가 다릅니다"
+      },
+      "file_hash_mismatch": {
+        "description": "파일(그룹 {fileGroup})의 SHA-256은 {actualSha256}이지만 매니페스트에는 {expectedSha256}(으)로 선언되어 있습니다.",
+        "remediation": "파일을 다시 빌드하거나, 의도한 변경이라면 매니페스트의 해시를 업데이트하세요.",
+        "title": "파일 내용이 매니페스트와 다릅니다"
+      },
+      "file_missing": {
+        "description": "매니페스트에서 {fileGroup} 그룹의 파일이 필요하지만 빌드에 없습니다.",
+        "remediation": "빌드에 파일을 추가하거나, 매니페스트에서 선택 사항으로 표시하세요.",
+        "title": "필수 파일이 없습니다"
+      },
+      "file_size_mismatch": {
+        "description": "파일(그룹 {fileGroup})은 {actualBytes, number}바이트이지만 매니페스트에는 {expectedBytes, number}바이트로 선언되어 있습니다.",
+        "remediation": "파일을 다시 빌드하거나, 의도한 변경이라면 매니페스트의 크기를 업데이트하세요.",
+        "title": "파일 크기가 올바르지 않습니다"
+      },
+      "file_skipped": {
+        "description": "파일 또는 그 상위 폴더(그룹 {fileGroup})를 읽지 않았습니다: {skipReason}.",
+        "title": "파일을 읽지 않았습니다"
+      },
+      "hash_not_checked": {
+        "description": "파일(그룹 {fileGroup})에 해시가 선언되어 있지만 해시를 계산하기 위해 읽을 수 없었습니다.",
+        "title": "파일 해시를 확인하지 않았습니다"
+      },
+      "hashing_limited": {
+        "description": "해시 계산이 {limitedBy}에서 중단되었습니다. {notChecked, plural, other {파일 #개}}의 해시를 계산하지 않았습니다.",
+        "title": "해시 계산이 제한되었습니다"
+      },
+      "manifest_ambiguous": {
+        "description": "{candidatesTotal, plural, other {매니페스트 #개}}가 발견되어({candidates}) 어느 것도 사용하지 않았습니다.",
+        "remediation": "빌드에 shipcheck.manifest.json을 하나만 두세요.",
+        "title": "빌드 매니페스트가 둘 이상입니다"
+      },
+      "manifest_invalid": {
+        "description": "매니페스트를 사용할 수 없습니다: {manifestProblem}. 매니페스트의 위치(JSON Pointer): {manifestPointer}",
+        "remediation": "매니페스트를 수정하세요. 올바른 매니페스트가 있을 때까지 아무것도 비교하지 않았습니다.",
+        "title": "빌드 매니페스트가 올바르지 않습니다"
+      },
+      "manifest_missing": {
+        "description": "입력의 루트 또는 한 단계 아래에 shipcheck.manifest.json이 없어 아무것도 비교할 수 없었습니다.",
+        "remediation": "빌드에 포함되어야 하는 파일을 나열한 매니페스트를 추가하세요.",
+        "title": "빌드 매니페스트가 없습니다"
+      },
+      "skip_list_truncated": {
+        "description": "수집 과정에서 건너뛴 항목 목록이 불완전하므로, 여기에 보고된 누락 파일이 그중 하나일 수 있습니다.",
+        "title": "건너뛴 파일 목록이 불완전합니다"
+      },
+      "unexpected_file": {
+        "description": "빌드에 매니페스트에 나열되지 않은 파일이 있습니다.",
+        "remediation": "파일을 매니페스트에 나열하거나 빌드에서 제거하세요.",
+        "title": "매니페스트에 없는 파일"
+      }
+    },
+    "core": {
+      "bytes_limit_exceeded": {
+        "description": "압축 파일을 추출하면 {maxBytes, number}바이트보다 많이 기록되므로 ShipCheck가 중단했습니다. 분석이 불완전합니다.",
+        "remediation": "더 작은 압축 파일을 사용하거나, 파일이 이미 추출된 폴더를 대상으로 실행하세요.",
+        "title": "입력이 너무 커서 추출할 수 없습니다"
+      },
+      "entry_skipped": {
+        "description": "{skipReason} 때문에 ShipCheck가 이 항목을 읽지 않았습니다.",
+        "remediation": "검사가 필요하다면 빌드에서 항목의 이름을 바꾸거나 제거한 후 분석을 다시 실행하세요.",
+        "title": "항목을 읽지 않았습니다"
+      },
+      "files_limit_exceeded": {
+        "description": "입력에 {maxFiles, plural, other {파일 #개}}보다 많은 파일이 있어 ShipCheck가 읽기를 중단했습니다. 분석이 불완전합니다.",
+        "remediation": "더 작은 폴더나 압축 파일을 대상으로 실행하거나, 빌드를 여러 부분으로 나누세요.",
+        "title": "입력에 파일이 너무 많습니다"
+      },
+      "findings_truncated": {
+        "description": "코드 {findingCode}에서 제한보다 많은 발견 사항이 생성되었습니다. {keptPerCode, plural, other {#건을 유지}}하고 {dropped, plural, other {#건을 제외}}했습니다.",
+        "title": "일부 발견 사항이 제외되었습니다"
+      },
+      "input_empty": {
+        "description": "이 입력에서 분석할 항목을 찾지 못했습니다.",
+        "remediation": "경로가 빌드를 가리키는지, 빌드가 비어 있지 않은지 확인하세요.",
+        "title": "입력에 읽을 수 있는 파일이 없습니다"
+      },
+      "module_failed": {
+        "description": "{cause} 때문에 {module} 모듈이 중지되었습니다. 이미 보고된 발견 사항은 유지됩니다.",
+        "remediation": "분석을 다시 실행하세요. 다시 실패하면 로그를 확인하세요.",
+        "title": "분석 모듈에 오류가 발생했습니다"
+      },
+      "run_failed": {
+        "description": "{cause} 때문에 실행이 중지되었습니다.",
+        "remediation": "입력을 확인하고 새 실행을 시작하세요. 자세한 내용은 로그에 있습니다.",
+        "title": "실행에 실패했습니다"
+      }
+    },
+    "input_sequence": {
+      "axes_dead_zone_mismatch": {
+        "description": "장치 {deviceId}의 스틱 {stickName}은 x축의 데드존이 {xDeadZonePermille, number}퍼밀, y축은 {yDeadZonePermille, number}퍼밀이며, 허용되는 최대 차이는 {maxDeadZoneGapPermille, number}퍼밀입니다.",
+        "remediation": "스틱의 두 축에 같은 데드존을 사용하거나 원형 데드존을 사용하세요.",
+        "title": "스틱의 두 축의 데드존이 서로 다릅니다"
+      },
+      "axes_range_mismatch": {
+        "description": "장치 {deviceId}의 스틱 {stickName}에서 x축은 {xReachPermille, number}퍼밀, y축은 {yReachPermille, number}퍼밀까지 도달하며, 허용되는 최대 차이는 {maxAxisGapPermille, number}퍼밀입니다. 이는 약한 근거이며, 플레이어가 그 방향으로 밀지 않았을 수 있습니다.",
+        "remediation": "장치의 보정 상태를 확인하고, 스틱을 두 축 모두 끝까지 움직여 다시 기록하세요.",
+        "title": "스틱의 두 축이 도달하는 거리가 다릅니다"
+      },
+      "axis_asymmetric": {
+        "description": "장치 {deviceId}의 컨트롤 {controlName}은 양의 방향으로 {reachPositivePermille, number}퍼밀, 음의 방향으로 {reachNegativePermille, number}퍼밀까지 도달하며, 허용되는 최대 차이는 {maxAsymmetryPermille, number}퍼밀입니다. 이는 약한 근거이며, 플레이어가 그 방향으로 밀지 않았을 수 있습니다.",
+        "remediation": "장치의 보정 상태를 확인하고, 컨트롤을 양쪽 방향으로 끝까지 밀어 다시 기록하세요.",
+        "title": "축이 한쪽 방향으로 더 멀리 도달합니다"
+      },
+      "dead_zone_large": {
+        "description": "장치 {deviceId}의 컨트롤 {controlName}이 범위의 {deadZonePermille, number}퍼밀에 해당하는 지속적인 입력을 무시했습니다. 제한은 {maxDeadZonePermille, number}퍼밀입니다.",
+        "remediation": "이 컨트롤의 게임 데드존을 줄이세요.",
+        "title": "데드존이 너무 큽니다"
+      },
+      "dead_zone_small": {
+        "description": "장치 {deviceId}의 컨트롤 {controlName}이 정지 상태의 노이즈를 움직임으로 처리했습니다. 게임이 최대 {leakPermille, number}퍼밀의 입력에 반응했으며, 정지 상태의 노이즈는 최대 {restNoisePermille, number}퍼밀까지 예상됩니다.",
+        "remediation": "정지 상태의 컨트롤이 흔들리지 않도록 게임의 데드존을 조금 늘리세요.",
+        "title": "데드존이 너무 작습니다"
+      },
+      "input_ignored": {
+        "description": "게임이 장치 {deviceId}의 컨트롤 {controlName}을 {onsets, number}번 누른 것 중 {unansweredOnsets, number}번에 반응하지 않았습니다. 허용되는 최대 비율은 {maxUnansweredPermille, number}퍼밀입니다.",
+        "remediation": "게임이 바쁜 동안(로딩, 메뉴, 포커스 전환)에도 입력이 전달되는지 확인하세요.",
+        "title": "게임이 일부 입력을 무시합니다"
+      },
+      "response_slow": {
+        "description": "장치 {deviceId}의 컨트롤 {controlName}을 누른 것 중 95퍼센트에서 게임이 {responseP95Ms, number}밀리초 이내에 반응했으며, 이는 제한인 {maxResponseMs, number}밀리초를 초과합니다.",
+        "remediation": "장치와 게임 사이의 입력 버퍼링이나 프레임 지연이 있는지 확인하세요.",
+        "title": "게임의 입력 반응이 느립니다"
+      },
+      "sequence_empty": {
+        "description": "기록이 올바르지만 두 입력 목록 모두에 행이 없어 측정할 수 없었습니다.",
+        "remediation": "입력이 있는 세션을 기록하거나 파일을 제거하세요.",
+        "title": "기록에 행이 없습니다"
+      },
+      "sequence_invalid": {
+        "description": "기록을 사용할 수 없습니다: {sequenceProblem}. 기록의 위치(JSON Pointer): {sequencePointer}",
+        "remediation": "기록을 수정하세요. 올바르지 않은 기록에는 어떤 규칙도 실행되지 않습니다.",
+        "title": "기록을 사용할 수 없습니다"
+      },
+      "sequences_not_analyzed": {
+        "description": "입력에 {sequencesTotal, plural, other {기록 #개}}가 있지만 한 번의 실행에서는 최대 {maxSequences, number}개만 분석합니다. 경로 순서대로 앞쪽 기록만 검사했습니다.",
+        "remediation": "나머지를 확인하려면 기록이 더 적은 폴더로 검사를 다시 실행하세요.",
+        "title": "모든 기록을 분석하지는 않았습니다"
+      }
+    }
+  },
+  "input_sequence": {
+    "chart": {
+      "show_table": "표로 보기"
+    },
+    "control_type": {
+      "axis": "축",
+      "button": "버튼",
+      "trigger": "트리거",
+      "unknown": "알 수 없는 유형"
+    },
+    "controls": {
+      "applied": "반응 행",
+      "caption": "{path}의 컨트롤별 측정값",
+      "control": "컨트롤",
+      "dead_zone": "데드존(퍼밀)",
+      "device": "장치",
+      "not_applicable": "해당 없음",
+      "not_measured": "측정되지 않음",
+      "raw": "원시 행",
+      "reach_negative": "음의 도달 범위(퍼밀)",
+      "reach_positive": "양의 도달 범위(퍼밀)",
+      "response": "응답, 95번째 백분위수(ms)",
+      "type": "유형",
+      "unanswered": "반응 없는 입력",
+      "unanswered_value": "{onsets, number}번 중 {unanswered, number}번"
+    },
+    "controls_omitted": "{count, plural, other {컨트롤 #개가}} 여기에 표시되지 않았습니다.",
+    "curve": {
+      "alt": "전달 곡선: 게임이 적용한 값과 원시 값의 관계이며, 둘 다 퍼밀 단위입니다. 원시 값을 {steps, number}단계로 나누었고, {measured, number}단계에 샘플이 있으며 나머지는 비어 있습니다.",
+      "col_applied": "적용된 값(퍼밀)",
+      "col_raw": "원시 값(퍼밀)",
+      "legend": "가로: 원시 값. 세로: 적용된 값. 단위는 퍼밀이며 0에서 1000까지입니다. 점선은 적용된 값이 원시 값과 같은 위치입니다.",
+      "no_samples": "샘플 없음",
+      "step": "{from, number}~{to, number}",
+      "title": "전달 곡선"
+    },
+    "curves": {
+      "heading": "전달 곡선"
+    },
+    "device": "{id}({kind}): {controls, plural, other {컨트롤 #개}}",
+    "device_kind": {
+      "gamepad": "게임패드",
+      "keyboard": "키보드",
+      "mouse": "마우스",
+      "unknown": "알 수 없는 장치"
+    },
+    "duration": {
+      "minutes": "{minutes, number}분 {seconds, number}초",
+      "seconds": "{seconds, number}초"
+    },
+    "failed": "Input Sequence 결과를 불러오지 못했습니다.",
+    "heading": "Input Sequence",
+    "limit_note": "한 번의 실행에서 최대 6개의 기록을 분석하고 기록마다 최대 8개의 컨트롤을 설명합니다. 자세한 내용은 발견 사항 목록에 있습니다.",
+    "none": "이 입력에서 기록을 찾지 못했습니다.",
+    "not_analyzed": "기록 {total, number}개 중 {analyzed, number}개만 분석했으며, 나머지는 경로 순서에 따라 제외되었습니다.",
+    "number": "{value, number}",
+    "pointer_root": "기록 전체",
+    "recording": {
+      "applied": "게임 반응 행",
+      "devices": "장치",
+      "duration": "길이",
+      "empty_note": "이 기록은 올바르지만 행이 없어 측정된 것이 없습니다.",
+      "events": "원시 입력 행",
+      "invalid_note": "이 기록을 사용할 수 없습니다. 사유는 발견 사항에 있으며 이 기록에는 어떤 규칙도 실행되지 않았습니다.",
+      "name": "이름",
+      "not_given": "지정되지 않음",
+      "profile": "프로필",
+      "state": "상태"
+    },
+    "recordings": {
+      "heading": "기록별 결과"
+    },
+    "scope_note": "컨트롤러, 키보드, 마우스 입력의 기록(이름이 *.input-sequence.json인 파일)은 데이터로만 읽으며 실행하지 않습니다. 보고되는 내용은 이 파일에서 가져온 것이며 ShipCheck가 검증하지 않습니다.",
+    "show_findings": "이 모듈의 발견 사항 보기",
+    "state": {
+      "empty": "비어 있음",
+      "invalid": "올바르지 않음",
+      "ok": "올바름",
+      "unknown": "알 수 없는 상태"
+    },
+    "thresholds": {
+      "heading": "적용 중인 임계값",
+      "max_asymmetry": "최대 비대칭(퍼밀)",
+      "max_axis_gap": "축 사이의 최대 차이(퍼밀)",
+      "max_dead_zone": "최대 데드존(퍼밀)",
+      "max_dead_zone_gap": "축 사이의 최대 데드존 차이(퍼밀)",
+      "max_response": "최대 응답 시간(ms)",
+      "max_unanswered": "반응 없는 입력의 최대 비율(퍼밀)",
+      "rest_noise": "정지 상태 노이즈(퍼밀)",
+      "severe_dead_zone": "심각한 데드존(퍼밀)"
+    },
+    "timeline": {
+      "alt": "기록 전체에 걸친 원시 입력 행입니다. 가장 활발한 구간은 {from, number}초에서 {to, number}초까지이며, 이 구간의 행 수는 {count, number}개입니다.",
+      "alt_none": "기록 전체에 걸친 원시 입력 행: 없습니다.",
+      "col_rows": "원시 입력 행",
+      "col_slice": "기록 구간",
+      "slice": "{from, number}~{to, number}초",
+      "title": "시간별 활동"
+    },
+    "totals": {
+      "analyzed": "분석한 기록",
+      "found": "발견한 기록",
+      "heading": "합계"
+    }
+  },
+  "integrity": {
+    "build": {
+      "format_version": "형식 버전",
+      "heading": "빌드",
+      "manifest_path": "매니페스트 파일",
+      "name": "이름",
+      "platform": "플랫폼",
+      "unknown": "사용할 수 없음",
+      "version": "버전"
+    },
+    "failed": "빌드 무결성 결과를 불러오지 못했습니다.",
+    "groups": {
+      "empty": "이 그룹에는 예상되는 파일이 없습니다.",
+      "files": "{count, plural, other {예상 파일 #개}}",
+      "heading": "그룹"
+    },
+    "heading": "빌드 무결성",
+    "limit_note": "이 화면에는 합계, 그룹별 개수, 발견 사항이 표시됩니다. 예상되는 모든 파일과 그 상태를 나열하지는 않습니다.",
+    "manifest_state": {
+      "ambiguous": "매니페스트가 둘 이상",
+      "invalid": "매니페스트가 올바르지 않음",
+      "missing": "매니페스트 없음",
+      "ok": "매니페스트가 올바름",
+      "unknown": "알 수 없는 상태"
+    },
+    "note": {
+      "ambiguous": "매니페스트가 둘 이상 발견되어 어느 것도 사용하지 않았고 아무것도 비교하지 않았습니다.",
+      "invalid": "매니페스트를 사용할 수 없어 아무것도 비교하지 않았습니다. 무엇이 문제인지는 발견 사항에 있습니다.",
+      "missing": "빌드에 매니페스트가 없어 아무것도 비교하지 않았습니다. 필요한 내용은 발견 사항에 있습니다."
+    },
+    "number": "{value, number}",
+    "pointer_root": "매니페스트 전체",
+    "scope_note": "빌드 무결성은 빌드의 파일을 해당 빌드의 매니페스트와 비교합니다. 패키징 검사이며, 변조나 악성코드를 검사하는 기능이 아닙니다.",
+    "show_findings": "이 발견 사항 보기",
+    "state_label": "매니페스트",
+    "status": {
+      "case_mismatch": "대소문자 불일치",
+      "hash_mismatch": "해시 불일치",
+      "heading": "상태별 예상 파일",
+      "missing": "없음",
+      "ok": "일치",
+      "optional_missing": "선택 사항, 없음",
+      "share": "{total, number}개 중 {count, number}개",
+      "size_mismatch": "크기 불일치",
+      "skipped": "읽지 않음",
+      "unknown": "알 수 없는 상태",
+      "unverified": "검증되지 않음"
+    },
+    "totals": {
+      "broken_references": "깨진 참조",
+      "expected": "예상 파일",
+      "hashed_bytes": "해시 계산한 데이터",
+      "heading": "합계",
+      "unexpected": "목록에 없는 파일",
+      "unexpected_not_checked": "확인하지 않음: 매니페스트가 요구하지 않습니다"
+    },
+    "truncated": "일부 발견 사항이 유지되지 않았습니다(코드당 최대 1,000건). 위의 합계는 정확하지만 발견 사항 목록은 완전하지 않습니다.",
+    "truncated_unknown": "발견 사항 목록이 완전한지 확인할 수 없었습니다."
+  },
+  "menu": {
+    "edit": {
+      "copy": "복사(&C)",
+      "cut": "잘라내기(&T)",
+      "paste": "붙여넣기(&P)",
+      "redo": "다시 실행(&R)",
+      "select_all": "모두 선택(&A)",
+      "title": "편집(&E)",
+      "undo": "실행 취소(&U)"
+    },
+    "file": {
+      "quit": "끝내기(&Q)",
+      "title": "파일(&F)"
+    },
+    "help": {
+      "about": "ShipCheck 정보(&A)",
+      "open_logs": "로그 폴더 열기(&L)",
+      "title": "도움말(&H)"
+    },
+    "view": {
+      "fullscreen": "전체 화면 전환(&F)",
+      "language": "언어(&L)",
+      "title": "보기(&V)",
+      "zoom_in": "확대(&I)",
+      "zoom_out": "축소(&O)",
+      "zoom_reset": "실제 크기(&A)"
+    }
+  },
+  "modules": {
+    "description": {
+      "build_integrity": "빌드를 매니페스트와 비교합니다.",
+      "input_sequence": "컨트롤러, 키보드, 마우스 입력의 기록을 검사합니다."
+    },
+    "name": {
+      "build_integrity": "빌드 무결성",
+      "core": "코어",
+      "input_sequence": "Input Sequence"
+    },
+    "state": {
+      "ready": "준비됨",
+      "unavailable": "사용할 수 없음"
+    },
+    "status": {
+      "completed": "완료",
+      "failed": "실패",
+      "running": "실행 중",
+      "skipped": "건너뜀"
+    }
+  },
+  "nav": {
+    "main": {
+      "aria_label": "메인"
+    },
+    "projects": "프로젝트",
+    "settings": "설정"
+  },
+  "page_title": {
+    "failed": "백엔드가 시작되지 않았습니다",
+    "project": "프로젝트",
+    "projects": "프로젝트",
+    "restarting": "백엔드를 다시 시작하는 중",
+    "run": "실행",
+    "settings": "설정",
+    "starting": "시작하는 중",
+    "template": "{page} - ShipCheck"
+  },
+  "projects": {
+    "back": "모든 프로젝트",
+    "create": {
+      "done": "프로젝트 {name}을(를) 만들었습니다.",
+      "failed": "프로젝트를 만들지 못했습니다.",
+      "heading": "새 프로젝트",
+      "name_hint": "최대 120자입니다.",
+      "name_label": "프로젝트 이름",
+      "submit": "프로젝트 만들기"
+    },
+    "delete": {
+      "done": "프로젝트 {name}을(를) 삭제했습니다.",
+      "failed": "프로젝트를 삭제하지 못했습니다.",
+      "message": "프로젝트 {name}과(와) 모든 실행, 파일, 발견 사항이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
+      "title": "이 프로젝트를 삭제하시겠습니까?"
+    },
+    "description": "프로젝트는 한 게임의 빌드를 분석하는 실행을 묶어서 관리합니다.",
+    "empty": {
+      "description": "프로젝트를 만들어 빌드 검사를 시작하세요.",
+      "title": "아직 프로젝트가 없습니다"
+    },
+    "item": {
+      "created": "생성일 {when, date, medium}",
+      "delete_label": "프로젝트 {name} 삭제",
+      "last_run": "마지막 실행:",
+      "runs": "{count, plural, other {실행 #회}}"
+    },
+    "list": {
+      "failed": "프로젝트를 불러오지 못했습니다.",
+      "heading": "내 프로젝트"
+    },
+    "page": {
+      "failed": "프로젝트를 불러오지 못했습니다."
+    },
+    "sort": {
+      "label": "정렬 기준",
+      "name_asc": "이름, 가나다순",
+      "name_desc": "이름, 가나다 역순",
+      "newest": "최신순",
+      "oldest": "오래된 순"
+    },
+    "title": "프로젝트"
+  },
+  "results": {
+    "artifacts": {
+      "empty": "읽은 파일이 없습니다.",
+      "failed": "파일을 불러오지 못했습니다.",
+      "heading": "읽은 파일({count, number})",
+      "sort": {
+        "path_asc": "경로, 오름차순",
+        "path_desc": "경로, 내림차순",
+        "size_asc": "작은 순",
+        "size_desc": "큰 순"
+      }
+    },
+    "filters": {
+      "all_codes": "모든 코드",
+      "all_modules": "모든 모듈",
+      "clear": "필터 지우기",
+      "code": "발견 사항 코드",
+      "heading": "발견 사항 필터",
+      "module": "모듈",
+      "path_prefix": "경로 시작 문자열",
+      "severity": "심각도"
+    },
+    "finding": {
+      "code": "코드",
+      "evidence": "파일의 근거",
+      "line": "{line}번째 줄",
+      "location": "위치",
+      "location_run": "실행 전체",
+      "module": "모듈",
+      "remediation": "해결 방법:"
+    },
+    "findings": {
+      "empty_description": "분석기가 이 실행에서 보고할 항목을 찾지 못했습니다.",
+      "empty_filtered_description": "필터를 변경하거나 지워서 더 많은 발견 사항을 확인하세요.",
+      "empty_filtered_title": "필터에 맞는 발견 사항이 없습니다",
+      "empty_title": "발견 사항 없음",
+      "failed": "발견 사항을 불러오지 못했습니다.",
+      "heading": "발견 사항"
+    },
+    "severity": {
+      "critical": "치명적",
+      "high": "높음",
+      "info": "정보",
+      "low": "낮음",
+      "medium": "보통"
+    },
+    "sort": {
+      "code_asc": "코드, 오름차순",
+      "code_desc": "코드, 내림차순",
+      "label": "정렬 기준",
+      "path_asc": "경로, 오름차순",
+      "path_desc": "경로, 내림차순",
+      "severity_asc": "심각도 낮은 순",
+      "severity_desc": "심각도 높은 순"
+    }
+  },
+  "runs": {
+    "announce": {
+      "finished": "{path}의 실행이 끝났습니다: {status}."
+    },
+    "cancel": {
+      "done": "실행이 취소되었습니다."
+    },
+    "delete": {
+      "done": "실행이 삭제되었습니다.",
+      "message": "{path}의 실행과 해당 파일 및 발견 사항이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
+      "title": "이 실행을 삭제하시겠습니까?"
+    },
+    "empty": {
+      "description": "위에서 실행을 시작하여 빌드를 분석하세요.",
+      "title": "아직 실행이 없습니다"
+    },
+    "engine": {
+      "generic": "일반(특정 게임 엔진 없음)"
+    },
+    "incomplete": {
+      "description": "제한 때문에 입력 읽기가 중단되어 일부 파일을 분석하지 못했습니다. 여기에 문제가 없다고 해서 빌드에 문제가 없다는 뜻은 아닙니다. 제한에 관한 발견 사항은 아래에 나열됩니다.",
+      "title": "입력을 완전히 읽지 못했습니다"
+    },
+    "input_kind": {
+      "folder": "폴더",
+      "zip": "Zip 파일"
+    },
+    "item": {
+      "artifacts": "{count, plural, other {파일 #개}}",
+      "cancel": "실행 중단",
+      "cancel_label": "{path}의 실행 중단",
+      "created": "생성: {when, date, medium} {when, time, short}",
+      "delete_label": "{path}의 실행 삭제",
+      "findings": "{count, plural, other {발견 사항 #건}}",
+      "open": "결과 보기",
+      "open_label": "{path}의 실행 결과 보기"
+    },
+    "list": {
+      "failed": "실행 목록을 불러오지 못했습니다.",
+      "heading": "실행"
+    },
+    "modules": {
+      "empty": "시작된 모듈이 아직 없습니다.",
+      "findings": "발견 사항",
+      "heading": "분석 모듈",
+      "module": "모듈",
+      "status": "상태",
+      "version": "버전"
+    },
+    "page": {
+      "back": "프로젝트로 돌아가기",
+      "failed": "실행을 불러오지 못했습니다.",
+      "in_progress": "이 실행은 아직 처리 중입니다. 아래 결과는 도착하는 대로 업데이트됩니다.",
+      "title": "실행 결과"
+    },
+    "phase": {
+      "analyzing": "분석 중",
+      "ingesting": "입력을 읽는 중"
+    },
+    "remove": {
+      "failed": "실행을 제거하지 못했습니다."
+    },
+    "start": {
+      "choose_file": "zip 선택",
+      "choose_folder": "폴더 선택",
+      "description": "실행은 이 컴퓨터의 폴더나 zip 파일을 읽고 검사합니다. 파일은 읽기만 하며 실행하지 않습니다.",
+      "done": "실행이 대기열에 추가되었습니다.",
+      "failed": "실행을 시작하지 못했습니다.",
+      "heading": "실행 시작",
+      "kind_label": "입력 종류",
+      "modules": {
+        "core_note": "코어 검사는 항상 실행됩니다.",
+        "failed": "모듈 목록을 불러오지 못했습니다. 실행에는 모든 모듈이 사용됩니다.",
+        "hint": "아무것도 선택하지 않으면 모든 모듈이 실행됩니다.",
+        "legend": "실행할 모듈",
+        "unavailable": "{name}(사용할 수 없음)"
+      },
+      "path_hint": "전체 경로를 입력하거나 붙여넣으세요. 경로를 감싼 따옴표는 제거됩니다.",
+      "path_label": "이 컴퓨터의 경로",
+      "picker_hint": "여기서 선택한 경로는 입력란에 채워지며 계속 편집할 수 있습니다.",
+      "submit": "실행 시작"
+    },
+    "status": {
+      "completed": "완료",
+      "failed": "실패",
+      "queued": "대기 중",
+      "running": "실행 중"
+    },
+    "status_with_phase": "{status} · {phase}",
+    "summary": {
+      "by_severity": "심각도별 발견 사항",
+      "counts": "합계",
+      "counts_value": "{files, plural, other {파일 #개}}, {findings, plural, other {발견 사항 #건}}",
+      "created": "생성",
+      "engine": "게임 엔진",
+      "finished": "종료",
+      "input": "입력",
+      "started": "시작"
+    },
+    "when": "{when, date, medium} {when, time, short}"
+  },
+  "settings": {
+    "ai": {
+      "api_key": "API 키",
+      "api_key_missing": "저장된 키가 없습니다. 이 컴퓨터에 저장하려면 여기에 입력하세요.",
+      "api_key_saved": "키가 이 컴퓨터에 저장되어 있으며 다시 표시되지 않습니다. 바꾸려면 새 키를 입력하세요.",
+      "base_url": "서비스 주소(기본 URL)",
+      "base_url_clears_key": "주소를 변경하면 저장된 키가 삭제됩니다. 아래에 키를 다시 입력하거나 AI를 꺼 두세요.",
+      "base_url_hint": "OpenAI 호환 채팅 완성 API의 주소입니다(예: https://api.example.com/v1). 일반 http는 이 컴퓨터(localhost)에서만 허용됩니다.",
+      "description": "선택 사항입니다. AI 없이도 모든 결과를 확인할 수 있습니다. 켜면 발견 사항에 포함된 짧은 발췌문만 설정한 서비스로 전송될 수 있습니다.",
+      "enabled": "AI 지원 사용",
+      "enabled_hint": "주소, 모델, 키가 모두 설정된 경우에만 켤 수 있습니다.",
+      "heading": "AI 지원",
+      "model": "모델",
+      "remove_key": "저장할 때 저장된 키 제거"
+    },
+    "description": "여기의 모든 내용은 이 컴퓨터에 저장됩니다.",
+    "failed": "설정을 불러오지 못했습니다.",
+    "language": {
+      "description": "앱 전체의 언어입니다. 변경 사항은 즉시 적용됩니다.",
+      "heading": "언어"
+    },
+    "modules": {
+      "description": "빌드를 분석하는 모듈입니다. 이 목록은 읽기 전용입니다.",
+      "failed": "모듈을 불러오지 못했습니다.",
+      "heading": "분석 모듈"
+    },
+    "save": "설정 저장",
+    "save_failed": "설정을 저장하지 못했습니다.",
+    "saved": "설정이 저장되었습니다.",
+    "title": "설정"
+  },
+  "startup": {
+    "hint": "자세한 내용은 로그 폴더에 있습니다. 도움말 메뉴에서 열 수 있습니다.",
+    "restarting": "로컬 엔진이 중지되어 다시 시작하는 중입니다({attempt, number}번째 시도).",
+    "retry": "다시 시도",
+    "starting": "로컬 엔진을 시작하는 중..."
+  },
+  "values": {
+    "actual_kind": {
+      "file": "파일",
+      "folder": "폴더",
+      "other": "기타 항목(일반 파일이나 폴더가 아님)"
+    },
+    "cause": {
+      "input_unavailable": "입력에 더 이상 접근할 수 없습니다",
+      "internal": "예상하지 못한 내부 오류가 발생했습니다",
+      "interrupted": "실행 중에 앱이 종료되었거나 다시 시작되었습니다",
+      "no_space": "디스크의 여유 공간이 부족합니다",
+      "timeout": "허용된 시간보다 오래 걸렸습니다"
+    },
+    "expected": {
+      "array": "목록",
+      "boolean": "true 또는 false",
+      "integer": "정수",
+      "object": "객체",
+      "string": "텍스트"
+    },
+    "limited_by": {
+      "bytes": "바이트 제한({maxHashedBytes, number}바이트)",
+      "time": "시간 제한"
+    },
+    "manifest_problem": {
+      "duplicate_key": "객체에 같은 이름이 반복됩니다",
+      "duplicate_path": "같은 파일이 두 번 나열되어 있습니다",
+      "encoding": "텍스트가 올바른 UTF-8이 아닙니다",
+      "invalid_path": "경로가 올바르지 않습니다",
+      "invalid_value": "허용되지 않는 값이 있습니다",
+      "missing_member": "필수 멤버가 없습니다",
+      "more_problems": "보고된 20개보다 많은 문제가 있습니다",
+      "syntax": "JSON 형식이 잘못되었습니다",
+      "too_deep": "중첩이 너무 깊습니다",
+      "too_large": "파일이 너무 큽니다",
+      "too_long": "텍스트가 너무 깁니다",
+      "too_many_items": "항목이 너무 많습니다",
+      "unknown_member": "형식에 없는 멤버가 있습니다",
+      "unreadable": "파일을 읽을 수 없습니다",
+      "unsupported_version": "지원되지 않는 형식 버전입니다",
+      "wrong_type": "값의 형식이 잘못되었습니다"
+    },
+    "missing": {
+      "api_key": "API 키",
+      "base_url": "기본 URL",
+      "model": "모델"
+    },
+    "reason": {
+      "disabled": "설정에서 꺼져 있습니다",
+      "not_configured": "켜져 있지만 주소, 모델 또는 키가 없습니다"
+    },
+    "sequence_problem": {
+      "duplicate_key": "객체에 같은 이름이 반복됩니다",
+      "duplicate_name": "장치 또는 컨트롤 이름이 두 번 사용되었습니다",
+      "encoding": "텍스트가 올바른 UTF-8이 아닙니다",
+      "invalid_reference": "행이 기록에 선언되지 않은 장치나 컨트롤을 참조합니다",
+      "invalid_value": "허용되지 않는 값이 있습니다",
+      "missing_member": "필수 멤버가 없습니다",
+      "more_problems": "보고된 20개보다 많은 문제가 있습니다",
+      "syntax": "JSON 형식이 잘못되었습니다",
+      "time_order": "행의 시간이 순서대로 되어 있지 않습니다",
+      "too_deep": "중첩이 너무 깊습니다",
+      "too_large": "파일이 너무 큽니다",
+      "too_long": "텍스트가 너무 깁니다",
+      "too_many_items": "항목이 너무 많습니다",
+      "unknown_member": "형식에 없는 멤버가 있습니다",
+      "unreadable": "파일을 읽을 수 없습니다",
+      "unsupported_version": "지원되지 않는 형식 버전입니다",
+      "wrong_type": "값의 형식이 잘못되었습니다"
+    },
+    "skip_reason": {
+      "absolute_path": "경로가 입력 기준 상대 경로가 아니라 절대 경로입니다",
+      "duplicate_name": "다른 항목의 이름이 같습니다",
+      "encrypted": "암호화되어 있습니다",
+      "invalid_name": "이름이 올바르지 않습니다",
+      "path_too_long": "경로가 너무 깁니다",
+      "path_traversal": "경로가 입력 밖으로 벗어나려 합니다",
+      "ratio_exceeded": "압축된 크기로 허용되는 것보다 훨씬 크게 확장됩니다",
+      "special_file": "장치나 파이프 같은 특수 파일입니다",
+      "symlink": "심볼릭 링크입니다",
+      "too_deep": "중첩이 너무 깊습니다",
+      "too_large": "너무 큽니다",
+      "unreadable": "읽을 수 없습니다",
+      "unsupported_compression": "지원되지 않는 압축 방식을 사용합니다"
+    }
+  },
+  "violations": {
+    "settings": {
+      "ai_incomplete": "{missing} 없이는 AI를 켤 수 없습니다."
+    },
+    "validation": {
+      "empty": "이 값은 비워 둘 수 없습니다.",
+      "insecure_url": "https를 사용하세요. http는 이 컴퓨터(localhost)에서만 사용할 수 있습니다.",
+      "invalid_characters": "이 값에 허용되지 않는 문자가 있습니다. 이름에는 제어 문자나 텍스트 방향을 바꾸는 문자를 사용할 수 없으며, 키에는 공백 없이 출력 가능한 ASCII 문자만 사용할 수 있습니다.",
+      "invalid_language": "지원되지 않는 언어입니다.",
+      "invalid_path": "이 컴퓨터의 전체 경로를 루트부터 입력하세요(예: /home/you/build 또는 C:\\builds\\game). .. 부분이 있는 경로는 허용되지 않습니다.",
+      "invalid_type": "이 값은 {expected}이어야 합니다.",
+      "invalid_url": "올바른 웹 주소를 입력하세요. ASCII 문자만 사용할 수 있고, 자격 증명, 쿼리 문자열, 프래그먼트는 사용할 수 없으며, 링크 로컬, 미지정, 멀티캐스트, 메타데이터 호스트도 허용되지 않습니다.",
+      "invalid_value": "허용되는 값이 아닙니다.",
+      "out_of_range": "{min, number}에서 {max, number} 사이의 숫자를 사용하세요.",
+      "required": "이 값은 필수입니다.",
+      "too_long": "{max, plural, other {#자}} 이하로 입력하세요.",
+      "unknown_field": "인식할 수 없는 입력란입니다."
+    }
+  }
+}

@@ -106,7 +106,7 @@ test.describe('accessibility of the shell page', () => {
     await expect(page.getByText('The local engine is ready.')).toBeVisible();
 
     await page.getByLabel('Language').focus();
-    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('P'); // type-ahead: the only option that starts with P
     await expect(page.locator('html')).toHaveAttribute('lang', 'pt-BR');
     await expect(
       page.getByRole('status').filter({ hasText: 'Idioma alterado para Português (Brasil).' }),

@@ -2,6 +2,11 @@
   "version": 1,
   "locales": [
     { "tag": "en", "name": "English", "dir": "ltr" },
-    { "tag": "pt-BR", "name": "Português (Brasil)", "dir": "ltr" }
+    { "tag": "es", "name": "Español", "dir": "ltr" },
+    { "tag": "ja", "name": "日本語", "dir": "ltr" },
+    { "tag": "ko", "name": "한국어", "dir": "ltr" },
+    { "tag": "pt-BR", "name": "Português (Brasil)", "dir": "ltr" },
+    { "tag": "zh-CN", "name": "简体中文", "dir": "ltr" },
+    { "tag": "zh-TW", "name": "繁體中文", "dir": "ltr" }
   ]
 }

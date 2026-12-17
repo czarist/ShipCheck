@@ -1,0 +1,964 @@
+{
+  "ai_report": {
+    "confirm": "送信してレポートを作成",
+    "done": "AI レポート: {status}。",
+    "failed_load": "AI レポートを読み込めませんでした。",
+    "failure": {
+      "cause": "詳細: {cause}",
+      "heading": "レポートを作成できませんでした",
+      "status": "理由: {status}"
+    },
+    "failure_cause": {
+      "bad_content_type": "応答が JSON ではありませんでした",
+      "bad_encoding": "応答の文字エンコードがサポートされていません",
+      "bad_json": "応答を読み取れませんでした",
+      "busy": "別の AI リクエストが実行中でした",
+      "cancelled": "リクエストがキャンセルされました",
+      "connect_timeout": "接続に時間がかかりすぎました",
+      "disabled": "AI がオフになっています",
+      "dns": "サーバー名が見つかりませんでした",
+      "empty_answer": "応答にテキストがありませんでした",
+      "http_client_error": "サーバーがリクエストを拒否しました(HTTP 4xx)",
+      "http_server_error": "サーバーでエラーが発生しました(HTTP 5xx)",
+      "internal": "内部エラーが発生しました",
+      "missing_setting": "設定が不足しています(アドレス、モデル、キー)",
+      "network": "ネットワークエラーが発生しました",
+      "rate_limited": "サーバーから速度を落とすよう求められました(レート制限)",
+      "read_timeout": "サーバーの応答に時間がかかりすぎました",
+      "redirect": "サーバーがリダイレクトを試みましたが、許可されていません",
+      "request_too_large": "リクエストが大きすぎました",
+      "response_too_large": "応答が大きすぎました",
+      "total_timeout": "リクエストに時間がかかりすぎました",
+      "unknown": "このバージョンでは認識できないエラー",
+      "url_insecure": "アドレスには https を使う必要があります(このコンピューターでは http も可)",
+      "url_invalid": "AI のアドレスが正しくありません",
+      "url_unsafe": "AI のアドレスが許可されていない場所を指しています"
+    },
+    "failure_status": {
+      "disabled": "AI がオフになっています",
+      "interrupted": "アプリが停止したため、レポートが中断されました",
+      "not_configured": "AI の設定が完了していません",
+      "refused": "AI サーバーがリクエストを拒否しました",
+      "timeout": "AI サーバーの応答に時間がかかりすぎました",
+      "unavailable": "AI サーバーを利用できませんでした",
+      "unknown": "このバージョンでは認識できないエラー"
+    },
+    "heading": "AI レポート: {module}",
+    "intro": "設定した AI サーバーが、これらの結果についての短いレポートを作成できます。確認するまで何も送信されず、AI が重大度を変更することはありません。",
+    "not_available": "このレポートでは AI を利用できません。",
+    "open_settings": "設定を開く",
+    "pending": "レポートを作成中です。このページは自動的に再確認します。",
+    "preview": {
+      "button": "送信内容をプレビュー",
+      "changed": "プレビューを開いてから送信内容が変わりました(たとえば言語)。もう一度読んで確認してください。",
+      "facts": "ファクト({count, number})",
+      "facts_empty": "ファクトはありません。",
+      "facts_truncated": "サイズ制限のため、一部のファクトは除外されました。",
+      "failed": "プレビューを読み込めませんでした。",
+      "heading": "AI サーバーに送信される内容",
+      "hide": "プレビューを閉じる",
+      "instruction": "指示",
+      "language": "回答の言語: {language}",
+      "opened": "プレビューを開きました。送信される内容を読み、確認するか閉じてください。",
+      "system_message": "システムメッセージ"
+    },
+    "request_failed": "レポートをリクエストできませんでした。",
+    "result": {
+      "created": "リクエスト日時: {when, date, medium} {when, time, short}",
+      "facts_sent": "{sent, plural, other {#件のファクトを送信しました}}。",
+      "facts_truncated": "サイズ制限のため、一部のファクトは除外されました。",
+      "text_label": "レポートの本文"
+    },
+    "retry": "レポートを再作成",
+    "status": {
+      "failed": "失敗",
+      "pending": "作成中",
+      "ready": "完了",
+      "unknown": "不明"
+    },
+    "still_pending": "レポートの作成に時間がかかっています。まだ完了する可能性があります。",
+    "still_pending_action": "再確認"
+  },
+  "app": {
+    "health": {
+      "checking": "ローカルエンジンを確認しています...",
+      "down": "ローカルエンジンは実行中ですが、準備ができていません。",
+      "unknown": "ローカルエンジンから、このバージョンでは認識できない状態が返されました。",
+      "up": "ローカルエンジンの準備ができました。"
+    },
+    "language": {
+      "changed": "言語を{name}に変更しました。",
+      "label": "言語"
+    },
+    "name": "ShipCheck",
+    "skip_link": {
+      "action": "メインコンテンツへ移動"
+    },
+    "title": "ShipCheck – インディーゲームの QA"
+  },
+  "backend": {
+    "config_invalid": {
+      "description": "ローカルエンジンが設定を受け付けませんでした。",
+      "title": "エンジンの設定が無効です"
+    },
+    "contract_mismatch": {
+      "description": "ローカルエンジンから予期しない応答がありました(HTTP {status, number})。",
+      "title": "エンジンの応答が想定外です"
+    },
+    "crashed": {
+      "description": "ローカルエンジンが繰り返し停止しました({restarts, plural, other {#回の再起動}})。",
+      "title": "エンジンが繰り返し停止しました"
+    },
+    "database_failed": {
+      "description": "ローカルデータベースを起動できませんでした。",
+      "title": "データベースを起動できませんでした"
+    },
+    "exited_early": {
+      "description": "ローカルエンジンが起動中に停止しました(終了コード {exitCode, number}、{attempts, plural, other {#回の試行}})。",
+      "title": "エンジンが起動中に停止しました"
+    },
+    "not_found": {
+      "description": "ローカルエンジンが見つかりません。ShipCheck を再インストールしてください。",
+      "title": "ローカルエンジンが見つかりません"
+    },
+    "port_unavailable": {
+      "description": "空いているローカルポートがありませんでした。",
+      "title": "空きポートがありません"
+    },
+    "start_failed": {
+      "description": "ローカルエンジンを起動できませんでした。",
+      "title": "エンジンを起動できませんでした"
+    },
+    "start_timeout": {
+      "description": "{seconds, plural, other {#秒}}経過してもローカルエンジンの準備ができませんでした。",
+      "title": "エンジンの起動に時間がかかりすぎました"
+    }
+  },
+  "client_errors": {
+    "desktop_busy": "選択ダイアログがすでに開いています。先にそれを完了するか閉じてください。",
+    "desktop_dialog_failed": "選択ダイアログから使用できるパスが得られませんでした。パスを直接入力してください。",
+    "desktop_incompatible": {
+      "description": "デスクトップアプリとそのインターフェースのバージョンが異なるため、ローカルエンジンを使用できません。対応するバージョンの ShipCheck をインストールしてください。",
+      "title": "アプリのバージョンに互換性がありません"
+    },
+    "desktop_not_applicable": "アプリを終了しようとしているため、選択ダイアログを開けません。",
+    "locale_load_failed": "{name}の言語ファイルを読み込めませんでした。言語は変更されていません。",
+    "no_response": "ローカルエンジンから応答がありませんでした。",
+    "timeout": "ローカルエンジンの応答に時間がかかりすぎました。",
+    "unreadable_response": "ローカルエンジンから読み取れない応答が返されました。"
+  },
+  "common": {
+    "cancel": "キャンセル",
+    "delete": "削除",
+    "loading": "読み込み中...",
+    "pager": {
+      "aria_label": "ページ",
+      "next": "次へ",
+      "previous": "前へ",
+      "range": "{total, number} 件中 {from, number} ~ {to, number} 件"
+    },
+    "retry": "再試行"
+  },
+  "dialog": {
+    "about": {
+      "close": "閉じる",
+      "detail": "MIT ライセンスの無料のオープンソースソフトウェアです。",
+      "message": "ShipCheck {version}",
+      "title": "ShipCheck のバージョン情報"
+    },
+    "pick_file": {
+      "filter_zip": "Zip アーカイブ",
+      "select": "ファイルを選択",
+      "title": "ビルドの zip ファイルを選択"
+    },
+    "pick_folder": {
+      "select": "フォルダーを選択",
+      "title": "ビルドのフォルダーを選択"
+    }
+  },
+  "errors": {
+    "ai": {
+      "not_available": "AI を利用できません: {reason}。"
+    },
+    "ai_report": {
+      "in_progress": "このモジュールの AI レポートはすでに作成中です。",
+      "not_found": "このモジュールの AI レポートはリクエストされていません。"
+    },
+    "auth": {
+      "token_invalid": "ローカルエンジンがセッショントークンを拒否しました。",
+      "token_missing": "アプリがローカルエンジンで認証できませんでした(トークンがありません)。"
+    },
+    "input": {
+      "archive_unreadable": "ファイルが空か、読み取り可能な zip アーカイブではありません。",
+      "kind_mismatch": "パスは{actualKind}で、選択した入力の種類と一致しません。",
+      "not_found": "このコンピューターのこのパスには何もありません。",
+      "not_readable": "ShipCheck にはこのパスを読み取る権限がありません。"
+    },
+    "method": {
+      "not_allowed": "この操作はここでは許可されていません(許可されるメソッド: {allowed})。"
+    },
+    "module_run": {
+      "in_progress": "モジュールはまだ完了していません。実行が終わってからもう一度お試しください。",
+      "not_found": "この実行には、このモジュールの結果がありません。"
+    },
+    "project": {
+      "not_found": "このプロジェクトが見つかりません。削除された可能性があります。"
+    },
+    "request": {
+      "host_not_allowed": "ローカルエンジンはこのアドレスからのリクエストを受け付けません。",
+      "malformed": "リクエストを読み取れませんでした。",
+      "too_large": "リクエストが上限の {max, number} バイトを超えています。",
+      "unsupported_media_type": "リクエストの形式がサポートされていません(想定: {expected})。"
+    },
+    "resource": {
+      "not_found": "要求されたリソースが見つかりません。"
+    },
+    "run": {
+      "in_progress": "この実行はまだ処理中のため、今は削除できません。完了してからもう一度お試しください。",
+      "not_found": "この実行が見つかりません。削除された可能性があります。"
+    },
+    "server": {
+      "internal": "ローカルエンジンで予期しないエラーが発生しました。詳細はログにあります。"
+    },
+    "validation": {
+      "failed": "{violationsCount, plural, other {#件の値が正しくありません。}}フィールドを確認して、もう一度お試しください。"
+    }
+  },
+  "fallback": {
+    "backend": {
+      "description": "ローカルエンジンで障害が発生しました(コード: {code})。",
+      "title": "エンジンの障害"
+    },
+    "error": "問題が発生しました(コード: {code})。",
+    "finding": {
+      "description": "この検出結果は、このバージョンのアプリでは認識できません(コード: {code})。",
+      "title": "認識できない検出結果"
+    },
+    "violation": "この値は正しくありません(コード: {code})。"
+  },
+  "findings": {
+    "build_integrity": {
+      "broken_reference": {
+        "description": "このファイルは {referenceTarget} を参照していますが、ビルドにはありません。",
+        "remediation": "参照先のファイルを追加するか、参照を修正してください。",
+        "title": "存在しないファイルへの参照"
+      },
+      "file_case_mismatch": {
+        "description": "期待されるファイル(グループ {fileGroup})はありませんが、{foundPath} が大文字と小文字、または Unicode の形式を除いて一致します。大文字と小文字を区別するシステムでは失敗します。",
+        "remediation": "ファイル名をマニフェストの正確なパスに変更してください。",
+        "title": "ファイル名の大文字と小文字が異なります"
+      },
+      "file_hash_mismatch": {
+        "description": "ファイル(グループ {fileGroup})の SHA-256 は {actualSha256} ですが、マニフェストでは {expectedSha256} と宣言されています。",
+        "remediation": "ファイルをビルドし直すか、変更が意図したものであればマニフェストのハッシュを更新してください。",
+        "title": "ファイルの内容がマニフェストと異なります"
+      },
+      "file_missing": {
+        "description": "マニフェストはグループ {fileGroup} のファイルを必須としていますが、ビルドにはありません。",
+        "remediation": "ファイルをビルドに追加するか、マニフェストで省略可能にしてください。",
+        "title": "必須ファイルがありません"
+      },
+      "file_size_mismatch": {
+        "description": "ファイル(グループ {fileGroup})は {actualBytes, number} バイトですが、マニフェストでは {expectedBytes, number} バイトと宣言されています。",
+        "remediation": "ファイルをビルドし直すか、変更が意図したものであればマニフェストのサイズを更新してください。",
+        "title": "ファイルのサイズが正しくありません"
+      },
+      "file_skipped": {
+        "description": "ファイル、またはその上位フォルダー(グループ {fileGroup})は、{skipReason}ため読み取られませんでした。",
+        "title": "ファイルが読み取られませんでした"
+      },
+      "hash_not_checked": {
+        "description": "ファイル(グループ {fileGroup})にはハッシュが宣言されていますが、ハッシュを計算するための読み取りができませんでした。",
+        "title": "ファイルのハッシュが未確認です"
+      },
+      "hashing_limited": {
+        "description": "ハッシュ計算を{limitedBy}で停止しました。{notChecked, plural, other {#個のファイル}}は計算されていません。",
+        "title": "ハッシュ計算が制限されました"
+      },
+      "manifest_ambiguous": {
+        "description": "{candidatesTotal, plural, other {#個のマニフェスト}}が見つかったため({candidates})、どれも使用しませんでした。",
+        "remediation": "ビルドには shipcheck.manifest.json を 1 つだけ置いてください。",
+        "title": "ビルドマニフェストが複数あります"
+      },
+      "manifest_invalid": {
+        "description": "マニフェストを使用できません: {manifestProblem}。マニフェスト内の位置(JSON ポインター): {manifestPointer}",
+        "remediation": "マニフェストを修正してください。有効になるまで比較は行われません。",
+        "title": "ビルドマニフェストが正しくありません"
+      },
+      "manifest_missing": {
+        "description": "入力のルート、またはその 1 つ下のフォルダーに shipcheck.manifest.json がないため、比較できませんでした。",
+        "remediation": "ビルドに含まれるべきファイルを一覧にしたマニフェストを追加してください。",
+        "title": "ビルドマニフェストがありません"
+      },
+      "skip_list_truncated": {
+        "description": "取り込み時にスキップされたエントリの一覧が不完全なため、ここで報告された欠落ファイルがそのいずれかである可能性があります。",
+        "title": "スキップしたファイルの一覧が不完全です"
+      },
+      "unexpected_file": {
+        "description": "マニフェストに記載されていないファイルがビルドにあります。",
+        "remediation": "ファイルをマニフェストに記載するか、ビルドから削除してください。",
+        "title": "マニフェストに記載されていないファイル"
+      }
+    },
+    "core": {
+      "bytes_limit_exceeded": {
+        "description": "アーカイブを展開すると {maxBytes, number} バイトを超えて書き込むことになるため、ShipCheck は処理を停止しました。分析は不完全です。",
+        "remediation": "より小さいアーカイブを使うか、ファイルを展開済みのフォルダーを実行の対象にしてください。",
+        "title": "入力が大きすぎて展開できません"
+      },
+      "entry_skipped": {
+        "description": "{skipReason}ため、ShipCheck はこのエントリを読み取りませんでした。",
+        "remediation": "チェックが必要な場合は、ビルド内のエントリの名前を変更するか削除して、分析をもう一度実行してください。",
+        "title": "エントリが読み取られませんでした"
+      },
+      "files_limit_exceeded": {
+        "description": "入力のファイル数が{maxFiles, plural, other {#個}}を超えたため、ShipCheck は読み取りを停止しました。分析は不完全です。",
+        "remediation": "より小さいフォルダーまたはアーカイブを実行の対象にするか、ビルドを分割してください。",
+        "title": "入力のファイル数が多すぎます"
+      },
+      "findings_truncated": {
+        "description": "コード {findingCode} の検出結果が上限を超えました。{keptPerCode, plural, other {#件を保持}}し、{dropped, plural, other {#件を除外}}しました。",
+        "title": "一部の検出結果が除外されました"
+      },
+      "input_empty": {
+        "description": "この入力には分析できるものが見つかりませんでした。",
+        "remediation": "パスがビルドを指していること、ビルドが空でないことを確認してください。",
+        "title": "入力に読み取れるファイルがありません"
+      },
+      "module_failed": {
+        "description": "モジュール {module} は、{cause}ため停止しました。すでに報告された検出結果は保持されています。",
+        "remediation": "分析をもう一度実行してください。再び失敗する場合は、ログを確認してください。",
+        "title": "分析モジュールが失敗しました"
+      },
+      "run_failed": {
+        "description": "{cause}ため、実行が停止しました。",
+        "remediation": "入力を確認して、新しい実行を開始してください。詳細はログにあります。",
+        "title": "実行が失敗しました"
+      }
+    },
+    "input_sequence": {
+      "axes_dead_zone_mismatch": {
+        "description": "デバイス {deviceId} のスティック {stickName} は、x 軸のデッドゾーンが {xDeadZonePermille, number} パーミル、y 軸が {yDeadZonePermille, number} パーミルです。許容される最大の差は {maxDeadZoneGapPermille, number} です。",
+        "remediation": "スティックの両軸に同じデッドゾーンを使うか、円形のデッドゾーンを使ってください。",
+        "title": "スティックの 2 つの軸でデッドゾーンが異なります"
+      },
+      "axes_range_mismatch": {
+        "description": "デバイス {deviceId} のスティック {stickName} では、x 軸が {xReachPermille, number} パーミル、y 軸が {yReachPermille, number} パーミルまで到達しています。許容される最大の差は {maxAxisGapPermille, number} です。これは弱い根拠です。プレイヤーがその方向に倒さなかった可能性があります。",
+        "remediation": "デバイスのキャリブレーションを確認し、両軸でスティックを最大まで倒して記録し直してください。",
+        "title": "スティックの 2 つの軸で到達距離が異なります"
+      },
+      "axis_asymmetric": {
+        "description": "デバイス {deviceId} のコントロール {controlName} は、正方向では {reachPositivePermille, number} パーミル、負方向では {reachNegativePermille, number} パーミルまで到達しています。許容される最大の差は {maxAsymmetryPermille, number} です。これは弱い根拠です。プレイヤーがその方向に倒さなかった可能性があります。",
+        "remediation": "デバイスのキャリブレーションを確認し、コントロールを両方向に最大まで倒して記録し直してください。",
+        "title": "軸の到達距離が一方向で大きく異なります"
+      },
+      "dead_zone_large": {
+        "description": "デバイス {deviceId} のコントロール {controlName} は、範囲の {deadZonePermille, number} パーミルの一定入力を無視しました。上限は {maxDeadZonePermille, number} です。",
+        "remediation": "このコントロールのゲーム側のデッドゾーンを小さくしてください。",
+        "title": "デッドゾーンが大きすぎます"
+      },
+      "dead_zone_small": {
+        "description": "デバイス {deviceId} のコントロール {controlName} は、静止時のノイズを動きに変えました。ゲームは最大 {leakPermille, number} パーミルまでの入力に反応しましたが、静止時のノイズは最大 {restNoisePermille, number} パーミルが想定されています。",
+        "remediation": "静止中のコントロールがドリフトしないよう、ゲーム側のデッドゾーンを少し大きくしてください。",
+        "title": "デッドゾーンが小さすぎます"
+      },
+      "input_ignored": {
+        "description": "デバイス {deviceId} のコントロール {controlName} の {onsets, number} 回の押下のうち、{unansweredOnsets, number} 回にゲームが反応しませんでした。許容される最大の割合は {maxUnansweredPermille, number} パーミルです。",
+        "remediation": "ゲームの負荷が高いとき(読み込み中、メニュー表示中、フォーカスの切り替え時)にも入力がゲームに届くか確認してください。",
+        "title": "ゲームが一部の押下を無視しています"
+      },
+      "response_slow": {
+        "description": "デバイス {deviceId} のコントロール {controlName} の押下の 95 パーセントで、ゲームは {responseP95Ms, number} ミリ秒以内に反応しましたが、これは上限の {maxResponseMs, number} を超えています。",
+        "remediation": "デバイスとゲームの間に入力のバッファリングやフレーム遅延がないか確認してください。",
+        "title": "ゲームの入力への反応が遅いです"
+      },
+      "sequence_empty": {
+        "description": "記録は有効ですが、2 つの入力リストのどちらにも行がないため、何も測定できませんでした。",
+        "remediation": "入力を含むセッションを記録するか、ファイルを削除してください。",
+        "title": "記録に行がありません"
+      },
+      "sequence_invalid": {
+        "description": "記録を使用できません: {sequenceProblem}。記録内の位置(JSON ポインター): {sequencePointer}",
+        "remediation": "記録を修正してください。有効でない記録にはルールが適用されません。",
+        "title": "記録を使用できません"
+      },
+      "sequences_not_analyzed": {
+        "description": "入力には{sequencesTotal, plural, other {#件の記録}}がありますが、1 回の実行で分析できるのは最大 {maxSequences, number} 件です。パスの順で最初のものが判定されました。",
+        "remediation": "残りを確認するには、記録の数が少ないフォルダーでもう一度チェックを実行してください。",
+        "title": "すべての記録が分析されたわけではありません"
+      }
+    }
+  },
+  "input_sequence": {
+    "chart": {
+      "show_table": "表として表示"
+    },
+    "control_type": {
+      "axis": "軸",
+      "button": "ボタン",
+      "trigger": "トリガー",
+      "unknown": "不明な種類"
+    },
+    "controls": {
+      "applied": "反応の行",
+      "caption": "{path} のコントロールごとの測定値",
+      "control": "コントロール",
+      "dead_zone": "デッドゾーン(パーミル)",
+      "device": "デバイス",
+      "not_applicable": "該当なし",
+      "not_measured": "未測定",
+      "raw": "生入力の行",
+      "reach_negative": "負方向の到達距離(パーミル)",
+      "reach_positive": "正方向の到達距離(パーミル)",
+      "response": "反応時間、95 パーセンタイル(ミリ秒)",
+      "type": "種類",
+      "unanswered": "反応のない押下",
+      "unanswered_value": "{onsets, number} 回中 {unanswered, number} 回"
+    },
+    "controls_omitted": "ほかに{count, plural, other {#個のコントロール}}がここには表示されていません。",
+    "curve": {
+      "alt": "伝達曲線: 生の値に対してゲームが適用した値(どちらもパーミル)。生の値を {steps, number} 段階に分けています。{measured, number} 段階にサンプルがあり、それ以外は空です。",
+      "col_applied": "適用された値(パーミル)",
+      "col_raw": "生の値(パーミル)",
+      "legend": "横軸: 生の値。縦軸: 適用された値。単位はパーミルで、0 ~ 1000 です。破線は適用された値が生の値と等しくなる位置です。",
+      "no_samples": "サンプルなし",
+      "step": "{from, number} ~ {to, number}",
+      "title": "伝達曲線"
+    },
+    "curves": {
+      "heading": "伝達曲線"
+    },
+    "device": "{id}({kind}): {controls, plural, other {#個のコントロール}}",
+    "device_kind": {
+      "gamepad": "ゲームパッド",
+      "keyboard": "キーボード",
+      "mouse": "マウス",
+      "unknown": "不明なデバイス"
+    },
+    "duration": {
+      "minutes": "{minutes, number} 分 {seconds, number} 秒",
+      "seconds": "{seconds, number} 秒"
+    },
+    "failed": "Input Sequence の結果を読み込めませんでした。",
+    "heading": "Input Sequence",
+    "limit_note": "1 回の実行で分析する記録は最大 6 件、各記録で説明するコントロールは最大 8 個です。詳細は検出結果の一覧にあります。",
+    "none": "この入力には記録が見つかりませんでした。",
+    "not_analyzed": "{total, number} 件の記録のうち {analyzed, number} 件のみ分析しました。残りはパスの順で除外されました。",
+    "number": "{value, number}",
+    "pointer_root": "記録全体",
+    "recording": {
+      "applied": "ゲームの反応の行",
+      "devices": "デバイス",
+      "duration": "長さ",
+      "empty_note": "この記録は有効ですが行がないため、何も測定されませんでした。",
+      "events": "生入力の行",
+      "invalid_note": "この記録は使用できませんでした。理由は検出結果にあり、この記録にはルールが適用されていません。",
+      "name": "名前",
+      "not_given": "指定なし",
+      "profile": "プロファイル",
+      "state": "状態"
+    },
+    "recordings": {
+      "heading": "記録ごとの結果"
+    },
+    "scope_note": "コントローラー、キーボード、マウスの入力の記録(*.input-sequence.json という名前のファイル)はデータとして読み取られ、実行されることはありません。報告される内容はそれらのファイルに基づくもので、ShipCheck が検証したものではありません。",
+    "show_findings": "このモジュールの検出結果を表示",
+    "state": {
+      "empty": "空",
+      "invalid": "無効",
+      "ok": "有効",
+      "unknown": "不明な状態"
+    },
+    "thresholds": {
+      "heading": "適用中のしきい値",
+      "max_asymmetry": "非対称性の最大値(パーミル)",
+      "max_axis_gap": "軸間の差の最大値(パーミル)",
+      "max_dead_zone": "デッドゾーンの最大値(パーミル)",
+      "max_dead_zone_gap": "軸間のデッドゾーンの差の最大値(パーミル)",
+      "max_response": "反応時間の最大値(ミリ秒)",
+      "max_unanswered": "反応のない押下の割合の最大値(パーミル)",
+      "rest_noise": "静止時のノイズ(パーミル)",
+      "severe_dead_zone": "深刻なデッドゾーン(パーミル)"
+    },
+    "timeline": {
+      "alt": "記録全体にわたる生入力の行。最も活発な区間は {from, number} 秒から {to, number} 秒で、その中の行数は {count, number} です。",
+      "alt_none": "記録全体にわたる生入力の行: ありません。",
+      "col_rows": "生入力の行",
+      "col_slice": "記録の区間",
+      "slice": "{from, number} 秒 ~ {to, number} 秒",
+      "title": "時間ごとのアクティビティ"
+    },
+    "totals": {
+      "analyzed": "分析した記録",
+      "found": "見つかった記録",
+      "heading": "合計"
+    }
+  },
+  "integrity": {
+    "build": {
+      "format_version": "フォーマットのバージョン",
+      "heading": "ビルド",
+      "manifest_path": "マニフェストファイル",
+      "name": "名前",
+      "platform": "プラットフォーム",
+      "unknown": "取得できません",
+      "version": "バージョン"
+    },
+    "failed": "ビルド整合性の結果を読み込めませんでした。",
+    "groups": {
+      "empty": "このグループに期待されるファイルはありません。",
+      "files": "{count, plural, other {期待されるファイル #個}}",
+      "heading": "グループ"
+    },
+    "heading": "ビルド整合性",
+    "limit_note": "この表示には、合計、グループごとの件数、検出結果が含まれます。期待されるすべてのファイルとその状態は一覧表示されません。",
+    "manifest_state": {
+      "ambiguous": "マニフェストが複数あります",
+      "invalid": "マニフェストが無効です",
+      "missing": "マニフェストなし",
+      "ok": "マニフェストは有効です",
+      "unknown": "不明な状態"
+    },
+    "note": {
+      "ambiguous": "マニフェストが複数見つかったため、どれも使用せず、比較は行われませんでした。",
+      "invalid": "マニフェストを使用できなかったため、比較は行われませんでした。問題の内容は検出結果に表示されます。",
+      "missing": "ビルドにマニフェストがないため、比較は行われませんでした。必要なものは検出結果に表示されます。"
+    },
+    "number": "{value, number}",
+    "pointer_root": "マニフェスト全体",
+    "scope_note": "ビルド整合性は、ビルドのファイルをそのビルド自身のマニフェストと照合します。これはパッケージングのチェックであり、改ざんやマルウェアの検査ではありません。",
+    "show_findings": "これらの検出結果を表示",
+    "state_label": "マニフェスト",
+    "status": {
+      "case_mismatch": "大文字と小文字が不一致",
+      "hash_mismatch": "ハッシュが不一致",
+      "heading": "状態別の期待されるファイル",
+      "missing": "欠落",
+      "ok": "一致",
+      "optional_missing": "省略可能、欠落",
+      "share": "{total, number} 件中 {count, number} 件",
+      "size_mismatch": "サイズが不一致",
+      "skipped": "未読み取り",
+      "unknown": "不明な状態",
+      "unverified": "未検証"
+    },
+    "totals": {
+      "broken_references": "壊れた参照",
+      "expected": "期待されるファイル",
+      "hashed_bytes": "ハッシュ計算したデータ",
+      "heading": "合計",
+      "unexpected": "記載のないファイル",
+      "unexpected_not_checked": "未チェック: マニフェストが要求していません"
+    },
+    "truncated": "一部の検出結果は保持されませんでした(上限はコードごとに 1,000 件)。上の合計は正確ですが、検出結果の一覧は完全ではありません。",
+    "truncated_unknown": "検出結果の一覧が完全かどうかを確認できませんでした。"
+  },
+  "menu": {
+    "edit": {
+      "copy": "コピー(&C)",
+      "cut": "切り取り(&T)",
+      "paste": "貼り付け(&P)",
+      "redo": "やり直し(&R)",
+      "select_all": "すべて選択(&A)",
+      "title": "編集(&E)",
+      "undo": "元に戻す(&U)"
+    },
+    "file": {
+      "quit": "終了(&Q)",
+      "title": "ファイル(&F)"
+    },
+    "help": {
+      "about": "ShipCheck のバージョン情報(&A)",
+      "open_logs": "ログフォルダーを開く(&L)",
+      "title": "ヘルプ(&H)"
+    },
+    "view": {
+      "fullscreen": "全画面表示の切り替え(&F)",
+      "language": "言語(&G)",
+      "title": "表示(&V)",
+      "zoom_in": "拡大(&I)",
+      "zoom_out": "縮小(&O)",
+      "zoom_reset": "実際のサイズ(&A)"
+    }
+  },
+  "modules": {
+    "description": {
+      "build_integrity": "ビルドをそのマニフェストと照合します。",
+      "input_sequence": "コントローラー、キーボード、マウスの入力の記録をチェックします。"
+    },
+    "name": {
+      "build_integrity": "ビルド整合性",
+      "core": "コア",
+      "input_sequence": "Input Sequence"
+    },
+    "state": {
+      "ready": "利用可能",
+      "unavailable": "利用不可"
+    },
+    "status": {
+      "completed": "完了",
+      "failed": "失敗",
+      "running": "実行中",
+      "skipped": "スキップ"
+    }
+  },
+  "nav": {
+    "main": {
+      "aria_label": "メイン"
+    },
+    "projects": "プロジェクト",
+    "settings": "設定"
+  },
+  "page_title": {
+    "failed": "バックエンドを起動できませんでした",
+    "project": "プロジェクト",
+    "projects": "プロジェクト",
+    "restarting": "バックエンドを再起動しています",
+    "run": "実行",
+    "settings": "設定",
+    "starting": "起動中",
+    "template": "{page} - ShipCheck"
+  },
+  "projects": {
+    "back": "すべてのプロジェクト",
+    "create": {
+      "done": "プロジェクト {name} を作成しました。",
+      "failed": "プロジェクトを作成できませんでした。",
+      "heading": "新規プロジェクト",
+      "name_hint": "120 文字以内。",
+      "name_label": "プロジェクト名",
+      "submit": "プロジェクトを作成"
+    },
+    "delete": {
+      "done": "プロジェクト {name} を削除しました。",
+      "failed": "プロジェクトを削除できませんでした。",
+      "message": "プロジェクト {name} と、そのすべての実行、ファイル、検出結果が削除されます。この操作は元に戻せません。",
+      "title": "このプロジェクトを削除しますか?"
+    },
+    "description": "プロジェクトは、1 つのゲームのビルドを分析する実行をまとめます。",
+    "empty": {
+      "description": "プロジェクトを作成して、ビルドのチェックを始めましょう。",
+      "title": "プロジェクトはまだありません"
+    },
+    "item": {
+      "created": "作成日: {when, date, medium}",
+      "delete_label": "プロジェクト {name} を削除",
+      "last_run": "最後の実行:",
+      "runs": "{count, plural, other {#回の実行}}"
+    },
+    "list": {
+      "failed": "プロジェクトを読み込めませんでした。",
+      "heading": "プロジェクト一覧"
+    },
+    "page": {
+      "failed": "プロジェクトを読み込めませんでした。"
+    },
+    "sort": {
+      "label": "並べ替え",
+      "name_asc": "名前順(昇順)",
+      "name_desc": "名前順(降順)",
+      "newest": "新しい順",
+      "oldest": "古い順"
+    },
+    "title": "プロジェクト"
+  },
+  "results": {
+    "artifacts": {
+      "empty": "読み取られたファイルはありません。",
+      "failed": "ファイルを読み込めませんでした。",
+      "heading": "読み取ったファイル({count, number})",
+      "sort": {
+        "path_asc": "パス順(昇順)",
+        "path_desc": "パス順(降順)",
+        "size_asc": "小さい順",
+        "size_desc": "大きい順"
+      }
+    },
+    "filters": {
+      "all_codes": "すべてのコード",
+      "all_modules": "すべてのモジュール",
+      "clear": "フィルターをクリア",
+      "code": "検出結果のコード",
+      "heading": "検出結果のフィルター",
+      "module": "モジュール",
+      "path_prefix": "パスの先頭",
+      "severity": "重大度"
+    },
+    "finding": {
+      "code": "コード",
+      "evidence": "ファイルからの根拠",
+      "line": "{line} 行目",
+      "location": "場所",
+      "location_run": "実行全体",
+      "module": "モジュール",
+      "remediation": "対処方法:"
+    },
+    "findings": {
+      "empty_description": "この実行では、アナライザーが報告すべきものを見つけませんでした。",
+      "empty_filtered_description": "フィルターを変更またはクリアすると、ほかの検出結果を表示できます。",
+      "empty_filtered_title": "フィルターに一致する検出結果はありません",
+      "empty_title": "検出結果なし",
+      "failed": "検出結果を読み込めませんでした。",
+      "heading": "検出結果"
+    },
+    "severity": {
+      "critical": "致命的",
+      "high": "高",
+      "info": "情報",
+      "low": "低",
+      "medium": "中"
+    },
+    "sort": {
+      "code_asc": "コード順(昇順)",
+      "code_desc": "コード順(降順)",
+      "label": "並べ替え",
+      "path_asc": "パス順(昇順)",
+      "path_desc": "パス順(降順)",
+      "severity_asc": "重大度の低い順",
+      "severity_desc": "重大度の高い順"
+    }
+  },
+  "runs": {
+    "announce": {
+      "finished": "{path} の実行が終了しました: {status}。"
+    },
+    "cancel": {
+      "done": "実行をキャンセルしました。"
+    },
+    "delete": {
+      "done": "実行を削除しました。",
+      "message": "{path} の実行と、そのファイルおよび検出結果が削除されます。この操作は元に戻せません。",
+      "title": "この実行を削除しますか?"
+    },
+    "empty": {
+      "description": "上で実行を開始して、ビルドを分析しましょう。",
+      "title": "実行はまだありません"
+    },
+    "engine": {
+      "generic": "汎用(特定のゲームエンジンなし)"
+    },
+    "incomplete": {
+      "description": "上限に達して入力の読み取りが停止したため、一部のファイルは分析されていません。ここに問題がなくても、ビルドに問題がないとは限りません。上限に関する検出結果は以下に表示されます。",
+      "title": "入力が最後まで読み取られませんでした"
+    },
+    "input_kind": {
+      "folder": "フォルダー",
+      "zip": "Zip ファイル"
+    },
+    "item": {
+      "artifacts": "{count, plural, other {#個のファイル}}",
+      "cancel": "実行をキャンセル",
+      "cancel_label": "{path} の実行をキャンセル",
+      "created": "作成日時: {when, date, medium} {when, time, short}",
+      "delete_label": "{path} の実行を削除",
+      "findings": "{count, plural, other {#件の検出結果}}",
+      "open": "結果を表示",
+      "open_label": "{path} の実行の結果を表示"
+    },
+    "list": {
+      "failed": "実行を読み込めませんでした。",
+      "heading": "実行"
+    },
+    "modules": {
+      "empty": "開始されたモジュールはまだありません。",
+      "findings": "検出結果",
+      "heading": "分析モジュール",
+      "module": "モジュール",
+      "status": "状態",
+      "version": "バージョン"
+    },
+    "page": {
+      "back": "プロジェクトに戻る",
+      "failed": "実行を読み込めませんでした。",
+      "in_progress": "この実行はまだ処理中です。以下の結果は届き次第更新されます。",
+      "title": "実行結果"
+    },
+    "phase": {
+      "analyzing": "分析中",
+      "ingesting": "入力を読み取り中"
+    },
+    "remove": {
+      "failed": "実行を削除できませんでした。"
+    },
+    "start": {
+      "choose_file": "zip を選択",
+      "choose_folder": "フォルダーを選択",
+      "description": "実行では、このコンピューター上のフォルダーまたは zip ファイルを読み取ってチェックします。ファイルは読み取られるだけで、実行されることはありません。",
+      "done": "実行をキューに追加しました。",
+      "failed": "実行を開始できませんでした。",
+      "heading": "実行を開始",
+      "kind_label": "入力の種類",
+      "modules": {
+        "core_note": "コアのチェックは常に実行されます。",
+        "failed": "モジュールの一覧を読み込めませんでした。実行ではすべてのモジュールが使用されます。",
+        "hint": "何も選択しない場合は、すべてのモジュールが実行されます。",
+        "legend": "実行するモジュール",
+        "unavailable": "{name}(利用不可)"
+      },
+      "path_hint": "フルパスを入力するか貼り付けてください。前後の引用符は取り除かれます。",
+      "path_label": "このコンピューター上のパス",
+      "picker_hint": "ここで選択したパスは入力欄に入力され、あとから編集できます。",
+      "submit": "実行を開始"
+    },
+    "status": {
+      "completed": "完了",
+      "failed": "失敗",
+      "queued": "待機中",
+      "running": "実行中"
+    },
+    "status_with_phase": "{status} · {phase}",
+    "summary": {
+      "by_severity": "重大度別の検出結果",
+      "counts": "合計",
+      "counts_value": "{files, plural, other {#個のファイル}}、{findings, plural, other {#件の検出結果}}",
+      "created": "作成",
+      "engine": "ゲームエンジン",
+      "finished": "終了",
+      "input": "入力",
+      "started": "開始"
+    },
+    "when": "{when, date, medium} {when, time, short}"
+  },
+  "settings": {
+    "ai": {
+      "api_key": "API キー",
+      "api_key_missing": "キーが保存されていません。このコンピューターに保存するには、ここに入力してください。",
+      "api_key_saved": "キーはこのコンピューターに保存されており、再表示されることはありません。置き換えるには、新しいキーを入力してください。",
+      "base_url": "サービスのアドレス(ベース URL)",
+      "base_url_clears_key": "アドレスを変更すると、保存されたキーが削除されます。下でキーをもう一度入力するか、AI をオフのままにしてください。",
+      "base_url_hint": "OpenAI 互換の chat completions API のものです(例: https://api.example.com/v1)。プレーンな http は、このコンピューター(localhost)の場合のみ使用できます。",
+      "description": "任意の設定です。これがなくてもすべての結果は得られます。オンにすると、検出結果に含まれる短い抜粋のみが、設定したサービスに送信される場合があります。",
+      "enabled": "AI アシスタンスを使用",
+      "enabled_hint": "アドレス、モデル、キーがすべて設定されている場合のみオンにできます。",
+      "heading": "AI アシスタンス",
+      "model": "モデル",
+      "remove_key": "保存時に保存済みのキーを削除"
+    },
+    "description": "ここにある内容はすべてこのコンピューターに保存されます。",
+    "failed": "設定を読み込めませんでした。",
+    "language": {
+      "description": "アプリ全体の言語です。変更はすぐに反映されます。",
+      "heading": "言語"
+    },
+    "modules": {
+      "description": "ビルドを分析するモジュールです。この一覧は読み取り専用です。",
+      "failed": "モジュールを読み込めませんでした。",
+      "heading": "分析モジュール"
+    },
+    "save": "設定を保存",
+    "save_failed": "設定を保存できませんでした。",
+    "saved": "設定を保存しました。",
+    "title": "設定"
+  },
+  "startup": {
+    "hint": "詳細はログフォルダーにあります。ヘルプメニューから開けます。",
+    "restarting": "ローカルエンジンが停止したため、再起動しています(試行 {attempt, number} 回目)。",
+    "retry": "再試行",
+    "starting": "ローカルエンジンを起動しています..."
+  },
+  "values": {
+    "actual_kind": {
+      "file": "ファイル",
+      "folder": "フォルダー",
+      "other": "その他(通常のファイルでもフォルダーでもありません)"
+    },
+    "cause": {
+      "input_unavailable": "入力にアクセスできなくなった",
+      "internal": "予期しない内部エラーが発生した",
+      "interrupted": "実行中にアプリが閉じられたか再起動された",
+      "no_space": "ディスクの空き容量が不足していた",
+      "timeout": "許容時間を超えた"
+    },
+    "expected": {
+      "array": "リスト",
+      "boolean": "true または false",
+      "integer": "整数",
+      "object": "オブジェクト",
+      "string": "テキスト"
+    },
+    "limited_by": {
+      "bytes": "バイト数の上限({maxHashedBytes, number} バイト)",
+      "time": "時間の上限"
+    },
+    "manifest_problem": {
+      "duplicate_key": "オブジェクト内で名前が重複しています",
+      "duplicate_path": "同じファイルが 2 回記載されています",
+      "encoding": "テキストが有効な UTF-8 ではありません",
+      "invalid_path": "パスが正しくありません",
+      "invalid_value": "許可されていない値があります",
+      "missing_member": "必須のメンバーがありません",
+      "more_problems": "報告された 20 件より多くの問題があります",
+      "syntax": "JSON の形式が正しくありません",
+      "too_deep": "入れ子が深すぎます",
+      "too_large": "ファイルが大きすぎます",
+      "too_long": "テキストが長すぎます",
+      "too_many_items": "項目が多すぎます",
+      "unknown_member": "フォーマットに含まれないメンバーがあります",
+      "unreadable": "ファイルを読み取れませんでした",
+      "unsupported_version": "フォーマットのバージョンがサポートされていません",
+      "wrong_type": "値の型が正しくありません"
+    },
+    "missing": {
+      "api_key": "API キー",
+      "base_url": "ベース URL",
+      "model": "モデル"
+    },
+    "reason": {
+      "disabled": "設定でオフになっています",
+      "not_configured": "オンになっていますが、アドレス、モデル、キーのいずれかが未設定です"
+    },
+    "sequence_problem": {
+      "duplicate_key": "オブジェクト内で名前が重複しています",
+      "duplicate_name": "デバイスまたはコントロールの名前が 2 回使われています",
+      "encoding": "テキストが有効な UTF-8 ではありません",
+      "invalid_reference": "記録で宣言されていないデバイスまたはコントロールを参照している行があります",
+      "invalid_value": "許可されていない値があります",
+      "missing_member": "必須のメンバーがありません",
+      "more_problems": "報告された 20 件より多くの問題があります",
+      "syntax": "JSON の形式が正しくありません",
+      "time_order": "行の時刻が順番になっていません",
+      "too_deep": "入れ子が深すぎます",
+      "too_large": "ファイルが大きすぎます",
+      "too_long": "テキストが長すぎます",
+      "too_many_items": "項目が多すぎます",
+      "unknown_member": "フォーマットに含まれないメンバーがあります",
+      "unreadable": "ファイルを読み取れませんでした",
+      "unsupported_version": "フォーマットのバージョンがサポートされていません",
+      "wrong_type": "値の型が正しくありません"
+    },
+    "skip_reason": {
+      "absolute_path": "パスが入力からの相対パスではなく絶対パスである",
+      "duplicate_name": "同じ名前の別のエントリがある",
+      "encrypted": "暗号化されている",
+      "invalid_name": "名前が正しくない",
+      "path_too_long": "パスが長すぎる",
+      "path_traversal": "パスが入力の外に出ようとしている",
+      "ratio_exceeded": "圧縮サイズから許容される範囲を大きく超えて展開される",
+      "special_file": "デバイスやパイプなどの特殊ファイルである",
+      "symlink": "シンボリックリンクである",
+      "too_deep": "入れ子が深すぎる",
+      "too_large": "大きすぎる",
+      "unreadable": "読み取れなかった",
+      "unsupported_compression": "サポートされていない圧縮方式を使っている"
+    }
+  },
+  "violations": {
+    "settings": {
+      "ai_incomplete": "{missing}がないと AI をオンにできません。"
+    },
+    "validation": {
+      "empty": "この値を空にすることはできません。",
+      "insecure_url": "https を使用してください。http はこのコンピューター(localhost)の場合のみ使用できます。",
+      "invalid_characters": "この値には使用できない文字が含まれています。名前には制御文字や文字の方向を変える文字を使えません。キーには、スペースを含まない表示可能な ASCII 文字のみ使用できます。",
+      "invalid_language": "この言語はサポートされていません。",
+      "invalid_path": "このコンピューター上のフルパスを、ルートから入力してください(例: /home/you/build または C:\\builds\\game)。.. を含むパスは使用できません。",
+      "invalid_type": "この値は{expected}である必要があります。",
+      "invalid_url": "有効なウェブアドレスを入力してください。ASCII 文字のみ、認証情報・クエリ文字列・フラグメントなし、リンクローカル・未指定・マルチキャスト・メタデータのホストは不可です。",
+      "invalid_value": "この値は許可されている値のいずれでもありません。",
+      "out_of_range": "{min, number} から {max, number} までの数値を使用してください。",
+      "required": "この値は必須です。",
+      "too_long": "{max, plural, other {#文字}}以内にしてください。",
+      "unknown_field": "このフィールドは認識されません。"
+    }
+  }
+}

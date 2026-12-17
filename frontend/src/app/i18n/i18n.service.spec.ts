@@ -25,7 +25,15 @@ describe('I18nService.init', () => {
     const i18n = TestBed.inject(I18nService);
 
     expect(i18n.active()).toBe('en');
-    expect(i18n.locales().map((entry) => entry.tag)).toEqual(['en', 'pt-BR']);
+    expect(i18n.locales().map((entry) => entry.tag)).toEqual([
+      'en',
+      'es',
+      'ja',
+      'ko',
+      'pt-BR',
+      'zh-CN',
+      'zh-TW',
+    ]);
     expect(i18n.activeEntry()).toMatchObject({ tag: 'en', name: 'English' });
     expect(document.documentElement.lang).toBe('en');
     expect(document.documentElement.dir).toBe('ltr');

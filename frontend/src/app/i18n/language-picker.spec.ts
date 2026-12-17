@@ -26,8 +26,24 @@ describe('LanguagePicker', () => {
   it('lists the manifest languages by autonym, marks each with its lang, and selects the active one', async () => {
     const { el } = await renderComponent(LanguagePicker);
     const options = Array.from(select(el).options);
-    expect(options.map((option) => text(option))).toEqual(['English', 'Português (Brasil)']);
-    expect(options.map((option) => option.getAttribute('lang'))).toEqual(['en', 'pt-BR']);
+    expect(options.map((option) => text(option))).toEqual([
+      'English',
+      'Español',
+      '日本語',
+      '한국어',
+      'Português (Brasil)',
+      '简体中文',
+      '繁體中文',
+    ]);
+    expect(options.map((option) => option.getAttribute('lang'))).toEqual([
+      'en',
+      'es',
+      'ja',
+      'ko',
+      'pt-BR',
+      'zh-CN',
+      'zh-TW',
+    ]);
     expect(select(el).value).toBe('en');
     expect(el.querySelector('label')?.getAttribute('for')).toBe(select(el).id);
     expect(text(el.querySelector('label'))).toBe(en.app.language.label);

@@ -10,7 +10,7 @@ The Angular UI of ShipCheck. It is built here, served by the Electron shell as `
 | --- | --- |
 | Angular 22 app `shipcheck`: standalone components, signals, zoneless, OnPush | done |
 | Tailwind CSS 4 with the brand tokens of `logos/cores.css` (dark theme), Font Awesome Free (`fas fa-*`) and AOS, all bundled | done |
-| i18n per `docs/i18n.md`: ICU messages, `en` and `pt-BR`, runtime switch, `setLanguage` on every change, locale files copied verbatim to `locales/` in the build | done |
+| i18n per `docs/i18n.md`: ICU messages, seven languages (`en`, `es`, `ja`, `ko`, `pt-BR`, `zh-CN`, `zh-TW`), runtime switch, `setLanguage` on every change, locale files copied verbatim to `locales/` in the build | done |
 | i18n check (rules I18N-01 to I18N-11), part of `make test-frontend` | done |
 | API client typed from `docs/api.openapi.yaml` (never throws on unknown enum values or members), mocked API from the YAML examples | done |
 | Strict CSP of `docs/desktop.md` 5.3 (no `unsafe-inline`, no `unsafe-eval`), proved with the production build | done |
@@ -30,7 +30,7 @@ these endpoints is B3 to B6).
 | Untrusted text (names, paths, excerpts, module ids, string params) is plain text in a bidi isolate (`<bdi>` in templates, U+2068 and U+2069 inside messages) after `neutralize` (`bidi.ts`) replaced any of U+2066 to U+2069 in it with U+FFFD, so a pop in the text cannot close the isolate early; no `[innerHTML]`, no `bypassSecurityTrust*` | done |
 | Polling stops for good when a page is destroyed (`Poller.dispose`, and the counters of the loaders): an answer that arrives later starts nothing | done |
 | Focus after an action that removes the pressed button: Clear filters moves it to the filters group, cancelling a queued run to the heading of the runs list, deleting to the main region | done |
-| Accessibility: WCAG 2.1 A and AA with axe on every screen in `en` and `pt-BR`, keyboard use, native `<dialog>` confirmations, no horizontal overflow at 960 x 600, reduced motion | done |
+| Accessibility: WCAG 2.1 A and AA with axe on every screen in every shipped language, keyboard use, native `<dialog>` confirmations, no horizontal overflow at 960 x 600, reduced motion | done |
 
 ## What exists (task F3)
 
@@ -83,14 +83,14 @@ Inside the container (`make shell`): `npm run lint`, `npm run format`, `npm run 
 | `src/app/shell/` | the header (brand, navigation, health, language picker) |
 | `src/app/projects/`, `runs/`, `settings/` | the screens, lazy loaded one by one |
 | `src/app/integrity/`, `ai-report/` | the Build Integrity view and the AI report with its preview (F3), shown by the run page |
-| `src/locales/` | `index.json` (manifest), `en.json`, `pt-BR.json`; copied verbatim to `locales/` in the build |
+| `src/locales/` | `index.json` (manifest) and one `<tag>.json` per language; copied verbatim to `locales/` in the build |
 | `src/testing/` | harness, mocked API (`mock-api.ts`), generated examples |
 | `tools/` | i18n check, API generator, build and coverage checks, license inventory, version setter (all tested) |
 | `tests/browser/` | Playwright: CSP and acceptance (`f1.acceptance.pw.ts`, `f2.acceptance.pw.ts`, `f3.acceptance.pw.ts`), axe, runtime language switch, dev proxy |
 
 ## i18n
 
-- Every user-visible string is a key in `src/locales/en.json` and `src/locales/pt-BR.json`. Add a language by
+- Every user-visible string is a key in `src/locales/en.json` and in every other `src/locales/<tag>.json`. Add a language by
   following `docs/i18n.md`; `npm run i18n:format` sorts the keys of `<tag>.json` (the manifest `index.json` keeps its own order) and `npm run i18n:check` runs the checks on the sources.
 - The check understands these call forms (anything else with a dynamic key is rule I18N-07):
   template `{{ 'key' | t }}` and `{{ 'key' | t: { name: value } }}`; code `x.t('key', ...)` and

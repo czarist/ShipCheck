@@ -1,0 +1,964 @@
+{
+  "ai_report": {
+    "confirm": "发送并撰写报告",
+    "done": "AI 报告：{status}。",
+    "failed_load": "无法加载 AI 报告。",
+    "failure": {
+      "cause": "详情：{cause}",
+      "heading": "无法撰写报告",
+      "status": "原因：{status}"
+    },
+    "failure_cause": {
+      "bad_content_type": "返回内容不是 JSON",
+      "bad_encoding": "返回内容的编码不受支持",
+      "bad_json": "无法解析返回内容",
+      "busy": "另一个 AI 请求正在进行",
+      "cancelled": "请求已取消",
+      "connect_timeout": "连接时间过长",
+      "disabled": "AI 已关闭",
+      "dns": "找不到服务器名称",
+      "empty_answer": "返回内容中没有文本",
+      "http_client_error": "服务器拒绝了请求（HTTP 4xx）",
+      "http_server_error": "服务器出错（HTTP 5xx）",
+      "internal": "发生内部错误",
+      "missing_setting": "缺少设置（地址、模型或密钥）",
+      "network": "发生网络错误",
+      "rate_limited": "服务器要求降低请求频率（速率限制）",
+      "read_timeout": "服务器响应时间过长",
+      "redirect": "服务器试图重定向，这是不允许的",
+      "request_too_large": "请求过大",
+      "response_too_large": "返回内容过大",
+      "total_timeout": "请求耗时过长",
+      "unknown": "此版本无法识别的错误",
+      "url_insecure": "地址必须使用 https（本机可使用 http）",
+      "url_invalid": "AI 地址无效",
+      "url_unsafe": "AI 地址指向不允许访问的位置"
+    },
+    "failure_status": {
+      "disabled": "AI 已关闭",
+      "interrupted": "应用已停止，报告被中断",
+      "not_configured": "AI 尚未完整配置",
+      "refused": "AI 服务器拒绝了请求",
+      "timeout": "AI 服务器响应时间过长",
+      "unavailable": "无法使用 AI 服务器",
+      "unknown": "此版本无法识别的错误"
+    },
+    "heading": "AI 报告：{module}",
+    "intro": "您设置的 AI 服务器可以针对这些结果撰写一份简短报告。在您确认之前不会发送任何内容，且 AI 不会更改任何严重程度。",
+    "not_available": "此报告无法使用 AI。",
+    "open_settings": "打开设置",
+    "pending": "正在撰写报告。本页面会自动再次检查。",
+    "preview": {
+      "button": "预览将要发送的内容",
+      "changed": "自您打开预览后，将要发送的内容已发生变化（例如语言）。请重新阅读并确认。",
+      "facts": "事实（{count, number}）",
+      "facts_empty": "没有事实。",
+      "facts_truncated": "由于大小限制，部分事实已被省略。",
+      "failed": "无法加载预览。",
+      "heading": "将发送给您的 AI 服务器的内容",
+      "hide": "隐藏预览",
+      "instruction": "指令",
+      "language": "回答语言：{language}",
+      "opened": "预览已打开。请阅读将要发送的内容，然后确认或隐藏。",
+      "system_message": "系统消息"
+    },
+    "request_failed": "无法请求报告。",
+    "result": {
+      "created": "请求时间：{when, date, medium} {when, time, short}",
+      "facts_sent": "{sent, plural, other {已发送 # 条事实。}}",
+      "facts_truncated": "由于大小限制，部分事实已被省略。",
+      "text_label": "报告正文"
+    },
+    "retry": "重新撰写报告",
+    "status": {
+      "failed": "失败",
+      "pending": "撰写中",
+      "ready": "就绪",
+      "unknown": "未知"
+    },
+    "still_pending": "报告耗时较长，但仍可能完成。",
+    "still_pending_action": "再次检查"
+  },
+  "app": {
+    "health": {
+      "checking": "正在检查本地引擎...",
+      "down": "本地引擎正在运行，但尚未就绪。",
+      "unknown": "本地引擎返回了此版本无法识别的状态。",
+      "up": "本地引擎已就绪。"
+    },
+    "language": {
+      "changed": "语言已切换为 {name}。",
+      "label": "语言"
+    },
+    "name": "ShipCheck",
+    "skip_link": {
+      "action": "跳到主要内容"
+    },
+    "title": "ShipCheck – 独立游戏质量检测"
+  },
+  "backend": {
+    "config_invalid": {
+      "description": "本地引擎拒绝了其配置。",
+      "title": "引擎配置无效"
+    },
+    "contract_mismatch": {
+      "description": "本地引擎返回了意外的响应（HTTP {status, number}）。",
+      "title": "引擎响应异常"
+    },
+    "crashed": {
+      "description": "本地引擎多次停止（{restarts, plural, other {已重启 # 次}}）。",
+      "title": "引擎多次停止"
+    },
+    "database_failed": {
+      "description": "本地数据库无法启动。",
+      "title": "数据库无法启动"
+    },
+    "exited_early": {
+      "description": "本地引擎在启动时停止（退出码 {exitCode, number}，{attempts, plural, other {尝试 # 次}}）。",
+      "title": "引擎在启动时停止"
+    },
+    "not_found": {
+      "description": "找不到本地引擎。请重新安装 ShipCheck。",
+      "title": "找不到本地引擎"
+    },
+    "port_unavailable": {
+      "description": "没有可用的空闲本地端口。",
+      "title": "没有空闲端口"
+    },
+    "start_failed": {
+      "description": "无法启动本地引擎。",
+      "title": "引擎无法启动"
+    },
+    "start_timeout": {
+      "description": "本地引擎在 {seconds, plural, other {# 秒}}后仍未就绪。",
+      "title": "引擎启动时间过长"
+    }
+  },
+  "client_errors": {
+    "desktop_busy": "已有一个选择对话框处于打开状态。请先完成或关闭它。",
+    "desktop_dialog_failed": "选择对话框未返回可用的路径。请改为手动输入路径。",
+    "desktop_incompatible": {
+      "description": "桌面应用与其接口版本不一致，因此无法使用本地引擎。请安装版本匹配的 ShipCheck。",
+      "title": "应用版本不兼容"
+    },
+    "desktop_not_applicable": "应用正在关闭，无法打开选择对话框。",
+    "locale_load_failed": "无法加载 {name} 的语言文件。语言未更改。",
+    "no_response": "本地引擎没有响应。",
+    "timeout": "本地引擎响应时间过长。",
+    "unreadable_response": "本地引擎返回了无法解析的响应。"
+  },
+  "common": {
+    "cancel": "取消",
+    "delete": "删除",
+    "loading": "正在加载...",
+    "pager": {
+      "aria_label": "分页",
+      "next": "下一页",
+      "previous": "上一页",
+      "range": "第 {from, number} 至 {to, number} 项，共 {total, number} 项"
+    },
+    "retry": "重试"
+  },
+  "dialog": {
+    "about": {
+      "close": "关闭",
+      "detail": "基于 MIT 许可证的免费开源软件。",
+      "message": "ShipCheck {version}",
+      "title": "关于 ShipCheck"
+    },
+    "pick_file": {
+      "filter_zip": "Zip 压缩包",
+      "select": "选择文件",
+      "title": "选择构建的 zip 文件"
+    },
+    "pick_folder": {
+      "select": "选择文件夹",
+      "title": "选择构建文件夹"
+    }
+  },
+  "errors": {
+    "ai": {
+      "not_available": "AI 不可用：{reason}。"
+    },
+    "ai_report": {
+      "in_progress": "此模块的 AI 报告正在撰写中。",
+      "not_found": "尚未为此模块请求 AI 报告。"
+    },
+    "auth": {
+      "token_invalid": "本地引擎拒绝了会话令牌。",
+      "token_missing": "应用无法向本地引擎进行身份验证（缺少令牌）。"
+    },
+    "input": {
+      "archive_unreadable": "文件为空，或不是可读取的 zip 压缩包。",
+      "kind_mismatch": "该路径是{actualKind}，与您选择的输入类型不符。",
+      "not_found": "此计算机上该路径下不存在任何内容。",
+      "not_readable": "ShipCheck 无权读取此路径。"
+    },
+    "method": {
+      "not_allowed": "此处不允许该操作（允许的方法：{allowed}）。"
+    },
+    "module_run": {
+      "in_progress": "模块尚未完成。请在运行结束后重试。",
+      "not_found": "此模块在本次运行中没有结果。"
+    },
+    "project": {
+      "not_found": "未找到此项目。它可能已被删除。"
+    },
+    "request": {
+      "host_not_allowed": "本地引擎不接受来自此地址的请求。",
+      "malformed": "无法解析该请求。",
+      "too_large": "请求超过了 {max, number} 字节的上限。",
+      "unsupported_media_type": "不支持该请求格式（应为：{expected}）。"
+    },
+    "resource": {
+      "not_found": "未找到所请求的资源。"
+    },
+    "run": {
+      "in_progress": "该运行仍在处理中，目前无法移除。请在其完成后重试。",
+      "not_found": "未找到此运行。它可能已被删除。"
+    },
+    "server": {
+      "internal": "本地引擎遇到意外错误。详情请查看日志。"
+    },
+    "validation": {
+      "failed": "{violationsCount, plural, other {# 个值无效。}}请检查各字段后重试。"
+    }
+  },
+  "fallback": {
+    "backend": {
+      "description": "本地引擎出现故障（代码：{code}）。",
+      "title": "引擎故障"
+    },
+    "error": "出现了问题（代码：{code}）。",
+    "finding": {
+      "description": "此版本的应用无法识别该发现项（代码：{code}）。",
+      "title": "无法识别的发现项"
+    },
+    "violation": "此值无效（代码：{code}）。"
+  },
+  "findings": {
+    "build_integrity": {
+      "broken_reference": {
+        "description": "此文件引用了 {referenceTarget}，但构建中不存在该文件。",
+        "remediation": "添加被引用的文件，或修正该引用。",
+        "title": "引用了缺失的文件"
+      },
+      "file_case_mismatch": {
+        "description": "预期的文件（组 {fileGroup}）不存在，但 {foundPath} 与其仅在字母大小写或 Unicode 形式上不同。在区分大小写的系统上会出错。",
+        "remediation": "将文件重命名为清单中的准确路径。",
+        "title": "文件名的字母大小写不同"
+      },
+      "file_hash_mismatch": {
+        "description": "文件（组 {fileGroup}）的 SHA-256 为 {actualSha256}，但清单声明的是 {expectedSha256}。",
+        "remediation": "重新构建该文件；如果此变更是有意的，请更新清单中的哈希值。",
+        "title": "文件内容与清单不一致"
+      },
+      "file_missing": {
+        "description": "清单要求存在组 {fileGroup} 的一个文件，但构建中没有该文件。",
+        "remediation": "将该文件添加到构建中，或在清单中将其标记为可选。",
+        "title": "缺少必需的文件"
+      },
+      "file_size_mismatch": {
+        "description": "文件（组 {fileGroup}）为 {actualBytes, number} 字节，但清单声明的是 {expectedBytes, number} 字节。",
+        "remediation": "重新构建该文件；如果此变更是有意的，请更新清单中的大小。",
+        "title": "文件大小不正确"
+      },
+      "file_skipped": {
+        "description": "该文件或其上层文件夹（组 {fileGroup}）未被读取：{skipReason}。",
+        "title": "文件未被读取"
+      },
+      "hash_not_checked": {
+        "description": "该文件（组 {fileGroup}）声明了哈希值，但无法读取以计算哈希。",
+        "title": "未校验文件哈希"
+      },
+      "hashing_limited": {
+        "description": "哈希计算在{limitedBy}处停止；{notChecked, plural, other {# 个文件未计算哈希}}。",
+        "title": "哈希计算受到限制"
+      },
+      "manifest_ambiguous": {
+        "description": "找到了 {candidatesTotal, plural, other {# 个清单}}（{candidates}），因此未使用任何一个。",
+        "remediation": "构建中只保留一个 shipcheck.manifest.json。",
+        "title": "存在多个构建清单"
+      },
+      "manifest_invalid": {
+        "description": "无法使用该清单：{manifestProblem}。清单中的位置（JSON Pointer）：{manifestPointer}",
+        "remediation": "修正清单；在清单有效之前不会进行任何比较。",
+        "title": "构建清单无效"
+      },
+      "manifest_missing": {
+        "description": "输入的根目录或其下一级文件夹中没有 shipcheck.manifest.json，因此无法进行比较。",
+        "remediation": "添加一个清单，列出构建必须包含的文件。",
+        "title": "没有构建清单"
+      },
+      "skip_list_truncated": {
+        "description": "导入时跳过的条目列表不完整，因此此处报告的缺失文件可能就在其中。",
+        "title": "跳过文件列表不完整"
+      },
+      "unexpected_file": {
+        "description": "构建中有一个清单未列出的文件。",
+        "remediation": "在清单中列出该文件，或将其从构建中移除。",
+        "title": "文件未在清单中列出"
+      }
+    },
+    "core": {
+      "bytes_limit_exceeded": {
+        "description": "解压该压缩包将写入超过 {maxBytes, number} 字节的数据，因此 ShipCheck 已停止。分析不完整。",
+        "remediation": "请使用较小的压缩包，或让运行指向已解压文件的文件夹。",
+        "title": "输入过大，无法解压"
+      },
+      "entry_skipped": {
+        "description": "ShipCheck 未读取此条目，原因：{skipReason}。",
+        "remediation": "请在构建中重命名或移除该条目；如需检查它，请重新运行分析。",
+        "title": "有条目未被读取"
+      },
+      "files_limit_exceeded": {
+        "description": "输入包含超过 {maxFiles, plural, other {# 个文件}}，因此 ShipCheck 停止了读取。分析不完整。",
+        "remediation": "请让运行指向更小的文件夹或压缩包，或将构建拆分为多个部分。",
+        "title": "输入中的文件过多"
+      },
+      "findings_truncated": {
+        "description": "代码 {findingCode} 产生的发现项超出了上限：{keptPerCode, plural, other {保留了 # 项}}，{dropped, plural, other {省略了 # 项}}。",
+        "title": "部分发现项已被省略"
+      },
+      "input_empty": {
+        "description": "ShipCheck 在此输入中没有找到可分析的内容。",
+        "remediation": "请检查路径是否指向构建，且构建不为空。",
+        "title": "输入中没有可读取的文件"
+      },
+      "module_failed": {
+        "description": "模块 {module} 已停止，原因：{cause}。它已报告的发现项会被保留。",
+        "remediation": "请重新运行分析。如果再次失败，请查看日志。",
+        "title": "分析模块运行失败"
+      },
+      "run_failed": {
+        "description": "运行已停止，原因：{cause}。",
+        "remediation": "请检查输入并开始新的运行。详情请查看日志。",
+        "title": "运行失败"
+      }
+    },
+    "input_sequence": {
+      "axes_dead_zone_mismatch": {
+        "description": "设备 {deviceId} 的摇杆 {stickName} 在 x 轴上的死区为 {xDeadZonePermille, number} 千分点，在 y 轴上为 {yDeadZonePermille, number}；允许的最大差值为 {maxDeadZoneGapPermille, number}。",
+        "remediation": "请为摇杆的两个轴使用相同的死区，或使用圆形死区。",
+        "title": "摇杆两个轴的死区不同"
+      },
+      "axes_range_mismatch": {
+        "description": "在设备 {deviceId} 的摇杆 {stickName} 上，x 轴达到 {xReachPermille, number} 千分点，y 轴达到 {yReachPermille, number}；允许的最大差值为 {maxAxisGapPermille, number}。这只是较弱的证据：玩家可能没有向该方向推到底。",
+        "remediation": "请检查设备的校准，并重新录制，将摇杆在两个轴上都推到底。",
+        "title": "摇杆两个轴的到达距离不同"
+      },
+      "axis_asymmetric": {
+        "description": "设备 {deviceId} 的控件 {controlName} 在正方向达到 {reachPositivePermille, number} 千分点，在负方向达到 {reachNegativePermille, number}；允许的最大差值为 {maxAsymmetryPermille, number}。这只是较弱的证据：玩家可能没有向该方向推到底。",
+        "remediation": "请检查设备的校准，并重新录制，将控件在两个方向上都推到底。",
+        "title": "轴在一个方向上比另一个方向到达得更远"
+      },
+      "dead_zone_large": {
+        "description": "设备 {deviceId} 的控件 {controlName} 忽略了占其范围 {deadZonePermille, number} 千分点的持续输入；上限为 {maxDeadZonePermille, number}。",
+        "remediation": "请减小游戏中此控件的死区。",
+        "title": "死区过大"
+      },
+      "dead_zone_small": {
+        "description": "设备 {deviceId} 的控件 {controlName} 将静止噪声转成了移动：游戏对最高 {leakPermille, number} 千分点的输入作出了响应，而静止噪声预计最高为 {restNoisePermille, number}。",
+        "remediation": "请适当提高游戏的死区，使处于静止状态的控件不会漂移。",
+        "title": "死区过小"
+      },
+      "input_ignored": {
+        "description": "设备 {deviceId} 的控件 {controlName} 共按下 {onsets, number} 次，游戏对其中 {unansweredOnsets, number} 次没有响应；允许的最大占比为 {maxUnansweredPermille, number} 千分点。",
+        "remediation": "请检查游戏在忙碌时（加载、菜单、焦点切换）是否仍能收到输入。",
+        "title": "游戏忽略了部分按键"
+      },
+      "response_slow": {
+        "description": "在设备 {deviceId} 的控件 {controlName} 的按键中，95% 的按键在 {responseP95Ms, number} 毫秒内得到游戏响应，超过了 {maxResponseMs, number} 的上限。",
+        "remediation": "请查找设备与游戏之间是否存在输入缓冲或帧延迟。",
+        "title": "游戏对输入的响应缓慢"
+      },
+      "sequence_empty": {
+        "description": "该录制文件有效，但两个输入列表中都没有任何行，因此无法测量。",
+        "remediation": "请录制一段包含输入的会话，或移除该文件。",
+        "title": "录制文件没有任何行"
+      },
+      "sequence_invalid": {
+        "description": "无法使用该录制文件：{sequenceProblem}。录制文件中的位置（JSON Pointer）：{sequencePointer}",
+        "remediation": "请修正录制文件；对无效的录制文件不会运行任何规则。",
+        "title": "无法使用录制文件"
+      },
+      "sequences_not_analyzed": {
+        "description": "输入包含 {sequencesTotal, plural, other {# 个录制文件}}，但一次运行最多分析 {maxSequences, number} 个：按路径顺序评估了前面的文件。",
+        "remediation": "请对录制文件较少的文件夹再次运行检查，以查看其余文件。",
+        "title": "并非所有录制文件都已分析"
+      }
+    }
+  },
+  "input_sequence": {
+    "chart": {
+      "show_table": "以表格显示"
+    },
+    "control_type": {
+      "axis": "轴",
+      "button": "按钮",
+      "trigger": "扳机",
+      "unknown": "未知类型"
+    },
+    "controls": {
+      "applied": "响应行",
+      "caption": "{path} 中各控件的测量值",
+      "control": "控件",
+      "dead_zone": "死区（千分点）",
+      "device": "设备",
+      "not_applicable": "不适用",
+      "not_measured": "未测量",
+      "raw": "原始行",
+      "reach_negative": "负向到达值（千分点）",
+      "reach_positive": "正向到达值（千分点）",
+      "response": "响应时间，第 95 百分位（毫秒）",
+      "type": "类型",
+      "unanswered": "未响应的按键",
+      "unanswered_value": "{onsets, number} 次中有 {unanswered, number} 次"
+    },
+    "controls_omitted": "此处未列出另外 {count, plural, other {# 个控件}}。",
+    "curve": {
+      "alt": "传递曲线：游戏应用的值与原始值的对应关系，均以千分点表示，原始值分为 {steps, number} 个区间。其中 {measured, number} 个区间有样本，其余留空。",
+      "col_applied": "应用值（千分点）",
+      "col_raw": "原始值（千分点）",
+      "legend": "横轴：原始值。纵轴：应用值。单位为千分点，范围 0 至 1000。虚线表示应用值等于原始值的位置。",
+      "no_samples": "没有样本",
+      "step": "{from, number} 至 {to, number}",
+      "title": "传递曲线"
+    },
+    "curves": {
+      "heading": "传递曲线"
+    },
+    "device": "{id}（{kind}）：{controls, plural, other {# 个控件}}",
+    "device_kind": {
+      "gamepad": "游戏手柄",
+      "keyboard": "键盘",
+      "mouse": "鼠标",
+      "unknown": "未知设备"
+    },
+    "duration": {
+      "minutes": "{minutes, number} 分 {seconds, number} 秒",
+      "seconds": "{seconds, number} 秒"
+    },
+    "failed": "无法加载 Input Sequence 结果。",
+    "heading": "Input Sequence",
+    "limit_note": "一次运行最多分析 6 个录制文件，每个录制文件最多描述 8 个控件。详细信息请见发现项列表。",
+    "none": "在此输入中没有找到录制文件。",
+    "not_analyzed": "{total, number} 个录制文件中只分析了 {analyzed, number} 个；其余文件按路径顺序被省略。",
+    "number": "{value, number}",
+    "pointer_root": "整个录制文件",
+    "recording": {
+      "applied": "游戏响应的行",
+      "devices": "设备",
+      "duration": "时长",
+      "empty_note": "该录制文件有效但没有任何行，因此未进行测量。",
+      "events": "原始输入的行",
+      "invalid_note": "无法使用该录制文件。原因见发现项，且未对其运行任何规则。",
+      "name": "名称",
+      "not_given": "未提供",
+      "profile": "配置文件",
+      "state": "状态"
+    },
+    "recordings": {
+      "heading": "逐个录制文件"
+    },
+    "scope_note": "控制器、键盘和鼠标输入的录制文件（名为 *.input-sequence.json 的文件）仅作为数据读取，绝不会被运行。报告的内容来自这些文件，ShipCheck 不会对其进行验证。",
+    "show_findings": "显示此模块的发现项",
+    "state": {
+      "empty": "空",
+      "invalid": "无效",
+      "ok": "有效",
+      "unknown": "未知状态"
+    },
+    "thresholds": {
+      "heading": "当前生效的阈值",
+      "max_asymmetry": "最大不对称度（千分点）",
+      "max_axis_gap": "轴之间的最大差值（千分点）",
+      "max_dead_zone": "最大死区（千分点）",
+      "max_dead_zone_gap": "轴之间的最大死区差值（千分点）",
+      "max_response": "最慢响应（毫秒）",
+      "max_unanswered": "未响应按键的最大占比（千分点）",
+      "rest_noise": "静止噪声（千分点）",
+      "severe_dead_zone": "严重死区（千分点）"
+    },
+    "timeline": {
+      "alt": "录制期间的原始输入行。最活跃的区间为 {from, number} 秒至 {to, number} 秒，其中的行数：{count, number}。",
+      "alt_none": "录制期间的原始输入行：没有。",
+      "col_rows": "原始输入的行",
+      "col_slice": "录制区间",
+      "slice": "{from, number} 秒至 {to, number} 秒",
+      "title": "随时间变化的活动"
+    },
+    "totals": {
+      "analyzed": "已分析的录制文件",
+      "found": "找到的录制文件",
+      "heading": "总计"
+    }
+  },
+  "integrity": {
+    "build": {
+      "format_version": "格式版本",
+      "heading": "构建",
+      "manifest_path": "清单文件",
+      "name": "名称",
+      "platform": "平台",
+      "unknown": "不可用",
+      "version": "版本"
+    },
+    "failed": "无法加载构建完整性结果。",
+    "groups": {
+      "empty": "此组中没有预期的文件。",
+      "files": "{count, plural, other {# 个预期文件}}",
+      "heading": "组"
+    },
+    "heading": "构建完整性",
+    "limit_note": "此视图显示总计、各组的数量和发现项，不会逐一列出每个预期文件及其状态。",
+    "manifest_state": {
+      "ambiguous": "存在多个清单",
+      "invalid": "清单无效",
+      "missing": "没有清单",
+      "ok": "清单有效",
+      "unknown": "未知状态"
+    },
+    "note": {
+      "ambiguous": "找到了多个清单，因此未使用任何一个，也未进行任何比较。",
+      "invalid": "无法使用该清单，因此未进行任何比较。具体问题见发现项。",
+      "missing": "构建中没有清单，因此未进行任何比较。所需内容见发现项。"
+    },
+    "number": "{value, number}",
+    "pointer_root": "整个清单",
+    "scope_note": "构建完整性会根据构建自身的清单检查其文件。这是一项打包检查，而不是篡改或恶意软件检查。",
+    "show_findings": "显示这些发现项",
+    "state_label": "清单",
+    "status": {
+      "case_mismatch": "字母大小写错误",
+      "hash_mismatch": "哈希值错误",
+      "heading": "按状态划分的预期文件",
+      "missing": "缺失",
+      "ok": "匹配",
+      "optional_missing": "可选，缺失",
+      "share": "{total, number} 个中有 {count, number} 个",
+      "size_mismatch": "大小错误",
+      "skipped": "未读取",
+      "unknown": "未知状态",
+      "unverified": "未验证"
+    },
+    "totals": {
+      "broken_references": "失效的引用",
+      "expected": "预期文件",
+      "hashed_bytes": "已计算哈希的数据",
+      "heading": "总计",
+      "unexpected": "未列出的文件",
+      "unexpected_not_checked": "未检查：清单没有要求检查"
+    },
+    "truncated": "部分发现项未被保留（每个代码的上限为 1,000 项）。上方的总计是准确的；发现项列表不完整。",
+    "truncated_unknown": "无法确认发现项列表是否完整。"
+  },
+  "menu": {
+    "edit": {
+      "copy": "复制(&C)",
+      "cut": "剪切(&T)",
+      "paste": "粘贴(&P)",
+      "redo": "重做(&R)",
+      "select_all": "全选(&A)",
+      "title": "编辑(&E)",
+      "undo": "撤销(&U)"
+    },
+    "file": {
+      "quit": "退出(&Q)",
+      "title": "文件(&F)"
+    },
+    "help": {
+      "about": "关于 ShipCheck(&A)",
+      "open_logs": "打开日志文件夹(&L)",
+      "title": "帮助(&H)"
+    },
+    "view": {
+      "fullscreen": "切换全屏(&F)",
+      "language": "语言(&L)",
+      "title": "视图(&V)",
+      "zoom_in": "放大(&I)",
+      "zoom_out": "缩小(&O)",
+      "zoom_reset": "实际大小(&A)"
+    }
+  },
+  "modules": {
+    "description": {
+      "build_integrity": "将构建与其清单进行比较。",
+      "input_sequence": "检查控制器、键盘和鼠标输入的录制文件。"
+    },
+    "name": {
+      "build_integrity": "构建完整性",
+      "core": "核心",
+      "input_sequence": "Input Sequence"
+    },
+    "state": {
+      "ready": "就绪",
+      "unavailable": "不可用"
+    },
+    "status": {
+      "completed": "已完成",
+      "failed": "失败",
+      "running": "运行中",
+      "skipped": "已跳过"
+    }
+  },
+  "nav": {
+    "main": {
+      "aria_label": "主导航"
+    },
+    "projects": "项目",
+    "settings": "设置"
+  },
+  "page_title": {
+    "failed": "后端未能启动",
+    "project": "项目",
+    "projects": "项目",
+    "restarting": "正在重启后端",
+    "run": "运行",
+    "settings": "设置",
+    "starting": "正在启动",
+    "template": "{page} - ShipCheck"
+  },
+  "projects": {
+    "back": "所有项目",
+    "create": {
+      "done": "项目 {name} 已创建。",
+      "failed": "无法创建项目。",
+      "heading": "新建项目",
+      "name_hint": "最多 120 个字符。",
+      "name_label": "项目名称",
+      "submit": "创建项目"
+    },
+    "delete": {
+      "done": "项目 {name} 已删除。",
+      "failed": "无法删除项目。",
+      "message": "项目 {name} 及其所有运行、文件和发现项都将被删除。此操作无法撤销。",
+      "title": "删除此项目？"
+    },
+    "description": "项目用于将分析同一款游戏各个构建的运行归为一组。",
+    "empty": {
+      "description": "创建一个项目，开始检查构建。",
+      "title": "还没有项目"
+    },
+    "item": {
+      "created": "创建于 {when, date, medium}",
+      "delete_label": "删除项目 {name}",
+      "last_run": "最近一次运行：",
+      "runs": "{count, plural, other {# 次运行}}"
+    },
+    "list": {
+      "failed": "无法加载项目列表。",
+      "heading": "您的项目"
+    },
+    "page": {
+      "failed": "无法加载该项目。"
+    },
+    "sort": {
+      "label": "排序方式",
+      "name_asc": "名称，A 到 Z",
+      "name_desc": "名称，Z 到 A",
+      "newest": "最新的在前",
+      "oldest": "最早的在前"
+    },
+    "title": "项目"
+  },
+  "results": {
+    "artifacts": {
+      "empty": "没有读取任何文件。",
+      "failed": "无法加载文件列表。",
+      "heading": "已读取的文件（{count, number}）",
+      "sort": {
+        "path_asc": "路径，A 到 Z",
+        "path_desc": "路径，Z 到 A",
+        "size_asc": "最小的在前",
+        "size_desc": "最大的在前"
+      }
+    },
+    "filters": {
+      "all_codes": "所有代码",
+      "all_modules": "所有模块",
+      "clear": "清除筛选",
+      "code": "发现项代码",
+      "heading": "筛选发现项",
+      "module": "模块",
+      "path_prefix": "路径开头为",
+      "severity": "严重程度"
+    },
+    "finding": {
+      "code": "代码",
+      "evidence": "来自文件的证据",
+      "line": "第 {line} 行",
+      "location": "位置",
+      "location_run": "整个运行",
+      "module": "模块",
+      "remediation": "建议操作："
+    },
+    "findings": {
+      "empty_description": "分析器在本次运行中没有发现需要报告的内容。",
+      "empty_filtered_description": "更改或清除筛选条件以查看更多发现项。",
+      "empty_filtered_title": "没有符合筛选条件的发现项",
+      "empty_title": "没有发现项",
+      "failed": "无法加载发现项。",
+      "heading": "发现项"
+    },
+    "severity": {
+      "critical": "严重",
+      "high": "高",
+      "info": "信息",
+      "low": "低",
+      "medium": "中"
+    },
+    "sort": {
+      "code_asc": "代码，A 到 Z",
+      "code_desc": "代码，Z 到 A",
+      "label": "排序方式",
+      "path_asc": "路径，A 到 Z",
+      "path_desc": "路径，Z 到 A",
+      "severity_asc": "严重程度低的在前",
+      "severity_desc": "严重程度高的在前"
+    }
+  },
+  "runs": {
+    "announce": {
+      "finished": "对 {path} 的运行已结束：{status}。"
+    },
+    "cancel": {
+      "done": "运行已取消。"
+    },
+    "delete": {
+      "done": "运行已删除。",
+      "message": "对 {path} 的运行及其文件和发现项都将被删除。此操作无法撤销。",
+      "title": "删除此运行？"
+    },
+    "empty": {
+      "description": "在上方开始一次运行以分析构建。",
+      "title": "还没有运行"
+    },
+    "engine": {
+      "generic": "通用（不针对特定游戏引擎）"
+    },
+    "incomplete": {
+      "description": "某项限制中止了对输入的读取，因此部分文件未被分析。此处没有问题并不代表构建是干净的。与该限制相关的发现项列在下方。",
+      "title": "输入未被完整读取"
+    },
+    "input_kind": {
+      "folder": "文件夹",
+      "zip": "Zip 文件"
+    },
+    "item": {
+      "artifacts": "{count, plural, other {# 个文件}}",
+      "cancel": "取消运行",
+      "cancel_label": "取消运行：{path}",
+      "created": "创建于 {when, date, medium} {when, time, short}",
+      "delete_label": "删除对 {path} 的运行",
+      "findings": "{count, plural, other {# 个发现项}}",
+      "open": "查看结果",
+      "open_label": "查看结果：{path} 的运行"
+    },
+    "list": {
+      "failed": "无法加载运行列表。",
+      "heading": "运行"
+    },
+    "modules": {
+      "empty": "尚未启动任何模块。",
+      "findings": "发现项",
+      "heading": "分析模块",
+      "module": "模块",
+      "status": "状态",
+      "version": "版本"
+    },
+    "page": {
+      "back": "返回项目",
+      "failed": "无法加载该运行。",
+      "in_progress": "此运行仍在处理中。下方的结果会随着产生而更新。",
+      "title": "运行结果"
+    },
+    "phase": {
+      "analyzing": "分析中",
+      "ingesting": "正在读取输入"
+    },
+    "remove": {
+      "failed": "无法移除该运行。"
+    },
+    "start": {
+      "choose_file": "选择 zip",
+      "choose_folder": "选择文件夹",
+      "description": "一次运行会读取此计算机上的文件夹或 zip 文件并对其进行检查。这些文件只会被读取，绝不会被运行。",
+      "done": "运行已加入队列。",
+      "failed": "无法开始运行。",
+      "heading": "开始运行",
+      "kind_label": "输入类型",
+      "modules": {
+        "core_note": "核心检查始终会运行。",
+        "failed": "无法加载模块列表。本次运行将使用所有模块。",
+        "hint": "不选择任何模块则运行所有模块。",
+        "legend": "要运行的模块",
+        "unavailable": "{name}（不可用）"
+      },
+      "path_hint": "输入或粘贴完整路径。路径两侧的引号会被去除。",
+      "path_label": "此计算机上的路径",
+      "picker_hint": "在此选择的路径会填入该字段，仍可继续编辑。",
+      "submit": "开始运行"
+    },
+    "status": {
+      "completed": "已完成",
+      "failed": "失败",
+      "queued": "排队中",
+      "running": "运行中"
+    },
+    "status_with_phase": "{status} · {phase}",
+    "summary": {
+      "by_severity": "按严重程度划分的发现项",
+      "counts": "总计",
+      "counts_value": "{files, plural, other {# 个文件}}，{findings, plural, other {# 个发现项}}",
+      "created": "创建时间",
+      "engine": "游戏引擎",
+      "finished": "结束时间",
+      "input": "输入",
+      "started": "开始时间"
+    },
+    "when": "{when, date, medium} {when, time, short}"
+  },
+  "settings": {
+    "ai": {
+      "api_key": "API 密钥",
+      "api_key_missing": "尚未保存密钥。请在此输入，以将其保存在此计算机上。",
+      "api_key_saved": "密钥已保存在此计算机上，不会再次显示。输入新的密钥即可替换。",
+      "base_url": "服务地址（基础 URL）",
+      "base_url_clears_key": "更改地址会移除已保存的密钥。请在下方重新输入密钥，或保持 AI 关闭。",
+      "base_url_hint": "与 OpenAI 兼容的聊天补全 API 的地址，例如 https://api.example.com/v1。仅本机（localhost）可使用普通 http。",
+      "description": "可选。没有它，所有结果依然存在。启用后，只有发现项所带的简短摘录才可能被发送到您配置的服务。",
+      "enabled": "使用 AI 辅助",
+      "enabled_hint": "只有设置了地址、模型和密钥后才能开启。",
+      "heading": "AI 辅助",
+      "model": "模型",
+      "remove_key": "保存时移除已保存的密钥"
+    },
+    "description": "这里的所有内容都存储在此计算机上。",
+    "failed": "无法加载设置。",
+    "language": {
+      "description": "整个应用的语言。更改会立即生效。",
+      "heading": "语言"
+    },
+    "modules": {
+      "description": "用于分析构建的模块。此列表为只读。",
+      "failed": "无法加载模块列表。",
+      "heading": "分析模块"
+    },
+    "save": "保存设置",
+    "save_failed": "无法保存设置。",
+    "saved": "设置已保存。",
+    "title": "设置"
+  },
+  "startup": {
+    "hint": "详情请见日志文件夹。可从“帮助”菜单中打开。",
+    "restarting": "本地引擎已停止，正在重启（第 {attempt, number} 次尝试）。",
+    "retry": "重试",
+    "starting": "正在启动本地引擎..."
+  },
+  "values": {
+    "actual_kind": {
+      "file": "文件",
+      "folder": "文件夹",
+      "other": "其他内容（不是普通文件或文件夹）"
+    },
+    "cause": {
+      "input_unavailable": "无法再访问该输入",
+      "internal": "发生了意外的内部错误",
+      "interrupted": "应用在运行期间被关闭或重启",
+      "no_space": "可用磁盘空间不足",
+      "timeout": "耗时超过了允许的时间"
+    },
+    "expected": {
+      "array": "列表",
+      "boolean": "true 或 false",
+      "integer": "整数",
+      "object": "对象",
+      "string": "文本"
+    },
+    "limited_by": {
+      "bytes": "字节上限（{maxHashedBytes, number} 字节）",
+      "time": "时间上限"
+    },
+    "manifest_problem": {
+      "duplicate_key": "对象中有重复的名称",
+      "duplicate_path": "同一个文件被列出了两次",
+      "encoding": "文本不是有效的 UTF-8",
+      "invalid_path": "有路径无效",
+      "invalid_value": "有值不被允许",
+      "missing_member": "缺少必需的成员",
+      "more_problems": "问题数量超过了所报告的 20 个",
+      "syntax": "JSON 格式错误",
+      "too_deep": "嵌套层级过深",
+      "too_large": "文件过大",
+      "too_long": "有文本过长",
+      "too_many_items": "项目过多",
+      "unknown_member": "有成员不属于该格式",
+      "unreadable": "无法读取该文件",
+      "unsupported_version": "不支持该格式版本",
+      "wrong_type": "有值的类型错误"
+    },
+    "missing": {
+      "api_key": "API 密钥",
+      "base_url": "基础 URL",
+      "model": "模型"
+    },
+    "reason": {
+      "disabled": "它在设置中已关闭",
+      "not_configured": "它已开启，但缺少地址、模型或密钥"
+    },
+    "sequence_problem": {
+      "duplicate_key": "对象中有重复的名称",
+      "duplicate_name": "设备或控件的名称被使用了两次",
+      "encoding": "文本不是有效的 UTF-8",
+      "invalid_reference": "有行引用了录制文件中未声明的设备或控件",
+      "invalid_value": "有值不被允许",
+      "missing_member": "缺少必需的成员",
+      "more_problems": "问题数量超过了所报告的 20 个",
+      "syntax": "JSON 格式错误",
+      "time_order": "各行的时间顺序不正确",
+      "too_deep": "嵌套层级过深",
+      "too_large": "文件过大",
+      "too_long": "有文本过长",
+      "too_many_items": "项目过多",
+      "unknown_member": "有成员不属于该格式",
+      "unreadable": "无法读取该文件",
+      "unsupported_version": "不支持该格式版本",
+      "wrong_type": "有值的类型错误"
+    },
+    "skip_reason": {
+      "absolute_path": "其路径是绝对路径，而不是相对于输入的路径",
+      "duplicate_name": "另一个条目具有相同的名称",
+      "encrypted": "它已加密",
+      "invalid_name": "其名称无效",
+      "path_too_long": "其路径过长",
+      "path_traversal": "其路径试图跳出输入范围",
+      "ratio_exceeded": "其解压后的大小远超压缩大小所允许的范围",
+      "special_file": "它是特殊文件，例如设备或管道",
+      "symlink": "它是符号链接",
+      "too_deep": "它的嵌套层级过深",
+      "too_large": "它过大",
+      "unreadable": "无法读取它",
+      "unsupported_compression": "它使用了不受支持的压缩方法"
+    }
+  },
+  "violations": {
+    "settings": {
+      "ai_incomplete": "没有{missing}，就无法开启 AI。"
+    },
+    "validation": {
+      "empty": "此值不能为空。",
+      "insecure_url": "请使用 https；仅本机（localhost）可使用 http。",
+      "invalid_characters": "此值包含不允许的字符。名称不能包含控制字符或改变文字方向的字符；密钥只接受可打印的 ASCII 字符，且不能包含空格。",
+      "invalid_language": "不支持此语言。",
+      "invalid_path": "请输入此计算机上的完整路径，从根目录开始（例如 /home/you/build 或 C:\\builds\\game）。不接受包含 .. 的路径。",
+      "invalid_type": "此值必须是{expected}。",
+      "invalid_url": "请输入有效的网址：仅限 ASCII 字符，不含凭据、查询字符串或片段，且不能是链路本地、未指定、多播或元数据主机。",
+      "invalid_value": "此值不是允许的值之一。",
+      "out_of_range": "请使用 {min, number} 到 {max, number} 之间的数字。",
+      "required": "此值为必填项。",
+      "too_long": "最多使用 {max, plural, other {# 个字符}}。",
+      "unknown_field": "无法识别此字段。"
+    }
+  }
+}
