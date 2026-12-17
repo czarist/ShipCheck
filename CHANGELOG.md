@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.2.2.1] - 2026-12-16
+
 ### Fixed
 
 - D6: the `.deb` now depends on the ALSA library (`libasound2t64 | libasound2`; Ubuntu 24.04 renamed it), so the app starts on a clean Ubuntu 24.04 instead of failing with `libasound.so.2: cannot open shared object file`. The existing dependencies and the `libappindicator3-1` recommendation are kept; the config test and `make package-check` pin the control file.
