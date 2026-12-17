@@ -96,8 +96,16 @@ function flatten(tree: unknown, prefix: string, into: Flat): Flat {
   return into;
 }
 
+/** The language tags the frontend build ships, in manifest order (`locales/index.json` of the build the page runs). */
+export function localeTags(): string[] {
+  const manifest = JSON.parse(fs.readFileSync(path.join(config.localesDir, 'index.json'), 'utf8')) as { locales: { tag: string }[] };
+  const tags = manifest.locales.map((entry) => entry.tag);
+  if (!tags.includes('en') || !tags.includes('pt-BR')) throw new Error('the locale manifest must list en and pt-BR');
+  return tags;
+}
+
 /** A message of the frontend build in a language, as the locale file has it; only for messages without arguments. */
-export function t(tag: 'en' | 'pt-BR', key: string): string {
+export function t(tag: string, key: string): string {
   let table = locales.get(tag);
   if (table === undefined) {
     table = flatten(JSON.parse(fs.readFileSync(path.join(config.localesDir, `${tag}.json`), 'utf8')), '', {});

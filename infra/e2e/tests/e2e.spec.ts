@@ -8,7 +8,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {
-  api, beat, config, firstNumber, MODULES, readIndex, samplePath, screenshots, SEVERITIES, slug, snap, t,
+  api, beat, config, firstNumber, MODULES, readIndex, samplePath, screenshots, SEVERITIES, slug, snap, t, localeTags,
   type PlannedRun, type SampleIndex,
 } from './support';
 
@@ -77,7 +77,7 @@ test.afterAll(async () => {
 
 // ---- helpers --------------------------------------------------------------------------------------------------------
 
-async function chooseLanguage(tag: 'en' | 'pt-BR'): Promise<void> {
+async function chooseLanguage(tag: string): Promise<void> {
   await page.locator('#app-language').selectOption(tag);
 }
 
@@ -332,9 +332,25 @@ test('90 settings with AI off, and no AI call was made', async () => {
   expect(settings.json?.ai?.enabled, 'the backend says AI is off').toBe(false);
 });
 
-test('91 language switch, English and Brazilian Portuguese', async () => {
+test('91 language switch, every language of the build', async () => {
   await page.goto('app://shipcheck/projects');
   await expect(page.locator('h1')).toHaveText(t('en', 'projects.title'));
+  // Every language the build ships (its manifest, not a list here): the page follows the picker and shows that locale file.
+  for (const tag of localeTags()) {
+    await page.goto('app://shipcheck/projects');
+    await chooseLanguage(tag);
+    await expect(page.locator('html')).toHaveAttribute('lang', tag);
+    await expect(page.locator('h1')).toHaveText(t(tag, 'projects.title'));
+    const tagLinks = page.locator('header nav a');
+    await expect(tagLinks.nth(0)).toContainText(t(tag, 'nav.projects'));
+    await expect(tagLinks.nth(1)).toContainText(t(tag, 'nav.settings'));
+    await snap(page, `projects-${tag.toLowerCase()}`);
+    await tagLinks.nth(1).click();
+    await expect(page.locator('h1')).toHaveText(t(tag, 'settings.title'));
+    await chooseLanguage('en'); // the settings page has its own picker; the header's is hidden there
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  }
+  await page.goto('app://shipcheck/projects');
   await chooseLanguage('pt-BR');
   await expect(page.locator('h1')).toHaveText(t('pt-BR', 'projects.title'));
   const links = page.locator('header nav a');

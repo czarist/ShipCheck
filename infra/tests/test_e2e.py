@@ -318,7 +318,7 @@ class TheFilesOfTheRun(unittest.TestCase):
 
     def test_the_spec_compares_with_the_plan_and_checks_the_leaks(self):
         for needle in ("readIndex()", "consoleErrors", "requests to anything but app://shipcheck", "failedRequests", "ai_report.not_found",
-                       "settings.json?.ai?.enabled", "pt-BR", "ai-report", "[data-curve]", "svg[data-chart=\"timeline\"]"):
+                       "settings.json?.ai?.enabled", "pt-BR", "localeTags()", "ai-report", "[data-curve]", "svg[data-chart=\"timeline\"]"):
             self.assertIn(needle, SPEC, needle)
         # No literal text of the page: what is compared comes from the locale files or from the plan.
         self.assertNotRegex(SPEC, r"toHaveText\('[A-Z][a-z]+ [a-z]+")
