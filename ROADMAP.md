@@ -49,6 +49,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] README in Spanish, Simplified Chinese, Traditional Chinese, Japanese and Korean
 - [x] Traditional Chinese system tags (`zh-Hant`, `zh-HK`, `zh-MO`) open the UI in Traditional Chinese (F9, D8)
 - [x] Translation review of the five new languages (F10)
+- [x] Windows package refuses a modified `app.asar` (D9)
 
 ## Phase 5 – Expansion
 - New modules from `docs/modules.md` (performance budget, audio cues, UI contrast, layout stress, long-session stability)

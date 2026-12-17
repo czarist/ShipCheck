@@ -187,3 +187,49 @@ export function installerNames(version) {
 
 /** The checksums file that sits beside the installers. */
 export const SUMS_FILE = 'SHA256SUMS.txt';
+
+// ---- Embedded asar integrity (task D9; docs/desktop.md 14.7) ----------------------------------------
+// electron-builder 26 writes, into the Windows executable only, an `INTEGRITY` / `ELECTRONASAR` resource
+// with the SHA-256 of the header of every asar; the fuse `EnableEmbeddedAsarIntegrityValidation` makes
+// Electron compare it at start. Linux has no such support, so the fuse stays off there.
+
+/** The header of an asar file as Electron hashes it: the JSON text after the two size prefixes. */
+export function asarHeaderString(buffer) {
+  if (buffer.length < 16) throw new Error('not an asar file: too short');
+  const length = buffer.readUInt32LE(12);
+  if (buffer.length < 16 + length) throw new Error('not an asar file: header cut short');
+  return buffer.subarray(16, 16 + length).toString('utf8');
+}
+
+/** SHA-256 (lowercase hexadecimal) of the asar header, the value stored in the executable. */
+export function asarHeaderHash(buffer) {
+  return createHash('sha256').update(asarHeaderString(buffer)).digest('hex');
+}
+
+/** The integrity entries (`{ file, alg, value }`) of a Windows executable, or undefined when it has none. `resedit` is the resedit module. */
+export function readWinIntegrity(exeBuffer, resedit) {
+  const resource = resedit.NtExecutableResource.from(resedit.NtExecutable.from(exeBuffer));
+  const entry = resource.entries.find((candidate) => candidate.type === 'INTEGRITY' && candidate.id === 'ELECTRONASAR');
+  return entry === undefined ? undefined : JSON.parse(Buffer.from(entry.bin).toString('utf8'));
+}
+
+/**
+ * Compares the integrity entries with the asar files, named relative to `resourcesParent` (the folder that holds `resources`; `read(path)` gives a Buffer).
+ * Returns one `{ file, ok, reason }` per entry; an entry for a missing file is not ok.
+ */
+export function verifyAsarIntegrity(entries, resourcesParent, read) {
+  return entries.map((entry) => {
+    const path = `${resourcesParent}/${entry.file.replaceAll('\\', '/')}`;
+    let buffer;
+    try {
+      buffer = read(path);
+    } catch {
+      return { file: entry.file, ok: false, reason: 'asar file missing' };
+    }
+    if (entry.alg !== 'SHA256') return { file: entry.file, ok: false, reason: `algorithm ${entry.alg}` };
+    const actual = asarHeaderHash(buffer);
+    return actual === entry.value
+      ? { file: entry.file, ok: true, reason: 'header hash matches' }
+      : { file: entry.file, ok: false, reason: `header hash ${actual} differs from the embedded ${entry.value}` };
+  });
+}

@@ -30,3 +30,16 @@ export function dllClosure(
 export function sha256Sums(entries: Array<{ name: string; sha256: string }>): string;
 export function installerNames(version: string): { appImage: string; deb: string; nsis: string };
 export const SUMS_FILE: string;
+export interface WinIntegrityEntry {
+  file: string;
+  alg: string;
+  value: string;
+}
+export function asarHeaderString(buffer: Buffer): string;
+export function asarHeaderHash(buffer: Buffer): string;
+export function readWinIntegrity(exeBuffer: Buffer, resedit: unknown): WinIntegrityEntry[] | undefined;
+export function verifyAsarIntegrity(
+  entries: WinIntegrityEntry[],
+  resourcesParent: string,
+  read: (path: string) => Buffer,
+): Array<{ file: string; ok: boolean; reason: string }>;

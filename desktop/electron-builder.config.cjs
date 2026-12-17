@@ -74,6 +74,10 @@ module.exports = {
     runAsNode: false,
     enableNodeOptionsEnvironmentVariable: false,
     enableNodeCliInspectArguments: false,
+    // Windows only: electron-builder writes the asar header hash into ShipCheck.exe (resource
+    // INTEGRITY/ELECTRONASAR) and Electron compares it at start. Electron has no such support on Linux,
+    // where the fuse stays off (docs/desktop.md 14.7).
+    enableEmbeddedAsarIntegrityValidation: platform === 'windows',
     onlyLoadAppFromAsar: true,
     grantFileProtocolExtraPrivileges: false,
   },

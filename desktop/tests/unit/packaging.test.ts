@@ -5,14 +5,18 @@ import * as path from 'node:path';
 import { Readable } from 'node:stream';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  asarHeaderHash,
+  asarHeaderString,
   dllClosure,
   download,
   installerNames,
   parseDllNames,
+  readWinIntegrity,
   sha256File,
   sha256Sums,
   SUMS_FILE,
   SYSTEM_DLL,
+  verifyAsarIntegrity,
   verifyFile,
 } from '../../packaging/lib.mjs';
 
@@ -187,5 +191,70 @@ describe('D3 acceptance: electron-builder.config.cjs (unsigned, no auto-update, 
     for (const platform of ['linux', 'win'] as const) {
       expect(resources(platform)).toEqual(expect.arrayContaining(['backend/quarkus-app', 'backend/jre', 'backend/postgres', 'legal']));
     }
+  });
+});
+
+describe('embedded asar integrity (D9: Windows fuse EnableEmbeddedAsarIntegrityValidation)', () => {
+  const asar = require('@electron/asar');
+  const pack = async (content: string) => {
+    const dir = tempDir();
+    fs.mkdirSync(path.join(dir, 'tree', 'dist'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'tree', 'dist', 'main.js'), content);
+    await asar.createPackage(path.join(dir, 'tree'), path.join(dir, 'app.asar'));
+    return fs.readFileSync(path.join(dir, 'app.asar'));
+  };
+
+  it('hashes the header exactly as @electron/asar reads it', async () => {
+    const archive = await pack('console.log(1);');
+    const file = path.join(tempDir(), 'a.asar');
+    fs.writeFileSync(file, archive);
+    expect(asarHeaderString(archive)).toBe(asar.getRawHeader(file).headerString);
+    expect(asarHeaderString(archive)).toContain('"main.js"');
+    expect(asarHeaderHash(archive)).toMatch(/^[0-9a-f]{64}$/);
+    expect(() => asarHeaderString(Buffer.alloc(8))).toThrow(/too short/);
+    const cut = Buffer.from(archive.subarray(0, 20));
+    expect(() => asarHeaderString(cut)).toThrow(/cut short/);
+  });
+
+  it('matches the untouched archive and detects a repacked one and a flipped header byte', async () => {
+    const original = await pack('console.log(1);');
+    const entries = [{ file: 'resources\\app.asar', alg: 'SHA256', value: asarHeaderHash(original) }];
+    const against = (buffer: Buffer) => verifyAsarIntegrity(entries, '/r', () => buffer)[0];
+    expect(against(original)).toMatchObject({ ok: true });
+    expect(against(await pack('console.log(2);'))).toMatchObject({ ok: false, reason: expect.stringContaining('differs') });
+    const flipped = Buffer.from(original);
+    flipped[20] ^= 1;
+    expect(against(flipped).ok).toBe(false);
+  });
+
+  it('reads the file name with either separator, and reports a missing file and an unknown algorithm', async () => {
+    const original = await pack('x');
+    const hash = asarHeaderHash(original);
+    const seen: string[] = [];
+    const read = (file: string) => {
+      seen.push(file);
+      return original;
+    };
+    verifyAsarIntegrity([{ file: 'resources\\app.asar', alg: 'SHA256', value: hash }], '/r', read);
+    expect(seen).toEqual(['/r/resources/app.asar']);
+    const missing = verifyAsarIntegrity([{ file: 'resources\\app.asar', alg: 'SHA256', value: hash }], '/r', () => {
+      throw new Error('ENOENT');
+    });
+    expect(missing[0]).toMatchObject({ ok: false, reason: 'asar file missing' });
+    expect(verifyAsarIntegrity([{ file: 'a.asar', alg: 'MD5', value: hash }], '/r', read)[0]).toMatchObject({ ok: false, reason: 'algorithm MD5' });
+  });
+
+  it('readWinIntegrity finds the ELECTRONASAR resource and says so when there is none', () => {
+    const list = [{ file: 'resources\\app.asar', alg: 'SHA256', value: 'ab' }];
+    const resedit = (entries: Array<{ type: string; id: string; bin: Buffer }>) => ({
+      NtExecutable: { from: (buffer: Buffer) => buffer },
+      NtExecutableResource: { from: () => ({ entries }) },
+    });
+    const withEntry = resedit([
+      { type: 'ICON', id: '1', bin: Buffer.alloc(0) },
+      { type: 'INTEGRITY', id: 'ELECTRONASAR', bin: Buffer.from(JSON.stringify(list)) },
+    ]);
+    expect(readWinIntegrity(Buffer.alloc(0), withEntry)).toEqual(list);
+    expect(readWinIntegrity(Buffer.alloc(0), resedit([]))).toBeUndefined();
   });
 });

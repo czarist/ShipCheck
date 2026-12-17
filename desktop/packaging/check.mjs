@@ -5,11 +5,14 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { asarHeaderHash, readWinIntegrity, verifyAsarIntegrity } from './lib.mjs';
 
 const require = createRequire('/opt/desktop/');
 const asar = require('@electron/asar');
+const resedit = require('resedit');
 
 const RELEASE = process.env.SHIPCHECK_RELEASE ?? '/release';
 const info = JSON.parse(readFileSync(process.env.SHIPCHECK_BUILD_INFO ?? '/build-info.json', 'utf8'));
@@ -20,16 +23,20 @@ const FUSE_INDEX = {
   runAsNode: 0,
   enableNodeOptionsEnvironmentVariable: 2,
   enableNodeCliInspectArguments: 3,
+  enableEmbeddedAsarIntegrityValidation: 4,
   onlyLoadAppFromAsar: 5,
   grantFileProtocolExtraPrivileges: 7,
 };
-const EXPECTED_FUSES = {
+// The integrity fuse is the one that differs by platform: Electron supports it on macOS and Windows only,
+// so it is on in the Windows build and explicitly off (unsupported) in the Linux one (docs/desktop.md 14.7).
+const expectedFuses = (os) => ({
   runAsNode: false,
   enableNodeOptionsEnvironmentVariable: false,
   enableNodeCliInspectArguments: false,
+  enableEmbeddedAsarIntegrityValidation: os === 'windows',
   onlyLoadAppFromAsar: true,
   grantFileProtocolExtraPrivileges: false,
-};
+});
 
 let failures = 0;
 const ok = (message) => console.log(`ok   ${message}`);
@@ -86,8 +93,42 @@ function tree(label, root, exe, javaExe, postgresExe, os) {
   const found = fuses(join(root, exe));
   check(found !== undefined, `${label}: fuse wire found`);
   if (found) {
-    for (const [name, expected] of Object.entries(EXPECTED_FUSES)) check(found[name] === expected, `${label}: fuse ${name} = ${expected}`);
+    for (const [name, expected] of Object.entries(expectedFuses(os))) check(found[name] === expected, `${label}: fuse ${name} = ${expected}`);
   }
+}
+
+// The Windows executable carries the asar header hash that the fuse makes Electron compare, the hash is
+// the one of the shipped app.asar, and a changed asar no longer matches it (a packaging-level proof: the
+// executable itself cannot run in this container).
+async function windowsIntegrity(root) {
+  const entries = readWinIntegrity(readFileSync(join(root, 'ShipCheck.exe')), resedit);
+  check(entries !== undefined, 'windows: ShipCheck.exe carries the asar integrity resource (ELECTRONASAR)');
+  if (entries === undefined) return;
+  check(entries.length === 1 && entries[0].file === 'resources\\app.asar' && entries[0].alg === 'SHA256', 'windows: the integrity resource covers resources\\app.asar only, with SHA256');
+  const archive = join(root, 'resources', 'app.asar');
+  const original = readFileSync(archive);
+  for (const result of verifyAsarIntegrity(entries, root, (path) => readFileSync(path))) {
+    check(result.ok, `windows: integrity of ${result.file}: ${result.reason}`);
+  }
+  check(asarHeaderHash(original) === entries[0]?.value, 'windows: the embedded hash is the SHA-256 of the app.asar header');
+  const against = (buffer) => verifyAsarIntegrity(entries, root, () => buffer)[0].ok;
+
+  // 1. a flipped byte inside the header (a changed file name or file hash)
+  const flipped = Buffer.from(original);
+  flipped[20] ^= 0x01;
+  check(!against(flipped), 'windows: a flipped byte in the asar header is detected');
+  // 2. the same archive repacked with another dist/main.js (the file hashes live in the header)
+  const dir = mkdtempSync(join(tmpdir(), 'asar-tamper-'));
+  try {
+    asar.extractAll(archive, join(dir, 'tree'));
+    const main = join(dir, 'tree', 'dist', 'main.js');
+    writeFileSync(main, `${readFileSync(main, 'utf8')}\n// tampered\n`);
+    await asar.createPackage(join(dir, 'tree'), join(dir, 'tampered.asar'));
+    check(!against(readFileSync(join(dir, 'tampered.asar'))), 'windows: a repacked asar with a changed dist/main.js is detected');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  check(against(original), 'windows: the untouched asar still matches (the check does not always fail)');
 }
 
 function sums() {
@@ -150,6 +191,7 @@ if (windows) {
   check(names.includes(NAMES.nsis), `${NAMES.nsis} is in SHA256SUMS.txt`);
   const utf16 = Buffer.from(version, 'utf16le');
   check(readFileSync(join(root, 'ShipCheck.exe')).includes(utf16), `windows: ShipCheck.exe carries the file version ${version}`);
+  await windowsIntegrity(root);
 }
 
 console.log(failures === 0 ? 'package check: all good' : `package check: ${failures} failure(s)`);
