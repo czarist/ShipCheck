@@ -87,7 +87,7 @@
       "up": "로컬 엔진이 준비되었습니다."
     },
     "language": {
-      "changed": "언어가 {name}(으)로 변경되었습니다.",
+      "changed": "언어가 변경되었습니다: {name}.",
       "label": "언어"
     },
     "name": "ShipCheck",
@@ -239,17 +239,17 @@
   "findings": {
     "build_integrity": {
       "broken_reference": {
-        "description": "이 파일이 {referenceTarget}을(를) 참조하지만 빌드에 없습니다.",
+        "description": "이 파일이 참조하는 대상({referenceTarget})이 빌드에 없습니다.",
         "remediation": "참조된 파일을 추가하거나 참조를 수정하세요.",
         "title": "없는 파일에 대한 참조"
       },
       "file_case_mismatch": {
-        "description": "예상한 파일(그룹 {fileGroup})이 없지만 {foundPath}이(가) 대소문자 또는 유니코드 형식만 다르고 일치합니다. 대소문자를 구분하는 시스템에서는 실패합니다.",
+        "description": "예상한 파일(그룹 {fileGroup})이 없지만, 대소문자 또는 유니코드 형식만 다른 파일({foundPath})이 있습니다. 대소문자를 구분하는 시스템에서는 실패합니다.",
         "remediation": "파일 이름을 매니페스트의 정확한 경로로 변경하세요.",
         "title": "파일 이름의 대소문자가 다릅니다"
       },
       "file_hash_mismatch": {
-        "description": "파일(그룹 {fileGroup})의 SHA-256은 {actualSha256}이지만 매니페스트에는 {expectedSha256}(으)로 선언되어 있습니다.",
+        "description": "파일(그룹 {fileGroup})의 SHA-256 값이 매니페스트와 다릅니다. 파일: {actualSha256}, 매니페스트: {expectedSha256}.",
         "remediation": "파일을 다시 빌드하거나, 의도한 변경이라면 매니페스트의 해시를 업데이트하세요.",
         "title": "파일 내용이 매니페스트와 다릅니다"
       },
@@ -307,12 +307,12 @@
         "title": "입력이 너무 커서 추출할 수 없습니다"
       },
       "entry_skipped": {
-        "description": "{skipReason} 때문에 ShipCheck가 이 항목을 읽지 않았습니다.",
+        "description": "ShipCheck가 이 항목을 읽지 않았습니다. 사유: {skipReason}.",
         "remediation": "검사가 필요하다면 빌드에서 항목의 이름을 바꾸거나 제거한 후 분석을 다시 실행하세요.",
         "title": "항목을 읽지 않았습니다"
       },
       "files_limit_exceeded": {
-        "description": "입력에 {maxFiles, plural, other {파일 #개}}보다 많은 파일이 있어 ShipCheck가 읽기를 중단했습니다. 분석이 불완전합니다.",
+        "description": "입력의 파일이 {maxFiles, plural, other {#개}}를 넘어 ShipCheck가 읽기를 중단했습니다. 분석이 불완전합니다.",
         "remediation": "더 작은 폴더나 압축 파일을 대상으로 실행하거나, 빌드를 여러 부분으로 나누세요.",
         "title": "입력에 파일이 너무 많습니다"
       },
@@ -326,19 +326,19 @@
         "title": "입력에 읽을 수 있는 파일이 없습니다"
       },
       "module_failed": {
-        "description": "{cause} 때문에 {module} 모듈이 중지되었습니다. 이미 보고된 발견 사항은 유지됩니다.",
+        "description": "{module} 모듈이 중지되었습니다. 원인: {cause}. 이미 보고된 발견 사항은 유지됩니다.",
         "remediation": "분석을 다시 실행하세요. 다시 실패하면 로그를 확인하세요.",
         "title": "분석 모듈에 오류가 발생했습니다"
       },
       "run_failed": {
-        "description": "{cause} 때문에 실행이 중지되었습니다.",
+        "description": "실행이 중지되었습니다. 원인: {cause}.",
         "remediation": "입력을 확인하고 새 실행을 시작하세요. 자세한 내용은 로그에 있습니다.",
         "title": "실행에 실패했습니다"
       }
     },
     "input_sequence": {
       "axes_dead_zone_mismatch": {
-        "description": "장치 {deviceId}의 스틱 {stickName}은 x축의 데드존이 {xDeadZonePermille, number}퍼밀, y축은 {yDeadZonePermille, number}퍼밀이며, 허용되는 최대 차이는 {maxDeadZoneGapPermille, number}퍼밀입니다.",
+        "description": "장치 {deviceId}의 스틱 {stickName}: x축의 데드존은 {xDeadZonePermille, number}퍼밀, y축은 {yDeadZonePermille, number}퍼밀이며, 허용되는 최대 차이는 {maxDeadZoneGapPermille, number}퍼밀입니다.",
         "remediation": "스틱의 두 축에 같은 데드존을 사용하거나 원형 데드존을 사용하세요.",
         "title": "스틱의 두 축의 데드존이 서로 다릅니다"
       },
@@ -348,27 +348,27 @@
         "title": "스틱의 두 축이 도달하는 거리가 다릅니다"
       },
       "axis_asymmetric": {
-        "description": "장치 {deviceId}의 컨트롤 {controlName}은 양의 방향으로 {reachPositivePermille, number}퍼밀, 음의 방향으로 {reachNegativePermille, number}퍼밀까지 도달하며, 허용되는 최대 차이는 {maxAsymmetryPermille, number}퍼밀입니다. 이는 약한 근거이며, 플레이어가 그 방향으로 밀지 않았을 수 있습니다.",
+        "description": "장치 {deviceId}의 컨트롤 {controlName}: 양의 방향으로 {reachPositivePermille, number}퍼밀, 음의 방향으로 {reachNegativePermille, number}퍼밀까지 도달하며, 허용되는 최대 차이는 {maxAsymmetryPermille, number}퍼밀입니다. 이는 약한 근거이며, 플레이어가 그 방향으로 밀지 않았을 수 있습니다.",
         "remediation": "장치의 보정 상태를 확인하고, 컨트롤을 양쪽 방향으로 끝까지 밀어 다시 기록하세요.",
         "title": "축이 한쪽 방향으로 더 멀리 도달합니다"
       },
       "dead_zone_large": {
-        "description": "장치 {deviceId}의 컨트롤 {controlName}이 범위의 {deadZonePermille, number}퍼밀에 해당하는 지속적인 입력을 무시했습니다. 제한은 {maxDeadZonePermille, number}퍼밀입니다.",
+        "description": "장치 {deviceId}의 컨트롤 {controlName}: 범위의 {deadZonePermille, number}퍼밀에 해당하는 지속적인 입력을 무시했습니다. 제한은 {maxDeadZonePermille, number}퍼밀입니다.",
         "remediation": "이 컨트롤의 게임 데드존을 줄이세요.",
         "title": "데드존이 너무 큽니다"
       },
       "dead_zone_small": {
-        "description": "장치 {deviceId}의 컨트롤 {controlName}이 정지 상태의 노이즈를 움직임으로 처리했습니다. 게임이 최대 {leakPermille, number}퍼밀의 입력에 반응했으며, 정지 상태의 노이즈는 최대 {restNoisePermille, number}퍼밀까지 예상됩니다.",
+        "description": "장치 {deviceId}의 컨트롤 {controlName}: 정지 상태의 노이즈를 움직임으로 처리했습니다. 게임이 최대 {leakPermille, number}퍼밀의 입력에 반응했으며, 정지 상태의 노이즈는 최대 {restNoisePermille, number}퍼밀까지 예상됩니다.",
         "remediation": "정지 상태의 컨트롤이 흔들리지 않도록 게임의 데드존을 조금 늘리세요.",
         "title": "데드존이 너무 작습니다"
       },
       "input_ignored": {
-        "description": "게임이 장치 {deviceId}의 컨트롤 {controlName}을 {onsets, number}번 누른 것 중 {unansweredOnsets, number}번에 반응하지 않았습니다. 허용되는 최대 비율은 {maxUnansweredPermille, number}퍼밀입니다.",
+        "description": "장치 {deviceId}의 컨트롤 {controlName}에 대한 입력 {onsets, number}회 중 {unansweredOnsets, number}회에 게임이 반응하지 않았습니다. 허용되는 최대 비율은 {maxUnansweredPermille, number}퍼밀입니다.",
         "remediation": "게임이 바쁜 동안(로딩, 메뉴, 포커스 전환)에도 입력이 전달되는지 확인하세요.",
         "title": "게임이 일부 입력을 무시합니다"
       },
       "response_slow": {
-        "description": "장치 {deviceId}의 컨트롤 {controlName}을 누른 것 중 95퍼센트에서 게임이 {responseP95Ms, number}밀리초 이내에 반응했으며, 이는 제한인 {maxResponseMs, number}밀리초를 초과합니다.",
+        "description": "장치 {deviceId}의 컨트롤 {controlName}: 입력의 95퍼센트에서 게임이 {responseP95Ms, number}밀리초 이내에 반응했으며, 이는 제한인 {maxResponseMs, number}밀리초를 초과합니다.",
         "remediation": "장치와 게임 사이의 입력 버퍼링이나 프레임 지연이 있는지 확인하세요.",
         "title": "게임의 입력 반응이 느립니다"
       },
@@ -410,7 +410,7 @@
       "raw": "원시 행",
       "reach_negative": "음의 도달 범위(퍼밀)",
       "reach_positive": "양의 도달 범위(퍼밀)",
-      "response": "응답, 95번째 백분위수(ms)",
+      "response": "반응 시간, 95번째 백분위수(ms)",
       "type": "유형",
       "unanswered": "반응 없는 입력",
       "unanswered_value": "{onsets, number}번 중 {unanswered, number}번"
@@ -475,7 +475,7 @@
       "max_axis_gap": "축 사이의 최대 차이(퍼밀)",
       "max_dead_zone": "최대 데드존(퍼밀)",
       "max_dead_zone_gap": "축 사이의 최대 데드존 차이(퍼밀)",
-      "max_response": "최대 응답 시간(ms)",
+      "max_response": "최대 반응 시간(ms)",
       "max_unanswered": "반응 없는 입력의 최대 비율(퍼밀)",
       "rest_noise": "정지 상태 노이즈(퍼밀)",
       "severe_dead_zone": "심각한 데드존(퍼밀)"
@@ -490,7 +490,7 @@
     },
     "totals": {
       "analyzed": "분석한 기록",
-      "found": "발견한 기록",
+      "found": "찾은 기록",
       "heading": "합계"
     }
   },
@@ -545,7 +545,7 @@
     "totals": {
       "broken_references": "깨진 참조",
       "expected": "예상 파일",
-      "hashed_bytes": "해시 계산한 데이터",
+      "hashed_bytes": "해시를 계산한 데이터",
       "heading": "합계",
       "unexpected": "목록에 없는 파일",
       "unexpected_not_checked": "확인하지 않음: 매니페스트가 요구하지 않습니다"
@@ -622,7 +622,7 @@
   "projects": {
     "back": "모든 프로젝트",
     "create": {
-      "done": "프로젝트 {name}을(를) 만들었습니다.",
+      "done": "프로젝트를 만들었습니다: {name}.",
       "failed": "프로젝트를 만들지 못했습니다.",
       "heading": "새 프로젝트",
       "name_hint": "최대 120자입니다.",
@@ -630,9 +630,9 @@
       "submit": "프로젝트 만들기"
     },
     "delete": {
-      "done": "프로젝트 {name}을(를) 삭제했습니다.",
+      "done": "프로젝트를 삭제했습니다: {name}.",
       "failed": "프로젝트를 삭제하지 못했습니다.",
-      "message": "프로젝트 {name}과(와) 모든 실행, 파일, 발견 사항이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
+      "message": "프로젝트({name})와 그 모든 실행, 파일, 발견 사항이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.",
       "title": "이 프로젝트를 삭제하시겠습니까?"
     },
     "description": "프로젝트는 한 게임의 빌드를 분석하는 실행을 묶어서 관리합니다.",
@@ -723,7 +723,7 @@
       "finished": "{path}의 실행이 끝났습니다: {status}."
     },
     "cancel": {
-      "done": "실행이 취소되었습니다."
+      "done": "실행이 중단되었습니다."
     },
     "delete": {
       "done": "실행이 삭제되었습니다.",
@@ -928,7 +928,7 @@
     },
     "skip_reason": {
       "absolute_path": "경로가 입력 기준 상대 경로가 아니라 절대 경로입니다",
-      "duplicate_name": "다른 항목의 이름이 같습니다",
+      "duplicate_name": "다른 항목과 이름이 같습니다",
       "encrypted": "암호화되어 있습니다",
       "invalid_name": "이름이 올바르지 않습니다",
       "path_too_long": "경로가 너무 깁니다",
@@ -952,7 +952,7 @@
       "invalid_characters": "이 값에 허용되지 않는 문자가 있습니다. 이름에는 제어 문자나 텍스트 방향을 바꾸는 문자를 사용할 수 없으며, 키에는 공백 없이 출력 가능한 ASCII 문자만 사용할 수 있습니다.",
       "invalid_language": "지원되지 않는 언어입니다.",
       "invalid_path": "이 컴퓨터의 전체 경로를 루트부터 입력하세요(예: /home/you/build 또는 C:\\builds\\game). .. 부분이 있는 경로는 허용되지 않습니다.",
-      "invalid_type": "이 값은 {expected}이어야 합니다.",
+      "invalid_type": "값의 형식이 올바르지 않습니다. 필요한 형식: {expected}.",
       "invalid_url": "올바른 웹 주소를 입력하세요. ASCII 문자만 사용할 수 있고, 자격 증명, 쿼리 문자열, 프래그먼트는 사용할 수 없으며, 링크 로컬, 미지정, 멀티캐스트, 메타데이터 호스트도 허용되지 않습니다.",
       "invalid_value": "허용되는 값이 아닙니다.",
       "out_of_range": "{min, number}에서 {max, number} 사이의 숫자를 사용하세요.",

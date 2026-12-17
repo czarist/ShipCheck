@@ -272,7 +272,7 @@
         "title": "ファイルのハッシュが未確認です"
       },
       "hashing_limited": {
-        "description": "ハッシュ計算を{limitedBy}で停止しました。{notChecked, plural, other {#個のファイル}}は計算されていません。",
+        "description": "ハッシュ計算を{limitedBy}で停止しました。{notChecked, plural, other {#個のファイル}}はハッシュ計算されていません。",
         "title": "ハッシュ計算が制限されました"
       },
       "manifest_ambiguous": {
@@ -350,7 +350,7 @@
       "axis_asymmetric": {
         "description": "デバイス {deviceId} のコントロール {controlName} は、正方向では {reachPositivePermille, number} パーミル、負方向では {reachNegativePermille, number} パーミルまで到達しています。許容される最大の差は {maxAsymmetryPermille, number} です。これは弱い根拠です。プレイヤーがその方向に倒さなかった可能性があります。",
         "remediation": "デバイスのキャリブレーションを確認し、コントロールを両方向に最大まで倒して記録し直してください。",
-        "title": "軸の到達距離が一方向で大きく異なります"
+        "title": "軸の到達距離が方向によって異なります"
       },
       "dead_zone_large": {
         "description": "デバイス {deviceId} のコントロール {controlName} は、範囲の {deadZonePermille, number} パーミルの一定入力を無視しました。上限は {maxDeadZonePermille, number} です。",
@@ -383,7 +383,7 @@
         "title": "記録を使用できません"
       },
       "sequences_not_analyzed": {
-        "description": "入力には{sequencesTotal, plural, other {#件の記録}}がありますが、1 回の実行で分析できるのは最大 {maxSequences, number} 件です。パスの順で最初のものが判定されました。",
+        "description": "入力には{sequencesTotal, plural, other {#件の記録}}がありますが、1 回の実行で分析できるのは最大 {maxSequences, number} 件です。パスの順で先頭から分析されました。",
         "remediation": "残りを確認するには、記録の数が少ないフォルダーでもう一度チェックを実行してください。",
         "title": "すべての記録が分析されたわけではありません"
       }
@@ -443,7 +443,7 @@
     "heading": "Input Sequence",
     "limit_note": "1 回の実行で分析する記録は最大 6 件、各記録で説明するコントロールは最大 8 個です。詳細は検出結果の一覧にあります。",
     "none": "この入力には記録が見つかりませんでした。",
-    "not_analyzed": "{total, number} 件の記録のうち {analyzed, number} 件のみ分析しました。残りはパスの順で除外されました。",
+    "not_analyzed": "{total, number} 件の記録のうち {analyzed, number} 件のみ分析しました。パスの順で後ろにある残りの記録は分析されませんでした。",
     "number": "{value, number}",
     "pointer_root": "記録全体",
     "recording": {
@@ -486,7 +486,7 @@
       "col_rows": "生入力の行",
       "col_slice": "記録の区間",
       "slice": "{from, number} 秒 ~ {to, number} 秒",
-      "title": "時間ごとのアクティビティ"
+      "title": "アクティビティの推移"
     },
     "totals": {
       "analyzed": "分析した記録",
@@ -826,7 +826,7 @@
       "api_key_saved": "キーはこのコンピューターに保存されており、再表示されることはありません。置き換えるには、新しいキーを入力してください。",
       "base_url": "サービスのアドレス(ベース URL)",
       "base_url_clears_key": "アドレスを変更すると、保存されたキーが削除されます。下でキーをもう一度入力するか、AI をオフのままにしてください。",
-      "base_url_hint": "OpenAI 互換の chat completions API のものです(例: https://api.example.com/v1)。プレーンな http は、このコンピューター(localhost)の場合のみ使用できます。",
+      "base_url_hint": "OpenAI 互換の chat completions API のアドレスです(例: https://api.example.com/v1)。暗号化されない http は、このコンピューター(localhost)に対してのみ使用できます。",
       "description": "任意の設定です。これがなくてもすべての結果は得られます。オンにすると、検出結果に含まれる短い抜粋のみが、設定したサービスに送信される場合があります。",
       "enabled": "AI アシスタンスを使用",
       "enabled_hint": "アドレス、モデル、キーがすべて設定されている場合のみオンにできます。",
@@ -860,7 +860,7 @@
     "actual_kind": {
       "file": "ファイル",
       "folder": "フォルダー",
-      "other": "その他(通常のファイルでもフォルダーでもありません)"
+      "other": "通常のファイルでもフォルダーでもないもの"
     },
     "cause": {
       "input_unavailable": "入力にアクセスできなくなった",
@@ -953,7 +953,7 @@
       "invalid_language": "この言語はサポートされていません。",
       "invalid_path": "このコンピューター上のフルパスを、ルートから入力してください(例: /home/you/build または C:\\builds\\game)。.. を含むパスは使用できません。",
       "invalid_type": "この値は{expected}である必要があります。",
-      "invalid_url": "有効なウェブアドレスを入力してください。ASCII 文字のみ、認証情報・クエリ文字列・フラグメントなし、リンクローカル・未指定・マルチキャスト・メタデータのホストは不可です。",
+      "invalid_url": "有効なウェブアドレスを入力してください。ASCII 文字のみ使用でき、認証情報、クエリ文字列、フラグメントは含められません。リンクローカル、未指定、マルチキャスト、メタデータのホストも使用できません。",
       "invalid_value": "この値は許可されている値のいずれでもありません。",
       "out_of_range": "{min, number} から {max, number} までの数値を使用してください。",
       "required": "この値は必須です。",

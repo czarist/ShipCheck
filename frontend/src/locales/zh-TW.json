@@ -350,7 +350,7 @@
       "axis_asymmetric": {
         "description": "裝置 {deviceId} 的控制項 {controlName} 在正方向達到千分之 {reachPositivePermille, number}，在負方向達到千分之 {reachNegativePermille, number}；可接受的最大差異為千分之 {maxAsymmetryPermille, number}。這是較弱的證據：玩家可能沒有朝該方向推到底。",
         "remediation": "請檢查裝置的校正，並重新錄製，將控制項朝兩個方向都推到底。",
-        "title": "軸在一個方向比另一個方向達到更遠"
+        "title": "軸朝一個方向比另一個方向推得更遠"
       },
       "dead_zone_large": {
         "description": "裝置 {deviceId} 的控制項 {controlName} 忽略了其範圍千分之 {deadZonePermille, number} 的穩定輸入；上限為千分之 {maxDeadZonePermille, number}。",
@@ -558,7 +558,7 @@
       "copy": "複製(&C)",
       "cut": "剪下(&T)",
       "paste": "貼上(&P)",
-      "redo": "取消復原(&R)",
+      "redo": "重做(&R)",
       "select_all": "全選(&A)",
       "title": "編輯(&E)",
       "undo": "復原(&U)"

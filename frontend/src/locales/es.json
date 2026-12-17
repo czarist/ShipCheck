@@ -55,7 +55,7 @@
       "facts_empty": "Sin datos.",
       "facts_truncated": "Se omitieron algunos datos por los límites de tamaño.",
       "failed": "No se pudo cargar la vista previa.",
-      "heading": "Lo que se enviaría a su servidor de IA",
+      "heading": "Lo que se enviaría al servidor de IA configurado",
       "hide": "Ocultar la vista previa",
       "instruction": "Instrucción",
       "language": "Idioma de la respuesta: {language}",
@@ -610,10 +610,10 @@
     "settings": "Ajustes"
   },
   "page_title": {
-    "failed": "El backend no se inició",
+    "failed": "El motor local no se inició",
     "project": "Proyecto",
     "projects": "Proyectos",
-    "restarting": "Reiniciando el backend",
+    "restarting": "Reiniciando el motor local",
     "run": "Ejecución",
     "settings": "Ajustes",
     "starting": "Iniciando",

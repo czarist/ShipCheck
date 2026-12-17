@@ -368,7 +368,7 @@
         "title": "游戏忽略了部分按键"
       },
       "response_slow": {
-        "description": "在设备 {deviceId} 的控件 {controlName} 的按键中，95% 的按键在 {responseP95Ms, number} 毫秒内得到游戏响应，超过了 {maxResponseMs, number} 的上限。",
+        "description": "在设备 {deviceId} 的控件 {controlName} 的按键中，95% 的按键在 {responseP95Ms, number} 毫秒内得到游戏响应，超过了 {maxResponseMs, number} 毫秒的上限。",
         "remediation": "请查找设备与游戏之间是否存在输入缓冲或帧延迟。",
         "title": "游戏对输入的响应缓慢"
       },
