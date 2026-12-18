@@ -143,6 +143,22 @@ class ModuleSandboxTest {
         assertEquals(List.of(), found);
     }
 
+    @Test
+    void givenTheScanOfTheModulesPackage_whenItsClassesAreListed_thenItVisitsTheLayoutStressModuleAndItsHelpers() throws Exception {
+        Path classes = root(GenericEngineAdapter.class);
+
+        List<String> visited = SandboxScanner.classFiles(classes.resolve("io/shipcheck/backend/modules")).stream()
+                .map(file -> classes.relativize(file).toString().replace('\\', '/'))
+                .toList();
+
+        for (String name : List.of("LayoutStressModule", "ExportReader", "LayoutExport", "Discovery", "Summary", "LayoutProblem")) {
+            assertTrue(visited.contains("io/shipcheck/backend/modules/layout_stress/" + name + ".class"), name + " in " + visited);
+        }
+        List<Violation> found = SandboxScanner.scanTree(
+                classes, classes.resolve("io/shipcheck/backend/modules/layout_stress"), n -> Layer.module(segment(n, "modules/")));
+        assertEquals(List.of(), found);
+    }
+
     // ---- the scanner tests itself --------------------------------------------------------------
 
     @Test

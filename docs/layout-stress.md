@@ -2,11 +2,11 @@
 
 | | |
 | --- | --- |
-| Version | **0.1.0** (format version **1**) |
-| Status | **draft, for the owner's approval.** Nothing is implemented, no contract is changed and no decision is recorded until the owner approves this document (`DECISIONS.md`, Approvals). |
+| Version | **0.1.1** (format version **1**) |
+| Status | **approved** by the owner with every recommended answer (LS-1 to LS-15, `DECISIONS.md`, Approvals); REST 0.8.0. B27 implements L1 (format and parse), B28 the rules and the AI summary. |
 | Owner | backend lane (B23) |
 | Consumers | backend (the implementing tasks of section 11), the sample exports of the infra lane, the Layout Stress screen of the frontend lane (the layouts drawn at their own resolutions), the AI summary |
-| Module | id `layout_stress`, version `0.1.0`, `moduleApi` `0.1` (`docs/module-interface.md` 0.1.6) |
+| Module | id `layout_stress`, version `0.1.0`, `moduleApi` `0.1` (`docs/module-interface.md` 0.1.7) |
 | Related | `docs/audio-cues.md`, `docs/performance-budget.md` and `docs/ui-contrast.md` (the models of this document; their strict reader, discovery, result channel and AI summary are reused, not redefined), `docs/module-interface.md`, `docs/api.md` ("Findings", "Param naming rules", the module result endpoint, the AI report operations), `docs/i18n.md`, `docs/modules.md` (candidate 7), `docs/manifest.md` (3.1, the parse profile), `SECURITY.md` ("Analyzed inputs", "AI"), `DECISIONS.md` #9, #10, #36, #41, #42, #49 |
 
 "Must", "never" and "may" are normative. Only the backend lane edits this file. A change after approval bumps the version, and the coordinator opens follow-up tasks for the consumers.
@@ -16,6 +16,7 @@
 | Version | Date | Change |
 | --- | --- | --- |
 | 0.1.0 | 2026-12-18 | First draft: the layout export format (exported element boxes per resolution, not screenshots, no running game) and its discovery, the integer geometry, the eight rules and the twelve finding codes, the result document, the AI summary, the generated sample pair, the decisions for the owner and the proposed delivery. |
+| 0.1.1 | 2026-12-18 | Approved. B27 clarification of 2.6, no change of format: `textOverflow` and `scrolls` accept `false` on any element; only the value `true` is `invalid_value` (`textOverflow` on a kind other than `text`, `scrolls` without a `clip`). The module interface reference is 0.1.7. |
 
 ## 1. What this is, and where the exports are
 
@@ -120,8 +121,8 @@ Any other member is `unknown_member`. **The layout is identified by its `screen`
 | `z` | integer | no | The draw order, **-1000000 to 1000000**, default 0. A higher value is drawn above a lower one; equal values are drawn in the order of the document, the later one above (the order of an engine's sibling list). |
 | `parent` | string | no | The id of the element that contains this one, which must be an **earlier** element **of the same layout** (`invalid_reference` otherwise, also for itself and for an id that does not exist; pointer of the member). An element has at most **16 ancestors** (the chain of its parents, not counting itself; `too_deep`, pointer of the `parent` member of the element that would have a 17th). No parent: the element hangs from the screen. |
 | `clip` | object | no | `{ "x", "y", "w", "h" }`: the rectangle (absolute, viewport pixels) to which this element **clips its descendants**; `x` and `y` as above, `w` and `h` **0 to 1000000** (a zero size clips everything, which is a real producer bug and is judged). Any kind may declare it. It never changes the element's own box: a box is judged against the clips of its **ancestors**, not its own. |
-| `scrolls` | boolean | no | Default `false`. `true` declares that the content under this clip moves (a scroll list, a carousel): the descendants of a scrolling clip are **expected** to be partly or wholly outside it, and are not judged for position (4.3). Only with a `clip` (`invalid_value` without). |
-| `textOverflow` | boolean | no | Default `false`. `true` is the engine's own report that the text did not fit its box (truncated, ellipsized, wrapped past the box or shrunk by auto-fit). Only on `kind` `text` (`invalid_value` on any other). |
+| `scrolls` | boolean | no | Default `false`. `true` declares that the content under this clip moves (a scroll list, a carousel): the descendants of a scrolling clip are **expected** to be partly or wholly outside it, and are not judged for position (4.3). Only `true` needs a `clip` (`invalid_value` without); `false` is accepted without one. |
+| `textOverflow` | boolean | no | Default `false`. `true` is the engine's own report that the text did not fit its box (truncated, ellipsized, wrapped past the box or shrunk by auto-fit). Only `true` is limited to `kind` `text` (`invalid_value` on any other); `false` is accepted on any kind. |
 
 Any other member is `unknown_member`. A missing required member is `missing_member`, so a producer cannot forget a box and be judged on a default.
 

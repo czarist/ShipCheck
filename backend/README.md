@@ -311,6 +311,20 @@ The module `ui_contrast` (`docs/ui-contrast.md`, REST 0.7.0) reads the UI export
 
 A component keeps 3:1 at both levels (WCAG has no AAA for non-text contrast). Any other value stops the start with an error that names the property (`it/UiContrastPropertiesIT`); `UiContrastThresholdsAppliedTest` proves that it reaches the rules. **Tests.** `modules/ui_contrast/` (`ColorsTest` with the pinned hash, an independent 60-digit decimal table and the hand-worked ratios, `RulesTest` at the edge of every threshold, `RulesReferenceTest` (an independent naive model with `BigDecimal` against `Rules` on the samples and 400 random exports), `ReportFactsTest` with the golden prompt, `UiContrastModuleTest` with the goldens `src/test/resources/golden/ui-contrast-*` and the 5000-failing-elements case of 8.6, `UiContrastResultSizeTest` through the production path, `UiContrastMemoryTest` and `UiContrastPerformanceTest`, `ThresholdsTest`), `ai/UiContrastPromptRenderingTest` (the worst case through the real renderer), `B25AcceptanceTest` and `B26AcceptanceTest`.
 
+## Layout Stress (B27)
+
+The module `layout_stress` (`docs/layout-stress.md` 0.1.1, REST 0.8.0) reads the layout exports of a build (`*.layout-stress.json`, at most four judged per run): the boxes of the elements as the engine laid them out at each resolution. B27 delivers the discovery, the strict reader on `SafeJson`, the model, the structure findings and the result document with the members of the rules `null` for an `ok` export; the eight rules, the property `shipcheck.layout-stress.level` and the AI summary come with B28.
+
+| Where (`io.shipcheck.backend.modules.layout_stress.`) | What it holds |
+| --- | --- |
+| `LayoutStressModule` | The descriptor with the three codes of L1 (the nine of the rules are pending until B28), the self check (a constant two-layout export through the reader and the model; `check(...)` is the seam), the failed-read rule and the run |
+| `ExportReader`, `LayoutProblem` | LS2: the strict reader (8 MiB, 120 layouts, 1000 elements a layout, 10000 in all, 256 interactive a layout, 16 ancestors, 20 problems) and the 16 values of `layoutProblem` (the 15 of `exportProblem` and `invalid_reference`) |
+| `LayoutExport` | LS3: the layouts and the judged elements, integer boxes, the inherited clip and `underScroll` computed at read |
+| `Discovery` | LS1: the candidate names and the four-export limit |
+| `Summary` | The result document `layout_stress.summary/1` (`thresholds` and the rule members `null`; settled zeros for `empty` and `invalid`) |
+
+**Tests.** `modules/layout_stress/` (`ExportReaderTest` at the edge of every limit and every problem value, `DiscoveryTest`, `LayoutStressModuleTest` with the golden files, `SampleLayoutExportsTest` for the generated sample pair, `LayoutStressMemoryTest` in a 96 MB child JVM, `LayoutStressPerformanceTest`, `LayoutStressResultSizeTest`), `B27AcceptanceTest`, `ModuleSandboxTest`, and the contract tests of `docs/api.md` and `docs/api.openapi.yaml` through `PendingContract`.
+
 ## AI report (B9)
 
 The AI report of a module in a run (`docs/manifest.md` section 6, REST 0.3.0): the user previews what would be sent, asks for the report, and polls it; the answer is plain text beside the findings and changes none of them. `build_integrity` (B9), `input_sequence` (B11), `performance_budget` (B15), `audio_cues` (B21) and `ui_contrast` (B26) can write one (`GET /modules` says `aiReport` true because they implement `ReportEnricher`).

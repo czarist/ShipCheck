@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ShipCheck local API
-  version: 0.7.0
+  version: 0.8.0
   summary: REST contract of the ShipCheck backend, scope 0.4 (health, version, settings, projects, runs, artifacts, findings, modules, module results, AI reports, errors).
   description: |
     Machine-readable twin of `docs/api.md`; both files carry the same version and must agree.
@@ -10,7 +10,7 @@ info:
     codes and `ParamExpectedType` `array`; nothing that exists changes. 0.3.0 (B7 stage 2) added the result document of a
     module (`GET /runs/{runId}/modules/{moduleId}/result`), the AI report operations, five error codes,
     `RunModule.hasResult`, `Module.aiReport` and the finding codes of the module `build_integrity`.
-    Status: approved 0.7.0 (0.7.0 is a minor, additive release, published whole by B25, which implemented part of it (three of the seven codes of `ui_contrast` and the file-level members of its result document) and B26 the rest (both are implemented); 0.6.0 is a minor, additive release, published whole by B20, which implemented part of it (three of the eight codes of `audio_cues` and the file-level members of its result document) and B21 the rest; 0.5.0 is a minor, additive release, published whole by B14, which implemented part of it and B15 the rest; 0.4.0 is a minor, additive release, published whole by B10, which implemented part of it,
+    Status: approved 0.8.0 (0.8.0 is a minor, additive release, published whole by B27, which implements part of it (three of the twelve codes of `layout_stress` and the file-level members of its result document) and B28 the rest; 0.7.0 is a minor, additive release, published whole by B25, which implemented part of it (three of the seven codes of `ui_contrast` and the file-level members of its result document) and B26 the rest (both are implemented); 0.6.0 is a minor, additive release, published whole by B20, which implemented part of it (three of the eight codes of `audio_cues` and the file-level members of its result document) and B21 the rest; 0.5.0 is a minor, additive release, published whole by B14, which implemented part of it and B15 the rest; 0.4.0 is a minor, additive release, published whole by B10, which implemented part of it,
     and B11 the rest (both are implemented); 0.3.0 is a minor, additive release, see above; 0.2.0 only added to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules; 0.2.2 changes no wire shape and states what the first implementation of the `POST` and the worker settled: see the changelog and "Settled by the first implementation" of `docs/api.md`; 0.2.3 changes no response shape and no endpoint, member, code or status, but tightens what `PATCH /settings` accepts: which base URLs and which keys are `validation.invalid_url` and `validation.invalid_characters`, and at most 20 `validation.unknown_field` violations per request; see the changelog). Owner: backend lane.
     Errors carry a stable `code` and `params`, never display text; the frontend translates them.
     404, 405 and 413 apply to every path. A 405 carries an `Allow` header listing the methods the path supports.
@@ -204,10 +204,10 @@ paths:
               schema: { $ref: "#/components/schemas/VersionInfo" }
               examples:
                 versions:
-                  summary: Application 0.1.0.0 serving contract 0.7.0.
+                  summary: Application 0.1.0.0 serving contract 0.8.0.
                   value:
                     version: "0.1.0.0"
-                    apiVersion: "0.7.0"
+                    apiVersion: "0.8.0"
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1442,7 +1442,7 @@ paths:
               schema: { $ref: "#/components/schemas/ModuleList" }
               examples:
                 builtIn:
-                  summary: The built-in module, Build Integrity and Input Sequence, the contract whole (the thirteen codes of Build Integrity and the ten of Input Sequence, and the AI report of both; the running backend lists exactly this since B11, and `ui_contrast` since B26).
+                  summary: The built-in module, Build Integrity and Input Sequence, the contract whole (the thirteen codes of Build Integrity and the ten of Input Sequence, and the AI report of both; the running backend lists exactly this since B11, and `ui_contrast` since B26; `layout_stress` is listed whole in the contract, the running backend lists its three codes of B27 and `aiReport` false until B28).
                   value:
                     items:
                       - id: audio_cues
@@ -1503,6 +1503,23 @@ paths:
                           - input_sequence.sequence_empty
                           - input_sequence.sequence_invalid
                           - input_sequence.sequences_not_analyzed
+                      - id: layout_stress
+                        version: "0.1.0"
+                        state: ready
+                        aiReport: true
+                        findingCodes:
+                          - layout_stress.element_clipped
+                          - layout_stress.element_offscreen
+                          - layout_stress.element_outside_safe_area
+                          - layout_stress.element_outside_viewport
+                          - layout_stress.export_empty
+                          - layout_stress.export_invalid
+                          - layout_stress.exports_not_analyzed
+                          - layout_stress.findings_truncated
+                          - layout_stress.interactive_covered
+                          - layout_stress.interactive_overlap
+                          - layout_stress.target_too_small
+                          - layout_stress.text_overflow
                       - id: performance_budget
                         version: "0.1.0"
                         state: ready
@@ -1762,6 +1779,92 @@ paths:
                                 deuteranopia: { fg: "#e0e0e0", bg: "#202020", ratioHundredths: 1234, collapses: false }
                                 tritanopia: { fg: "#e0e0e0", bg: "#202020", ratioHundredths: 1234, collapses: false }
                           itemsOmitted: 6
+                recordedLayoutExports:
+                  summary: One export judged, the broken sample of `docs/layout-stress.md` 8.4 (the four layouts; the elements without a finding are counted, not described).
+                  value:
+                    runId: 019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f
+                    moduleId: layout_stress
+                    moduleVersion: "0.1.0"
+                    schema: layout_stress.summary/1
+                    document:
+                        exportsTotal: 1
+                        exportsAnalyzed: 1
+                        thresholds:
+                          level: AA
+                          minTargetPx: 24
+                          overlapMinPercent: 10
+                        exports:
+                          - path: layouts.layout-stress.json
+                            state: ok
+                            export:
+                              name: "Inventory and HUD, stressed"
+                              engine: null
+                              build: null
+                            layoutsTotal: 4
+                            elementsTotal: 21
+                            judgedElements: 16
+                            interactiveElements: 11
+                            decorElements: 2
+                            failingElements: 11
+                            byRule:
+                              offscreen: 1
+                              outsideViewport: 2
+                              outsideSafeArea: 1
+                              clipped: 1
+                              overlap: 1
+                              covered: 1
+                              tooSmall: 2
+                              textOverflow: 1
+                            layouts:
+                              - screenId: inventory
+                                width: 3440
+                                height: 1440
+                                safeArea:
+                                  x: 120
+                                  y: 0
+                                  w: 3200
+                                  h: 1440
+                                judged: 4
+                                failing: 3
+                                itemsOmitted: 0
+                                items:
+                                  - { id: title, kind: text, interactive: false, x: 1140, y: 330, w: 400, h: 48, issueBits: 128 }
+                                  - { id: item_icon, kind: image, interactive: false, x: -20, y: 400, w: 96, h: 96, issueBits: 2 }
+                                  - { id: use_button, kind: button, interactive: true, x: 3400, y: 1040, w: 180, h: 56, issueBits: 10 }
+                              - screenId: hud
+                                width: 1280
+                                height: 720
+                                safeArea:
+                                  x: 64
+                                  y: 36
+                                  w: 1152
+                                  h: 648
+                                judged: 7
+                                failing: 7
+                                itemsOmitted: 3
+                                items:
+                                  - { id: health_text, kind: text, interactive: false, x: 40, y: 36, w: 200, h: 32, issueBits: 4 }
+                                  - { id: heal_button, kind: button, interactive: true, x: 500, y: 600, w: 100, h: 48, issueBits: 16 }
+                                  - { id: buff_button, kind: button, interactive: true, x: 560, y: 600, w: 100, h: 48, issueBits: 16 }
+                                  - { id: shop_button, kind: button, interactive: true, x: 700, y: 500, w: 40, h: 40, issueBits: 32 }
+                              - screenId: inventory
+                                width: 1280
+                                height: 720
+                                safeArea: null
+                                judged: 1
+                                failing: 1
+                                itemsOmitted: 0
+                                items:
+                                  - { id: use_button, kind: button, interactive: true, x: 1300, y: 600, w: 120, h: 56, issueBits: 1 }
+                              - screenId: inventory
+                                width: 1920
+                                height: 1080
+                                safeArea: null
+                                judged: 4
+                                failing: 0
+                                itemsOmitted: 0
+                                items: []
+                            layoutsOmitted: 0
                 noManifest:
                   summary: The build has no manifest.
                   value:
@@ -2321,7 +2424,7 @@ components:
           type: string
           pattern: '^\d+\.\d+\.\d+$'
           description: Equals `info.version` of this document.
-          examples: ["0.7.0"]
+          examples: ["0.8.0"]
     Settings:
       type: object
       required: [language, ai]
@@ -3074,6 +3177,32 @@ components:
               $ref: "#/components/schemas/FindingParamMaxFindings"
             findingsTotal:
               $ref: "#/components/schemas/FindingParamFindingsTotal"
+            layoutProblem:
+              $ref: "#/components/schemas/FindingParamLayoutProblem"
+            layoutPointer:
+              $ref: "#/components/schemas/FindingParamLayoutPointer"
+            viewportWidthPx:
+              $ref: "#/components/schemas/FindingParamViewportWidthPx"
+            viewportHeightPx:
+              $ref: "#/components/schemas/FindingParamViewportHeightPx"
+            otherElementId:
+              $ref: "#/components/schemas/FindingParamOtherElementId"
+            coveringElementId:
+              $ref: "#/components/schemas/FindingParamCoveringElementId"
+            outsideViewportPermille:
+              $ref: "#/components/schemas/FindingParamOutsideViewportPermille"
+            outsideSafeAreaPermille:
+              $ref: "#/components/schemas/FindingParamOutsideSafeAreaPermille"
+            clippedPermille:
+              $ref: "#/components/schemas/FindingParamClippedPermille"
+            overlapPermille:
+              $ref: "#/components/schemas/FindingParamOverlapPermille"
+            widthPx:
+              $ref: "#/components/schemas/FindingParamWidthPx"
+            heightPx:
+              $ref: "#/components/schemas/FindingParamHeightPx"
+            requiredPx:
+              $ref: "#/components/schemas/FindingParamRequiredPx"
         location:
           $ref: "#/components/schemas/FindingLocation"
         evidence:
@@ -3162,6 +3291,18 @@ components:
         - ui_contrast.component_contrast_low
         - ui_contrast.cvd_collapse
         - ui_contrast.findings_truncated
+        - layout_stress.export_invalid
+        - layout_stress.export_empty
+        - layout_stress.exports_not_analyzed
+        - layout_stress.element_offscreen
+        - layout_stress.element_outside_viewport
+        - layout_stress.element_outside_safe_area
+        - layout_stress.element_clipped
+        - layout_stress.interactive_overlap
+        - layout_stress.interactive_covered
+        - layout_stress.target_too_small
+        - layout_stress.text_overflow
+        - layout_stress.findings_truncated
     FindingParamMaxFiles:
       type: integer
       minimum: 1
@@ -3836,6 +3977,131 @@ components:
         moduleVersion: { $ref: "#/components/schemas/SemVer" }
         schema: { type: string, const: "ui_contrast.summary/1" }
         document: { $ref: "#/components/schemas/UiContrastSummary" }
+    LayoutStressState:
+      type: string
+      enum: [ok, empty, invalid]
+      description: "`state` of an export in `LayoutStressSummary`: `ok` (read, valid, at least one judged element), `empty` (valid, no judged element), `invalid` (a finding explains it). Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11)."
+    LayoutStressThresholds:
+      type: object
+      required: [level, minTargetPx, overlapMinPercent]
+      description: "The level in force (the property `shipcheck.layout-stress.level`) and what it gives, as integers (`docs/layout-stress.md` 3.3 and 4.6)."
+      properties:
+        level: { type: string, enum: [AA, AAA] }
+        minTargetPx: { type: integer, enum: [24, 44] }
+        overlapMinPercent: { type: integer, const: 10 }
+    LayoutStressExportLabels:
+      type: object
+      required: [name, engine, build]
+      description: "The labels of the export (`docs/layout-stress.md` 2.3): untrusted text, at most 120 code points each."
+      properties:
+        name: { type: [string, "null"], maxLength: 120 }
+        engine: { type: [string, "null"], maxLength: 120 }
+        build: { type: [string, "null"], maxLength: 120 }
+    LayoutStressByRule:
+      type: object
+      required: [offscreen, outsideViewport, outsideSafeArea, clipped, overlap, covered, tooSmall, textOverflow]
+      description: "How many findings each rule has in the export, complete also when the 200-finding cap dropped some (`overlap` and `covered` count pairs). `docs/layout-stress.md` 5.2."
+      properties:
+        offscreen: { type: integer, minimum: 0, maximum: 1273080 }
+        outsideViewport: { type: integer, minimum: 0, maximum: 1273080 }
+        outsideSafeArea: { type: integer, minimum: 0, maximum: 1273080 }
+        clipped: { type: integer, minimum: 0, maximum: 1273080 }
+        overlap: { type: integer, minimum: 0, maximum: 1273080 }
+        covered: { type: integer, minimum: 0, maximum: 1273080 }
+        tooSmall: { type: integer, minimum: 0, maximum: 1273080 }
+        textOverflow: { type: integer, minimum: 0, maximum: 1273080 }
+    LayoutStressSafeArea:
+      type: object
+      required: [x, y, w, h]
+      description: "The safe area of a layout, inside its viewport, in pixels."
+      properties:
+        x: { type: integer, minimum: 0, maximum: 32767 }
+        y: { type: integer, minimum: 0, maximum: 32767 }
+        w: { type: integer, minimum: 1, maximum: 32768 }
+        h: { type: integer, minimum: 1, maximum: 32768 }
+    LayoutStressItem:
+      type: object
+      required: [id, kind, interactive, x, y, w, h, issueBits]
+      description: "One failing judged element (`docs/layout-stress.md` 5.2) with its box in viewport pixels. `issueBits` is the sum of 1 `offscreen`, 2 `outsideViewport`, 4 `outsideSafeArea`, 8 `clipped`, 16 `overlap` (also for both elements of a pair), 32 `covered` (also for both), 64 `tooSmall`, 128 `textOverflow`."
+      properties:
+        id: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}$' }
+        kind: { type: string, enum: [button, text, image, container] }
+        interactive: { type: boolean }
+        x: { type: integer, minimum: -1000000, maximum: 1000000 }
+        y: { type: integer, minimum: -1000000, maximum: 1000000 }
+        w: { type: integer, minimum: 1, maximum: 1000000 }
+        h: { type: integer, minimum: 1, maximum: 1000000 }
+        issueBits: { type: integer, minimum: 1, maximum: 255 }
+    LayoutStressLayout:
+      type: object
+      required: [screenId, width, height, safeArea, judged, failing, items, itemsOmitted]
+      description: "One described layout (`docs/layout-stress.md` 5.2): the screen at one resolution, with at most four of its failing elements."
+      properties:
+        screenId: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}$' }
+        width: { type: integer, minimum: 1, maximum: 32768 }
+        height: { type: integer, minimum: 1, maximum: 32768 }
+        safeArea:
+          oneOf:
+            - $ref: "#/components/schemas/LayoutStressSafeArea"
+            - type: "null"
+        judged: { type: integer, minimum: 0, maximum: 1000 }
+        failing: { type: integer, minimum: 0, maximum: 1000 }
+        items:
+          type: array
+          maxItems: 4
+          items: { $ref: "#/components/schemas/LayoutStressItem" }
+        itemsOmitted: { type: integer, minimum: 0, maximum: 1000 }
+    LayoutStressEntry:
+      type: object
+      required: [path, state, export, layoutsTotal, elementsTotal, judgedElements, interactiveElements, decorElements, failingElements, byRule, layouts, layoutsOmitted]
+      description: "One export judged. For `invalid` the labels are `null`, the numbers 0 and the lists empty; for `empty` there is no judged element, so the counts of the rules are 0 and the lists empty; for `ok` the members of the rules are computed (`docs/layout-stress.md` 5.2). `path` and the labels are untrusted text."
+      properties:
+        path: { type: string, maxLength: 1024 }
+        state: { $ref: "#/components/schemas/LayoutStressState" }
+        export:
+          oneOf:
+            - $ref: "#/components/schemas/LayoutStressExportLabels"
+            - type: "null"
+        layoutsTotal: { type: integer, minimum: 0, maximum: 120 }
+        elementsTotal: { type: integer, minimum: 0, maximum: 10000 }
+        judgedElements: { type: integer, minimum: 0, maximum: 10000 }
+        interactiveElements: { type: integer, minimum: 0, maximum: 10000 }
+        decorElements: { type: integer, minimum: 0, maximum: 10000 }
+        failingElements: { type: [integer, "null"], minimum: 0, maximum: 10000 }
+        byRule:
+          oneOf:
+            - $ref: "#/components/schemas/LayoutStressByRule"
+            - type: "null"
+        layouts:
+          type: [array, "null"]
+          maxItems: 8
+          items: { $ref: "#/components/schemas/LayoutStressLayout" }
+        layoutsOmitted: { type: [integer, "null"], minimum: 0, maximum: 120 }
+    LayoutStressSummary:
+      type: object
+      required: [exportsTotal, exportsAnalyzed, thresholds, exports]
+      description: "The document `layout_stress.summary/1` (the schema name is not a member). Semantics: `docs/layout-stress.md` 5.2. `thresholds` holds the level in force and what it gives; it is always present once the module implements the rules (B28)."
+      properties:
+        exportsTotal: { type: integer, minimum: 1 }
+        exportsAnalyzed: { type: integer, minimum: 1, maximum: 4 }
+        thresholds:
+          oneOf:
+            - $ref: "#/components/schemas/LayoutStressThresholds"
+            - type: "null"
+        exports:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items: { $ref: "#/components/schemas/LayoutStressEntry" }
+    LayoutStressResult:
+      type: object
+      required: [runId, moduleId, moduleVersion, schema, document]
+      properties:
+        runId: { $ref: "#/components/schemas/Id" }
+        moduleId: { $ref: "#/components/schemas/ModuleId" }
+        moduleVersion: { $ref: "#/components/schemas/SemVer" }
+        schema: { type: string, const: "layout_stress.summary/1" }
+        document: { $ref: "#/components/schemas/LayoutStressSummary" }
     ModuleResult:
       description: The result document of a module, with the schema that names it. One named schema per known document; a client that does not know a `schema` shows nothing for the result.
       oneOf:
@@ -3844,6 +4110,7 @@ components:
         - $ref: "#/components/schemas/PerformanceBudgetResult"
         - $ref: "#/components/schemas/AudioCuesResult"
         - $ref: "#/components/schemas/UiContrastResult"
+        - $ref: "#/components/schemas/LayoutStressResult"
       discriminator:
         propertyName: schema
         mapping:
@@ -3852,6 +4119,7 @@ components:
           "performance_budget.summary/1": "#/components/schemas/PerformanceBudgetResult"
           "audio_cues.summary/1": "#/components/schemas/AudioCuesResult"
           "ui_contrast.summary/1": "#/components/schemas/UiContrastResult"
+          "layout_stress.summary/1": "#/components/schemas/LayoutStressResult"
     AiReportFact:
       type: object
       required: [label, value]
@@ -4342,22 +4610,22 @@ components:
     FindingParamMaxExports:
       type: integer
       minimum: 1
-      description: "`params.maxExports` of `ui_contrast.exports_not_analyzed`: how many exports a run judges (4)."
+      description: "`params.maxExports` of `ui_contrast.exports_not_analyzed` and `layout_stress.exports_not_analyzed`: how many exports a run judges (4)."
       examples: [4]
     FindingParamExportsTotal:
       type: integer
       minimum: 5
-      description: "`params.exportsTotal` of `ui_contrast.exports_not_analyzed`: how many exports the input has, more than `maxExports`."
+      description: "`params.exportsTotal` of `ui_contrast.exports_not_analyzed` and `layout_stress.exports_not_analyzed`: how many exports the input has, more than `maxExports`."
       examples: [5]
     FindingParamScreenId:
       type: string
       pattern: '^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}$'
-      description: "`params.screenId` of the rule findings of `ui_contrast`: the id of the screen in the export. Data, shown as it is."
+      description: "`params.screenId` of the rule findings of `ui_contrast` and `layout_stress`: the id of the screen in the export (for `layout_stress` with `viewportWidthPx` and `viewportHeightPx`, the layout). Data, shown as it is."
       examples: [settings]
     FindingParamElementId:
       type: string
       pattern: '^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}$'
-      description: "`params.elementId` of the rule findings of `ui_contrast`: the id of the element in its screen. Data, shown as it is."
+      description: "`params.elementId` of the rule findings of `ui_contrast` and `layout_stress`: the id of the element in its screen (for `interactive_overlap` the earlier of the pair, for `interactive_covered` the covered one). Data, shown as it is."
       examples: [label_hint]
     FindingParamRatioHundredths:
       type: integer
@@ -4388,10 +4656,83 @@ components:
     FindingParamMaxFindings:
       type: integer
       minimum: 1
-      description: "`params.maxFindings` of `ui_contrast.findings_truncated`: how many element findings are kept per export (200)."
+      description: "`params.maxFindings` of `ui_contrast.findings_truncated` and `layout_stress.findings_truncated`: how many element findings are kept per export (200)."
       examples: [200]
     FindingParamFindingsTotal:
       type: integer
       minimum: 201
-      description: "`params.findingsTotal` of `ui_contrast.findings_truncated`: how many element findings the export would have had."
+      description: "`params.findingsTotal` of `ui_contrast.findings_truncated` and `layout_stress.findings_truncated`: how many element findings the export would have had."
       examples: [5000]
+    FindingParamLayoutProblem:
+      type: string
+      enum: [syntax, encoding, too_large, too_deep, too_many_items, too_long, duplicate_key, unknown_member, missing_member, wrong_type, invalid_value, duplicate_name, invalid_reference, unsupported_version, unreadable, more_problems]
+      description: "`params.layoutProblem` of `layout_stress.export_invalid`: why the export is not valid (`docs/layout-stress.md`, 2.8). The values are those of `exportProblem` plus `invalid_reference` (a `parent` that names no earlier element of the layout), declared apart because a param name has one meaning and one set of values. `more_problems` says that the export has more problems than the 20 reported; `unreadable` says that the file was skipped by the ingestion or could not be read. Response-only enum."
+    FindingParamLayoutPointer:
+      type: string
+      maxLength: 128
+      description: "`params.layoutPointer` of `layout_stress.export_invalid`: an RFC 6901 pointer to the wrong member of the export, or to the member that should exist; `\"\"` for the whole document. An invented member name is cut."
+      examples: ["/layouts/0/elements/3/parent"]
+    FindingParamViewportWidthPx:
+      type: integer
+      minimum: 1
+      maximum: 32768
+      description: "`params.viewportWidthPx` of the rule findings of `layout_stress`: the width, in pixels, of the viewport of the layout the finding is about."
+      examples: [3440]
+    FindingParamViewportHeightPx:
+      type: integer
+      minimum: 1
+      maximum: 32768
+      description: "`params.viewportHeightPx` of the rule findings of `layout_stress`: the height, in pixels, of the viewport of the layout the finding is about."
+      examples: [1440]
+    FindingParamOtherElementId:
+      type: string
+      pattern: '^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}$'
+      description: "`params.otherElementId` of `layout_stress.interactive_overlap`: the later element of the overlapping pair. Data, shown as it is."
+      examples: [buff_button]
+    FindingParamCoveringElementId:
+      type: string
+      pattern: '^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}$'
+      description: "`params.coveringElementId` of `layout_stress.interactive_covered`: the interactive element that lies over the covered one (`elementId`). Data, shown as it is."
+      examples: [shop_popup_button]
+    FindingParamOutsideViewportPermille:
+      type: integer
+      minimum: 1
+      maximum: 999
+      description: "`params.outsideViewportPermille` of `layout_stress.element_outside_viewport`: the part of the box outside the viewport, times 1000, rounded down and limited to 1 to 999 (777 is 77.7 percent)."
+      examples: [777]
+    FindingParamOutsideSafeAreaPermille:
+      type: integer
+      minimum: 1
+      maximum: 1000
+      description: "`params.outsideSafeAreaPermille` of `layout_stress.element_outside_safe_area`: the part of the box outside the safe area, times 1000, rounded down and limited to 1 to 1000."
+      examples: [120]
+    FindingParamClippedPermille:
+      type: integer
+      minimum: 1
+      maximum: 1000
+      description: "`params.clippedPermille` of `layout_stress.element_clipped`: the part of the box outside the clip of its ancestors, times 1000, rounded down and limited to 1 to 1000 (1000 when none of the box is inside the clip)."
+      examples: [1000]
+    FindingParamOverlapPermille:
+      type: integer
+      minimum: 100
+      maximum: 1000
+      description: "`params.overlapPermille` of `layout_stress.interactive_overlap`: the shared region as a part of the smaller visible region of the two, times 1000, rounded down (at least 100: the conflict starts at 10 percent)."
+      examples: [400]
+    FindingParamWidthPx:
+      type: integer
+      minimum: 1
+      maximum: 1000000
+      description: "`params.widthPx` of `layout_stress.target_too_small`: the width, in pixels, of the declared box of the element."
+      examples: [80]
+    FindingParamHeightPx:
+      type: integer
+      minimum: 1
+      maximum: 1000000
+      description: "`params.heightPx` of `layout_stress.target_too_small`: the height, in pixels, of the declared box of the element."
+      examples: [20]
+    FindingParamRequiredPx:
+      type: integer
+      minimum: 24
+      maximum: 44
+      description: "`params.requiredPx` of `layout_stress.target_too_small`: the minimum target size, in pixels, of the level in force: 24 (WCAG 2.2 level AA, the default) or 44 (level AAA)."
+      examples: [24]

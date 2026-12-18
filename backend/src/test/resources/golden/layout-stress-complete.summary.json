@@ -1,0 +1,21 @@
+{
+  "exportsTotal": 1,
+  "exportsAnalyzed": 1,
+  "thresholds": null,
+  "exports": [
+    {
+      "path": "layouts.layout-stress.json",
+      "state": "ok",
+      "export": { "name": "Inventory and HUD", "engine": null, "build": null },
+      "layoutsTotal": 3,
+      "elementsTotal": 19,
+      "judgedElements": 14,
+      "interactiveElements": 5,
+      "decorElements": 2,
+      "failingElements": null,
+      "byRule": null,
+      "layouts": null,
+      "layoutsOmitted": null
+    }
+  ]
+}
