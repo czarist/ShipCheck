@@ -685,6 +685,126 @@ def ls_25_problems():
     return sorted(found, key=lambda f: json.dumps({"layoutProblem": f[0], "layoutPointer": f[1]}, sort_keys=True, separators=(",", ":")))
 
 
+# --- docs/session-stability.md section 8: the series files of the Session Stability module (task X18) ------------------------
+SS_SUFFIX = ".session-stability.json"
+SS_PREFIX = "session_stability."
+SS_FILE = "soak" + SS_SUFFIX
+SS_WRAPPER = "Soak-0.3"
+SS_T0 = 7200000  # 8.2: the clock of the producer starts here, so the origin of the file is not 0
+SS_MIB = 1048576
+SS_SAMPLES = 361  # 8.2: i = 0 ... 360, one sample every 10 seconds, a 60-minute session
+
+
+def ss_wobble(i):
+    """8.2: w(i) = ((5 * i) mod 7 - 3) * MiB, the swing of a garbage collector."""
+    return ((5 * i) % 7 - 3) * SS_MIB
+
+
+# 8.2, per profile: the resources as (id, kind, unit, the indexes i that have a sample, the value of sample i).
+SS_PROFILES = {
+    "complete": [
+        ("process_memory", "memory", "bytes", range(SS_SAMPLES), lambda i: (600 + 8 * min(i, 30)) * SS_MIB + ss_wobble(i)),
+        ("open_handles", "handles", "count", range(SS_SAMPLES), lambda i: 400 + (i % 3)),
+        ("worker_threads", "threads", "count", range(SS_SAMPLES), lambda i: 32)],
+    "broken": [
+        ("process_memory", "memory", "bytes", range(SS_SAMPLES), lambda i: 800 * SS_MIB + ss_wobble(i) + 2621440 * max(0, i - 60)),
+        ("gpu_memory", "gpu_memory", "bytes", range(SS_SAMPLES), lambda i: 1024 * SS_MIB + (512 * SS_MIB if i >= 180 else 0)),
+        ("open_handles", "handles", "count", [i for i in range(SS_SAMPLES) if not 250 <= i <= 268], lambda i: 200 + 8 * min(i, 220)),
+        ("worker_threads", "threads", "count", range(SS_SAMPLES), lambda i: 32),
+        ("scene_objects", "objects", "count", range(73), lambda i: 4000 + i)],
+}
+# The size, SHA-256, resources and samples of each generated file: the sizes and hashes are those of docs/session-stability.md 8.2 (a test
+# compares them with the document), the counts are 8.3 and 8.4 (declared resources, samples in all); checked at every run.
+SS_DOC_FILES = {
+    "complete": (18648, "d920dec1636bb3f2e8f5248aaaa2b0a8d70a04840acf2d097ef63aee375b8793", 3, 1083),
+    "broken": (28186, "3288225c98971225d35d2ea3246b232bb576ac7e65100d9df82e67a87b07b5f6", 5, 1498),
+}
+# 8.1: the smallest useful file (the block of the document, with its closing LF); one resource of 3 samples, `resource_not_judged` (too_short).
+SS_SMALLEST = ('{ "format": "shipcheck.session-stability", "formatVersion": 1,\n'
+               '  "session": { "name": "Soak test", "engine": "godot 4.4", "warmupMs": 0 },\n'
+               '  "resources": [ { "id": "process_memory", "kind": "memory", "unit": "bytes",\n'
+               '                   "samples": [ [0, 838860800], [10000, 841482240], [20000, 844103680] ] } ] }')
+# 8.6: H and R, and the documents built from them (one line and one LF each).
+SS_H = '"format":"shipcheck.session-stability","formatVersion":1'
+SS_R = '"resources":[{"id":"mem","kind":"memory","unit":"bytes","samples":[[0,1],[1000,2]]}]'
+SS_CUT = '{ "format": '
+SS_WRONG_TYPE = "[]"
+SS_VERSION_2 = '{"format":"shipcheck.session-stability","formatVersion":2,"resources":[[true]]}'
+SS_EMPTY = "{" + SS_H + ',"resources":[{"id":"mem","kind":"memory","unit":"bytes","samples":[]}]}'
+SS_MAX_BYTES = 8 * 1024 * 1024  # 2.8: the file size limit
+SS_MAX_RESOURCE_SAMPLES = 50000  # 2.8: the samples of one resource
+SS_MAX_FILE_SAMPLES = 200000  # 2.8: the samples of the file
+SS_MAX_LOGS = 3  # 1.1: the files judged in one run
+
+
+def ss_passing():
+    """A valid file with no finding (the four copies of `session-many`): warm-up 0, one flat resource sampled every 12 s for exactly 15
+    minutes (76 samples, all 32 bins filled, window 900000 ms, no gap, rate 0), so the evidence of 4.4 holds at its edge."""
+    rows = ",".join(f"[{12000 * n},1048576]" for n in range(76))
+    return lf("{" + SS_H + ',"session":{"warmupMs":0},"resources":[{"id":"mem","kind":"memory","unit":"bytes","samples":[' + rows + "]}]}")
+
+
+def ss_session(profile):
+    """The bytes of one generated session of 8.2 and its facts (declared resources, samples in all); the layout paragraph, line by line."""
+    resources = SS_PROFILES[profile]
+    lines = ["{", '"format": "shipcheck.session-stability",', '"formatVersion": 1,', '"session": {"name": "Soak test, 60 minutes"},', '"resources": [']
+    total = 0
+    for number, (ident, kind, unit, indexes, value) in enumerate(resources):
+        lines.append(f'{{"id": "{ident}", "kind": "{kind}", "unit": "{unit}", "samples": [')
+        rows = [f"[{SS_T0 + 10000 * i},{value(i)}]" for i in indexes]
+        lines += [row + ("," if n < len(rows) - 1 else "") for n, row in enumerate(rows)]
+        lines.append("]}" + ("," if number < len(resources) - 1 else ""))
+        total += len(rows)
+    lines += ["]", "}"]
+    return ("\n".join(lines) + "\n").encode("utf-8"), len(resources), total
+
+
+def ss_sessions():
+    """Profile -> bytes of the two files, after checking size, hash and counts against the table above and section 8.3/8.4."""
+    files = {}
+    for profile, (size, digest, n_resources, n_samples) in SS_DOC_FILES.items():
+        data, resources, samples = ss_session(profile)
+        if (len(data), sha256(data), resources, samples) != (size, digest, n_resources, n_samples):
+            raise AssertionError(f"session stability file {profile}: {len(data)} bytes, {sha256(data)}, {resources} resources/{samples} samples; "
+                                 f"X18 pins {size}, {digest}, {n_resources}/{n_samples} (docs/session-stability.md 8.2 to 8.4)")
+        files[profile] = data
+    return files
+
+
+def ss_hostile_too_large():
+    """8 MiB + 1 bytes of one valid document and white space (2.8: too_large, checked from the size before anything is read)."""
+    prefix = ("{" + SS_H + "," + SS_R + "}").encode()
+    return prefix + b" " * (SS_MAX_BYTES + 1 - len(prefix) - 1) + b"\n"
+
+
+def ss_hostile_too_many_samples():
+    """50001 samples in one resource (about 0.4 MB): too_many_items on /resources/0/samples."""
+    rows = ",".join(f"[{n},0]" for n in range(SS_MAX_RESOURCE_SAMPLES + 1))
+    return lf("{" + SS_H + ',"resources":[{"id":"mem","kind":"memory","unit":"bytes","samples":[' + rows + "]}]}")
+
+
+def ss_hostile_too_many_file_samples():
+    """Four resources of 50000 samples and a fifth of 1, 200001 in all (about 2 MB): too_many_items on /resources, each under its own cap."""
+    def resource(ident, count):
+        return '{"id":"' + ident + '","kind":"handles","unit":"count","samples":[' + ",".join(f"[{n},0]" for n in range(count)) + "]}"
+    resources = [resource(f"r{n}", SS_MAX_RESOURCE_SAMPLES) for n in range(4)] + [resource("r4", 1)]
+    return lf("{" + SS_H + ',"resources":[' + ",".join(resources) + "]}")
+
+
+def ss_25_problems_document():
+    """25 rows `["a",0]` in one resource: 20 x wrong_type on the time, then more_problems."""
+    rows = ",".join('["a",0]' for _ in range(25))
+    return lf("{" + SS_H + ',"resources":[{"id":"mem","kind":"memory","unit":"bytes","samples":[' + rows + "]}]}")
+
+
+def ss_25_problems():
+    """The 21 findings of the 25-row file as (sessionProblem, sessionPointer), in the order the core stores them: findings that tie on path,
+    line and code are sorted by their params as canonical JSON (RunFindingSink.CANONICAL_ORDER: names sorted, no white space, code point order),
+    so `""` comes first, then `.../samples/0/0`, `.../samples/1/0`, `.../samples/10/0` and so on (`/` sorts before `0`)."""
+    found = [("wrong_type", f"/resources/0/samples/{n}/0") for n in range(20)] + [("more_problems", "")]
+    return sorted(found, key=lambda f: json.dumps({"sessionProblem": f[0], "sessionPointer": f[1]}, sort_keys=True, separators=(",", ":")))
+
+
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -1008,6 +1128,52 @@ def build_samples():
                {"problems" + LS_SUFFIX: ls_25_problems_document()}, hostile=True, module="layout_stress",
                expected={"codes": ls_codes("export_invalid") * 21, "problems": [p for p, _ in ls_25_problems()],
                          "pointers": [q for _, q in ls_25_problems()]}),
+    ]
+    ss = ss_sessions()
+    ss_codes = lambda *names: [SS_PREFIX + name for name in names]  # noqa: E731
+    ss_broken_codes = [f["code"] for f in ss_broken_findings()]
+    ss_broken_tree = {SS_FILE: ss["broken"]}
+    samples += [
+        Sample("session-complete", "SS 8.3", "The complete session: the memory climbs during the warm-up and then only wobbles, the handles and the "
+               "threads are flat. No finding of session_stability.",
+               {SS_FILE: ss["complete"]}, module="session_stability", expected={"codes": []}),
+        Sample("session-broken", "SS 8.4", "A leak of 15 MiB per minute from minute 10, a step of 512 MiB of GPU memory at minute 30, handles that grow "
+               "and stop (cleared, with a hole in the data) and a resource of 12 minutes that is too short to judge (the 4 findings of the document).",
+               ss_broken_tree, module="session_stability", expected={"codes": ss_broken_codes}),
+        Sample("session-wrapped", "SS 8.5", "The broken session packed from the folder Soak-0.3/ with a __MACOSX entry beside it: the findings of 8.4 "
+               "with the prefix on the path (a zip only).",
+               {**wrapped(ss_broken_tree, SS_WRAPPER), "__MACOSX/._" + SS_FILE: lf("AppleDouble-resource-fork")},
+               folder=False, module="session_stability", expected={"codes": ss_broken_codes, "prefix": SS_WRAPPER + "/"}),
+        Sample("session-structure", "SS 8.6", "Four files that are not what they should be: cut off (log_invalid, syntax, line 1), a top-level array "
+               "(wrong_type), a format version 2 (unsupported_version) and a valid one with no sample (log_empty).",
+               {"cut" + SS_SUFFIX: lf(SS_CUT), "empty" + SS_SUFFIX: lf(SS_EMPTY), "version2" + SS_SUFFIX: lf(SS_VERSION_2),
+                "wrongtype" + SS_SUFFIX: lf(SS_WRONG_TYPE)},
+               module="session_stability", expected={"codes": ss_codes("log_invalid", "log_empty", "log_invalid", "log_invalid"),
+                                                     "problems": ["syntax", None, "unsupported_version", "wrong_type"], "pointers": ["", None, "/formatVersion", ""],
+                                                     "lines": [1, None, None, None]}),
+        Sample("session-many", "SS 8.6", "Four valid files (a flat resource of exactly 15 minutes each): the first three are judged, one finding says the "
+               "fourth was not (logs_not_analyzed).",
+               {f"log-{n}{SS_SUFFIX}": ss_passing() for n in range(1, 5)}, module="session_stability",
+               expected={"codes": ss_codes("logs_not_analyzed")}),
+        Sample("session-not-candidates", "SS 8.6", "Valid files under names that are not candidates (letter case, no stem, another suffix, a manifest, "
+               "__MACOSX, an AppleDouble file): the module is skipped.",
+               {name: lf(SS_SMALLEST) for name in ("Soak.Session-Stability.JSON", SS_SUFFIX, "a" + SS_SUFFIX + ".txt", "__MACOSX/a" + SS_SUFFIX, "Saved/._a" + SS_SUFFIX)}
+               | {MANIFEST_NAME: lf(MINIMAL)}, module="session_stability", expected={"codes": [], "moduleStatus": "skipped"}),
+        # Deflated on purpose: over a size limit inside a zip is the highly compressed path that B17 fixed.
+        Sample("hostile-session-too-large", "SS 8.6", "A file of 8 MiB + 1 bytes (the limit is 8 MiB): too_large.",
+               {"big" + SS_SUFFIX: ss_hostile_too_large()}, folder=False, deflate=True, hostile=True, module="session_stability",
+               expected={"codes": ss_codes("log_invalid"), "problems": ["too_large"], "pointers": [""]}),
+        Sample("hostile-session-too-many-samples", "SS 8.6", "A file of 50001 samples in one resource (the limit is 50000): too_many_items.",
+               {"many-samples" + SS_SUFFIX: ss_hostile_too_many_samples()}, folder=False, deflate=True, hostile=True, module="session_stability",
+               expected={"codes": ss_codes("log_invalid"), "problems": ["too_many_items"], "pointers": ["/resources/0/samples"]}),
+        Sample("hostile-session-too-many-file-samples", "SS 8.6", "A file of four resources of 50000 samples and a fifth of 1, 200001 in all (the limit of "
+               "the file is 200000): too_many_items.",
+               {"many-file-samples" + SS_SUFFIX: ss_hostile_too_many_file_samples()}, folder=False, deflate=True, hostile=True, module="session_stability",
+               expected={"codes": ss_codes("log_invalid"), "problems": ["too_many_items"], "pointers": ["/resources"]}),
+        Sample("hostile-session-25-problems", "SS 8.6", "A file with 25 sample rows whose time is a string: 20 problems are reported, then more_problems.",
+               {"problems" + SS_SUFFIX: ss_25_problems_document()}, hostile=True, module="session_stability",
+               expected={"codes": ss_codes("log_invalid") * 21, "problems": [p for p, _ in ss_25_problems()],
+                         "pointers": [q for _, q in ss_25_problems()]}),
     ]
     for sample in samples:
         if sample.folder and any(len(segment.encode()) > NAME_MAX for path in sample.tree for segment in path.split("/")):
@@ -1364,6 +1530,61 @@ def ls_plan():
     return [{"sample": sample, "kind": kind, "modules": only_ls, "findings": found, "ls": None, "moduleStatus": status} for sample, kind, found, status in runs]
 
 
+# --- docs/session-stability.md 8.3 to 8.6: what the Session Stability samples must give (task X18) -------------------------
+# THE SWITCH. False in stage 1 of X18: the backend module (B29, B30) and the UI (F17) do not exist, so e2e_plan(), the smoke and
+# scenario.py do not ask for these runs. Stage 2 sets it to True: ss_plan() is then appended to e2e_plan() and the module rows of
+# the older runs gain `session_stability`. samples.json carries the plan either way (`sessionStability.plan`) and says whether it is
+# wired. The version of the document is a constant here (the generator has no docs/ folder); a test compares it with the document's own
+# version row.
+SS_WIRED = False
+SS_DOC_VERSION = "0.1.0"
+
+
+def ss_finding(code, severity, path, **params):
+    """A finding with the params the document gives (8.4, 8.6); `path` None is the run itself."""
+    return {"code": SS_PREFIX + code, "severity": severity, "path": path, "params": params}
+
+
+def ss_broken_findings(prefix=""):
+    """8.4, in the canonical order of the core: path, line, code, params as canonical JSON."""
+    path = prefix + SS_FILE
+    return [
+        ss_finding("bytes_leak_suspected", "medium", path, analyzedMs=3300000, endBytes=1558183936, maxTrendBytesPerMinute=5242880,
+                   resourceId="process_memory", resourceKind="memory", startBytes=838860800, trendBytesPerMinute=15733657),
+        ss_finding("bytes_step_up", "low", path, minStepBytes=52428800, resourceId="gpu_memory", resourceKind="gpu_memory", stepBytes=536870912,
+                   stepMs=1898437),
+        ss_finding("resource_not_judged", "low", path, analyzedMs=420000, binsFilled=32, minAnalyzedMs=900000, minBins=24, minSamples=64,
+                   notJudgedReason="too_short", resourceId="scene_objects", windowSamples=43),
+        ss_finding("series_gap", "low", path, firstGapMs=2690000, longestSampleGapMs=200000, maxGapMs=60000, resourceId="open_handles", sampleGaps=1),
+    ]
+
+
+def ss_plan():
+    """The runs for the Session Stability samples, in the shape of e2e_plan() (the same keys, plus `ss`, the panel, which stage 2 pins from 8.3 and
+    8.4 once the UI exists): the sample and how it is given, the modules ticked, the findings (code, severity, path, params) and the status of
+    each module row (seven modules once the backend lists this one)."""
+    only_ss = ["session_stability"]
+    others = {"build_integrity": "skipped", "input_sequence": "skipped", "performance_budget": "skipped", "audio_cues": "skipped",
+              "ui_contrast": "skipped", "layout_stress": "skipped"}  # not ticked
+    rows = {**others, "session_stability": "completed"}
+    invalid = lambda path, problem, pointer: ss_finding("log_invalid", "high", path, sessionProblem=problem, sessionPointer=pointer)  # noqa: E731
+    structure = [invalid("cut" + SS_SUFFIX, "syntax", ""), ss_finding("log_empty", "medium", "empty" + SS_SUFFIX),
+                 invalid("version2" + SS_SUFFIX, "unsupported_version", "/formatVersion"), invalid("wrongtype" + SS_SUFFIX, "wrong_type", "")]
+    not_analyzed = [ss_finding("logs_not_analyzed", "medium", None, maxSessionLogs=SS_MAX_LOGS, sessionLogsTotal=4)]
+    runs = [
+        ("session-complete", "folder", [], rows),
+        ("session-complete", "zip", [], rows),
+        ("session-broken", "folder", ss_broken_findings(), rows),
+        ("session-broken", "zip", ss_broken_findings(), rows),
+        ("session-wrapped", "zip", ss_broken_findings(SS_WRAPPER + "/"), rows),
+        ("session-structure", "folder", structure, rows),
+        ("session-many", "folder", not_analyzed, rows),
+        ("session-many", "zip", not_analyzed, rows),
+        ("session-not-candidates", "folder", [], {**others, "session_stability": "skipped"}),
+    ]
+    return [{"sample": sample, "kind": kind, "modules": only_ss, "findings": found, "ss": None, "moduleStatus": status} for sample, kind, found, status in runs]
+
+
 def e2e_plan():
     """The runs of `make e2e`, in order: the sample and how it is given, the modules ticked in the new-run form (none ticked: all of
     them), and everything the run page must show: the findings (code, severity, path; `None` is the run itself), the Build Integrity
@@ -1418,6 +1639,10 @@ def e2e_plan():
         for run in plan:
             run["moduleStatus"] = {**run["moduleStatus"], "layout_stress": "skipped"}
         plan += [{**run, "bi": None, "is": None, "pb": None, "ac": None, "uc": None} for run in ls_plan()]
+    if SS_WIRED:  # X18 stage 2: a seventh module row everywhere, and the new runs have the keys of the other modules empty
+        for run in plan:
+            run["moduleStatus"] = {**run["moduleStatus"], "session_stability": "skipped"}
+        plan += [{**run, "bi": None, "is": None, "pb": None, "ac": None, "uc": None, "ls": None} for run in ss_plan()]
     return plan
 
 
@@ -1481,7 +1706,9 @@ def index_of(samples, zip_hashes):
             "uiContrastDocument": f"docs/ui-contrast.md {UC_DOC_VERSION}",
             "uiContrast": {"wired": UC_WIRED, "plan": uc_plan()},
             "layoutStressDocument": f"docs/layout-stress.md {LS_DOC_VERSION}",
-            "layoutStress": {"wired": LS_WIRED, "plan": ls_plan()}}
+            "layoutStress": {"wired": LS_WIRED, "plan": ls_plan()},
+            "sessionStabilityDocument": f"docs/session-stability.md {SS_DOC_VERSION}",
+            "sessionStability": {"wired": SS_WIRED, "plan": ss_plan()}}
 
 
 def render_index(samples, zip_hashes):
