@@ -103,18 +103,18 @@
     "cue": {
       "alternatives": "视觉替代",
       "alternatives_value": "已声明 {count, number} 个替代",
-      "covered": "及时有替代",
+      "covered": "时间窗口内有替代",
       "direction": "方向",
-      "direction_lost": "及时有替代，但方向丢失",
+      "direction_lost": "时间窗口内有替代，但未显示方向",
       "directional": "有方向：替代还必须显示声音来自哪个方向",
-      "missed": "没有及时的替代",
+      "missed": "时间窗口内没有替代",
       "not_directional": "无方向",
       "not_judged": "未判定：规则尚未计算此提示的数值。这并不表示通过。",
       "occurrences": "播放次数",
       "times_more": "{total, number} 个没有替代的时间点中，只列出前 {shown, number} 个。",
       "times_none": "无",
       "title": "提示 {id}",
-      "uncovered_times": "最先出现没有替代的时间点",
+      "uncovered_times": "前几个没有替代的时间点",
       "window": "时间窗口",
       "window_value": "声音前后各 {ms, number} ms"
     },
@@ -128,7 +128,7 @@
     },
     "failed": "无法加载音频提示的结果。",
     "heading": "音频提示",
-    "limit_note": "一次运行最多分析 {maxLogs, number} 个日志，每个日志最多描述 {maxCues, number} 个关键提示，每个提示最多列出前 {maxTimes, number} 个没有替代的时间点。详情见发现列表。",
+    "limit_note": "一次运行最多分析 {maxLogs, number} 个日志，每个日志最多描述 {maxCues, number} 个关键提示，每个提示最多列出前 {maxTimes, number} 个没有替代的时间点。详细信息请见发现项列表。",
     "log": {
       "audio_events": "音频事件",
       "build": "构建",
@@ -138,7 +138,7 @@
       "empty_note": "此日志有效，但没有音频事件，因此没有检查任何提示。",
       "engine": "引擎",
       "flavor": "非关键提示的事件（只计数，不判定）",
-      "invalid_note": "此日志无法使用。原因见发现，并且没有对它运行任何规则。",
+      "invalid_note": "此日志无法使用。原因见发现项，且未对其运行任何规则。",
       "name": "名称",
       "not_given": "未提供",
       "state": "状态",
@@ -153,7 +153,7 @@
     "number": "{value, number}",
     "pointer_root": "整个日志",
     "scope_note": "音频提示日志（名为 *.audio-cues.json 的文件）只作为数据读取，不会被执行，也不会播放任何声音。报告的内容来自游戏自己写出的日志，ShipCheck 不对其进行验证。",
-    "show_findings": "显示此模块的发现",
+    "show_findings": "显示此模块的发现项",
     "state": {
       "empty": "没有音频事件",
       "invalid": "无效",
@@ -162,20 +162,20 @@
     },
     "thresholds": {
       "heading": "生效的规则",
-      "max_uncovered": "允许没有替代的出现比例（千分比）",
+      "max_uncovered": "允许没有替代的播放比例（千分比）",
       "not_judged": "未判定：此结果尚未运行规则，因此没有生效的值，也没有计算任何统计。这并不表示通过。",
       "note": "这两个值适用于所有没有自定义时间窗口的关键提示。每个提示的卡片会显示适用于它的窗口。",
       "window": "视觉替代的时间窗口"
     },
     "timeline": {
-      "alt": "会话的音频事件分为 {total, number} 等份，共 {audio, number} 个。有 {uncovered, number} 次关键提示的出现没有可用的视觉替代，第一次出现在第 {slice, number} 段。",
-      "alt_clear": "会话的音频事件分为若干等份，共 {audio, number} 个。没有任何关键提示的出现缺少可用的视觉替代。",
+      "alt": "会话的音频事件分为 {total, number} 等份，共 {audio, number} 个。关键提示有 {uncovered, number} 次播放没有可用的视觉替代，第一次在第 {slice, number} 段。",
+      "alt_clear": "会话的音频事件分为若干等份，共 {audio, number} 个。关键提示的每次播放都有可用的视觉替代。",
       "col_audio": "音频事件",
       "col_slice": "会话分段",
       "col_time": "时间",
-      "col_uncovered": "没有替代的出现",
+      "col_uncovered": "没有替代的播放次数",
       "end": "会话结束（{seconds, number} 秒）",
-      "legend": "柱：音频事件。高亮的色带和窄柱：没有替代的出现。下方刻度：它们的时间点。",
+      "legend": "柱：音频事件。高亮的色带和窄柱：没有替代的播放。下方刻度：它们的时间点。",
       "slice": "第 {n, number} 段，共 {total, number} 段",
       "start": "会话开始",
       "time": "{from, number} 至 {to, number} 秒",
@@ -340,11 +340,11 @@
       "cue_never_covered": {
         "description": "提示 {cueId} 播放了 {occurrences, number} 次，但在任何一次播放前后 {windowMs, number} ms 内都没有出现视觉替代。第一次是日志中的第 {firstOccurrenceIndex, number} 个音频事件（从 0 开始计数），发生在 {firstOccurrenceMs, number} ms。",
         "remediation": "请确认游戏在声音播放时会显示替代，并且日志记录了它。",
-        "title": "关键提示从未有过及时的替代"
+        "title": "关键提示从未在时间窗口内出现替代"
       },
       "cue_not_exercised": {
         "description": "提示 {cueId} 有视觉替代，但在会话中从未播放，因此没有检查过这个替代。",
-        "remediation": "请玩到该提示发声的部分，然后重新录制会话。",
+        "remediation": "请游玩到会播放该提示声音的部分，然后重新录制会话。",
         "title": "关键提示从未播放"
       },
       "cue_sometimes_missed": {
@@ -353,7 +353,7 @@
         "title": "关键提示有时缺少替代"
       },
       "cue_without_alternative": {
-        "description": "游戏声明为关键的提示 {cueId} 没有视觉替代，听不到声音的玩家得不到任何提示。它在会话中播放了 {occurrences, number} 次。",
+        "description": "游戏声明为关键的提示 {cueId} 没有视觉替代，听不到声音的玩家得不到任何信号。它在会话中播放了 {occurrences, number} 次。",
         "remediation": "请添加视觉替代（图标、屏幕边缘指示、字幕或闪光）并为该提示登记；如果游戏并不需要它，请把该提示声明为非关键。",
         "title": "关键提示没有视觉替代"
       },
@@ -1231,9 +1231,9 @@
     },
     "log_problem": {
       "duplicate_key": "对象中有重复的名称",
-      "duplicate_name": "提示或视觉的名称被使用了两次",
+      "duplicate_name": "提示或视觉替代的名称被使用了两次",
       "encoding": "文本不是有效的 UTF-8",
-      "invalid_reference": "事件或提示引用了日志中没有声明的提示或视觉",
+      "invalid_reference": "事件或提示引用了日志中没有声明的提示或视觉替代",
       "invalid_value": "有不允许的值",
       "missing_member": "缺少必需的成员",
       "more_problems": "问题比已报告的 20 个更多",

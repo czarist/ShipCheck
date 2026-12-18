@@ -142,6 +142,7 @@ Change to an approved contract: the implementer **stops** and tells the coordina
 | F11 | frontend | Performance Budget UI (P4): client regenerated for REST 0.5.0; per-scene cards, the low-FPS heatmap from `lowFps.spans`, the frame-time timeline from `strip`, the budget beside each number, findings with first frame and time, the AI summary with its preview; texts of the new codes and params in every shipped locale | Phase 5 |
 | F12 | frontend | The `project-page.spec.ts` test "sends the path without the quotes ... keeps asking until it ends" no longer flakes under load (it asserts a transient announcer message that the 5 ms poll can replace first); root cause fixed without weakening what it proves | Phase 5 |
 | F13 | frontend | Audio Cues UI (A4): client regenerated for REST 0.6.0; per-cue cards with the counts, the timeline with the uncovered times highlighted, the window and direction beside each cue, findings with first occurrence and time, the AI summary with its preview; texts of the new codes and params in every shipped locale, module name translations reviewed per language | Phase 5 |
+| F14 | frontend | Translation review of the Audio Cues texts of F13 in `es`, `ja`, `ko`, `zh-CN` and `zh-TW` by a reviewer per language (the `audio_cues.*`, `findings.audio_cues.*`, `values.log_problem.*` and module name keys), the same way as F10; the coordinator applies the same review to the Audio Cues section of the five translated READMEs | Phase 5 |
 | X14 | infra | Performance Budget samples and end-to-end (P5): `make samples` writes `perf-complete`, `perf-broken` and the wrapped zip by script from section 8.2 (and the invalid documents of 8.6); the sample expectations, the smoke of the full flow, the e2e runs on the new samples with the expected codes and screenshots, the MCP scenario regenerated | Phase 5 |
 | X15 | infra | Audio Cues samples and end-to-end (A5): `make samples` writes `audio-complete`, `audio-broken` and the wrapped zip by script from section 8.2 (and the invalid documents of 8.6); the sample expectations, the smoke of the full flow, the e2e runs on the new samples with the expected codes and screenshots, the MCP scenario regenerated | Phase 5 |
 | D10b | desktop | The D10 sentence of `docs/desktop.md` no longer reads as a sandbox claim, which the smoke-windows content test forbids (Desktop CI red on c2b0bcd) | Phase 4 |
@@ -169,6 +170,7 @@ Within a cell, tasks run sequentially in the order written. Cells in the same wa
 | 9 | — | F9, F10 | D9, D8 (after F9), D10, D10b | X11b, X13 |
 | 10 | B13, B14, B15, B16, B17, B18 | F11 (after B14), F12 | — | X14 (after B15 and F11) |
 | 11 | B19, B20, B21 | F13 (after B20) | — | X15 (stage 1 after B19; stage 2 after B21 and F13) |
+| 12 | — | F14 | — | — |
 
 Dependencies not visible in the table:
 

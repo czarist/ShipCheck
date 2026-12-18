@@ -78,7 +78,7 @@
 
 ### Señales de audio
 
-- **Sonidos que necesitan una alternativa visual.** Carga logs de señales de audio exportados de sesiones de juego y comprueba, para cada señal de gameplay, si su alternativa visual declarada apareció dentro de la ventana de tiempo cada vez que sonó y, para una señal con dirección, en el lado correcto de la pantalla.
+- **Sonidos que necesitan una alternativa visual.** Carga logs de señales de audio exportados de sesiones de juego y comprueba, para cada señal de gameplay, si su alternativa visual declarada apareció dentro de la ventana de tiempo cada vez que sonó y, para una señal direccional, en el lado correcto de la pantalla.
 - **Cuándo faltó.** Cada hallazgo indica el log, la señal y la primera vez que quedó sin cubrir, con una línea de tiempo de la sesión que resalta las apariciones sin cubrir.
 
 ### Cualquier motor

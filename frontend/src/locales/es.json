@@ -109,7 +109,7 @@
       "directional": "Direccional: la alternativa también debe mostrar de dónde viene el sonido",
       "missed": "Sin alternativa a tiempo",
       "not_directional": "No direccional",
-      "not_judged": "No evaluado: las reglas aún no han calculado los números de esta señal. Esto no es una aprobación.",
+      "not_judged": "No evaluado: las reglas aún no han calculado los números de esta señal. Esto no es un aprobado.",
       "occurrences": "Veces que sonó",
       "times_more": "Solo se listan los primeros {shown, number} de {total, number} momentos sin cobertura.",
       "times_none": "Ninguno",
@@ -163,8 +163,8 @@
     "thresholds": {
       "heading": "Reglas en vigor",
       "max_uncovered": "Apariciones sin cobertura permitidas (por mil)",
-      "not_judged": "No evaluado: las reglas aún no se han ejecutado sobre este resultado, así que no hay valores en vigor ni se calculó ninguna estadística. Esto no es una aprobación.",
-      "note": "Estos dos valores se aplican a toda señal esencial que no define su propia ventana. La tarjeta de cada señal muestra la ventana que le corresponde.",
+      "not_judged": "No evaluado: las reglas aún no se han ejecutado sobre este resultado, así que no hay valores en vigor ni se calculó ninguna estadística. Esto no es un aprobado.",
+      "note": "Estos dos valores se aplican a toda señal esencial que no defina su propia ventana. La tarjeta de cada señal muestra la ventana que le corresponde.",
       "window": "Ventana de tiempo para una alternativa visual"
     },
     "timeline": {
@@ -344,16 +344,16 @@
       },
       "cue_not_exercised": {
         "description": "La señal {cueId} tiene una alternativa visual, pero nunca sonó en la sesión, así que la alternativa no se comprobó.",
-        "remediation": "Juega la parte del juego en la que suena la señal y vuelve a grabar la sesión.",
+        "remediation": "Juega la parte en la que suena la señal y vuelve a grabar la sesión.",
         "title": "Una señal esencial nunca sonó"
       },
       "cue_sometimes_missed": {
-        "description": "La señal {cueId} sonó {occurrences, plural, one {# vez} many {# de veces} other {# veces}} y {missed, plural, one {# de ellas} many {# de ellas} other {# de ellas}} se quedó sin alternativa visual a menos de {windowMs, number} ms; las reglas permiten {maxUncoveredPermille, number} por mil. La primera es el evento de audio {firstOccurrenceIndex, number} del registro (contando desde 0), en {firstOccurrenceMs, number} ms.",
+        "description": "La señal {cueId} sonó {occurrences, plural, one {# vez} many {# de veces} other {# veces}} y {missed, plural, one {# de ellas se quedó} many {# de ellas se quedaron} other {# de ellas se quedaron}} sin alternativa visual a menos de {windowMs, number} ms; las reglas permiten {maxUncoveredPermille, number} por mil. La primera es el evento de audio {firstOccurrenceIndex, number} del registro (contando desde 0), en {firstOccurrenceMs, number} ms.",
         "remediation": "Mira qué hace el juego en ese momento: la alternativa puede omitirse cuando hay otros efectos en pantalla o cuando el sonido suena en cierto estado.",
         "title": "A una señal esencial a veces le falta la alternativa"
       },
       "cue_without_alternative": {
-        "description": "La señal {cueId}, que el juego declara esencial, no tiene alternativa visual, así que un jugador que no la oye no recibe ningún aviso. Sonó {occurrences, plural, one {# vez} many {# de veces} other {# veces}} en la sesión.",
+        "description": "La señal {cueId}, que el juego declara esencial, no tiene alternativa visual, así que un jugador que no puede oírla no recibe ningún aviso. Sonó {occurrences, plural, one {# vez} many {# de veces} other {# veces}} en la sesión.",
         "remediation": "Añade una alternativa visual (un icono, un indicador en el borde de la pantalla, un subtítulo o un destello) y lístala para la señal, o declara la señal como no esencial si el juego no la necesita.",
         "title": "Una señal esencial no tiene alternativa visual"
       },
@@ -1231,9 +1231,9 @@
     },
     "log_problem": {
       "duplicate_key": "un nombre se repite en un objeto",
-      "duplicate_name": "el nombre de una señal o de un visual se usa dos veces",
+      "duplicate_name": "el nombre de una señal o de un elemento visual se usa dos veces",
       "encoding": "el texto no es UTF-8 válido",
-      "invalid_reference": "un evento o una señal se refiere a una señal o un visual que el registro no declara",
+      "invalid_reference": "un evento o una señal se refiere a una señal o a un elemento visual que el registro no declara",
       "invalid_value": "un valor no está permitido",
       "missing_member": "falta un miembro obligatorio",
       "more_problems": "hay más problemas que los 20 notificados",

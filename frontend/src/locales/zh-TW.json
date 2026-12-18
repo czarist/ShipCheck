@@ -103,19 +103,19 @@
     "cue": {
       "alternatives": "視覺替代",
       "alternatives_value": "已宣告 {count, number} 個替代",
-      "covered": "及時有替代",
+      "covered": "有及時的替代",
       "direction": "方向",
-      "direction_lost": "及時有替代，但方向遺失",
+      "direction_lost": "有及時的替代，但未顯示方向",
       "directional": "有方向：替代還必須顯示聲音來自哪個方向",
       "missed": "沒有及時的替代",
       "not_directional": "無方向",
-      "not_judged": "未判定：規則尚未計算此提示的數值。這並不表示通過。",
+      "not_judged": "未判定：規則尚未計算此提示的數值。這不代表通過。",
       "occurrences": "播放次數",
       "times_more": "{total, number} 個沒有替代的時間點中，只列出前 {shown, number} 個。",
       "times_none": "無",
       "title": "提示 {id}",
-      "uncovered_times": "最先出現沒有替代的時間點",
-      "window": "時間窗口",
+      "uncovered_times": "最早幾次沒有替代的時間點",
+      "window": "時間範圍",
       "window_value": "聲音前後各 {ms, number} ms"
     },
     "cues": {
@@ -131,10 +131,10 @@
     "limit_note": "一次執行最多分析 {maxLogs, number} 個記錄檔，每個記錄檔最多描述 {maxCues, number} 個關鍵提示，每個提示最多列出前 {maxTimes, number} 個沒有替代的時間點。詳細內容請見發現清單。",
     "log": {
       "audio_events": "音訊事件",
-      "build": "組建",
+      "build": "建置",
       "declared_cues": "已宣告的提示",
       "declared_visuals": "已宣告的視覺替代",
-      "duration": "時長",
+      "duration": "時間長度",
       "empty_note": "此記錄檔有效，但沒有音訊事件，因此沒有檢查任何提示。",
       "engine": "引擎",
       "flavor": "非關鍵提示的事件（只計數，不判定）",
@@ -163,9 +163,9 @@
     "thresholds": {
       "heading": "生效的規則",
       "max_uncovered": "允許沒有替代的出現比例（千分比）",
-      "not_judged": "未判定：此結果尚未執行規則，因此沒有生效的值，也沒有計算任何統計。這並不表示通過。",
-      "note": "這兩個值適用於所有沒有自訂時間窗口的關鍵提示。每個提示的卡片會顯示適用於它的窗口。",
-      "window": "視覺替代的時間窗口"
+      "not_judged": "未判定：此結果尚未執行規則，因此沒有生效的值，也沒有計算任何統計資料。這不代表通過。",
+      "note": "這兩個值適用於所有沒有自訂時間範圍的關鍵提示。每個提示的卡片會顯示適用於它的時間範圍。",
+      "window": "視覺替代的時間範圍"
     },
     "timeline": {
       "alt": "工作階段的音訊事件分為 {total, number} 等份，共 {audio, number} 個。有 {uncovered, number} 次關鍵提示的出現沒有可用的視覺替代，第一次出現在第 {slice, number} 段。",
@@ -335,7 +335,7 @@
       "cue_direction_lost": {
         "description": "提示 {cueId} 有方向，播放了 {occurrences, number} 次。其中 {directionLost, number} 次在前後 {windowMs, number} ms 內有視覺替代，但沒有顯示聲音來自哪個方向（規則允許千分之 {maxUncoveredPermille, number}）。第一次是記錄檔中的第 {firstOccurrenceIndex, number} 個音訊事件（從 0 開始計數），發生在 {firstOccurrenceMs, number} ms。",
         "remediation": "請在替代中顯示方向（例如在聲音所在一側的螢幕邊緣顯示指示）。",
-        "title": "關鍵提示的方向遺失"
+        "title": "關鍵提示的替代未顯示方向"
       },
       "cue_never_covered": {
         "description": "提示 {cueId} 播放了 {occurrences, number} 次，但在任何一次播放前後 {windowMs, number} ms 內都沒有出現視覺替代。第一次是記錄檔中的第 {firstOccurrenceIndex, number} 個音訊事件（從 0 開始計數），發生在 {firstOccurrenceMs, number} ms。",
@@ -344,7 +344,7 @@
       },
       "cue_not_exercised": {
         "description": "提示 {cueId} 有視覺替代，但在工作階段中從未播放，因此沒有檢查過這個替代。",
-        "remediation": "請玩到該提示發聲的部分，然後重新錄製工作階段。",
+        "remediation": "請遊玩到會播放該提示的遊戲段落，然後重新錄製工作階段。",
         "title": "關鍵提示從未播放"
       },
       "cue_sometimes_missed": {
@@ -353,7 +353,7 @@
         "title": "關鍵提示有時缺少替代"
       },
       "cue_without_alternative": {
-        "description": "遊戲宣告為關鍵的提示 {cueId} 沒有視覺替代，聽不到聲音的玩家得不到任何提示。它在工作階段中播放了 {occurrences, number} 次。",
+        "description": "遊戲宣告為關鍵的提示 {cueId} 沒有視覺替代，聽不到聲音的玩家得不到任何訊號。它在工作階段中播放了 {occurrences, number} 次。",
         "remediation": "請新增視覺替代（圖示、螢幕邊緣指示、字幕或閃光）並為該提示登錄；如果遊戲並不需要它，請把該提示宣告為非關鍵。",
         "title": "關鍵提示沒有視覺替代"
       },
@@ -1231,9 +1231,9 @@
     },
     "log_problem": {
       "duplicate_key": "物件中有重複的名稱",
-      "duplicate_name": "提示或視覺的名稱被使用了兩次",
+      "duplicate_name": "提示或視覺替代的名稱被使用了兩次",
       "encoding": "文字不是有效的 UTF-8",
-      "invalid_reference": "事件或提示參照了記錄檔中沒有宣告的提示或視覺",
+      "invalid_reference": "事件或提示參照了記錄檔中沒有宣告的提示或視覺替代",
       "invalid_value": "有不允許的值",
       "missing_member": "缺少必要的成員",
       "more_problems": "問題比已回報的 20 個更多",

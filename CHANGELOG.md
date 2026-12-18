@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- F14: translation review of the Audio Cues texts of F13 in `es`, `ja`, `ko`, `zh-CN` and `zh-TW` (53 strings): agreement, per-mille and visual-alternative terms aligned with the other modules, `zh-TW` no longer uses the Mainland "窗口".
+
 ## [0.5.0.0] - 2026-12-17
 
 ### Added

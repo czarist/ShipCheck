@@ -140,7 +140,7 @@
       "flavor": "重要でない合図のイベント（数えるだけで判定しません）",
       "invalid_note": "このログは使用できませんでした。理由は検出結果にあり、このログにはルールが実行されていません。",
       "name": "名前",
-      "not_given": "記載なし",
+      "not_given": "指定なし",
       "state": "状態",
       "visual_events": "視覚イベント"
     },
@@ -148,7 +148,7 @@
       "heading": "ログごとの結果"
     },
     "none": "この入力には音の合図のログが見つかりませんでした。",
-    "not_analyzed": "{total, number} 件のログのうち {analyzed, number} 件だけを分析しました。残りはパスの順で対象外になりました。",
+    "not_analyzed": "{total, number} 件のログのうち {analyzed, number} 件だけを分析しました。パスの順で後ろにある残りのログは分析されませんでした。",
     "not_judged": "未判定",
     "number": "{value, number}",
     "pointer_root": "ログ全体",
@@ -162,13 +162,13 @@
     },
     "thresholds": {
       "heading": "適用中のルール",
-      "max_uncovered": "代替がなくても許容する発生の割合（千分率）",
+      "max_uncovered": "代替がなくても許容する発生の割合（パーミル）",
       "not_judged": "未判定: この結果にはまだルールが実行されていないため、適用中の値はなく、統計も計算されていません。合格という意味ではありません。",
       "note": "この 2 つの値は、独自の時間の範囲を持たないすべての重要な合図に適用されます。各合図のカードには、その合図に適用される範囲が表示されます。",
-      "window": "視覚的な代替を許容する時間の範囲"
+      "window": "視覚的な代替が現れるべき時間の範囲"
     },
     "timeline": {
-      "alt": "セッションの音声イベントを {total, number} 等分した図で、合計 {audio, number} 件です。重要な合図のうち {uncovered, number} 件の発生に使える視覚的な代替がなく、最初のものは {slice, number} 番目の区間にあります。",
+      "alt": "セッションの音声イベントを {total, number} 等分した図で、合計 {audio, number} 件です。重要な合図の発生のうち {uncovered, number} 件には使える視覚的な代替がなく、最初のものは {slice, number} 番目の区間にあります。",
       "alt_clear": "セッションの音声イベントを等分した図で、合計 {audio, number} 件です。使える視覚的な代替がなかった重要な合図の発生はありません。",
       "col_audio": "音声イベント",
       "col_slice": "セッションの区間",
@@ -333,7 +333,7 @@
   "findings": {
     "audio_cues": {
       "cue_direction_lost": {
-        "description": "合図 {cueId} は方向ありで、{occurrences, number} 回再生されました。そのうち {directionLost, number} 回は前後 {windowMs, number} ms 以内に視覚的な代替がありましたが、音がどちらから来たかを示していませんでした（ルールの許容は千分の {maxUncoveredPermille, number} です）。最初のものはログの {firstOccurrenceIndex, number} 番目の音声イベント（0 から数えます）で、{firstOccurrenceMs, number} ms の時点です。",
+        "description": "合図 {cueId} は方向ありで、{occurrences, number} 回再生されました。そのうち {directionLost, number} 回は前後 {windowMs, number} ms 以内に視覚的な代替がありましたが、音がどちらから来たかを示していませんでした（ルールの許容は {maxUncoveredPermille, number} パーミルです）。最初のものはログの {firstOccurrenceIndex, number} 番目の音声イベント（0 から数えます）で、{firstOccurrenceMs, number} ms の時点です。",
         "remediation": "代替に方向を示してください（たとえば、音のする側の画面端にインジケーターを出します）。",
         "title": "重要な合図の方向が伝わっていません"
       },
@@ -348,7 +348,7 @@
         "title": "重要な合図が一度も再生されませんでした"
       },
       "cue_sometimes_missed": {
-        "description": "合図 {cueId} は {occurrences, number} 回再生され、そのうち {missed, number} 回は前後 {windowMs, number} ms 以内に視覚的な代替がありませんでした（ルールの許容は千分の {maxUncoveredPermille, number} です）。最初のものはログの {firstOccurrenceIndex, number} 番目の音声イベント（0 から数えます）で、{firstOccurrenceMs, number} ms の時点です。",
+        "description": "合図 {cueId} は {occurrences, number} 回再生され、そのうち {missed, number} 回は前後 {windowMs, number} ms 以内に視覚的な代替がありませんでした（ルールの許容は {maxUncoveredPermille, number} パーミルです）。最初のものはログの {firstOccurrenceIndex, number} 番目の音声イベント（0 から数えます）で、{firstOccurrenceMs, number} ms の時点です。",
         "remediation": "その時点でゲームが何をしているか確認してください。ほかの演出が画面に出ているときや、特定の状態で音が鳴るときに、代替が省かれている可能性があります。",
         "title": "重要な合図に代替がないことがあります"
       },
@@ -1231,9 +1231,9 @@
     },
     "log_problem": {
       "duplicate_key": "オブジェクト内で名前が重複しています",
-      "duplicate_name": "合図または視覚の名前が重複しています",
+      "duplicate_name": "合図または視覚的な代替の名前が重複しています",
       "encoding": "テキストが有効な UTF-8 ではありません",
-      "invalid_reference": "イベントまたは合図が、ログで宣言されていない合図や視覚を参照しています",
+      "invalid_reference": "イベントまたは合図が、ログで宣言されていない合図や視覚的な代替を参照しています",
       "invalid_value": "許可されていない値があります",
       "missing_member": "必須のメンバーがありません",
       "more_problems": "報告された 20 件より多くの問題があります",
