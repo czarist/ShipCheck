@@ -112,6 +112,8 @@ export class EnumLabels {
         return this.i18n.t('modules.name.audio_cues');
       case 'ui_contrast':
         return this.i18n.t('modules.name.ui_contrast');
+      case 'layout_stress':
+        return this.i18n.t('modules.name.layout_stress');
       default:
         return id;
     }
@@ -130,6 +132,8 @@ export class EnumLabels {
         return this.i18n.t('modules.description.audio_cues');
       case 'ui_contrast':
         return this.i18n.t('modules.description.ui_contrast');
+      case 'layout_stress':
+        return this.i18n.t('modules.description.layout_stress');
       default:
         return null;
     }
@@ -355,6 +359,60 @@ export class EnumLabels {
         return this.i18n.t('ui_contrast.state.invalid');
       default:
         return this.i18n.t('ui_contrast.state.unknown');
+    }
+  }
+
+  /** `state` of an export in the Layout Stress result. */
+  layoutState(value: string): string {
+    switch (value) {
+      case 'ok':
+        return this.i18n.t('layout_stress.state.ok');
+      case 'empty':
+        return this.i18n.t('layout_stress.state.empty');
+      case 'invalid':
+        return this.i18n.t('layout_stress.state.invalid');
+      default:
+        return this.i18n.t('layout_stress.state.unknown');
+    }
+  }
+
+  /** The kind of an element of the Layout Stress result; another value is shown as it is. */
+  layoutKind(value: string): string {
+    switch (value) {
+      case 'button':
+        return this.i18n.t('layout_stress.kind.button');
+      case 'text':
+        return this.i18n.t('layout_stress.kind.text');
+      case 'image':
+        return this.i18n.t('layout_stress.kind.image');
+      case 'container':
+        return this.i18n.t('layout_stress.kind.container');
+      default:
+        return value;
+    }
+  }
+
+  /** A rule of `issueBits` in the Layout Stress result (docs/layout-stress.md 5.2). */
+  layoutIssue(rule: string): string {
+    switch (rule) {
+      case 'offscreen':
+        return this.i18n.t('layout_stress.issue.offscreen');
+      case 'outside_viewport':
+        return this.i18n.t('layout_stress.issue.outside_viewport');
+      case 'outside_safe_area':
+        return this.i18n.t('layout_stress.issue.outside_safe_area');
+      case 'clipped':
+        return this.i18n.t('layout_stress.issue.clipped');
+      case 'overlap':
+        return this.i18n.t('layout_stress.issue.overlap');
+      case 'covered':
+        return this.i18n.t('layout_stress.issue.covered');
+      case 'too_small':
+        return this.i18n.t('layout_stress.issue.too_small');
+      case 'text_overflow':
+        return this.i18n.t('layout_stress.issue.text_overflow');
+      default:
+        return rule;
     }
   }
 

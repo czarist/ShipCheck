@@ -97,7 +97,7 @@ export const API_EXAMPLES = {
     "200": {
       "versions": {
         "version": "0.1.0.0",
-        "apiVersion": "0.7.0"
+        "apiVersion": "0.8.0"
       }
     },
     "401": {
@@ -2514,6 +2514,26 @@ export const API_EXAMPLES = {
             ]
           },
           {
+            "id": "layout_stress",
+            "version": "0.1.0",
+            "state": "ready",
+            "aiReport": true,
+            "findingCodes": [
+              "layout_stress.element_clipped",
+              "layout_stress.element_offscreen",
+              "layout_stress.element_outside_safe_area",
+              "layout_stress.element_outside_viewport",
+              "layout_stress.export_empty",
+              "layout_stress.export_invalid",
+              "layout_stress.exports_not_analyzed",
+              "layout_stress.findings_truncated",
+              "layout_stress.interactive_covered",
+              "layout_stress.interactive_overlap",
+              "layout_stress.target_too_small",
+              "layout_stress.text_overflow"
+            ]
+          },
+          {
             "id": "performance_budget",
             "version": "0.1.0",
             "state": "ready",
@@ -3210,6 +3230,184 @@ export const API_EXAMPLES = {
                 }
               ],
               "itemsOmitted": 6
+            }
+          ]
+        }
+      },
+      "recordedLayoutExports": {
+        "runId": "019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f",
+        "moduleId": "layout_stress",
+        "moduleVersion": "0.1.0",
+        "schema": "layout_stress.summary/1",
+        "document": {
+          "exportsTotal": 1,
+          "exportsAnalyzed": 1,
+          "thresholds": {
+            "level": "AA",
+            "minTargetPx": 24,
+            "overlapMinPercent": 10
+          },
+          "exports": [
+            {
+              "path": "layouts.layout-stress.json",
+              "state": "ok",
+              "export": {
+                "name": "Inventory and HUD, stressed",
+                "engine": null,
+                "build": null
+              },
+              "layoutsTotal": 4,
+              "elementsTotal": 21,
+              "judgedElements": 16,
+              "interactiveElements": 11,
+              "decorElements": 2,
+              "failingElements": 11,
+              "byRule": {
+                "offscreen": 1,
+                "outsideViewport": 2,
+                "outsideSafeArea": 1,
+                "clipped": 1,
+                "overlap": 1,
+                "covered": 1,
+                "tooSmall": 2,
+                "textOverflow": 1
+              },
+              "layouts": [
+                {
+                  "screenId": "inventory",
+                  "width": 3440,
+                  "height": 1440,
+                  "safeArea": {
+                    "x": 120,
+                    "y": 0,
+                    "w": 3200,
+                    "h": 1440
+                  },
+                  "judged": 4,
+                  "failing": 3,
+                  "itemsOmitted": 0,
+                  "items": [
+                    {
+                      "id": "title",
+                      "kind": "text",
+                      "interactive": false,
+                      "x": 1140,
+                      "y": 330,
+                      "w": 400,
+                      "h": 48,
+                      "issueBits": 128
+                    },
+                    {
+                      "id": "item_icon",
+                      "kind": "image",
+                      "interactive": false,
+                      "x": -20,
+                      "y": 400,
+                      "w": 96,
+                      "h": 96,
+                      "issueBits": 2
+                    },
+                    {
+                      "id": "use_button",
+                      "kind": "button",
+                      "interactive": true,
+                      "x": 3400,
+                      "y": 1040,
+                      "w": 180,
+                      "h": 56,
+                      "issueBits": 10
+                    }
+                  ]
+                },
+                {
+                  "screenId": "hud",
+                  "width": 1280,
+                  "height": 720,
+                  "safeArea": {
+                    "x": 64,
+                    "y": 36,
+                    "w": 1152,
+                    "h": 648
+                  },
+                  "judged": 7,
+                  "failing": 7,
+                  "itemsOmitted": 3,
+                  "items": [
+                    {
+                      "id": "health_text",
+                      "kind": "text",
+                      "interactive": false,
+                      "x": 40,
+                      "y": 36,
+                      "w": 200,
+                      "h": 32,
+                      "issueBits": 4
+                    },
+                    {
+                      "id": "heal_button",
+                      "kind": "button",
+                      "interactive": true,
+                      "x": 500,
+                      "y": 600,
+                      "w": 100,
+                      "h": 48,
+                      "issueBits": 16
+                    },
+                    {
+                      "id": "buff_button",
+                      "kind": "button",
+                      "interactive": true,
+                      "x": 560,
+                      "y": 600,
+                      "w": 100,
+                      "h": 48,
+                      "issueBits": 16
+                    },
+                    {
+                      "id": "shop_button",
+                      "kind": "button",
+                      "interactive": true,
+                      "x": 700,
+                      "y": 500,
+                      "w": 40,
+                      "h": 40,
+                      "issueBits": 32
+                    }
+                  ]
+                },
+                {
+                  "screenId": "inventory",
+                  "width": 1280,
+                  "height": 720,
+                  "safeArea": null,
+                  "judged": 1,
+                  "failing": 1,
+                  "itemsOmitted": 0,
+                  "items": [
+                    {
+                      "id": "use_button",
+                      "kind": "button",
+                      "interactive": true,
+                      "x": 1300,
+                      "y": 600,
+                      "w": 120,
+                      "h": 56,
+                      "issueBits": 1
+                    }
+                  ]
+                },
+                {
+                  "screenId": "inventory",
+                  "width": 1920,
+                  "height": 1080,
+                  "safeArea": null,
+                  "judged": 4,
+                  "failing": 0,
+                  "itemsOmitted": 0,
+                  "items": []
+                }
+              ],
+              "layoutsOmitted": 0
             }
           ]
         }

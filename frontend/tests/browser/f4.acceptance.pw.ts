@@ -285,6 +285,9 @@ test.describe('F4 acceptance: keyboard use', () => {
     await expect(page.locator('#run-module-input_sequence')).toBeChecked();
     await expect(page.locator('#run-module-build_integrity')).not.toBeChecked();
     await page.keyboard.press('Tab');
+    await expect(page.locator('#run-module-layout_stress')).toBeFocused();
+    await expect(page.locator('#run-module-layout_stress')).not.toBeChecked();
+    await page.keyboard.press('Tab');
     await expect(page.locator('#run-module-performance_budget')).toBeFocused();
     await expect(page.locator('#run-module-performance_budget')).not.toBeChecked();
     await page.keyboard.press('Tab');

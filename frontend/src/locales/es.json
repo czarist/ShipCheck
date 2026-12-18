@@ -524,6 +524,68 @@
         "title": "No se analizaron todas las grabaciones"
       }
     },
+    "layout_stress": {
+      "element_clipped": {
+        "description": "Un elemento ancestro recorta el {clippedPermille, number}% del elemento {elementId} de la pantalla {screenId} de {viewportWidthPx, number} por {viewportHeightPx, number} píxeles.",
+        "remediation": "Agranda el recorte del ancestro, o mueve o reduce el elemento para que quepa.",
+        "title": "Un elemento está recortado"
+      },
+      "element_offscreen": {
+        "description": "El elemento {elementId} de la pantalla {screenId} de {viewportWidthPx, number} por {viewportHeightPx, number} píxeles no tiene ningún píxel dentro del área visible.",
+        "remediation": "Ancla el elemento para que quede dentro del área visible a esta resolución.",
+        "title": "Un elemento está del todo fuera de la pantalla"
+      },
+      "element_outside_safe_area": {
+        "description": "El elemento {elementId} de la pantalla {screenId} de {viewportWidthPx, number} por {viewportHeightPx, number} píxeles está dentro del área visible, pero no del todo dentro del área segura: el {outsideSafeAreaPermille, number}% queda fuera.",
+        "remediation": "Mueve el elemento dentro del área segura; solo la decoración debería salirse de ella.",
+        "title": "Un elemento está fuera del área segura"
+      },
+      "element_outside_viewport": {
+        "description": "El {outsideViewportPermille, number}% del elemento {elementId} de la pantalla {screenId} de {viewportWidthPx, number} por {viewportHeightPx, number} píxeles está fuera del área visible.",
+        "remediation": "Ancla o cambia el tamaño del elemento para que quepa en el área visible a esta resolución.",
+        "title": "Un elemento está en parte fuera de la pantalla"
+      },
+      "export_empty": {
+        "description": "La exportación es válida, pero todos sus elementos son decoración o contenedores sin interacción, así que no se comprobó ningún diseño.",
+        "remediation": "Exporta los elementos que el jugador ve y usa (texto, botones, imágenes, contenedores) y vuelve a exportar.",
+        "title": "La exportación no tiene nada que juzgar"
+      },
+      "export_invalid": {
+        "description": "La exportación no se puede usar: {layoutProblem}. Posición en la exportación (JSON Pointer): {layoutPointer}",
+        "remediation": "Corrige la exportación; no se ejecuta ninguna regla sobre una exportación que no es válida.",
+        "title": "La exportación del diseño no se puede usar"
+      },
+      "exports_not_analyzed": {
+        "description": "La entrada tiene {exportsTotal, plural, one {# exportación} many {# de exportaciones} other {# exportaciones}}, pero una ejecución analiza como máximo {maxExports, number}: se juzgaron las primeras, en el orden de sus rutas.",
+        "remediation": "Vuelve a ejecutar la comprobación sobre una carpeta con menos exportaciones para ver el resto.",
+        "title": "No se analizaron todas las exportaciones"
+      },
+      "findings_truncated": {
+        "description": "La exportación tiene {findingsTotal, plural, one {# hallazgo} many {# de hallazgos} other {# hallazgos}} sobre elementos, pero solo se conservan los primeros {maxFindings, number}.",
+        "remediation": "Corrige primero estos y vuelve a ejecutar la comprobación para ver el resto; los recuentos del resultado siguen incluyendo todos los elementos.",
+        "title": "Algunos hallazgos de esta exportación no aparecen en la lista"
+      },
+      "interactive_covered": {
+        "description": "El elemento interactivo {elementId} de la pantalla {screenId} de {viewportWidthPx, number} por {viewportHeightPx, number} píxeles está entero debajo de {coveringElementId}, así que el jugador no puede alcanzarlo.",
+        "remediation": "Aparta el elemento que tapa, o quita el elemento tapado.",
+        "title": "Un elemento interactivo está tapado"
+      },
+      "interactive_overlap": {
+        "description": "Los elementos interactivos {elementId} y {otherElementId} de la pantalla {screenId} de {viewportWidthPx, number} por {viewportHeightPx, number} píxeles comparten el {overlapPermille, number}% de la región visible más pequeña.",
+        "remediation": "Separa los dos elementos, o cambia su tamaño, para que el jugador sepa cuál selecciona un toque o un clic.",
+        "title": "Elementos interactivos que se superponen"
+      },
+      "target_too_small": {
+        "description": "El elemento interactivo {elementId} de la pantalla {screenId} de {viewportWidthPx, number} por {viewportHeightPx, number} píxeles mide {widthPx, number} por {heightPx, number} píxeles; su lado menor debe medir al menos {requiredPx, number} píxeles.",
+        "remediation": "Agranda el elemento, o su área de pulsación, hasta que su lado menor llegue al mínimo.",
+        "title": "Un objetivo táctil es demasiado pequeño"
+      },
+      "text_overflow": {
+        "description": "El juego informó de que el texto {elementId} de la pantalla {screenId} de {viewportWidthPx, number} por {viewportHeightPx, number} píxeles no cabe en su caja.",
+        "remediation": "Acorta el texto, agranda la caja o deja que la caja crezca con el texto; comprueba el idioma más largo.",
+        "title": "Un texto no cabe en su caja"
+      }
+    },
     "performance_budget": {
       "capture_empty": {
         "description": "La captura es válida pero no tiene ningún fotograma, así que no se pudo medir nada.",
@@ -783,6 +845,106 @@
     "truncated": "No se conservaron algunos hallazgos (el límite es 1000 por código). Los totales de arriba son exactos; la lista de hallazgos no está completa.",
     "truncated_unknown": "No se pudo comprobar si la lista de hallazgos está completa."
   },
+  "layout_stress": {
+    "export": {
+      "build": "Compilación",
+      "decor": "Elementos de decoración (se cuentan, nunca se juzgan)",
+      "elements": "Elementos",
+      "empty_note": "Esta exportación es válida, pero todos sus elementos son decoración o contenedores sin interacción, así que no se comprobó nada.",
+      "engine": "Motor",
+      "failing": "Elementos con problema",
+      "interactive": "Elementos interactivos",
+      "invalid_note": "Esta exportación no se pudo usar. El motivo está en los hallazgos, y no se ejecutó ninguna regla sobre ella.",
+      "judged": "Elementos juzgados",
+      "layouts": "Diseños (una pantalla a una resolución)",
+      "name": "Nombre",
+      "not_given": "No indicado",
+      "not_judged": "No evaluado: las reglas aún no han calculado los números de esta exportación, así que no se describen sus diseños ni sus elementos. Esto no es una aprobación.",
+      "rule": "Hallazgos: {rule}",
+      "state": "Estado"
+    },
+    "exports": {
+      "heading": "Exportación por exportación"
+    },
+    "failed": "No se pudo cargar el resultado del estrés del diseño.",
+    "figure": {
+      "label": "Pantalla {screen}, área visible de {width, number} por {height, number} píxeles, con {count, plural, one {# elemento con problema} many {# de elementos con problema} other {# elementos con problema}} dibujados a escala. La tabla de abajo dice lo mismo con palabras.",
+      "legend": "El marco continuo es el área visible y las rayas largas son el área segura. Las cajas sombreadas son los elementos con problema, numerados como en la tabla; una caja con borde punteado no es interactiva."
+    },
+    "heading": "Estrés del diseño",
+    "issue": {
+      "clipped": "Recortado por un ancestro",
+      "covered": "Tapado por otro elemento interactivo",
+      "offscreen": "Del todo fuera del área visible",
+      "outside_safe_area": "Fuera del área segura",
+      "outside_viewport": "En parte fuera del área visible",
+      "overlap": "Se superpone a otro elemento interactivo",
+      "text_overflow": "El texto no cabe en su caja",
+      "too_small": "Objetivo táctil demasiado pequeño"
+    },
+    "items": {
+      "box": "Caja (x, y, ancho, alto)",
+      "box_value": "{x, number}, {y, number}, {w, number}, {h, number}",
+      "caption": "Elementos con problema en este diseño",
+      "id": "Elemento",
+      "interactive": "interactivo",
+      "kind": "Tipo",
+      "none": "No se describió ningún elemento con problema.",
+      "number": "N.º",
+      "omitted": "{count, plural, one {# elemento más no aparece} many {# de elementos más no aparecen} other {# elementos más no aparecen}} aquí.",
+      "problems": "Problemas"
+    },
+    "kind": {
+      "button": "Botón",
+      "container": "Contenedor",
+      "image": "Imagen",
+      "text": "Texto"
+    },
+    "layout": {
+      "failing": "Elementos con problema",
+      "judged": "Elementos juzgados",
+      "safe_area": "Área segura",
+      "safe_area_box": "x {x, number}, y {y, number}, {w, number} por {h, number} píxeles",
+      "safe_area_none": "Ninguna declarada",
+      "size": "{width, number} por {height, number} píxeles",
+      "title": "Pantalla {screen} de {width, number} por {height, number} píxeles",
+      "viewport": "Área visible"
+    },
+    "layouts": {
+      "heading": "Diseños",
+      "none": "No se describió ningún diseño.",
+      "omitted": "{count, plural, one {# diseño más no aparece} many {# de diseños más no aparecen} other {# diseños más no aparecen}} aquí; primero van los diseños con problema."
+    },
+    "limit_note": "Una ejecución juzga como máximo {maxExports, number} exportaciones, describe como máximo {maxLayouts, number} diseños de cada una y como máximo {maxItems, number} elementos con problema de cada diseño, primero los que tienen problema. La lista de hallazgos tiene los detalles.",
+    "none": "No se encontró ninguna exportación de diseño en esta entrada.",
+    "not_analyzed": "Solo se analizaron {analyzed, number} de {total, number} exportaciones; las demás, en el orden de sus rutas, quedaron fuera.",
+    "not_judged": "No evaluado",
+    "number": "{value, number}",
+    "percent": "{value, number}%",
+    "pixels": "{value, number} px",
+    "pointer_root": "toda la exportación",
+    "scope_note": "Las exportaciones de diseño (archivos llamados *.layout-stress.json) se leen como datos y nunca se ejecutan, y no se examina ninguna captura de pantalla. Las cajas proceden de lo que el juego exportó para cada pantalla a cada resolución y se juzgan tal como están; el propio juego escribe la exportación, así que ShipCheck no la verifica.",
+    "show_findings": "Mostrar los hallazgos de este módulo",
+    "state": {
+      "empty": "Ningún elemento que juzgar",
+      "invalid": "No válida",
+      "ok": "Válida",
+      "unknown": "Estado desconocido"
+    },
+    "thresholds": {
+      "heading": "Reglas en vigor",
+      "level": "Nivel",
+      "min_target": "Objetivo táctil más pequeño (lado menor)",
+      "not_judged": "No evaluado: las reglas aún no se han ejecutado sobre este resultado, así que no hay ningún requisito en vigor ni se calculó ninguna estadística. Esto no es una aprobación.",
+      "note": "Estos valores se aplican a todos los diseños de las exportaciones: el nivel fija el tamaño mínimo de un elemento interactivo, y dos elementos interactivos se superponen cuando comparten al menos esta parte de la región visible más pequeña.",
+      "overlap_min": "Superposición que cuenta"
+    },
+    "totals": {
+      "analyzed": "Exportaciones analizadas",
+      "found": "Exportaciones encontradas",
+      "heading": "Exportaciones"
+    }
+  },
   "menu": {
     "edit": {
       "copy": "&Copiar",
@@ -816,6 +978,7 @@
       "audio_cues": "Comprueba que los sonidos que importan para jugar también tengan una alternativa visual, en registros de sesiones de juego.",
       "build_integrity": "Compara la build con su manifiesto.",
       "input_sequence": "Comprueba grabaciones de entrada de mando, teclado y ratón.",
+      "layout_stress": "Comprueba, en exportaciones de las pantallas del juego a varias resoluciones, que los elementos siguen en pantalla y dentro del área segura, sin recortes ni tapados, con tamaño suficiente para tocarlos y con texto que cabe.",
       "performance_budget": "Compara con un presupuesto el tiempo de fotograma, las llamadas de dibujo y la memoria de sesiones de juego.",
       "ui_contrast": "Comprueba el contraste de textos y controles, también como lo ve una persona con daltonismo, en exportaciones de las pantallas del juego."
     },
@@ -824,6 +987,7 @@
       "build_integrity": "Integridad de la build",
       "core": "Núcleo",
       "input_sequence": "Input Sequence",
+      "layout_stress": "Estrés del diseño",
       "performance_budget": "Presupuesto de rendimiento",
       "ui_contrast": "Contraste de la interfaz"
     },
@@ -1352,6 +1516,24 @@
       "duplicate_key": "un nombre se repite en un objeto",
       "duplicate_name": "un identificador se usa dos veces",
       "encoding": "el texto no es UTF-8 válido",
+      "invalid_value": "un valor no está permitido",
+      "missing_member": "falta un miembro obligatorio",
+      "more_problems": "hay más problemas que los 20 notificados",
+      "syntax": "el JSON está mal formado",
+      "too_deep": "el anidamiento es demasiado profundo",
+      "too_large": "el archivo es demasiado grande",
+      "too_long": "un texto es demasiado largo",
+      "too_many_items": "hay demasiados elementos",
+      "unknown_member": "un miembro no forma parte del formato",
+      "unreadable": "no se pudo leer el archivo",
+      "unsupported_version": "la versión del formato no es compatible",
+      "wrong_type": "un valor tiene el tipo equivocado"
+    },
+    "layout_problem": {
+      "duplicate_key": "un nombre se repite en un objeto",
+      "duplicate_name": "un identificador se usa dos veces",
+      "encoding": "el texto no es UTF-8 válido",
+      "invalid_reference": "un padre nombra un elemento que no es anterior en el diseño",
       "invalid_value": "un valor no está permitido",
       "missing_member": "falta un miembro obligatorio",
       "more_problems": "hay más problemas que los 20 notificados",

@@ -316,6 +316,7 @@ function isModuleResult(value: unknown): boolean {
     return isPerformanceBudgetSummary(document);
   if (value['schema'] === 'audio_cues.summary/1') return isAudioCuesSummary(document);
   if (value['schema'] === 'ui_contrast.summary/1') return isUiContrastSummary(document);
+  if (value['schema'] === 'layout_stress.summary/1') return isLayoutStressSummary(document);
   if (value['schema'] !== 'build_integrity.summary/1') return true;
   return (
     isText(document['manifestState']) &&
@@ -596,6 +597,71 @@ const isUiContrastEntry = (entry: unknown): boolean =>
     (Array.isArray(entry['screenList']) && entry['screenList'].every(isUiContrastScreen))) &&
   (entry['items'] === null ||
     (Array.isArray(entry['items']) && entry['items'].every(isUiContrastItem)));
+
+const RULE_KEYS = [
+  'offscreen',
+  'outsideViewport',
+  'outsideSafeArea',
+  'clipped',
+  'overlap',
+  'covered',
+  'tooSmall',
+  'textOverflow',
+] as const;
+const LAYOUT_KINDS = ['button', 'text', 'image', 'container'];
+
+const isLayoutStressItem = (item: unknown): boolean =>
+  isRecord(item) &&
+  isText(item['id']) &&
+  LAYOUT_KINDS.includes(item['kind'] as string) &&
+  typeof item['interactive'] === 'boolean' &&
+  hasInts(item, ['x', 'y', 'w', 'h', 'issueBits']);
+
+const isLayoutStressLayout = (layout: unknown): boolean =>
+  isRecord(layout) &&
+  isText(layout['screenId']) &&
+  hasInts(layout, ['width', 'height', 'judged', 'failing', 'itemsOmitted']) &&
+  (layout['safeArea'] === null ||
+    (isRecord(layout['safeArea']) && hasInts(layout['safeArea'], ['x', 'y', 'w', 'h']))) &&
+  Array.isArray(layout['items']) &&
+  layout['items'].every(isLayoutStressItem);
+
+const isLayoutStressEntry = (entry: unknown): boolean =>
+  isRecord(entry) &&
+  isText(entry['path']) &&
+  isText(entry['state']) &&
+  (entry['export'] === null ||
+    (isRecord(entry['export']) &&
+      isTextOrNull(entry['export']['name']) &&
+      isTextOrNull(entry['export']['engine']) &&
+      isTextOrNull(entry['export']['build']))) &&
+  hasInts(entry, [
+    'layoutsTotal',
+    'elementsTotal',
+    'judgedElements',
+    'interactiveElements',
+    'decorElements',
+  ]) &&
+  isIntOrNull(entry['failingElements']) &&
+  isIntOrNull(entry['layoutsOmitted']) &&
+  (entry['byRule'] === null || hasInts(entry['byRule'], RULE_KEYS)) &&
+  (entry['layouts'] === null ||
+    (Array.isArray(entry['layouts']) && entry['layouts'].every(isLayoutStressLayout)));
+
+/** What the Layout Stress panel reads: `docs/layout-stress.md` 5.2, every member checked. */
+function isLayoutStressSummary(document: Record<string, unknown>): boolean {
+  const thresholds = document['thresholds'];
+  return (
+    isInt(document['exportsTotal']) &&
+    isInt(document['exportsAnalyzed']) &&
+    (thresholds === null ||
+      (isRecord(thresholds) &&
+        isText(thresholds['level']) &&
+        hasInts(thresholds, ['minTargetPx', 'overlapMinPercent']))) &&
+    Array.isArray(document['exports']) &&
+    document['exports'].every(isLayoutStressEntry)
+  );
+}
 
 /** What the UI Contrast panel reads: `docs/ui-contrast.md` 5.2, every member checked. */
 function isUiContrastSummary(document: Record<string, unknown>): boolean {

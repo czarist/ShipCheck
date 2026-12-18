@@ -322,7 +322,7 @@ describe('f2.acceptance: every code of the contract has a text', () => {
       expect(missing).toEqual([]);
       expect(ERROR_CODES.length).toBeGreaterThan(10);
       expect(VIOLATION_CODES.length).toBeGreaterThan(10);
-      expect(FINDING_CODES).toHaveLength(56);
+      expect(FINDING_CODES).toHaveLength(68);
     },
   );
 

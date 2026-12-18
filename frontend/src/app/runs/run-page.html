@@ -175,6 +175,14 @@
         />
       }
 
+      @if (layoutStressRow(); as row) {
+        <app-layout-stress-panel
+          [runId]="runId()"
+          [row]="row"
+          (showFindings)="showModuleFindings('layout_stress')"
+        />
+      }
+
       @for (moduleId of aiModules(); track moduleId) {
         <app-ai-report-panel [runId]="runId()" [moduleId]="moduleId" />
       }

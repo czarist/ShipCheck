@@ -524,6 +524,68 @@
         "title": "모든 기록을 분석하지는 않았습니다"
       }
     },
+    "layout_stress": {
+      "element_clipped": {
+        "description": "{viewportWidthPx, number}×{viewportHeightPx, number} 픽셀 화면 {screenId}의 요소 {elementId}의 {clippedPermille, number}%가 상위 요소의 클리핑으로 잘려 있습니다.",
+        "remediation": "상위 요소의 클리핑 영역을 넓히거나, 요소를 옮기거나 줄여서 들어가게 하세요.",
+        "title": "요소가 잘려 있음"
+      },
+      "element_offscreen": {
+        "description": "{viewportWidthPx, number}×{viewportHeightPx, number} 픽셀 화면 {screenId}의 요소 {elementId}는 표시 영역 안에 픽셀이 하나도 없습니다.",
+        "remediation": "이 해상도에서도 요소가 표시 영역 안에 머물도록 앵커를 지정하세요.",
+        "title": "요소가 화면 밖에 완전히 나가 있음"
+      },
+      "element_outside_safe_area": {
+        "description": "{viewportWidthPx, number}×{viewportHeightPx, number} 픽셀 화면 {screenId}의 요소 {elementId}는 표시 영역 안에 있지만 안전 영역 안에 완전히 들어가 있지 않으며, {outsideSafeAreaPermille, number}%가 밖에 있습니다.",
+        "remediation": "요소를 안전 영역 안으로 옮기세요. 안전 영역 밖으로 나가도 되는 것은 장식뿐입니다.",
+        "title": "요소가 안전 영역 밖에 있음"
+      },
+      "element_outside_viewport": {
+        "description": "{viewportWidthPx, number}×{viewportHeightPx, number} 픽셀 화면 {screenId}의 요소 {elementId}의 {outsideViewportPermille, number}%가 표시 영역 밖에 있습니다.",
+        "remediation": "이 해상도에서 표시 영역에 들어가도록 요소의 앵커나 크기를 조정하세요.",
+        "title": "요소 일부가 화면 밖에 나가 있음"
+      },
+      "export_empty": {
+        "description": "내보내기 파일은 유효하지만 모든 요소가 장식이거나 상호작용할 수 없는 컨테이너여서 어떤 레이아웃도 확인하지 않았습니다.",
+        "remediation": "플레이어가 보고 사용하는 요소(텍스트, 버튼, 이미지, 컨테이너)를 포함해 다시 내보내세요.",
+        "title": "내보내기 파일에 판정할 것이 없음"
+      },
+      "export_invalid": {
+        "description": "내보내기 파일을 사용할 수 없습니다: {layoutProblem}. 내보내기 파일 안의 위치(JSON Pointer): {layoutPointer}",
+        "remediation": "내보내기 파일을 수정하세요. 유효하지 않은 내보내기 파일에는 어떤 규칙도 실행되지 않습니다.",
+        "title": "레이아웃 내보내기 파일을 사용할 수 없음"
+      },
+      "exports_not_analyzed": {
+        "description": "입력에 내보내기 파일이 {exportsTotal, number}개 있지만, 한 번의 실행은 최대 {maxExports, number}개까지만 분석합니다. 경로 순서로 앞의 것들을 판정했습니다.",
+        "remediation": "내보내기 파일이 더 적은 폴더에서 검사를 다시 실행하면 나머지를 볼 수 있습니다.",
+        "title": "모든 내보내기 파일을 분석하지는 않음"
+      },
+      "findings_truncated": {
+        "description": "이 내보내기 파일에는 요소에 대한 발견 사항이 {findingsTotal, number}개 있지만, 처음 {maxFindings, number}개만 보관합니다.",
+        "remediation": "먼저 이것들을 고치고 검사를 다시 실행해 나머지를 확인하세요. 결과의 개수에는 모든 요소가 여전히 포함되어 있습니다.",
+        "title": "이 내보내기 파일의 일부 발견 사항이 목록에 없음"
+      },
+      "interactive_covered": {
+        "description": "{viewportWidthPx, number}×{viewportHeightPx, number} 픽셀 화면 {screenId}의 상호작용 요소 {elementId}가 {coveringElementId} 아래에 완전히 가려져 있어 플레이어가 닿을 수 없습니다.",
+        "remediation": "가리고 있는 요소를 치우거나, 가려진 요소를 제거하세요.",
+        "title": "상호작용 요소가 가려져 있음"
+      },
+      "interactive_overlap": {
+        "description": "{viewportWidthPx, number}×{viewportHeightPx, number} 픽셀 화면 {screenId}의 상호작용 요소 {elementId}와 {otherElementId}가 더 작은 가시 영역의 {overlapPermille, number}%를 공유합니다.",
+        "remediation": "터치나 클릭이 어느 쪽을 선택하는지 플레이어가 알 수 있도록 두 요소를 떼어 놓거나 크기를 바꾸세요.",
+        "title": "상호작용 요소가 겹쳐 있음"
+      },
+      "target_too_small": {
+        "description": "{viewportWidthPx, number}×{viewportHeightPx, number} 픽셀 화면 {screenId}의 상호작용 요소 {elementId}의 크기는 {widthPx, number}×{heightPx, number} 픽셀이며, 짧은 변은 {requiredPx, number} 픽셀 이상이어야 합니다.",
+        "remediation": "짧은 변이 최솟값에 이를 때까지 요소나 터치 판정 영역을 키우세요.",
+        "title": "터치 대상이 너무 작음"
+      },
+      "text_overflow": {
+        "description": "{viewportWidthPx, number}×{viewportHeightPx, number} 픽셀 화면 {screenId}의 텍스트 {elementId}가 상자에 들어가지 않는다고 게임이 보고했습니다.",
+        "remediation": "텍스트를 줄이거나, 상자를 키우거나, 텍스트에 맞춰 상자가 늘어나게 하세요. 가장 긴 언어로도 확인하세요.",
+        "title": "텍스트가 상자에 들어가지 않음"
+      }
+    },
     "performance_budget": {
       "capture_empty": {
         "description": "캡처는 유효하지만 프레임이 없어 아무것도 측정할 수 없었습니다.",
@@ -783,6 +845,106 @@
     "truncated": "일부 발견 사항이 유지되지 않았습니다(코드당 최대 1,000건). 위의 합계는 정확하지만 발견 사항 목록은 완전하지 않습니다.",
     "truncated_unknown": "발견 사항 목록이 완전한지 확인할 수 없었습니다."
   },
+  "layout_stress": {
+    "export": {
+      "build": "빌드",
+      "decor": "장식 요소(개수만 세고 판정하지 않음)",
+      "elements": "요소",
+      "empty_note": "이 내보내기 파일은 유효하지만 모든 요소가 장식이거나 상호작용할 수 없는 컨테이너여서 아무것도 확인하지 않았습니다.",
+      "engine": "엔진",
+      "failing": "문제가 있는 요소",
+      "interactive": "상호작용 요소",
+      "invalid_note": "이 내보내기 파일을 사용할 수 없었습니다. 이유는 발견 사항에 있으며, 규칙은 실행되지 않았습니다.",
+      "judged": "판정한 요소",
+      "layouts": "레이아웃(한 해상도의 한 화면)",
+      "name": "이름",
+      "not_given": "지정되지 않음",
+      "not_judged": "판정 안 됨: 규칙이 아직 이 내보내기 파일의 수치를 계산하지 않아 레이아웃과 요소를 설명하지 않습니다. 통과를 뜻하지 않습니다.",
+      "rule": "발견 사항: {rule}",
+      "state": "상태"
+    },
+    "exports": {
+      "heading": "내보내기 파일별"
+    },
+    "failed": "레이아웃 스트레스 결과를 불러올 수 없었습니다.",
+    "figure": {
+      "label": "화면 {screen}, 표시 영역 {width, number}×{height, number} 픽셀, 문제가 있는 요소 {count, plural, other {#개}}를 축척에 맞게 그렸습니다. 아래 표에 같은 내용이 글로 있습니다.",
+      "legend": "실선 테두리는 표시 영역이고 긴 점선은 안전 영역입니다. 음영 상자는 문제가 있는 요소이며 표와 같은 번호가 붙어 있습니다. 가장자리가 점선인 상자는 상호작용 요소가 아닙니다."
+    },
+    "heading": "레이아웃 스트레스",
+    "issue": {
+      "clipped": "상위 요소에 잘림",
+      "covered": "다른 상호작용 요소에 가려짐",
+      "offscreen": "표시 영역 밖에 완전히 나감",
+      "outside_safe_area": "안전 영역 밖",
+      "outside_viewport": "표시 영역 밖에 일부 나감",
+      "overlap": "다른 상호작용 요소와 겹침",
+      "text_overflow": "텍스트가 상자에 들어가지 않음",
+      "too_small": "터치 대상이 너무 작음"
+    },
+    "items": {
+      "box": "상자 (x, y, 너비, 높이)",
+      "box_value": "{x, number}, {y, number}, {w, number}, {h, number}",
+      "caption": "이 레이아웃에서 문제가 있는 요소",
+      "id": "요소",
+      "interactive": "상호작용",
+      "kind": "종류",
+      "none": "설명된 문제가 있는 요소가 없습니다.",
+      "number": "번호",
+      "omitted": "여기에 표시하지 않은 요소가 {count, plural, other {#개}} 더 있습니다.",
+      "problems": "문제"
+    },
+    "kind": {
+      "button": "버튼",
+      "container": "컨테이너",
+      "image": "이미지",
+      "text": "텍스트"
+    },
+    "layout": {
+      "failing": "문제가 있는 요소",
+      "judged": "판정한 요소",
+      "safe_area": "안전 영역",
+      "safe_area_box": "x {x, number}, y {y, number}, {w, number}×{h, number} 픽셀",
+      "safe_area_none": "선언되지 않음",
+      "size": "{width, number}×{height, number} 픽셀",
+      "title": "화면 {screen}, {width, number}×{height, number} 픽셀",
+      "viewport": "표시 영역"
+    },
+    "layouts": {
+      "heading": "레이아웃",
+      "none": "설명된 레이아웃이 없습니다.",
+      "omitted": "여기에 표시하지 않은 레이아웃이 {count, plural, other {#개}} 더 있습니다. 문제가 있는 레이아웃이 먼저 나옵니다."
+    },
+    "limit_note": "한 번의 실행은 내보내기 파일을 최대 {maxExports, number}개까지 판정하고, 각 파일마다 레이아웃을 최대 {maxLayouts, number}개, 각 레이아웃마다 문제가 있는 요소를 최대 {maxItems, number}개까지 문제가 있는 것부터 설명합니다. 자세한 내용은 발견 사항 목록에 있습니다.",
+    "none": "이 입력에서 레이아웃 내보내기 파일을 찾지 못했습니다.",
+    "not_analyzed": "내보내기 파일 {total, number}개 중 {analyzed, number}개만 분석했습니다. 나머지는 경로 순서에 따라 제외했습니다.",
+    "not_judged": "판정 안 됨",
+    "number": "{value, number}",
+    "percent": "{value, number}%",
+    "pixels": "{value, number}px",
+    "pointer_root": "내보내기 파일 전체",
+    "scope_note": "레이아웃 내보내기 파일(이름이 *.layout-stress.json인 파일)은 데이터로만 읽으며 실행하지 않고, 스크린샷도 보지 않습니다. 상자는 게임이 각 화면을 각 해상도에서 내보낸 내용 그대로 판정합니다. 내보내기 파일은 게임이 직접 쓰므로 ShipCheck는 그 내용을 검증하지 않습니다.",
+    "show_findings": "이 모듈의 발견 사항 보기",
+    "state": {
+      "empty": "판정할 요소 없음",
+      "invalid": "유효하지 않음",
+      "ok": "유효함",
+      "unknown": "알 수 없는 상태"
+    },
+    "thresholds": {
+      "heading": "적용 중인 규칙",
+      "level": "수준",
+      "min_target": "가장 작은 터치 대상(짧은 변)",
+      "not_judged": "판정 안 됨: 규칙이 아직 이 결과에 실행되지 않아 적용 중인 기준이 없고 통계도 계산되지 않았습니다. 통과를 뜻하지 않습니다.",
+      "note": "이 값들은 내보내기 파일의 모든 레이아웃에 적용됩니다. 수준은 상호작용 요소의 최소 크기를 정하고, 두 상호작용 요소가 더 작은 가시 영역의 이 비율 이상을 공유하면 겹친 것으로 봅니다.",
+      "overlap_min": "겹침으로 보는 비율"
+    },
+    "totals": {
+      "analyzed": "분석한 내보내기 파일",
+      "found": "찾은 내보내기 파일",
+      "heading": "내보내기 파일"
+    }
+  },
   "menu": {
     "edit": {
       "copy": "복사(&C)",
@@ -816,6 +978,7 @@
       "audio_cues": "플레이에 중요한 소리에 시각적 대체 수단도 있는지 플레이 세션 로그로 확인합니다.",
       "build_integrity": "빌드를 매니페스트와 비교합니다.",
       "input_sequence": "컨트롤러, 키보드, 마우스 입력의 기록을 검사합니다.",
+      "layout_stress": "게임 화면 내보내기 파일을 여러 해상도에서 확인해, 요소가 화면과 안전 영역 안에 있고, 잘리거나 가려지지 않으며, 터치하기에 충분히 크고, 텍스트가 상자에 들어가는지 검사합니다.",
       "performance_budget": "플레이 세션의 프레임 시간, 드로 콜, 메모리를 예산과 비교해 검사합니다.",
       "ui_contrast": "게임 화면 내보내기 파일에서 텍스트와 컨트롤의 대비를 색각 차이에 따른 보임까지 포함해 확인합니다."
     },
@@ -824,6 +987,7 @@
       "build_integrity": "빌드 무결성",
       "core": "코어",
       "input_sequence": "Input Sequence",
+      "layout_stress": "레이아웃 스트레스",
       "performance_budget": "성능 예산",
       "ui_contrast": "UI 대비"
     },
@@ -1352,6 +1516,24 @@
       "duplicate_key": "객체 안에서 이름이 반복됩니다",
       "duplicate_name": "식별자가 두 번 쓰였습니다",
       "encoding": "텍스트가 올바른 UTF-8이 아닙니다",
+      "invalid_value": "허용되지 않는 값이 있습니다",
+      "missing_member": "필수 멤버가 없습니다",
+      "more_problems": "보고된 20개보다 문제가 더 많습니다",
+      "syntax": "JSON 형식이 올바르지 않습니다",
+      "too_deep": "중첩이 너무 깊습니다",
+      "too_large": "파일이 너무 큽니다",
+      "too_long": "텍스트가 너무 깁니다",
+      "too_many_items": "항목이 너무 많습니다",
+      "unknown_member": "형식에 없는 멤버가 있습니다",
+      "unreadable": "파일을 읽을 수 없었습니다",
+      "unsupported_version": "지원하지 않는 형식 버전입니다",
+      "wrong_type": "값의 형식이 올바르지 않습니다"
+    },
+    "layout_problem": {
+      "duplicate_key": "객체 안에서 이름이 반복됩니다",
+      "duplicate_name": "식별자가 두 번 쓰였습니다",
+      "encoding": "텍스트가 올바른 UTF-8이 아닙니다",
+      "invalid_reference": "부모가 레이아웃에서 앞에 있지 않은 요소를 가리킴",
       "invalid_value": "허용되지 않는 값이 있습니다",
       "missing_member": "필수 멤버가 없습니다",
       "more_problems": "보고된 20개보다 문제가 더 많습니다",

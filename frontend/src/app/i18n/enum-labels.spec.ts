@@ -215,3 +215,45 @@ describe.each([
     expect(l.sizeClass('huge')).toBe('huge');
   });
 });
+
+describe.each([
+  ['en', en],
+  ['pt-BR', ptBR],
+] as const)('EnumLabels of Layout Stress in %s', (tag, catalogue) => {
+  const labels = async (): Promise<EnumLabels> => {
+    await startI18n({ hint: tag });
+    return TestBed.inject(EnumLabels);
+  };
+
+  it('labels the module, what it checks and the state of an export from the locale file', async () => {
+    const l = await labels();
+    expect(l.moduleName('layout_stress')).toBe(catalogue.modules.name.layout_stress);
+    expect(l.moduleDescription('layout_stress')).toBe(catalogue.modules.description.layout_stress);
+    for (const value of ['ok', 'empty', 'invalid'] as const)
+      expect(l.layoutState(value)).toBe(catalogue.layout_stress.state[value]);
+  });
+
+  it('writes a state this build does not know as a generic "unknown" text', async () => {
+    const l = await labels();
+    expect(l.layoutState('half')).toBe(catalogue.layout_stress.state.unknown);
+  });
+
+  it('labels the kinds and the rules of issueBits, and shows any other value as it is', async () => {
+    const l = await labels();
+    for (const value of ['button', 'text', 'image', 'container'] as const)
+      expect(l.layoutKind(value)).toBe(catalogue.layout_stress.kind[value]);
+    for (const value of [
+      'offscreen',
+      'outside_viewport',
+      'outside_safe_area',
+      'clipped',
+      'overlap',
+      'covered',
+      'too_small',
+      'text_overflow',
+    ] as const)
+      expect(l.layoutIssue(value)).toBe(catalogue.layout_stress.issue[value]);
+    expect(l.layoutKind('hologram')).toBe('hologram');
+    expect(l.layoutIssue('teleported')).toBe('teleported');
+  });
+});

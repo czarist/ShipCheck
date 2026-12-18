@@ -52,6 +52,7 @@ describe('ProjectPage module choice (F4, REST 0.4.0 moduleIds)', () => {
       'run-module-audio_cues',
       'run-module-build_integrity',
       'run-module-input_sequence',
+      'run-module-layout_stress',
       'run-module-performance_budget',
       'run-module-ui_contrast',
     ]);

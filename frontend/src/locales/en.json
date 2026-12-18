@@ -524,6 +524,68 @@
         "title": "Not all recordings were analyzed"
       }
     },
+    "layout_stress": {
+      "element_clipped": {
+        "description": "An ancestor clips {clippedPermille, number}% of the element {elementId} on screen {screenId} at {viewportWidthPx, number} by {viewportHeightPx, number} pixels.",
+        "remediation": "Make the clip of the ancestor larger, or move or shrink the element so that it fits.",
+        "title": "An element is clipped"
+      },
+      "element_offscreen": {
+        "description": "The element {elementId} on screen {screenId} at {viewportWidthPx, number} by {viewportHeightPx, number} pixels has no pixel inside the visible area.",
+        "remediation": "Anchor the element so that it stays inside the visible area at this resolution.",
+        "title": "An element is entirely off screen"
+      },
+      "element_outside_safe_area": {
+        "description": "The element {elementId} on screen {screenId} at {viewportWidthPx, number} by {viewportHeightPx, number} pixels is inside the visible area but not wholly inside the safe area: {outsideSafeAreaPermille, number}% of it is outside.",
+        "remediation": "Move the element inside the safe area; only decoration should reach outside it.",
+        "title": "An element is outside the safe area"
+      },
+      "element_outside_viewport": {
+        "description": "{outsideViewportPermille, number}% of the element {elementId} on screen {screenId} at {viewportWidthPx, number} by {viewportHeightPx, number} pixels is outside the visible area.",
+        "remediation": "Anchor or resize the element so that it fits the visible area at this resolution.",
+        "title": "An element is partly off screen"
+      },
+      "export_empty": {
+        "description": "The export is valid but every element is decoration or a container that cannot be interacted with, so no layout was checked.",
+        "remediation": "Export the elements that the player sees and uses (text, buttons, images, containers) and export again.",
+        "title": "The export has nothing to judge"
+      },
+      "export_invalid": {
+        "description": "The export cannot be used: {layoutProblem}. Position in the export (JSON Pointer): {layoutPointer}",
+        "remediation": "Fix the export; no rule runs on an export that is not valid.",
+        "title": "Layout export cannot be used"
+      },
+      "exports_not_analyzed": {
+        "description": "The input has {exportsTotal, plural, one {# export} other {# exports}}, but a run analyzes at most {maxExports, number}: the first ones, in the order of their paths, were judged.",
+        "remediation": "Run the check again on a folder with fewer exports to see the rest.",
+        "title": "Not all exports were analyzed"
+      },
+      "findings_truncated": {
+        "description": "The export has {findingsTotal, plural, one {# finding} other {# findings}} about elements, but only the first {maxFindings, number} are kept.",
+        "remediation": "Fix these first and run the check again to see the rest; the counts of the result still include every element.",
+        "title": "Some findings of this export are not listed"
+      },
+      "interactive_covered": {
+        "description": "The interactive element {elementId} on screen {screenId} at {viewportWidthPx, number} by {viewportHeightPx, number} pixels is wholly under {coveringElementId}, so the player cannot reach it.",
+        "remediation": "Move the covering element away, or remove the covered one.",
+        "title": "An interactive element is covered"
+      },
+      "interactive_overlap": {
+        "description": "The interactive elements {elementId} and {otherElementId} on screen {screenId} at {viewportWidthPx, number} by {viewportHeightPx, number} pixels share {overlapPermille, number}% of the smaller visible region.",
+        "remediation": "Separate the two elements, or change their size, so that the player can tell which one a touch or a click selects.",
+        "title": "Interactive elements overlap"
+      },
+      "target_too_small": {
+        "description": "The interactive element {elementId} on screen {screenId} at {viewportWidthPx, number} by {viewportHeightPx, number} pixels is {widthPx, number} by {heightPx, number} pixels; its shorter side must be at least {requiredPx, number} pixels.",
+        "remediation": "Make the element larger, or enlarge its hit area, until its shorter side reaches the minimum.",
+        "title": "A touch target is too small"
+      },
+      "text_overflow": {
+        "description": "The game reported that the text {elementId} on screen {screenId} at {viewportWidthPx, number} by {viewportHeightPx, number} pixels does not fit its box.",
+        "remediation": "Shorten the text, make the box larger or let the box grow with the text; check the longest language.",
+        "title": "A text does not fit its box"
+      }
+    },
     "performance_budget": {
       "capture_empty": {
         "description": "The capture is valid but has no frame, so nothing could be measured.",
@@ -783,6 +845,106 @@
     "truncated": "Some findings were not kept (the limit is 1,000 per code). The totals above are exact; the list of findings is not complete.",
     "truncated_unknown": "Whether the list of findings is complete could not be checked."
   },
+  "layout_stress": {
+    "export": {
+      "build": "Build",
+      "decor": "Decoration elements (counted, never judged)",
+      "elements": "Elements",
+      "empty_note": "This export is valid but every element is decoration or a container that cannot be interacted with, so nothing was checked.",
+      "engine": "Engine",
+      "failing": "Elements with a problem",
+      "interactive": "Interactive elements",
+      "invalid_note": "This export could not be used. The reason is in the findings, and no rule ran on it.",
+      "judged": "Elements judged",
+      "layouts": "Layouts (a screen at one resolution)",
+      "name": "Name",
+      "not_given": "Not given",
+      "not_judged": "Not judged: the rules have not computed the numbers of this export yet, so its layouts and elements are not described. This is not a pass.",
+      "rule": "Findings: {rule}",
+      "state": "State"
+    },
+    "exports": {
+      "heading": "Export by export"
+    },
+    "failed": "The layout stress result could not be loaded.",
+    "figure": {
+      "label": "Screen {screen}, visible area of {width, number} by {height, number} pixels, with {count, plural, one {# element with a problem} other {# elements with a problem}} drawn to scale. The table below says the same in words.",
+      "legend": "The solid frame is the visible area and the long dashes are the safe area. The shaded boxes are the elements with a problem, numbered as in the table; a box with a dotted edge is not interactive."
+    },
+    "heading": "Layout stress",
+    "issue": {
+      "clipped": "Clipped by an ancestor",
+      "covered": "Covered by another interactive element",
+      "offscreen": "Entirely outside the visible area",
+      "outside_safe_area": "Outside the safe area",
+      "outside_viewport": "Partly outside the visible area",
+      "overlap": "Overlaps another interactive element",
+      "text_overflow": "Text does not fit its box",
+      "too_small": "Touch target too small"
+    },
+    "items": {
+      "box": "Box (x, y, width, height)",
+      "box_value": "{x, number}, {y, number}, {w, number}, {h, number}",
+      "caption": "Elements with a problem in this layout",
+      "id": "Element",
+      "interactive": "interactive",
+      "kind": "Kind",
+      "none": "No element with a problem was described.",
+      "number": "No.",
+      "omitted": "{count, plural, one {# more element is} other {# more elements are}} not listed here.",
+      "problems": "Problems"
+    },
+    "kind": {
+      "button": "Button",
+      "container": "Container",
+      "image": "Image",
+      "text": "Text"
+    },
+    "layout": {
+      "failing": "Elements with a problem",
+      "judged": "Elements judged",
+      "safe_area": "Safe area",
+      "safe_area_box": "x {x, number}, y {y, number}, {w, number} by {h, number} pixels",
+      "safe_area_none": "None declared",
+      "size": "{width, number} by {height, number} pixels",
+      "title": "Screen {screen} at {width, number} by {height, number} pixels",
+      "viewport": "Visible area"
+    },
+    "layouts": {
+      "heading": "Layouts",
+      "none": "No layout was described.",
+      "omitted": "{count, plural, one {# more layout is} other {# more layouts are}} not listed here; the layouts with a problem come first."
+    },
+    "limit_note": "A run judges at most {maxExports, number} exports, describes at most {maxLayouts, number} layouts of each and at most {maxItems, number} elements with a problem of each layout, the ones with a problem first. The findings list has the details.",
+    "none": "No layout export was found in this input.",
+    "not_analyzed": "Only {analyzed, number} of {total, number} exports were analyzed; the others, in the order of their paths, were left out.",
+    "not_judged": "Not judged",
+    "number": "{value, number}",
+    "percent": "{value, number}%",
+    "pixels": "{value, number} px",
+    "pointer_root": "the whole export",
+    "scope_note": "Layout exports (files named *.layout-stress.json) are read as data and never run, and no screenshot is looked at. The boxes come from what the game exported for each screen at each resolution and are judged as they are; the game writes the export itself, so ShipCheck does not verify it.",
+    "show_findings": "Show the findings of this module",
+    "state": {
+      "empty": "No element to judge",
+      "invalid": "Not valid",
+      "ok": "Valid",
+      "unknown": "Unknown state"
+    },
+    "thresholds": {
+      "heading": "Rules in force",
+      "level": "Level",
+      "min_target": "Smallest touch target (shorter side)",
+      "not_judged": "Not judged: the rules have not run on this result yet, so no requirement is in force and no statistic was computed. This is not a pass.",
+      "note": "These values apply to every layout of the exports: the level sets the smallest size of an interactive element, and two interactive elements overlap when they share at least this part of the smaller visible region.",
+      "overlap_min": "Overlap that counts"
+    },
+    "totals": {
+      "analyzed": "Exports analyzed",
+      "found": "Exports found",
+      "heading": "Exports"
+    }
+  },
   "menu": {
     "edit": {
       "copy": "&Copy",
@@ -816,6 +978,7 @@
       "audio_cues": "Checks that sounds that matter to play also have a visual alternative, in logs of play sessions.",
       "build_integrity": "Compares the build with its manifest.",
       "input_sequence": "Checks recordings of controller, keyboard and mouse input.",
+      "layout_stress": "Checks, in exports of the screens of the game at several resolutions, that elements stay on screen and inside the safe area, are not clipped or covered, are large enough to touch and have text that fits.",
       "performance_budget": "Checks frame time, draw calls and memory of play sessions against a budget.",
       "ui_contrast": "Checks the contrast of text and controls, also as seen with colour blindness, in exports of the screens of the game."
     },
@@ -824,6 +987,7 @@
       "build_integrity": "Build Integrity",
       "core": "Core",
       "input_sequence": "Input Sequence",
+      "layout_stress": "Layout stress",
       "performance_budget": "Performance Budget",
       "ui_contrast": "UI contrast"
     },
@@ -1352,6 +1516,24 @@
       "duplicate_key": "a name is repeated in an object",
       "duplicate_name": "an id is used twice",
       "encoding": "the text is not valid UTF-8",
+      "invalid_value": "a value is not allowed",
+      "missing_member": "a required member is missing",
+      "more_problems": "there are more problems than the 20 reported",
+      "syntax": "the JSON is malformed",
+      "too_deep": "the nesting is too deep",
+      "too_large": "the file is too large",
+      "too_long": "a text is too long",
+      "too_many_items": "there are too many items",
+      "unknown_member": "a member is not part of the format",
+      "unreadable": "the file could not be read",
+      "unsupported_version": "the format version is not supported",
+      "wrong_type": "a value has the wrong type"
+    },
+    "layout_problem": {
+      "duplicate_key": "a name is repeated in an object",
+      "duplicate_name": "an id is used twice",
+      "encoding": "the text is not valid UTF-8",
+      "invalid_reference": "a parent names no earlier element of the layout",
       "invalid_value": "a value is not allowed",
       "missing_member": "a required member is missing",
       "more_problems": "there are more problems than the 20 reported",

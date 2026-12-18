@@ -146,7 +146,7 @@ describe('f4.acceptance: the module choice, the Input Sequence panel and its fin
     expect(text(el.querySelector('#input-sequence-title'))).toBe(en.input_sequence.heading);
     expect(el.querySelector('#integrity-title')).toBeNull();
     const modules = all(el, '#modules-title ~ div tbody tr').map((row) => text(row));
-    expect(modules).toHaveLength(6);
+    expect(modules).toHaveLength(7);
     expect(modules.find((row) => row.includes(en.modules.name.build_integrity))).toContain(
       en.modules.status.skipped,
     );

@@ -45,6 +45,12 @@ export type UiContrastEntry = Schemas['UiContrastEntry'];
 export type UiContrastItem = Schemas['UiContrastItem'];
 export type UiContrastScreen = Schemas['UiContrastScreen'];
 export type UiContrastThresholds = Schemas['UiContrastThresholds'];
+export type LayoutStressSummary = Schemas['LayoutStressSummary'];
+export type LayoutStressEntry = Schemas['LayoutStressEntry'];
+export type LayoutStressLayout = Schemas['LayoutStressLayout'];
+export type LayoutStressItem = Schemas['LayoutStressItem'];
+export type LayoutStressSafeArea = Schemas['LayoutStressSafeArea'];
+export type LayoutStressThresholds = Schemas['LayoutStressThresholds'];
 export type AiReportPreview = Schemas['AiReportPreview'];
 export type AiReport = Schemas['AiReport'];
 

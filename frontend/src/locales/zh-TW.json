@@ -524,6 +524,68 @@
         "title": "並非所有錄製都已分析"
       }
     },
+    "layout_stress": {
+      "element_clipped": {
+        "description": "介面 {screenId}（{viewportWidthPx, number} × {viewportHeightPx, number} 像素）中的元素 {elementId} 有 {clippedPermille, number}% 被上層元素的裁切區域裁掉。",
+        "remediation": "請擴大上層元素的裁切區域，或移動、縮小該元素使其放得下。",
+        "title": "元素被裁切"
+      },
+      "element_offscreen": {
+        "description": "介面 {screenId}（{viewportWidthPx, number} × {viewportHeightPx, number} 像素）中的元素 {elementId} 沒有任何像素位於可見區域內。",
+        "remediation": "請設定錨點，讓元素在該解析度下留在可見區域內。",
+        "title": "元素完全在螢幕之外"
+      },
+      "element_outside_safe_area": {
+        "description": "介面 {screenId}（{viewportWidthPx, number} × {viewportHeightPx, number} 像素）中的元素 {elementId} 在可見區域內，但沒有完全落在安全區域內：有 {outsideSafeAreaPermille, number}% 在安全區域之外。",
+        "remediation": "請把元素移到安全區域內；只有裝飾可以超出安全區域。",
+        "title": "元素在安全區域之外"
+      },
+      "element_outside_viewport": {
+        "description": "介面 {screenId}（{viewportWidthPx, number} × {viewportHeightPx, number} 像素）中的元素 {elementId} 有 {outsideViewportPermille, number}% 位於可見區域之外。",
+        "remediation": "請調整元素的錨點或大小，讓它在該解析度下完全落在可見區域內。",
+        "title": "元素有一部分在螢幕之外"
+      },
+      "export_empty": {
+        "description": "匯出檔有效，但所有元素都是裝飾或無法互動的容器，因此沒有檢查任何版面。",
+        "remediation": "請把玩家會看到並使用的元素（文字、按鈕、圖片、容器）匯出後重新匯出。",
+        "title": "匯出檔中沒有可判定的內容"
+      },
+      "export_invalid": {
+        "description": "無法使用此匯出檔：{layoutProblem}。在匯出檔中的位置（JSON Pointer）：{layoutPointer}",
+        "remediation": "請修正匯出檔；對無效的匯出檔不會執行任何規則。",
+        "title": "無法使用版面匯出檔"
+      },
+      "exports_not_analyzed": {
+        "description": "輸入中有 {exportsTotal, number} 個匯出檔，但一次執行最多分析 {maxExports, number} 個：已依路徑順序判定前面的幾個。",
+        "remediation": "請在匯出檔較少的資料夾上重新執行檢查，以查看其餘部分。",
+        "title": "並非所有匯出檔都已分析"
+      },
+      "findings_truncated": {
+        "description": "此匯出檔有 {findingsTotal, number} 項與元素有關的發現，但只保留前 {maxFindings, number} 項。",
+        "remediation": "請先修正這些，再重新執行檢查以查看其餘部分；結果中的計數仍然包含所有元素。",
+        "title": "此匯出檔的部分發現未列出"
+      },
+      "interactive_covered": {
+        "description": "介面 {screenId}（{viewportWidthPx, number} × {viewportHeightPx, number} 像素）中的可互動元素 {elementId} 完全位於 {coveringElementId} 之下，玩家無法操作它。",
+        "remediation": "請移開遮住它的元素，或刪除被遮住的元素。",
+        "title": "可互動元素被遮住"
+      },
+      "interactive_overlap": {
+        "description": "介面 {screenId}（{viewportWidthPx, number} × {viewportHeightPx, number} 像素）中的可互動元素 {elementId} 與 {otherElementId} 共用了較小可見區域的 {overlapPermille, number}%。",
+        "remediation": "請把這兩個元素分開或改變它們的大小，讓玩家分得清一次觸碰或點擊會選中哪一個。",
+        "title": "可互動元素相互重疊"
+      },
+      "target_too_small": {
+        "description": "介面 {screenId}（{viewportWidthPx, number} × {viewportHeightPx, number} 像素）中的可互動元素 {elementId} 為 {widthPx, number} × {heightPx, number} 像素；其較短的一邊至少要有 {requiredPx, number} 像素。",
+        "remediation": "請放大該元素或它的點擊範圍，直到較短的一邊達到最小值。",
+        "title": "觸控目標太小"
+      },
+      "text_overflow": {
+        "description": "遊戲回報，介面 {screenId}（{viewportWidthPx, number} × {viewportHeightPx, number} 像素）中的文字 {elementId} 放不進它的框。",
+        "remediation": "請縮短文字、放大框，或讓框隨文字增長；並用最長的語言檢查。",
+        "title": "文字放不進它的框"
+      }
+    },
     "performance_budget": {
       "capture_empty": {
         "description": "擷取檔有效，但沒有任何影格，因此無法測量任何內容。",
@@ -783,6 +845,106 @@
     "truncated": "部分發現未保留（每個代碼上限為 1,000 筆）。上方的總計是精確的；發現清單並不完整。",
     "truncated_unknown": "無法確認發現清單是否完整。"
   },
+  "layout_stress": {
+    "export": {
+      "build": "建置",
+      "decor": "裝飾元素（只計數，從不判定）",
+      "elements": "元素",
+      "empty_note": "此匯出檔有效，但所有元素都是裝飾或無法互動的容器，因此沒有檢查任何內容。",
+      "engine": "引擎",
+      "failing": "有問題的元素",
+      "interactive": "可互動元素",
+      "invalid_note": "此匯出檔無法使用。原因見發現，且沒有對它執行任何規則。",
+      "judged": "已判定的元素",
+      "layouts": "版面（一個介面在一個解析度下）",
+      "name": "名稱",
+      "not_given": "未提供",
+      "not_judged": "未判定：規則尚未計算此匯出檔的數值，因此不描述它的版面和元素。這不代表通過。",
+      "rule": "發現：{rule}",
+      "state": "狀態"
+    },
+    "exports": {
+      "heading": "逐個匯出檔"
+    },
+    "failed": "無法載入版面壓力測試結果。",
+    "figure": {
+      "label": "介面 {screen}，可見區域 {width, number} × {height, number} 像素，依比例畫出了 {count, plural, other {# 個}}有問題的元素。下方的表格用文字說明了同樣的內容。",
+      "legend": "實線框是可見區域，長虛線是安全區域。有陰影的方框是有問題的元素，編號與表格相同；邊緣為點線的方框不可互動。"
+    },
+    "heading": "版面壓力測試",
+    "issue": {
+      "clipped": "被上層元素裁切",
+      "covered": "被另一個可互動元素遮住",
+      "offscreen": "完全在可見區域之外",
+      "outside_safe_area": "在安全區域之外",
+      "outside_viewport": "部分在可見區域之外",
+      "overlap": "與另一個可互動元素重疊",
+      "text_overflow": "文字放不進它的框",
+      "too_small": "觸控目標太小"
+    },
+    "items": {
+      "box": "方框（x、y、寬、高）",
+      "box_value": "{x, number}, {y, number}, {w, number}, {h, number}",
+      "caption": "此版面中有問題的元素",
+      "id": "元素",
+      "interactive": "可互動",
+      "kind": "類型",
+      "none": "沒有可描述的有問題的元素。",
+      "number": "編號",
+      "omitted": "這裡還有 {count, plural, other {# 個}}元素未列出。",
+      "problems": "問題"
+    },
+    "kind": {
+      "button": "按鈕",
+      "container": "容器",
+      "image": "圖片",
+      "text": "文字"
+    },
+    "layout": {
+      "failing": "有問題的元素",
+      "judged": "已判定的元素",
+      "safe_area": "安全區域",
+      "safe_area_box": "x {x, number}，y {y, number}，{w, number} × {h, number} 像素",
+      "safe_area_none": "未宣告",
+      "size": "{width, number} × {height, number} 像素",
+      "title": "介面 {screen}，{width, number} × {height, number} 像素",
+      "viewport": "可見區域"
+    },
+    "layouts": {
+      "heading": "版面",
+      "none": "沒有可描述的版面。",
+      "omitted": "這裡還有 {count, plural, other {# 個}}版面未列出；有問題的版面排在前面。"
+    },
+    "limit_note": "一次執行最多判定 {maxExports, number} 個匯出檔，每個檔案最多描述 {maxLayouts, number} 個版面，每個版面最多描述 {maxItems, number} 個有問題的元素，有問題的排在前面。詳細資訊見發現清單。",
+    "none": "在此輸入中找不到版面匯出檔。",
+    "not_analyzed": "{total, number} 個匯出檔中只分析了 {analyzed, number} 個；其餘的依路徑順序被排除。",
+    "not_judged": "未判定",
+    "number": "{value, number}",
+    "percent": "{value, number}%",
+    "pixels": "{value, number} px",
+    "pointer_root": "整個匯出檔",
+    "scope_note": "版面匯出檔（名為 *.layout-stress.json 的檔案）只當作資料讀取，從不執行，也不檢視任何螢幕截圖。方框來自遊戲在每個解析度下匯出的每個介面，並依原樣判定；匯出檔由遊戲自己寫出，因此 ShipCheck 不會驗證它。",
+    "show_findings": "顯示此模組的發現",
+    "state": {
+      "empty": "沒有可判定的元素",
+      "invalid": "無效",
+      "ok": "有效",
+      "unknown": "未知狀態"
+    },
+    "thresholds": {
+      "heading": "生效的規則",
+      "level": "等級",
+      "min_target": "最小觸控目標（較短的一邊）",
+      "not_judged": "未判定：規則尚未對此結果執行，因此沒有生效的要求，也沒有計算任何統計。這不代表通過。",
+      "note": "這些數值適用於匯出檔中的每個版面：等級決定可互動元素的最小尺寸；兩個可互動元素共用較小可見區域的這個比例以上時，就算重疊。",
+      "overlap_min": "算作重疊的比例"
+    },
+    "totals": {
+      "analyzed": "已分析的匯出檔",
+      "found": "找到的匯出檔",
+      "heading": "匯出檔"
+    }
+  },
   "menu": {
     "edit": {
       "copy": "複製(&C)",
@@ -816,6 +978,7 @@
       "audio_cues": "在遊玩工作階段的記錄檔中檢查對遊玩重要的聲音是否也有視覺替代。",
       "build_integrity": "將建置與其資訊清單進行比對。",
       "input_sequence": "檢查控制器、鍵盤與滑鼠輸入的錄製。",
+      "layout_stress": "在遊戲介面的匯出檔中，依多種解析度檢查元素是否留在螢幕內與安全區域內，是否被裁切或遮住，尺寸是否足夠觸控，文字是否放得下。",
       "performance_budget": "對照預算檢查遊玩工作階段的影格時間、繪製呼叫與記憶體。",
       "ui_contrast": "在遊戲介面的匯出檔中檢查文字與控制項的對比度，也包括色覺異常時的呈現。"
     },
@@ -824,6 +987,7 @@
       "build_integrity": "建置完整性",
       "core": "核心",
       "input_sequence": "Input Sequence",
+      "layout_stress": "版面壓力測試",
       "performance_budget": "效能預算",
       "ui_contrast": "介面對比度"
     },
@@ -1352,6 +1516,24 @@
       "duplicate_key": "物件中有重複的名稱",
       "duplicate_name": "有識別碼被使用了兩次",
       "encoding": "文字不是有效的 UTF-8",
+      "invalid_value": "有不允許的值",
+      "missing_member": "缺少必要的成員",
+      "more_problems": "問題比已回報的 20 個更多",
+      "syntax": "JSON 格式有誤",
+      "too_deep": "巢狀層級過深",
+      "too_large": "檔案過大",
+      "too_long": "文字過長",
+      "too_many_items": "項目過多",
+      "unknown_member": "有不屬於該格式的成員",
+      "unreadable": "無法讀取檔案",
+      "unsupported_version": "不支援該格式版本",
+      "wrong_type": "值的類型不正確"
+    },
+    "layout_problem": {
+      "duplicate_key": "物件中有重複的名稱",
+      "duplicate_name": "有識別碼被使用了兩次",
+      "encoding": "文字不是有效的 UTF-8",
+      "invalid_reference": "某個父元素指向的不是版面中靠前的元素",
       "invalid_value": "有不允許的值",
       "missing_member": "缺少必要的成員",
       "more_problems": "問題比已回報的 20 個更多",

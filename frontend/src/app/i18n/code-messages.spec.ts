@@ -576,12 +576,54 @@ const UI_CONTRAST_CASES: readonly (readonly [string, Record<string, unknown>])[]
   ['ui_contrast.findings_truncated', { maxFindings: 200, findingsTotal: 431 }],
   ['ui_contrast.findings_truncated', { maxFindings: 200, findingsTotal: 201 }],
 ];
+/** `layoutProblem` of `layout_stress.export_invalid` (docs/api.md 0.8.0): the 15 of `exportProblem` plus one. */
+const LAYOUT_PROBLEMS = [...EXPORT_PROBLEMS, 'invalid_reference'] as const;
+const VIEWPORT = { screenId: 'hud', viewportWidthPx: 1280, viewportHeightPx: 720 } as const;
+const LAYOUT_STRESS_CASES: readonly (readonly [string, Record<string, unknown>])[] = [
+  ...LAYOUT_PROBLEMS.map(
+    (layoutProblem) =>
+      [
+        'layout_stress.export_invalid',
+        { layoutProblem, layoutPointer: '/layouts/0/screen' },
+      ] as const,
+  ),
+  ['layout_stress.export_invalid', { layoutProblem: 'syntax', layoutPointer: '' }],
+  ['layout_stress.export_empty', {}],
+  ['layout_stress.exports_not_analyzed', { maxExports: 4, exportsTotal: 9 }],
+  ['layout_stress.exports_not_analyzed', { maxExports: 4, exportsTotal: 5 }],
+  ['layout_stress.element_offscreen', { ...VIEWPORT, elementId: 'menu_button' }],
+  [
+    'layout_stress.element_outside_viewport',
+    { ...VIEWPORT, elementId: 'use_button', outsideViewportPermille: 125 },
+  ],
+  [
+    'layout_stress.element_outside_safe_area',
+    { ...VIEWPORT, elementId: 'health_text', outsideSafeAreaPermille: 500 },
+  ],
+  ['layout_stress.element_clipped', { ...VIEWPORT, elementId: 'row_7', clippedPermille: 333 }],
+  [
+    'layout_stress.interactive_overlap',
+    { ...VIEWPORT, elementId: 'heal', otherElementId: 'buff', overlapPermille: 400 },
+  ],
+  [
+    'layout_stress.interactive_covered',
+    { ...VIEWPORT, elementId: 'shop', coveringElementId: 'dialog' },
+  ],
+  [
+    'layout_stress.target_too_small',
+    { ...VIEWPORT, elementId: 'close', widthPx: 20, heightPx: 20, requiredPx: 24 },
+  ],
+  ['layout_stress.text_overflow', { ...VIEWPORT, elementId: 'title' }],
+  ['layout_stress.findings_truncated', { maxFindings: 200, findingsTotal: 431 }],
+  ['layout_stress.findings_truncated', { maxFindings: 200, findingsTotal: 201 }],
+];
 const FINDING_CASES: readonly (readonly [string, Record<string, unknown>])[] = [
   ...BUILD_INTEGRITY_CASES,
   ...INPUT_SEQUENCE_CASES,
   ...PERFORMANCE_BUDGET_CASES,
   ...AUDIO_CUES_CASES,
   ...UI_CONTRAST_CASES,
+  ...LAYOUT_STRESS_CASES,
   ['core.files_limit_exceeded', { maxFiles: 200000 }],
   ['core.bytes_limit_exceeded', { maxBytes: 21474836480 }],
   ...SKIP_REASONS.map((skipReason) => ['core.entry_skipped', { skipReason }] as const),
@@ -936,6 +978,55 @@ describe.each(['en', 'pt-BR'])(
       expect(cvd.description).toContain(number(5.25));
       expect(cvd.description).toContain(number(3.28));
       expect(cvd.description).toContain(i18n.format('values.vision_mode.protanopia'));
+    });
+
+    it('never ends the sentence of an invalid layout export with an empty position, and writes the problem as words', async () => {
+      await startI18n({ hint: tag });
+      const codes = TestBed.inject(CodeMessages);
+      const i18n = TestBed.inject(I18nService);
+      const whole = codes.findingText('layout_stress.export_invalid', {
+        layoutProblem: 'unreadable',
+        layoutPointer: '',
+      });
+      expect(whole.description).toContain(i18n.format('layout_stress.pointer_root'));
+      expect(whole.description).toContain(i18n.format('values.layout_problem.unreadable'));
+      const at = codes.findingText('layout_stress.export_invalid', {
+        layoutProblem: 'invalid_reference',
+        layoutPointer: '/layouts/0/elements/3/parent',
+      });
+      expect(at.description).toContain('/layouts/0/elements/3/parent');
+      expect(at.description).toContain(i18n.format('values.layout_problem.invalid_reference'));
+      expect(at.description).not.toContain(i18n.format('layout_stress.pointer_root'));
+    });
+
+    it('shows a part of Layout Stress as the permille of the API divided by 10, a percentage with one decimal, and the pixels as they are', async () => {
+      await startI18n({ hint: tag });
+      const codes = TestBed.inject(CodeMessages);
+      const number = (value: number): string => new Intl.NumberFormat(tag).format(value);
+      const outside = codes.findingText('layout_stress.element_outside_viewport', {
+        ...VIEWPORT,
+        elementId: 'use_button',
+        outsideViewportPermille: 125,
+      });
+      expect(outside.description).toContain(`${number(12.5)}%`);
+      expect(outside.description).not.toContain('125');
+      expect(outside.description).toContain(number(1280));
+      const whole = codes.findingText('layout_stress.element_clipped', {
+        ...VIEWPORT,
+        elementId: 'row_7',
+        clippedPermille: 1000,
+      });
+      expect(whole.description).toContain(`${number(100)}%`);
+      const small = codes.findingText('layout_stress.target_too_small', {
+        ...VIEWPORT,
+        elementId: 'close',
+        widthPx: 20,
+        heightPx: 18,
+        requiredPx: 24,
+      });
+      expect(small.description).toContain('20');
+      expect(small.description).toContain('18');
+      expect(small.description).toContain('24');
     });
 
     it('writes the first occurrence and its time in a finding of an essential cue, and isolates the cue id', async () => {

@@ -1,0 +1,448 @@
+<ng-template #notJudged>
+  <span class="text-muted" data-part="not-judged">{{ 'layout_stress.not_judged' | t }}</span>
+</ng-template>
+
+@if (visible()) {
+  <section
+    class="flex flex-col gap-4"
+    aria-labelledby="layout-stress-title"
+    id="layout-stress"
+    data-aos="fade-up"
+  >
+    <h2 id="layout-stress-title" class="text-xl font-semibold">
+      {{ 'layout_stress.heading' | t }}
+    </h2>
+    <p id="layout-stress-scope-note" class="max-w-prose text-sm text-muted">
+      {{ 'layout_stress.scope_note' | t }}
+    </p>
+
+    @let state = result();
+    @switch (state.kind) {
+      @case ('loading') {
+        <p class="flex items-center gap-2 text-muted" role="status">
+          <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+          <span>{{ 'common.loading' | t }}</span>
+        </p>
+      }
+      @case ('failed') {
+        <app-failure-alert
+          [failure]="state.failure"
+          [heading]="'layout_stress.failed' | t"
+          [retryable]="true"
+          (retry)="reload()"
+        />
+      }
+      @case ('ready') {
+        @if (state.data; as summary) {
+          <div class="card flex flex-col gap-5">
+            <section class="flex flex-col gap-2" aria-labelledby="layout-stress-totals-title">
+              <h3 id="layout-stress-totals-title" class="text-lg font-semibold">
+                {{ 'layout_stress.totals.heading' | t }}
+              </h3>
+              <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
+                <dt class="text-muted">{{ 'layout_stress.totals.found' | t }}</dt>
+                <dd id="layout-stress-found">
+                  {{ 'layout_stress.number' | t: { value: summary.exportsTotal } }}
+                </dd>
+                <dt class="text-muted">{{ 'layout_stress.totals.analyzed' | t }}</dt>
+                <dd id="layout-stress-analyzed">
+                  {{ 'layout_stress.number' | t: { value: summary.exportsAnalyzed } }}
+                </dd>
+              </dl>
+              @if (summary.exportsTotal > summary.exportsAnalyzed) {
+                <div class="flex items-start gap-3 border-l-4 border-l-accent pl-3" role="note">
+                  <i class="fas fa-triangle-exclamation mt-1 text-warning" aria-hidden="true"></i>
+                  <p id="layout-stress-not-analyzed">
+                    {{
+                      'layout_stress.not_analyzed'
+                        | t: { analyzed: summary.exportsAnalyzed, total: summary.exportsTotal }
+                    }}
+                  </p>
+                </div>
+              }
+            </section>
+
+            <section class="flex flex-col gap-2" aria-labelledby="layout-stress-thresholds-title">
+              <h3 id="layout-stress-thresholds-title" class="text-lg font-semibold">
+                {{ 'layout_stress.thresholds.heading' | t }}
+              </h3>
+              @if (summary.thresholds; as thresholds) {
+                <dl
+                  id="layout-stress-thresholds"
+                  class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]"
+                >
+                  <dt class="text-muted">{{ 'layout_stress.thresholds.level' | t }}</dt>
+                  <dd data-part="level">{{ thresholds.level }}</dd>
+                  <dt class="text-muted">{{ 'layout_stress.thresholds.min_target' | t }}</dt>
+                  <dd data-part="min-target">
+                    {{ 'layout_stress.pixels' | t: { value: thresholds.minTargetPx } }}
+                  </dd>
+                  <dt class="text-muted">{{ 'layout_stress.thresholds.overlap_min' | t }}</dt>
+                  <dd data-part="overlap-min">
+                    {{ 'layout_stress.percent' | t: { value: thresholds.overlapMinPercent } }}
+                  </dd>
+                </dl>
+                <p class="max-w-prose text-sm text-muted">
+                  {{ 'layout_stress.thresholds.note' | t }}
+                </p>
+              } @else {
+                <p id="layout-stress-thresholds-not-judged" class="flex items-start gap-3">
+                  <i class="fas fa-circle-question mt-1 text-muted" aria-hidden="true"></i>
+                  <span>{{ 'layout_stress.thresholds.not_judged' | t }}</span>
+                </p>
+              }
+            </section>
+
+            @if (summary.exports.length === 0) {
+              <p id="layout-stress-none" class="text-muted">{{ 'layout_stress.none' | t }}</p>
+            } @else {
+              <section class="flex flex-col gap-3" aria-labelledby="layout-stress-list-title">
+                <h3 id="layout-stress-list-title" class="text-lg font-semibold">
+                  {{ 'layout_stress.exports.heading' | t }}
+                </h3>
+                <ul class="flex flex-col gap-4">
+                  @for (entry of summary.exports; track entry.path; let i = $index) {
+                    <li
+                      class="flex flex-col gap-3 rounded-md border border-line bg-bg p-3"
+                      [attr.data-export]="i"
+                      [attr.aria-labelledby]="'layout-stress-export-' + i"
+                    >
+                      <div class="flex flex-wrap items-start justify-between gap-3">
+                        <h4
+                          [id]="'layout-stress-export-' + i"
+                          class="min-w-0 break-all font-mono text-sm font-semibold"
+                        >
+                          <bdi>{{ neutral(entry.path) }}</bdi>
+                        </h4>
+                        <span
+                          class="inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-accent px-2.5 py-0.5 text-sm font-semibold"
+                          [attr.data-state]="entry.state"
+                        >
+                          @switch (entry.state) {
+                            @case ('ok') {
+                              <i class="fas fa-circle-check" aria-hidden="true"></i>
+                            }
+                            @case ('empty') {
+                              <i class="fas fa-circle-minus" aria-hidden="true"></i>
+                            }
+                            @case ('invalid') {
+                              <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                            }
+                            @default {
+                              <i class="fas fa-circle-question" aria-hidden="true"></i>
+                            }
+                          }
+                          <span>
+                            <span class="sr-only">{{ 'layout_stress.export.state' | t }} </span>
+                            {{ labels.layoutState(entry.state) }}
+                          </span>
+                        </span>
+                      </div>
+
+                      @if (entry.state === 'invalid') {
+                        <p class="max-w-prose" role="note" data-part="invalid-note">
+                          {{ 'layout_stress.export.invalid_note' | t }}
+                        </p>
+                      } @else {
+                        <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
+                          <dt class="text-muted">{{ 'layout_stress.export.name' | t }}</dt>
+                          <dd>
+                            @if (entry.export?.name; as name) {
+                              <bdi class="break-words">{{ neutral(name) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{
+                                'layout_stress.export.not_given' | t
+                              }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'layout_stress.export.engine' | t }}</dt>
+                          <dd>
+                            @if (entry.export?.engine; as engine) {
+                              <bdi class="break-words">{{ neutral(engine) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{
+                                'layout_stress.export.not_given' | t
+                              }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'layout_stress.export.build' | t }}</dt>
+                          <dd>
+                            @if (entry.export?.build; as build) {
+                              <bdi class="break-words">{{ neutral(build) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{
+                                'layout_stress.export.not_given' | t
+                              }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'layout_stress.export.layouts' | t }}</dt>
+                          <dd data-part="layouts-total">
+                            {{ 'layout_stress.number' | t: { value: entry.layoutsTotal } }}
+                          </dd>
+                          <dt class="text-muted">{{ 'layout_stress.export.elements' | t }}</dt>
+                          <dd data-part="elements-total">
+                            {{ 'layout_stress.number' | t: { value: entry.elementsTotal } }}
+                          </dd>
+                          <dt class="text-muted">{{ 'layout_stress.export.judged' | t }}</dt>
+                          <dd data-part="judged-elements">
+                            {{ 'layout_stress.number' | t: { value: entry.judgedElements } }}
+                          </dd>
+                          <dt class="text-muted">{{ 'layout_stress.export.interactive' | t }}</dt>
+                          <dd data-part="interactive-elements">
+                            {{ 'layout_stress.number' | t: { value: entry.interactiveElements } }}
+                          </dd>
+                          <dt class="text-muted">{{ 'layout_stress.export.decor' | t }}</dt>
+                          <dd data-part="decor-elements">
+                            {{ 'layout_stress.number' | t: { value: entry.decorElements } }}
+                          </dd>
+                          <dt class="text-muted">{{ 'layout_stress.export.failing' | t }}</dt>
+                          <dd data-part="failing-elements">
+                            @if (entry.failingElements !== null) {
+                              {{ 'layout_stress.number' | t: { value: entry.failingElements } }}
+                            } @else {
+                              <ng-container [ngTemplateOutlet]="notJudged" />
+                            }
+                          </dd>
+                          @for (rule of ruleList; track rule.bit) {
+                            <dt class="text-muted">
+                              {{ 'layout_stress.export.rule' | t: { rule: issueLabel(rule.rule) } }}
+                            </dt>
+                            <dd [attr.data-part]="'rule-' + rule.rule">
+                              @if (entry.byRule; as byRule) {
+                                {{ 'layout_stress.number' | t: { value: byRule[rule.key] } }}
+                              } @else {
+                                <ng-container [ngTemplateOutlet]="notJudged" />
+                              }
+                            </dd>
+                          }
+                        </dl>
+
+                        @if (entry.state === 'empty') {
+                          <p class="max-w-prose" role="note" data-part="empty-note">
+                            {{ 'layout_stress.export.empty_note' | t }}
+                          </p>
+                        } @else if (!judged(entry)) {
+                          <p
+                            class="flex items-start gap-3 border-l-4 border-l-accent pl-3"
+                            role="note"
+                            data-part="export-not-judged"
+                          >
+                            <i
+                              class="fas fa-circle-question mt-1 text-muted"
+                              aria-hidden="true"
+                            ></i>
+                            <span>{{ 'layout_stress.export.not_judged' | t }}</span>
+                          </p>
+                        } @else {
+                          <h5 class="font-semibold">{{ 'layout_stress.layouts.heading' | t }}</h5>
+                          @if (entry.layouts; as layouts) {
+                            @if (layouts.length === 0) {
+                              <p class="text-muted" data-part="layouts-none">
+                                {{ 'layout_stress.layouts.none' | t }}
+                              </p>
+                            }
+                            <ul class="flex flex-col gap-4">
+                              @for (layout of layouts; track $index; let l = $index) {
+                                <li
+                                  class="flex flex-col gap-3 rounded-md border border-line bg-surface p-3"
+                                  [attr.data-layout]="l"
+                                  [attr.aria-labelledby]="'layout-stress-layout-' + i + '-' + l"
+                                >
+                                  <h6
+                                    [id]="'layout-stress-layout-' + i + '-' + l"
+                                    class="font-semibold"
+                                  >
+                                    {{
+                                      'layout_stress.layout.title'
+                                        | t
+                                          : {
+                                              screen: isolate(layout.screenId),
+                                              width: layout.width,
+                                              height: layout.height,
+                                            }
+                                    }}
+                                  </h6>
+                                  <dl
+                                    class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]"
+                                  >
+                                    <dt class="text-muted">
+                                      {{ 'layout_stress.layout.viewport' | t }}
+                                    </dt>
+                                    <dd data-part="layout-viewport">
+                                      {{
+                                        'layout_stress.layout.size'
+                                          | t: { width: layout.width, height: layout.height }
+                                      }}
+                                    </dd>
+                                    <dt class="text-muted">
+                                      {{ 'layout_stress.layout.safe_area' | t }}
+                                    </dt>
+                                    <dd data-part="layout-safe-area">
+                                      @if (layout.safeArea; as safe) {
+                                        {{
+                                          'layout_stress.layout.safe_area_box'
+                                            | t: { x: safe.x, y: safe.y, w: safe.w, h: safe.h }
+                                        }}
+                                      } @else {
+                                        <span class="text-muted">{{
+                                          'layout_stress.layout.safe_area_none' | t
+                                        }}</span>
+                                      }
+                                    </dd>
+                                    <dt class="text-muted">
+                                      {{ 'layout_stress.layout.judged' | t }}
+                                    </dt>
+                                    <dd data-part="layout-judged">
+                                      {{ 'layout_stress.number' | t: { value: layout.judged } }}
+                                    </dd>
+                                    <dt class="text-muted">
+                                      {{ 'layout_stress.layout.failing' | t }}
+                                    </dt>
+                                    <dd data-part="layout-failing">
+                                      {{ 'layout_stress.number' | t: { value: layout.failing } }}
+                                    </dd>
+                                  </dl>
+
+                                  @if (layout.items.length > 0) {
+                                    <app-layout-figure
+                                      [width]="layout.width"
+                                      [height]="layout.height"
+                                      [safeArea]="layout.safeArea"
+                                      [items]="layout.items"
+                                      [alt]="figureAlt(layout)"
+                                    />
+                                    <div class="overflow-x-auto">
+                                      <table
+                                        class="w-full text-left text-sm"
+                                        data-part="layout-items"
+                                      >
+                                        <caption class="sr-only">
+                                          {{
+                                            'layout_stress.items.caption' | t
+                                          }}
+                                        </caption>
+                                        <thead>
+                                          <tr class="border-b border-line">
+                                            <th scope="col" class="py-1 pr-4">
+                                              {{ 'layout_stress.items.number' | t }}
+                                            </th>
+                                            <th scope="col" class="py-1 pr-4">
+                                              {{ 'layout_stress.items.id' | t }}
+                                            </th>
+                                            <th scope="col" class="py-1 pr-4">
+                                              {{ 'layout_stress.items.kind' | t }}
+                                            </th>
+                                            <th scope="col" class="py-1 pr-4">
+                                              {{ 'layout_stress.items.box' | t }}
+                                            </th>
+                                            <th scope="col" class="py-1">
+                                              {{ 'layout_stress.items.problems' | t }}
+                                            </th>
+                                          </tr>
+                                        </thead>
+                                        <tbody>
+                                          @for (
+                                            item of layout.items;
+                                            track $index;
+                                            let c = $index
+                                          ) {
+                                            <tr
+                                              class="border-b border-line align-top"
+                                              [attr.data-item]="c"
+                                            >
+                                              <th scope="row" class="py-1 pr-4 font-normal">
+                                                {{ 'layout_stress.number' | t: { value: c + 1 } }}
+                                              </th>
+                                              <td class="py-1 pr-4 font-mono" data-part="item-id">
+                                                <bdi>{{ neutral(item.id) }}</bdi>
+                                              </td>
+                                              <td class="py-1 pr-4" data-part="item-kind">
+                                                {{ labels.layoutKind(item.kind) }}
+                                                @if (item.interactive) {
+                                                  <span data-part="item-interactive">
+                                                    ({{ 'layout_stress.items.interactive' | t }})
+                                                  </span>
+                                                }
+                                              </td>
+                                              <td class="py-1 pr-4" data-part="item-box">
+                                                {{
+                                                  'layout_stress.items.box_value'
+                                                    | t
+                                                      : {
+                                                          x: item.x,
+                                                          y: item.y,
+                                                          w: item.w,
+                                                          h: item.h,
+                                                        }
+                                                }}
+                                              </td>
+                                              <td class="py-1" data-part="item-problems">
+                                                <ul class="flex flex-col gap-0.5">
+                                                  @for (
+                                                    rule of issueRules(item.issueBits);
+                                                    track rule
+                                                  ) {
+                                                    <li [attr.data-issue]="rule">
+                                                      <i
+                                                        class="fas fa-circle-xmark mr-1"
+                                                        aria-hidden="true"
+                                                      ></i>
+                                                      {{ issueLabel(rule) }}
+                                                    </li>
+                                                  }
+                                                </ul>
+                                              </td>
+                                            </tr>
+                                          }
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  } @else {
+                                    <p class="text-muted" data-part="items-none">
+                                      {{ 'layout_stress.items.none' | t }}
+                                    </p>
+                                  }
+                                  @if (layout.itemsOmitted; as omitted) {
+                                    <p class="text-sm text-muted" data-part="items-omitted">
+                                      {{ 'layout_stress.items.omitted' | t: { count: omitted } }}
+                                    </p>
+                                  }
+                                </li>
+                              }
+                            </ul>
+                            @if (entry.layoutsOmitted; as omitted) {
+                              <p class="text-sm text-muted" data-part="layouts-omitted">
+                                {{ 'layout_stress.layouts.omitted' | t: { count: omitted } }}
+                              </p>
+                            }
+                          } @else {
+                            <ng-container [ngTemplateOutlet]="notJudged" />
+                          }
+                        }
+                      }
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+
+            <p class="max-w-prose text-sm text-muted">
+              {{ 'layout_stress.limit_note' | t: limits }}
+            </p>
+            <div>
+              <button
+                type="button"
+                class="btn-secondary"
+                id="layout-stress-show-findings"
+                (click)="showFindings.emit()"
+              >
+                <i class="fas fa-list" aria-hidden="true"></i>
+                <span>{{ 'layout_stress.show_findings' | t }}</span>
+              </button>
+            </div>
+          </div>
+        }
+      }
+    }
+  </section>
+}

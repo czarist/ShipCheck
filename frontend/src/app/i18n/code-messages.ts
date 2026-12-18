@@ -207,6 +207,17 @@ export class CodeMessages {
         if (name.endsWith('Hundredths') && typeof value === 'number') shown[name] = value / 100;
       return shown as Params;
     }
+    // And for an export of the Layout Stress module (docs/api.md 0.8.0).
+    if (code === 'layout_stress.export_invalid' && params['layoutPointer'] === '')
+      return { ...params, layoutPointer: this.i18n.t('layout_stress.pointer_root') };
+    // A part of Layout Stress is an integer in permille (docs/api.md 0.8.0): the message shows a percentage with one
+    // decimal, so the value is divided by 10 under the same argument name (125 reads 12.5, then "%" in the text).
+    if (code.startsWith('layout_stress.')) {
+      const shown: Record<string, unknown> = { ...params };
+      for (const [name, value] of Object.entries(params))
+        if (name.endsWith('Permille') && typeof value === 'number') shown[name] = value / 10;
+      return shown as Params;
+    }
     return params;
   }
 

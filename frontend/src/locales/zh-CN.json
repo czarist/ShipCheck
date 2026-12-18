@@ -524,6 +524,68 @@
         "title": "并非所有录制文件都已分析"
       }
     },
+    "layout_stress": {
+      "element_clipped": {
+        "description": "界面 {screenId}（{viewportWidthPx, number} × {viewportHeightPx, number} 像素）中的元素 {elementId} 有 {clippedPermille, number}% 被上级元素的裁剪区域裁掉。",
+        "remediation": "请扩大上级元素的裁剪区域，或移动、缩小该元素使其放得下。",
+        "title": "元素被裁剪"
+      },
+      "element_offscreen": {
+        "description": "界面 {screenId}（{viewportWidthPx, number} × {viewportHeightPx, number} 像素）中的元素 {elementId} 没有任何像素位于可见区域内。",
+        "remediation": "请设置锚点，使元素在该分辨率下留在可见区域内。",
+        "title": "元素完全在屏幕之外"
+      },
+      "element_outside_safe_area": {
+        "description": "界面 {screenId}（{viewportWidthPx, number} × {viewportHeightPx, number} 像素）中的元素 {elementId} 在可见区域内，但没有完全落在安全区域内：有 {outsideSafeAreaPermille, number}% 在安全区域之外。",
+        "remediation": "请把元素移到安全区域内；只有装饰可以超出安全区域。",
+        "title": "元素在安全区域之外"
+      },
+      "element_outside_viewport": {
+        "description": "界面 {screenId}（{viewportWidthPx, number} × {viewportHeightPx, number} 像素）中的元素 {elementId} 有 {outsideViewportPermille, number}% 位于可见区域之外。",
+        "remediation": "请调整元素的锚点或大小，使其在该分辨率下完全落在可见区域内。",
+        "title": "元素有一部分在屏幕之外"
+      },
+      "export_empty": {
+        "description": "导出文件有效，但所有元素都是装饰或无法交互的容器，因此没有检查任何布局。",
+        "remediation": "请把玩家会看到和使用的元素（文本、按钮、图片、容器）导出后重新导出。",
+        "title": "导出文件中没有可判定的内容"
+      },
+      "export_invalid": {
+        "description": "无法使用此导出文件：{layoutProblem}。在导出文件中的位置（JSON Pointer）：{layoutPointer}",
+        "remediation": "请修正导出文件；对无效的导出文件不会运行任何规则。",
+        "title": "无法使用布局导出文件"
+      },
+      "exports_not_analyzed": {
+        "description": "输入中有 {exportsTotal, number} 个导出文件，但一次运行最多分析 {maxExports, number} 个：已按路径顺序判定前面的几个。",
+        "remediation": "请在导出文件更少的文件夹上重新运行检查，以查看其余部分。",
+        "title": "并非所有导出文件都已分析"
+      },
+      "findings_truncated": {
+        "description": "此导出文件有 {findingsTotal, number} 条与元素有关的发现项，但只保留前 {maxFindings, number} 条。",
+        "remediation": "请先修正这些，再重新运行检查以查看其余部分；结果中的计数仍然包含所有元素。",
+        "title": "此导出文件的部分发现项未列出"
+      },
+      "interactive_covered": {
+        "description": "界面 {screenId}（{viewportWidthPx, number} × {viewportHeightPx, number} 像素）中的可交互元素 {elementId} 完全位于 {coveringElementId} 之下，玩家无法操作它。",
+        "remediation": "请移开遮挡的元素，或删除被遮挡的元素。",
+        "title": "可交互元素被遮挡"
+      },
+      "interactive_overlap": {
+        "description": "界面 {screenId}（{viewportWidthPx, number} × {viewportHeightPx, number} 像素）中的可交互元素 {elementId} 和 {otherElementId} 共享了较小可见区域的 {overlapPermille, number}%。",
+        "remediation": "请把这两个元素分开或改变它们的大小，让玩家能分清一次触摸或点击会选中哪一个。",
+        "title": "可交互元素相互重叠"
+      },
+      "target_too_small": {
+        "description": "界面 {screenId}（{viewportWidthPx, number} × {viewportHeightPx, number} 像素）中的可交互元素 {elementId} 为 {widthPx, number} × {heightPx, number} 像素；其较短的一边至少要有 {requiredPx, number} 像素。",
+        "remediation": "请放大该元素或它的点击区域，直到较短的一边达到最小值。",
+        "title": "触控目标太小"
+      },
+      "text_overflow": {
+        "description": "游戏报告说，界面 {screenId}（{viewportWidthPx, number} × {viewportHeightPx, number} 像素）中的文本 {elementId} 放不进它的框。",
+        "remediation": "请缩短文字、放大框，或让框随文字增长；并用最长的语言检查。",
+        "title": "文字放不进它的框"
+      }
+    },
     "performance_budget": {
       "capture_empty": {
         "description": "捕获文件有效，但没有任何帧，因此无法测量任何内容。",
@@ -783,6 +845,106 @@
     "truncated": "部分发现项未被保留（每个代码的上限为 1,000 项）。上方的总计是准确的；发现项列表不完整。",
     "truncated_unknown": "无法确认发现项列表是否完整。"
   },
+  "layout_stress": {
+    "export": {
+      "build": "构建",
+      "decor": "装饰元素（只计数，从不判定）",
+      "elements": "元素",
+      "empty_note": "此导出文件有效，但所有元素都是装饰或无法交互的容器，因此没有检查任何内容。",
+      "engine": "引擎",
+      "failing": "有问题的元素",
+      "interactive": "可交互元素",
+      "invalid_note": "此导出文件无法使用。原因见发现项，且没有对它运行任何规则。",
+      "judged": "已判定的元素",
+      "layouts": "布局（一个界面在一个分辨率下）",
+      "name": "名称",
+      "not_given": "未提供",
+      "not_judged": "未判定：规则尚未计算此导出文件的数值，因此不描述它的布局和元素。这并不表示通过。",
+      "rule": "发现项：{rule}",
+      "state": "状态"
+    },
+    "exports": {
+      "heading": "逐个导出文件"
+    },
+    "failed": "无法加载布局压力测试结果。",
+    "figure": {
+      "label": "界面 {screen}，可见区域 {width, number} × {height, number} 像素，按比例画出了 {count, plural, other {# 个}}有问题的元素。下面的表格用文字说明了同样的内容。",
+      "legend": "实线框是可见区域，长虚线是安全区域。带阴影的方框是有问题的元素，编号与表格相同；边缘为点线的方框不可交互。"
+    },
+    "heading": "布局压力测试",
+    "issue": {
+      "clipped": "被上级元素裁剪",
+      "covered": "被另一个可交互元素遮挡",
+      "offscreen": "完全在可见区域之外",
+      "outside_safe_area": "在安全区域之外",
+      "outside_viewport": "部分在可见区域之外",
+      "overlap": "与另一个可交互元素重叠",
+      "text_overflow": "文字放不进它的框",
+      "too_small": "触控目标太小"
+    },
+    "items": {
+      "box": "方框（x、y、宽、高）",
+      "box_value": "{x, number}, {y, number}, {w, number}, {h, number}",
+      "caption": "此布局中有问题的元素",
+      "id": "元素",
+      "interactive": "可交互",
+      "kind": "类型",
+      "none": "没有可描述的有问题的元素。",
+      "number": "编号",
+      "omitted": "这里还有 {count, plural, other {# 个}}元素未列出。",
+      "problems": "问题"
+    },
+    "kind": {
+      "button": "按钮",
+      "container": "容器",
+      "image": "图片",
+      "text": "文本"
+    },
+    "layout": {
+      "failing": "有问题的元素",
+      "judged": "已判定的元素",
+      "safe_area": "安全区域",
+      "safe_area_box": "x {x, number}，y {y, number}，{w, number} × {h, number} 像素",
+      "safe_area_none": "未声明",
+      "size": "{width, number} × {height, number} 像素",
+      "title": "界面 {screen}，{width, number} × {height, number} 像素",
+      "viewport": "可见区域"
+    },
+    "layouts": {
+      "heading": "布局",
+      "none": "没有可描述的布局。",
+      "omitted": "这里还有 {count, plural, other {# 个}}布局未列出；有问题的布局排在前面。"
+    },
+    "limit_note": "一次运行最多判定 {maxExports, number} 个导出文件，每个文件最多描述 {maxLayouts, number} 个布局，每个布局最多描述 {maxItems, number} 个有问题的元素，有问题的排在前面。详细信息见发现项列表。",
+    "none": "在此输入中没有找到布局导出文件。",
+    "not_analyzed": "{total, number} 个导出文件中只分析了 {analyzed, number} 个；其余的按路径顺序被排除。",
+    "not_judged": "未判定",
+    "number": "{value, number}",
+    "percent": "{value, number}%",
+    "pixels": "{value, number} px",
+    "pointer_root": "整个导出文件",
+    "scope_note": "布局导出文件（名为 *.layout-stress.json 的文件）只作为数据读取，从不运行，也不查看任何截图。方框来自游戏在每个分辨率下导出的每个界面，按原样判定；导出文件由游戏自己写出，因此 ShipCheck 不会验证它。",
+    "show_findings": "显示此模块的发现项",
+    "state": {
+      "empty": "没有可判定的元素",
+      "invalid": "无效",
+      "ok": "有效",
+      "unknown": "未知状态"
+    },
+    "thresholds": {
+      "heading": "生效的规则",
+      "level": "级别",
+      "min_target": "最小触控目标（较短的一边）",
+      "not_judged": "未判定：规则尚未对此结果运行，因此没有生效的要求，也没有计算任何统计。这并不表示通过。",
+      "note": "这些数值适用于导出文件中的每个布局：级别决定可交互元素的最小尺寸；两个可交互元素共享较小可见区域的这一比例以上时，就算重叠。",
+      "overlap_min": "算作重叠的比例"
+    },
+    "totals": {
+      "analyzed": "已分析的导出文件",
+      "found": "找到的导出文件",
+      "heading": "导出文件"
+    }
+  },
   "menu": {
     "edit": {
       "copy": "复制(&C)",
@@ -816,6 +978,7 @@
       "audio_cues": "在游玩会话日志中检查对游玩重要的声音是否也有视觉替代。",
       "build_integrity": "将构建与其清单进行比较。",
       "input_sequence": "检查控制器、键盘和鼠标输入的录制文件。",
+      "layout_stress": "在游戏界面的导出文件中，按多种分辨率检查元素是否留在屏幕内和安全区域内，是否被裁剪或遮挡，尺寸是否足够触控，文字是否放得下。",
       "performance_budget": "对照预算检查游玩会话的帧时间、绘制调用和内存。",
       "ui_contrast": "在游戏界面的导出文件中检查文字和控件的对比度，也包括色觉异常时的效果。"
     },
@@ -824,6 +987,7 @@
       "build_integrity": "构建完整性",
       "core": "核心",
       "input_sequence": "Input Sequence",
+      "layout_stress": "布局压力测试",
       "performance_budget": "性能预算",
       "ui_contrast": "界面对比度"
     },
@@ -1352,6 +1516,24 @@
       "duplicate_key": "对象中有重复的名称",
       "duplicate_name": "有标识符被使用了两次",
       "encoding": "文本不是有效的 UTF-8",
+      "invalid_value": "有不允许的值",
+      "missing_member": "缺少必需的成员",
+      "more_problems": "问题比已报告的 20 个更多",
+      "syntax": "JSON 格式有误",
+      "too_deep": "嵌套层级过深",
+      "too_large": "文件过大",
+      "too_long": "文本过长",
+      "too_many_items": "项目过多",
+      "unknown_member": "有不属于该格式的成员",
+      "unreadable": "无法读取文件",
+      "unsupported_version": "不支持该格式版本",
+      "wrong_type": "值的类型不正确"
+    },
+    "layout_problem": {
+      "duplicate_key": "对象中有重复的名称",
+      "duplicate_name": "有标识符被使用了两次",
+      "encoding": "文本不是有效的 UTF-8",
+      "invalid_reference": "某个父元素指向的不是布局中靠前的元素",
       "invalid_value": "有不允许的值",
       "missing_member": "缺少必需的成员",
       "more_problems": "问题比已报告的 20 个更多",

@@ -524,6 +524,68 @@
         "title": "すべての記録が分析されたわけではありません"
       }
     },
+    "layout_stress": {
+      "element_clipped": {
+        "description": "画面 {screenId} ({viewportWidthPx, number} × {viewportHeightPx, number} ピクセル) の要素 {elementId} の {clippedPermille, number}% が、祖先要素のクリップで切り取られています。",
+        "remediation": "祖先要素のクリップを広げるか、要素を移動または縮小して収めてください。",
+        "title": "要素が切り取られています"
+      },
+      "element_offscreen": {
+        "description": "画面 {screenId} ({viewportWidthPx, number} × {viewportHeightPx, number} ピクセル) の要素 {elementId} は、表示領域内に 1 ピクセルもありません。",
+        "remediation": "この解像度でも要素が表示領域内に収まるようにアンカーを設定してください。",
+        "title": "要素が完全に画面の外にあります"
+      },
+      "element_outside_safe_area": {
+        "description": "画面 {screenId} ({viewportWidthPx, number} × {viewportHeightPx, number} ピクセル) の要素 {elementId} は表示領域内にありますが、セーフエリア内に完全には収まっておらず、{outsideSafeAreaPermille, number}% が外にあります。",
+        "remediation": "要素をセーフエリア内に移動してください。セーフエリアの外に出してよいのは装飾だけです。",
+        "title": "要素がセーフエリアの外にあります"
+      },
+      "element_outside_viewport": {
+        "description": "画面 {screenId} ({viewportWidthPx, number} × {viewportHeightPx, number} ピクセル) の要素 {elementId} の {outsideViewportPermille, number}% が表示領域の外にあります。",
+        "remediation": "この解像度で表示領域に収まるよう、要素のアンカーまたはサイズを調整してください。",
+        "title": "要素の一部が画面の外にあります"
+      },
+      "export_empty": {
+        "description": "エクスポートは有効ですが、すべての要素が装飾か操作できないコンテナのため、レイアウトは何も確認されませんでした。",
+        "remediation": "プレイヤーが見て使う要素 (テキスト、ボタン、画像、コンテナ) をエクスポートし直してください。",
+        "title": "エクスポートに判定する対象がありません"
+      },
+      "export_invalid": {
+        "description": "エクスポートを使用できません: {layoutProblem}。エクスポート内の位置 (JSON Pointer): {layoutPointer}",
+        "remediation": "エクスポートを修正してください。無効なエクスポートにはルールが実行されません。",
+        "title": "レイアウトのエクスポートを使用できません"
+      },
+      "exports_not_analyzed": {
+        "description": "入力には {exportsTotal, number} 件のエクスポートがありますが、1 回の実行で分析するのは最大 {maxExports, number} 件です。パスの順で先頭のものが判定されました。",
+        "remediation": "エクスポートの数が少ないフォルダーで再度チェックすると、残りを確認できます。",
+        "title": "すべてのエクスポートは分析されませんでした"
+      },
+      "findings_truncated": {
+        "description": "このエクスポートには要素に関する検出結果が {findingsTotal, number} 件ありますが、保持されるのは最初の {maxFindings, number} 件だけです。",
+        "remediation": "まずこれらを修正し、再度チェックして残りを確認してください。結果の件数にはすべての要素が含まれています。",
+        "title": "このエクスポートの一部の検出結果は一覧に表示されません"
+      },
+      "interactive_covered": {
+        "description": "画面 {screenId} ({viewportWidthPx, number} × {viewportHeightPx, number} ピクセル) の操作できる要素 {elementId} は、完全に {coveringElementId} の下にあるため、プレイヤーは操作できません。",
+        "remediation": "上に重なっている要素をどけるか、隠れているほうの要素を削除してください。",
+        "title": "操作できる要素が隠れています"
+      },
+      "interactive_overlap": {
+        "description": "画面 {screenId} ({viewportWidthPx, number} × {viewportHeightPx, number} ピクセル) の操作できる要素 {elementId} と {otherElementId} は、小さいほうの可視領域の {overlapPermille, number}% を共有しています。",
+        "remediation": "タッチやクリックがどちらを選ぶのかプレイヤーが判断できるよう、2 つの要素を離すか、サイズを変更してください。",
+        "title": "操作できる要素が重なっています"
+      },
+      "target_too_small": {
+        "description": "画面 {screenId} ({viewportWidthPx, number} × {viewportHeightPx, number} ピクセル) の操作できる要素 {elementId} は {widthPx, number} × {heightPx, number} ピクセルです。短いほうの辺は {requiredPx, number} ピクセル以上が必要です。",
+        "remediation": "短いほうの辺が最小値に達するまで、要素またはそのタッチ判定領域を大きくしてください。",
+        "title": "タッチ対象が小さすぎます"
+      },
+      "text_overflow": {
+        "description": "画面 {screenId} ({viewportWidthPx, number} × {viewportHeightPx, number} ピクセル) のテキスト {elementId} が枠に収まっていないと、ゲームが報告しました。",
+        "remediation": "テキストを短くするか、枠を大きくするか、テキストに合わせて枠が伸びるようにしてください。最も長い言語でも確認してください。",
+        "title": "文字が枠に収まっていません"
+      }
+    },
     "performance_budget": {
       "capture_empty": {
         "description": "キャプチャは有効ですがフレームがないため、何も計測できませんでした。",
@@ -783,6 +845,106 @@
     "truncated": "一部の検出結果は保持されませんでした(上限はコードごとに 1,000 件)。上の合計は正確ですが、検出結果の一覧は完全ではありません。",
     "truncated_unknown": "検出結果の一覧が完全かどうかを確認できませんでした。"
   },
+  "layout_stress": {
+    "export": {
+      "build": "ビルド",
+      "decor": "装飾の要素 (数えるだけで判定しない)",
+      "elements": "要素",
+      "empty_note": "このエクスポートは有効ですが、すべての要素が装飾か操作できないコンテナのため、何も確認されませんでした。",
+      "engine": "エンジン",
+      "failing": "問題のある要素",
+      "interactive": "操作できる要素",
+      "invalid_note": "このエクスポートは使用できませんでした。理由は検出結果にあり、ルールは実行されていません。",
+      "judged": "判定された要素",
+      "layouts": "レイアウト (1 つの画面の 1 つの解像度)",
+      "name": "名前",
+      "not_given": "未指定",
+      "not_judged": "未判定: ルールがこのエクスポートの数値をまだ計算していないため、レイアウトと要素は表示されません。合格という意味ではありません。",
+      "rule": "検出結果: {rule}",
+      "state": "状態"
+    },
+    "exports": {
+      "heading": "エクスポートごと"
+    },
+    "failed": "レイアウトストレスの結果を読み込めませんでした。",
+    "figure": {
+      "label": "画面 {screen}、表示領域 {width, number} × {height, number} ピクセル。問題のある要素 {count, plural, other {# 件}}を縮尺どおりに描いています。下の表に同じ内容を文章で示します。",
+      "legend": "実線の枠が表示領域、長い破線がセーフエリアです。影付きのボックスが問題のある要素で、表と同じ番号が付いています。点線の縁のボックスは操作できない要素です。"
+    },
+    "heading": "レイアウトストレス",
+    "issue": {
+      "clipped": "祖先要素に切り取られている",
+      "covered": "別の操作できる要素に隠れている",
+      "offscreen": "表示領域の完全に外",
+      "outside_safe_area": "セーフエリアの外",
+      "outside_viewport": "表示領域の一部が外",
+      "overlap": "別の操作できる要素と重なっている",
+      "text_overflow": "文字が枠に収まっていない",
+      "too_small": "タッチ対象が小さすぎる"
+    },
+    "items": {
+      "box": "ボックス (x, y, 幅, 高さ)",
+      "box_value": "{x, number}, {y, number}, {w, number}, {h, number}",
+      "caption": "このレイアウトで問題のある要素",
+      "id": "要素",
+      "interactive": "操作できる",
+      "kind": "種類",
+      "none": "表示できる問題のある要素はありません。",
+      "number": "番号",
+      "omitted": "ここに表示していない要素がさらに {count, plural, other {# 件}}あります。",
+      "problems": "問題"
+    },
+    "kind": {
+      "button": "ボタン",
+      "container": "コンテナ",
+      "image": "画像",
+      "text": "テキスト"
+    },
+    "layout": {
+      "failing": "問題のある要素",
+      "judged": "判定された要素",
+      "safe_area": "セーフエリア",
+      "safe_area_box": "x {x, number}、y {y, number}、{w, number} × {h, number} ピクセル",
+      "safe_area_none": "宣言なし",
+      "size": "{width, number} × {height, number} ピクセル",
+      "title": "画面 {screen} ({width, number} × {height, number} ピクセル)",
+      "viewport": "表示領域"
+    },
+    "layouts": {
+      "heading": "レイアウト",
+      "none": "表示できるレイアウトはありません。",
+      "omitted": "ここに表示していないレイアウトがさらに {count, plural, other {# 件}}あります。問題のあるレイアウトが先に表示されます。"
+    },
+    "limit_note": "1 回の実行で判定するエクスポートは最大 {maxExports, number} 件で、それぞれレイアウトは最大 {maxLayouts, number} 件、各レイアウトの問題のある要素は最大 {maxItems, number} 件を、問題のあるものから順に表示します。詳細は検出結果の一覧にあります。",
+    "none": "この入力にはレイアウトのエクスポートが見つかりませんでした。",
+    "not_analyzed": "{total, number} 件のうち {analyzed, number} 件のエクスポートのみ分析されました。残りはパスの順で除外されました。",
+    "not_judged": "未判定",
+    "number": "{value, number}",
+    "percent": "{value, number}%",
+    "pixels": "{value, number} px",
+    "pointer_root": "エクスポート全体",
+    "scope_note": "レイアウトのエクスポート（*.layout-stress.json という名前のファイル）はデータとして読み取るだけで実行されず、スクリーンショットも見ません。ボックスは、ゲームが各画面を各解像度でエクスポートした内容そのままで判定します。エクスポートはゲーム自身が書くため、ShipCheck はその内容を検証しません。",
+    "show_findings": "このモジュールの検出結果を表示",
+    "state": {
+      "empty": "判定する要素なし",
+      "invalid": "無効",
+      "ok": "有効",
+      "unknown": "不明な状態"
+    },
+    "thresholds": {
+      "heading": "適用中のルール",
+      "level": "レベル",
+      "min_target": "最小のタッチ対象 (短いほうの辺)",
+      "not_judged": "未判定: この結果にはまだルールが実行されていないため、適用中の基準はなく、統計も計算されていません。合格という意味ではありません。",
+      "note": "これらの値はエクスポートのすべてのレイアウトに適用されます。レベルは操作できる要素の最小サイズを決め、2 つの操作できる要素が小さいほうの可視領域のこの割合以上を共有すると重なりとみなされます。",
+      "overlap_min": "重なりとみなす割合"
+    },
+    "totals": {
+      "analyzed": "分析されたエクスポート",
+      "found": "見つかったエクスポート",
+      "heading": "エクスポート"
+    }
+  },
   "menu": {
     "edit": {
       "copy": "コピー(&C)",
@@ -816,6 +978,7 @@
       "audio_cues": "プレイに重要な音に視覚的な代替もあるかを、プレイセッションのログで確認します。",
       "build_integrity": "ビルドをそのマニフェストと照合します。",
       "input_sequence": "コントローラー、キーボード、マウスの入力の記録をチェックします。",
+      "layout_stress": "ゲーム画面のエクスポートを複数の解像度で調べ、要素が画面内とセーフエリア内に収まり、切り取られたり隠れたりせず、タッチしやすい大きさで、文字が枠に収まっているかを確認します。",
       "performance_budget": "プレイセッションのフレーム時間、描画コール、メモリをバジェットと照らして確認します。",
       "ui_contrast": "ゲーム画面のエクスポートで、文字やコントロールのコントラストを、色覚の違いによる見え方も含めて確認します。"
     },
@@ -824,6 +987,7 @@
       "build_integrity": "ビルド整合性",
       "core": "コア",
       "input_sequence": "Input Sequence",
+      "layout_stress": "レイアウトストレス",
       "performance_budget": "パフォーマンスバジェット",
       "ui_contrast": "UIのコントラスト"
     },
@@ -1352,6 +1516,24 @@
       "duplicate_key": "オブジェクト内で名前が重複しています",
       "duplicate_name": "ID が重複しています",
       "encoding": "テキストが有効な UTF-8 ではありません",
+      "invalid_value": "許可されていない値があります",
+      "missing_member": "必須のメンバーがありません",
+      "more_problems": "報告された 20 件より多くの問題があります",
+      "syntax": "JSON の形式が正しくありません",
+      "too_deep": "入れ子が深すぎます",
+      "too_large": "ファイルが大きすぎます",
+      "too_long": "テキストが長すぎます",
+      "too_many_items": "項目が多すぎます",
+      "unknown_member": "形式に含まれないメンバーがあります",
+      "unreadable": "ファイルを読み取れませんでした",
+      "unsupported_version": "この形式のバージョンには対応していません",
+      "wrong_type": "値の型が正しくありません"
+    },
+    "layout_problem": {
+      "duplicate_key": "オブジェクト内で名前が重複しています",
+      "duplicate_name": "ID が重複しています",
+      "encoding": "テキストが有効な UTF-8 ではありません",
+      "invalid_reference": "親が、レイアウト内でそれより前にある要素を指していない",
       "invalid_value": "許可されていない値があります",
       "missing_member": "必須のメンバーがありません",
       "more_problems": "報告された 20 件より多くの問題があります",

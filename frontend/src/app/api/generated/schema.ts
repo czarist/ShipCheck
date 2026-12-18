@@ -401,7 +401,7 @@ export interface components {
             version: string;
             /**
              * @description Equals `info.version` of this document.
-             * @example 0.7.0
+             * @example 0.8.0
              */
             apiVersion: string;
         };
@@ -854,6 +854,19 @@ export interface components {
                 sizeClass?: components["schemas"]["FindingParamSizeClass"];
                 maxFindings?: components["schemas"]["FindingParamMaxFindings"];
                 findingsTotal?: components["schemas"]["FindingParamFindingsTotal"];
+                layoutProblem?: components["schemas"]["FindingParamLayoutProblem"];
+                layoutPointer?: components["schemas"]["FindingParamLayoutPointer"];
+                viewportWidthPx?: components["schemas"]["FindingParamViewportWidthPx"];
+                viewportHeightPx?: components["schemas"]["FindingParamViewportHeightPx"];
+                otherElementId?: components["schemas"]["FindingParamOtherElementId"];
+                coveringElementId?: components["schemas"]["FindingParamCoveringElementId"];
+                outsideViewportPermille?: components["schemas"]["FindingParamOutsideViewportPermille"];
+                outsideSafeAreaPermille?: components["schemas"]["FindingParamOutsideSafeAreaPermille"];
+                clippedPermille?: components["schemas"]["FindingParamClippedPermille"];
+                overlapPermille?: components["schemas"]["FindingParamOverlapPermille"];
+                widthPx?: components["schemas"]["FindingParamWidthPx"];
+                heightPx?: components["schemas"]["FindingParamHeightPx"];
+                requiredPx?: components["schemas"]["FindingParamRequiredPx"];
             } & {
                 [key: string]: unknown;
             };
@@ -877,7 +890,7 @@ export interface components {
          *     catalogue table of `docs/api.md`. The param naming rules are in the description of this document.
          * @enum {string}
          */
-        FindingCode: "core.files_limit_exceeded" | "core.bytes_limit_exceeded" | "core.entry_skipped" | "core.input_empty" | "core.run_failed" | "core.module_failed" | "core.findings_truncated" | "build_integrity.manifest_missing" | "build_integrity.manifest_ambiguous" | "build_integrity.manifest_invalid" | "build_integrity.file_missing" | "build_integrity.file_size_mismatch" | "build_integrity.file_hash_mismatch" | "build_integrity.file_case_mismatch" | "build_integrity.file_skipped" | "build_integrity.unexpected_file" | "build_integrity.broken_reference" | "build_integrity.hash_not_checked" | "build_integrity.hashing_limited" | "build_integrity.skip_list_truncated" | "input_sequence.sequence_invalid" | "input_sequence.sequence_empty" | "input_sequence.sequences_not_analyzed" | "input_sequence.dead_zone_large" | "input_sequence.dead_zone_small" | "input_sequence.axes_dead_zone_mismatch" | "input_sequence.axis_asymmetric" | "input_sequence.axes_range_mismatch" | "input_sequence.response_slow" | "input_sequence.input_ignored" | "performance_budget.capture_invalid" | "performance_budget.capture_empty" | "performance_budget.captures_not_analyzed" | "performance_budget.frames_without_scene" | "performance_budget.low_fps_sustained" | "performance_budget.frame_spikes" | "performance_budget.draw_calls_over" | "performance_budget.memory_over" | "performance_budget.memory_growth" | "performance_budget.capture_gap" | "performance_budget.scene_not_captured" | "audio_cues.log_invalid" | "audio_cues.log_empty" | "audio_cues.logs_not_analyzed" | "audio_cues.cue_without_alternative" | "audio_cues.cue_never_covered" | "audio_cues.cue_sometimes_missed" | "audio_cues.cue_direction_lost" | "audio_cues.cue_not_exercised" | "ui_contrast.export_invalid" | "ui_contrast.export_empty" | "ui_contrast.exports_not_analyzed" | "ui_contrast.text_contrast_low" | "ui_contrast.component_contrast_low" | "ui_contrast.cvd_collapse" | "ui_contrast.findings_truncated";
+        FindingCode: "core.files_limit_exceeded" | "core.bytes_limit_exceeded" | "core.entry_skipped" | "core.input_empty" | "core.run_failed" | "core.module_failed" | "core.findings_truncated" | "build_integrity.manifest_missing" | "build_integrity.manifest_ambiguous" | "build_integrity.manifest_invalid" | "build_integrity.file_missing" | "build_integrity.file_size_mismatch" | "build_integrity.file_hash_mismatch" | "build_integrity.file_case_mismatch" | "build_integrity.file_skipped" | "build_integrity.unexpected_file" | "build_integrity.broken_reference" | "build_integrity.hash_not_checked" | "build_integrity.hashing_limited" | "build_integrity.skip_list_truncated" | "input_sequence.sequence_invalid" | "input_sequence.sequence_empty" | "input_sequence.sequences_not_analyzed" | "input_sequence.dead_zone_large" | "input_sequence.dead_zone_small" | "input_sequence.axes_dead_zone_mismatch" | "input_sequence.axis_asymmetric" | "input_sequence.axes_range_mismatch" | "input_sequence.response_slow" | "input_sequence.input_ignored" | "performance_budget.capture_invalid" | "performance_budget.capture_empty" | "performance_budget.captures_not_analyzed" | "performance_budget.frames_without_scene" | "performance_budget.low_fps_sustained" | "performance_budget.frame_spikes" | "performance_budget.draw_calls_over" | "performance_budget.memory_over" | "performance_budget.memory_growth" | "performance_budget.capture_gap" | "performance_budget.scene_not_captured" | "audio_cues.log_invalid" | "audio_cues.log_empty" | "audio_cues.logs_not_analyzed" | "audio_cues.cue_without_alternative" | "audio_cues.cue_never_covered" | "audio_cues.cue_sometimes_missed" | "audio_cues.cue_direction_lost" | "audio_cues.cue_not_exercised" | "ui_contrast.export_invalid" | "ui_contrast.export_empty" | "ui_contrast.exports_not_analyzed" | "ui_contrast.text_contrast_low" | "ui_contrast.component_contrast_low" | "ui_contrast.cvd_collapse" | "ui_contrast.findings_truncated" | "layout_stress.export_invalid" | "layout_stress.export_empty" | "layout_stress.exports_not_analyzed" | "layout_stress.element_offscreen" | "layout_stress.element_outside_viewport" | "layout_stress.element_outside_safe_area" | "layout_stress.element_clipped" | "layout_stress.interactive_overlap" | "layout_stress.interactive_covered" | "layout_stress.target_too_small" | "layout_stress.text_overflow" | "layout_stress.findings_truncated";
         /**
          * @description `params.maxFiles` of `core.files_limit_exceeded`: the limit on the number of entries of an input (files and skipped entries; directories are not counted) that stopped the ingestion.
          * @example 200000
@@ -1355,8 +1368,102 @@ export interface components {
             schema: "ui_contrast.summary/1";
             document: components["schemas"]["UiContrastSummary"];
         };
+        /**
+         * @description `state` of an export in `LayoutStressSummary`: `ok` (read, valid, at least one judged element), `empty` (valid, no judged element), `invalid` (a finding explains it). Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11).
+         * @enum {string}
+         */
+        LayoutStressState: "ok" | "empty" | "invalid";
+        /** @description The level in force (the property `shipcheck.layout-stress.level`) and what it gives, as integers (`docs/layout-stress.md` 3.3 and 4.6). */
+        LayoutStressThresholds: {
+            /** @enum {string} */
+            level: "AA" | "AAA";
+            /** @enum {integer} */
+            minTargetPx: 24 | 44;
+            /** @constant */
+            overlapMinPercent: 10;
+        };
+        /** @description The labels of the export (`docs/layout-stress.md` 2.3): untrusted text, at most 120 code points each. */
+        LayoutStressExportLabels: {
+            name: string | null;
+            engine: string | null;
+            build: string | null;
+        };
+        /** @description How many findings each rule has in the export, complete also when the 200-finding cap dropped some (`overlap` and `covered` count pairs). `docs/layout-stress.md` 5.2. */
+        LayoutStressByRule: {
+            offscreen: number;
+            outsideViewport: number;
+            outsideSafeArea: number;
+            clipped: number;
+            overlap: number;
+            covered: number;
+            tooSmall: number;
+            textOverflow: number;
+        };
+        /** @description The safe area of a layout, inside its viewport, in pixels. */
+        LayoutStressSafeArea: {
+            x: number;
+            y: number;
+            w: number;
+            h: number;
+        };
+        /** @description One failing judged element (`docs/layout-stress.md` 5.2) with its box in viewport pixels. `issueBits` is the sum of 1 `offscreen`, 2 `outsideViewport`, 4 `outsideSafeArea`, 8 `clipped`, 16 `overlap` (also for both elements of a pair), 32 `covered` (also for both), 64 `tooSmall`, 128 `textOverflow`. */
+        LayoutStressItem: {
+            id: string;
+            /** @enum {string} */
+            kind: "button" | "text" | "image" | "container";
+            interactive: boolean;
+            x: number;
+            y: number;
+            w: number;
+            h: number;
+            issueBits: number;
+        };
+        /** @description One described layout (`docs/layout-stress.md` 5.2): the screen at one resolution, with at most four of its failing elements. */
+        LayoutStressLayout: {
+            screenId: string;
+            width: number;
+            height: number;
+            safeArea: components["schemas"]["LayoutStressSafeArea"] | null;
+            judged: number;
+            failing: number;
+            items: components["schemas"]["LayoutStressItem"][];
+            itemsOmitted: number;
+        };
+        /** @description One export judged. For `invalid` the labels are `null`, the numbers 0 and the lists empty; for `empty` there is no judged element, so the counts of the rules are 0 and the lists empty; for `ok` the members of the rules are computed (`docs/layout-stress.md` 5.2). `path` and the labels are untrusted text. */
+        LayoutStressEntry: {
+            path: string;
+            state: components["schemas"]["LayoutStressState"];
+            export: components["schemas"]["LayoutStressExportLabels"] | null;
+            layoutsTotal: number;
+            elementsTotal: number;
+            judgedElements: number;
+            interactiveElements: number;
+            decorElements: number;
+            failingElements: number | null;
+            byRule: components["schemas"]["LayoutStressByRule"] | null;
+            layouts: components["schemas"]["LayoutStressLayout"][] | null;
+            layoutsOmitted: number | null;
+        };
+        /** @description The document `layout_stress.summary/1` (the schema name is not a member). Semantics: `docs/layout-stress.md` 5.2. `thresholds` holds the level in force and what it gives; it is always present once the module implements the rules (B28). */
+        LayoutStressSummary: {
+            exportsTotal: number;
+            exportsAnalyzed: number;
+            thresholds: components["schemas"]["LayoutStressThresholds"] | null;
+            exports: components["schemas"]["LayoutStressEntry"][];
+        };
+        LayoutStressResult: {
+            runId: components["schemas"]["Id"];
+            moduleId: components["schemas"]["ModuleId"];
+            moduleVersion: components["schemas"]["SemVer"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            schema: "layout_stress.summary/1";
+            document: components["schemas"]["LayoutStressSummary"];
+        };
         /** @description The result document of a module, with the schema that names it. One named schema per known document; a client that does not know a `schema` shows nothing for the result. */
-        ModuleResult: components["schemas"]["BuildIntegrityResult"] | components["schemas"]["InputSequenceResult"] | components["schemas"]["PerformanceBudgetResult"] | components["schemas"]["AudioCuesResult"] | components["schemas"]["UiContrastResult"];
+        ModuleResult: components["schemas"]["BuildIntegrityResult"] | components["schemas"]["InputSequenceResult"] | components["schemas"]["PerformanceBudgetResult"] | components["schemas"]["AudioCuesResult"] | components["schemas"]["UiContrastResult"] | components["schemas"]["LayoutStressResult"];
         AiReportFact: {
             label: string;
             value: string;
@@ -1818,22 +1925,22 @@ export interface components {
          */
         FindingParamExportPointer: string;
         /**
-         * @description `params.maxExports` of `ui_contrast.exports_not_analyzed`: how many exports a run judges (4).
+         * @description `params.maxExports` of `ui_contrast.exports_not_analyzed` and `layout_stress.exports_not_analyzed`: how many exports a run judges (4).
          * @example 4
          */
         FindingParamMaxExports: number;
         /**
-         * @description `params.exportsTotal` of `ui_contrast.exports_not_analyzed`: how many exports the input has, more than `maxExports`.
+         * @description `params.exportsTotal` of `ui_contrast.exports_not_analyzed` and `layout_stress.exports_not_analyzed`: how many exports the input has, more than `maxExports`.
          * @example 5
          */
         FindingParamExportsTotal: number;
         /**
-         * @description `params.screenId` of the rule findings of `ui_contrast`: the id of the screen in the export. Data, shown as it is.
+         * @description `params.screenId` of the rule findings of `ui_contrast` and `layout_stress`: the id of the screen in the export (for `layout_stress` with `viewportWidthPx` and `viewportHeightPx`, the layout). Data, shown as it is.
          * @example settings
          */
         FindingParamScreenId: string;
         /**
-         * @description `params.elementId` of the rule findings of `ui_contrast`: the id of the element in its screen. Data, shown as it is.
+         * @description `params.elementId` of the rule findings of `ui_contrast` and `layout_stress`: the id of the element in its screen (for `interactive_overlap` the earlier of the pair, for `interactive_covered` the covered one). Data, shown as it is.
          * @example label_hint
          */
         FindingParamElementId: string;
@@ -1863,15 +1970,80 @@ export interface components {
          */
         FindingParamSizeClass: "normal" | "large";
         /**
-         * @description `params.maxFindings` of `ui_contrast.findings_truncated`: how many element findings are kept per export (200).
+         * @description `params.maxFindings` of `ui_contrast.findings_truncated` and `layout_stress.findings_truncated`: how many element findings are kept per export (200).
          * @example 200
          */
         FindingParamMaxFindings: number;
         /**
-         * @description `params.findingsTotal` of `ui_contrast.findings_truncated`: how many element findings the export would have had.
+         * @description `params.findingsTotal` of `ui_contrast.findings_truncated` and `layout_stress.findings_truncated`: how many element findings the export would have had.
          * @example 5000
          */
         FindingParamFindingsTotal: number;
+        /**
+         * @description `params.layoutProblem` of `layout_stress.export_invalid`: why the export is not valid (`docs/layout-stress.md`, 2.8). The values are those of `exportProblem` plus `invalid_reference` (a `parent` that names no earlier element of the layout), declared apart because a param name has one meaning and one set of values. `more_problems` says that the export has more problems than the 20 reported; `unreadable` says that the file was skipped by the ingestion or could not be read. Response-only enum.
+         * @enum {string}
+         */
+        FindingParamLayoutProblem: "syntax" | "encoding" | "too_large" | "too_deep" | "too_many_items" | "too_long" | "duplicate_key" | "unknown_member" | "missing_member" | "wrong_type" | "invalid_value" | "duplicate_name" | "invalid_reference" | "unsupported_version" | "unreadable" | "more_problems";
+        /**
+         * @description `params.layoutPointer` of `layout_stress.export_invalid`: an RFC 6901 pointer to the wrong member of the export, or to the member that should exist; `""` for the whole document. An invented member name is cut.
+         * @example /layouts/0/elements/3/parent
+         */
+        FindingParamLayoutPointer: string;
+        /**
+         * @description `params.viewportWidthPx` of the rule findings of `layout_stress`: the width, in pixels, of the viewport of the layout the finding is about.
+         * @example 3440
+         */
+        FindingParamViewportWidthPx: number;
+        /**
+         * @description `params.viewportHeightPx` of the rule findings of `layout_stress`: the height, in pixels, of the viewport of the layout the finding is about.
+         * @example 1440
+         */
+        FindingParamViewportHeightPx: number;
+        /**
+         * @description `params.otherElementId` of `layout_stress.interactive_overlap`: the later element of the overlapping pair. Data, shown as it is.
+         * @example buff_button
+         */
+        FindingParamOtherElementId: string;
+        /**
+         * @description `params.coveringElementId` of `layout_stress.interactive_covered`: the interactive element that lies over the covered one (`elementId`). Data, shown as it is.
+         * @example shop_popup_button
+         */
+        FindingParamCoveringElementId: string;
+        /**
+         * @description `params.outsideViewportPermille` of `layout_stress.element_outside_viewport`: the part of the box outside the viewport, times 1000, rounded down and limited to 1 to 999 (777 is 77.7 percent).
+         * @example 777
+         */
+        FindingParamOutsideViewportPermille: number;
+        /**
+         * @description `params.outsideSafeAreaPermille` of `layout_stress.element_outside_safe_area`: the part of the box outside the safe area, times 1000, rounded down and limited to 1 to 1000.
+         * @example 120
+         */
+        FindingParamOutsideSafeAreaPermille: number;
+        /**
+         * @description `params.clippedPermille` of `layout_stress.element_clipped`: the part of the box outside the clip of its ancestors, times 1000, rounded down and limited to 1 to 1000 (1000 when none of the box is inside the clip).
+         * @example 1000
+         */
+        FindingParamClippedPermille: number;
+        /**
+         * @description `params.overlapPermille` of `layout_stress.interactive_overlap`: the shared region as a part of the smaller visible region of the two, times 1000, rounded down (at least 100: the conflict starts at 10 percent).
+         * @example 400
+         */
+        FindingParamOverlapPermille: number;
+        /**
+         * @description `params.widthPx` of `layout_stress.target_too_small`: the width, in pixels, of the declared box of the element.
+         * @example 80
+         */
+        FindingParamWidthPx: number;
+        /**
+         * @description `params.heightPx` of `layout_stress.target_too_small`: the height, in pixels, of the declared box of the element.
+         * @example 20
+         */
+        FindingParamHeightPx: number;
+        /**
+         * @description `params.requiredPx` of `layout_stress.target_too_small`: the minimum target size, in pixels, of the level in force: 24 (WCAG 2.2 level AA, the default) or 44 (level AAA).
+         * @example 24
+         */
+        FindingParamRequiredPx: number;
     };
     responses: {
         /** @description An invalid query parameter (`validation.failed`, every violation at once, `field` is `/query/<name>`). */

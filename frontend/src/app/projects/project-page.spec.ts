@@ -723,6 +723,7 @@ describe('ProjectPage choosers in the keyboard order and the descriptions (F3 re
       'run-module-audio_cues',
       'run-module-build_integrity',
       'run-module-input_sequence',
+      'run-module-layout_stress',
       'run-module-performance_budget',
       'run-module-ui_contrast',
       'run-path',
