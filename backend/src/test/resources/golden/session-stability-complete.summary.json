@@ -1,0 +1,28 @@
+{
+  "logsTotal": 1,
+  "logsAnalyzed": 1,
+  "thresholds": null,
+  "logs": [
+    {
+      "path": "soak.session-stability.json",
+      "state": "ok",
+      "session": { "name": "Soak test, 60 minutes", "engine": null, "build": null },
+      "declaredResources": 3,
+      "samples": 1083,
+      "durationMs": 3600000,
+      "warmupMs": 300000,
+      "resources": [
+        { "id": "process_memory", "kind": "memory", "unit": "bytes", "samples": 361, "windowSamples": 331, "analyzedMs": 3300000, "binsFilled": 32, "gaps": 0, "longestGapMs": 10000,
+          "maxGrowthPerMinute": null, "trend": null, "startLevel": null, "endLevel": null, "peakLevel": null,
+          "ratePerMinute": null, "tailRatePerMinute": null, "stepSize": null, "stepMs": null, "series": null },
+        { "id": "open_handles", "kind": "handles", "unit": "count", "samples": 361, "windowSamples": 331, "analyzedMs": 3300000, "binsFilled": 32, "gaps": 0, "longestGapMs": 10000,
+          "maxGrowthPerMinute": null, "trend": null, "startLevel": null, "endLevel": null, "peakLevel": null,
+          "ratePerMinute": null, "tailRatePerMinute": null, "stepSize": null, "stepMs": null, "series": null },
+        { "id": "worker_threads", "kind": "threads", "unit": "count", "samples": 361, "windowSamples": 331, "analyzedMs": 3300000, "binsFilled": 32, "gaps": 0, "longestGapMs": 10000,
+          "maxGrowthPerMinute": null, "trend": null, "startLevel": null, "endLevel": null, "peakLevel": null,
+          "ratePerMinute": null, "tailRatePerMinute": null, "stepSize": null, "stepMs": null, "series": null }
+      ],
+      "resourcesOmitted": 0
+    }
+  ]
+}

@@ -332,6 +332,20 @@ The module `layout_stress` (`docs/layout-stress.md` 0.1.1, REST 0.8.0) reads the
 
 **Tests.** `modules/layout_stress/` (`ExportReaderTest` at the edge of every limit and every problem value, `DiscoveryTest`, `LayoutStressModuleTest` with the golden files, `SampleLayoutExportsTest` for the generated sample pair, `LayoutStressMemoryTest` in a 96 MB child JVM, `LayoutStressPerformanceTest`, `LayoutStressResultSizeTest` (the worst case and the 39 x 256 all-overlapping export through the production path), `GeometryTest` against a pixel count and `BigInteger`, `RulesTest` at the edge of every threshold and the 1273080 pair tests, `ThresholdsTest`, `ReportFactsTest` with the golden prompt), `ai/LayoutStressPromptRenderingTest`, `LayoutStressThresholdsAppliedTest`, `it/LayoutStressPropertiesIT`, `B27AcceptanceTest`, `B28AcceptanceTest`, `ModuleSandboxTest`, and the contract tests of `docs/api.md` and `docs/api.openapi.yaml` through `PendingContract`.
 
+## Session Stability (B29)
+
+The module `session_stability` (`docs/session-stability.md` 0.1.1, REST 0.9.0) reads the resource series that a build's long session wrote (`*.session-stability.json`, at most three judged per run): memory, handles, threads and objects sampled over time. B29 delivers the discovery, the strict reader on `SafeJson`, the model, the structure findings and the file-level members of the result document `session_stability.summary/1` (the members of the rules and `thresholds` are `null`); the growth, step, plateau and recovery rules, the two growth properties and the AI summary come with B30 (`PendingContract` holds the six codes and `aiReport` until then).
+
+| Where (`io.shipcheck.backend.modules.session_stability.`) | What it holds |
+| --- | --- |
+| `SessionStabilityModule` | The descriptor with the three codes of B29, the self check (a constant two-resource log through the reader and the window arithmetic; `check(...)` is the seam), the failed-read rule and the run |
+| `SessionReader`, `SessionProblem` | S2: the strict reader (8 MiB, 16 resources, 50000 samples a resource, 200000 in all, integers only, `t` strictly increasing, 20 problems) and the 16 values of `sessionProblem` (those of `logProblem` without `invalid_reference`); samples go into primitive arrays only while the structure is valid |
+| `SessionLog` | S3: the model (origin, duration, the window after the warm-up, the 32 bins and the gaps of more than 60000 ms), all in integers |
+| `Discovery` | S1: the candidate names and the three-log limit |
+| `Summary` | The result document (at most 12 described resources, 6 levels of nesting; settled zeros for `empty` and `invalid`); the worst legal document measures 54323 bytes (`SessionStabilityResultSizeTest`, within the 54359 of the format document) |
+
+**Tests.** `modules/session_stability/` (`SessionReaderTest` at the edge of every limit and every problem value, `DiscoveryTest`, `SessionStabilityModuleTest` with the golden files, `SampleSessionsTest` for the generated sample pair, `SessionStabilityMemoryTest` in a 96 MB child JVM, `SessionStabilityPerformanceTest`, `SessionStabilityResultSizeTest` (the largest accepted file through the production path, and the worst document with every statistic at its widest)), `B29AcceptanceTest`, `ModuleSandboxTest`, and the contract tests of `docs/api.md` and `docs/api.openapi.yaml` through `PendingContract`.
+
 ## AI report (B9)
 
 The AI report of a module in a run (`docs/manifest.md` section 6, REST 0.3.0): the user previews what would be sent, asks for the report, and polls it; the answer is plain text beside the findings and changes none of them. `build_integrity` (B9), `input_sequence` (B11), `performance_budget` (B15), `audio_cues` (B21), `ui_contrast` (B26) and `layout_stress` (B28) can write one (`GET /modules` says `aiReport` true because they implement `ReportEnricher`).

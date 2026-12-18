@@ -2,11 +2,11 @@
 
 | | |
 | --- | --- |
-| Version | **0.1.0** (format version **1**) |
-| Status | **draft, for the owner's approval.** Nothing is implemented, no contract is changed and no decision is recorded until the owner approves this document (`DECISIONS.md`, Approvals). |
+| Version | **0.1.1** (format version **1**) |
+| Status | **approved** by the owner (2026-12-18, `DECISIONS.md` Approvals). B29 (S1) implements the format and parse with REST 0.9.0; B30 (S2 + S3) the rules and the AI summary. |
 | Owner | backend lane (B24) |
 | Consumers | backend (the implementing tasks of section 11), the sample series of the infra lane, the Session Stability screen of the frontend lane (the trend chart per resource), the AI summary |
-| Module | id `session_stability`, version `0.1.0`, `moduleApi` `0.1` (`docs/module-interface.md` 0.1.6) |
+| Module | id `session_stability`, version `0.1.0`, `moduleApi` `0.1` (`docs/module-interface.md` 0.1.7) |
 | Related | `docs/performance-budget.md` (its memory rules are the overlap of 1.3), `docs/audio-cues.md`, `docs/ui-contrast.md` and `docs/layout-stress.md` (the models of this document; their strict reader, discovery, result channel and AI summary are reused, not redefined), `docs/module-interface.md`, `docs/api.md` ("Findings", "Param naming rules", the module result endpoint, the AI report operations), `docs/i18n.md`, `docs/modules.md` (candidate 8), `docs/manifest.md` (3.1, the parse profile), `SECURITY.md` ("Analyzed inputs", "AI"), `DECISIONS.md` #9, #10, #36, #41, #42, #49 |
 
 "Must", "never" and "may" are normative. Only the backend lane edits this file. A change after approval bumps the version, and the coordinator opens follow-up tasks for the consumers.
@@ -16,6 +16,7 @@
 | Version | Date | Change |
 | --- | --- | --- |
 | 0.1.0 | 2026-12-18 | First draft: the resource series format (one strict JSON document per file, resources declared with a kind and a unit, samples as integer milliseconds and integer values) and its discovery, what the module adds to the memory rules of Performance Budget (1.3), the exact integer estimator (Theil-Sen on 32 bin medians), warm-up, evidence, gaps, step growth, plateau and recovery, the nine finding codes, the result document, the AI summary, the generated sample pair, the decisions for the owner and the proposed delivery. |
+| 0.1.1 | 2026-12-18 | Approved (`DECISIONS.md` Approvals). Clarifications from B29, no change of format, rule or limit: the REST minor is **0.9.0** (5.1); `D = 0` (4.2) happens only when the single window sample lies exactly at `x = warmupMs` (a single window sample after it has `D > 0` and falls in bin 31); until the rules task, the resources of an entry are described in the order of the file (the ordering with those that have a finding first starts with B30); `maxGrowthPerMinute` is `null` in every resource until B30, as is every member of the rules (5.2). |
 
 ## 1. What this is, and where the series are
 
@@ -222,7 +223,7 @@ For a resource, with `w` the warm-up of its file (2.3):
 
 - **Window samples:** the samples with `x >= w`, in time order. `a = w` is the **start of the window**, `e` the `x` of its last sample, and `D = e - a` its **length** (the window is per resource: a resource that stops reporting early is judged up to its last sample).
 - **Gaps.** Two consecutive window samples more than **60000 ms** apart are a **gap** (a game that was paused, a stalled exporter, a machine that slept). The number of gaps, the longest interval between consecutive window samples (a statistic even below 60000) and the `x` of the sample after the first gap are kept.
-- **Bins.** For every resource whose window is not empty (the evidence of 4.4 is tested on them, and `binsFilled` is reported for a resource that is not judged). The window is divided into **32 bins of equal length**: a window sample at `x` is in bin `k = min(31, floor((x - a) * 32 / D))` (integer division; the last sample of the window is in bin 31; **when `D = 0`, which happens with exactly one window sample because times are strictly increasing, the sample is in bin 0**, so `binsFilled` is 1; a resource with an empty window has `binsFilled` 0). **The value of a bin is the lower median of the values of its samples** (sorted ascending, the element at index `(n - 1) div 2`, 0-based), and its **time** is `c_k = a + floor((2k + 1) * D / 64)`, the middle of the bin. Bins with no sample are skipped. The **points** `p_0 ... p_(m-1)` are the non-empty bins in order, each `(c, v)`; `m` is `binsFilled` and, with evidence, `m >= 24`. **For a resource with evidence** (`D >= 900000`) `c` is strictly increasing (the bins are at least 28000 ms apart); the rules of 4.3 to 4.6 run only on such resources, so a shorter window never needs distinct times.
+- **Bins.** For every resource whose window is not empty (the evidence of 4.4 is tested on them, and `binsFilled` is reported for a resource that is not judged). The window is divided into **32 bins of equal length**: a window sample at `x` is in bin `k = min(31, floor((x - a) * 32 / D))` (integer division; the last sample of the window is in bin 31; **when `D = 0`, which happens only when the window has exactly one sample and it lies at `x = a = w` (times are strictly increasing), the sample is in bin 0**, so `binsFilled` is 1 (a single window sample after `w` has `D > 0` and is in bin 31); a resource with an empty window has `binsFilled` 0). **The value of a bin is the lower median of the values of its samples** (sorted ascending, the element at index `(n - 1) div 2`, 0-based), and its **time** is `c_k = a + floor((2k + 1) * D / 64)`, the middle of the bin. Bins with no sample are skipped. The **points** `p_0 ... p_(m-1)` are the non-empty bins in order, each `(c, v)`; `m` is `binsFilled` and, with evidence, `m >= 24`. **For a resource with evidence** (`D >= 900000`) `c` is strictly increasing (the bins are at least 28000 ms apart); the rules of 4.3 to 4.6 run only on such resources, so a shorter window never needs distinct times.
 - **Levels.** `start` is the lower median of the values of the first 4 points, `end` the lower median of the last 4, `peak` the largest value of the points. **The net rise** is `end - start`.
 
 Why bins and medians: one reading is noise (a garbage collection, a frame hitch, a loading spike), and the 8 to 11 readings of a bin are not; a median ignores up to half of them, so a short spike never reaches the estimator, and the work no longer depends on how often the game samples (a sample every second or every ten seconds ends in the same 32 points).
@@ -319,7 +320,7 @@ Known and **not** fixed in 0.1.0; a finding never claims more than the series sh
 
 ### 5.1 Findings
 
-The catalogue (severities, params, locations) will be the section "`FindingCode` catalogue (module `session_stability`)" of `docs/api.md`, merged by the first implementing task as the next minor of the REST contract. **The number is proposed and the coordinator assigns it** (`docs/ui-contrast.md` proposes 0.7.0 and `docs/layout-stress.md` takes the next one; the next REST minor after the modules approved before it, 0.7.0 if it is the first; the coordinator assigns it; section 11). `location.path` is the file's inventory path (with the wrapper folder of a zip), `location.line` is `null` except for `log_invalid` with `syntax`, the excerpt is always `null`.
+The catalogue (severities, params, locations) is the section "`FindingCode` catalogue (module `session_stability`)" of `docs/api.md`, merged by B29 as REST **0.9.0**. `location.path` is the file's inventory path (with the wrapper folder of a zip), `location.line` is `null` except for `log_invalid` with `syntax`, the excerpt is always `null`.
 
 | Code | Severity | Params | Rule |
 | --- | --- | --- | --- |
