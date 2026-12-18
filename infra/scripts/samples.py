@@ -1757,7 +1757,7 @@ def ls_plan():
 # wired. The version of the document is a constant here (the generator has no docs/ folder); a test compares it with the document's own
 # version row.
 SS_WIRED = False
-SS_DOC_VERSION = "0.1.0"
+SS_DOC_VERSION = "0.1.1"
 
 
 def ss_finding(code, severity, path, **params):
