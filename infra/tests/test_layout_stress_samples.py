@@ -3,9 +3,10 @@
 The exports are generated, never committed, so the tests prove that the bytes the script builds are the exports of
 docs/layout-stress.md 8.2 (size and SHA-256 read from the document itself, the layout paragraph, the code blocks), that the numbers of
 8.3 and 8.4 follow from them (the integer geometry worked again here, on the generated elements, by a few lines of independent code),
-that the output is deterministic, and that the expectations written next to the samples are the findings of the document. Stage 1 only:
-the smoke, the e2e test and the MCP scenario do not ask for these runs until `samples.LS_WIRED` is switched on in stage 2; this file pins
-that it is off and that the plan is ready. Everything runs in a temporary folder; nothing needs Docker. Run with `make test-infra`.
+that the output is deterministic, and that the expectations written next to the samples are the findings of the document. Stage 2 (X17):
+`samples.LS_WIRED` is on, so the smoke, the e2e test and the MCP scenario ask for these runs; the result documents of the plan (`ls`) are
+worked again here from the generated exports by a judge written from sections 3 and 4 of the document (not from the plan), and compared with
+the canonical JSON printed in 8.3 and 8.4. Everything runs in a temporary folder; nothing needs Docker. Run with `make test-infra`.
 """
 import hashlib
 import io
@@ -24,7 +25,7 @@ import samples  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DOC = (ROOT / "docs" / "layout-stress.md").read_text(encoding="utf-8")
-LS_NAMES = ["layout-complete", "layout-broken", "layout-wrapped", "layout-structure", "layout-many", "layout-not-candidates",
+LS_NAMES = ["layout-complete", "layout-broken", "layout-wrapped", "layout-structure", "layout-many", "layout-failing-5000", "layout-not-candidates",
             "hostile-layout-too-large", "hostile-layout-too-many-layouts", "hostile-layout-too-many-elements", "hostile-layout-25-problems"]
 HOSTILE_ZIP_ONLY = ["hostile-layout-too-large", "hostile-layout-too-many-layouts", "hostile-layout-too-many-elements"]
 
@@ -394,9 +395,10 @@ class GeneratedFiles(unittest.TestCase):
             for name in HOSTILE_ZIP_ONLY:
                 self.assertEqual(zipfile.ZipFile(Path(folder) / "zips" / f"{name}.zip").infolist()[0].compress_type, zipfile.ZIP_DEFLATED, name)
             index = json.loads((Path(folder) / "samples.json").read_text(encoding="utf-8"))
-            self.assertEqual(index["layoutStress"]["wired"], False)
+            self.assertEqual(index["layoutStress"]["wired"], True)
             self.assertEqual(index["layoutStress"]["plan"], json.loads(json.dumps(samples.ls_plan())))
-            self.assertEqual([r for r in index["e2e"] if r["sample"].startswith("layout-")], [])  # not demanded yet
+            self.assertEqual([r for r in index["e2e"] if r["sample"].startswith("layout-")],
+                             json.loads(json.dumps([{**run, "bi": None, "is": None, "pb": None, "ac": None, "uc": None} for run in samples.ls_plan()])))
             by = {s["name"]: s for s in index["samples"]}
             for name in LS_NAMES:
                 self.assertEqual(by[name]["module"], "layout_stress", name)
@@ -441,7 +443,7 @@ class TheExpectations(unittest.TestCase):
             self.assertTrue(all(type(v) is int or isinstance(v, str) for v in finding["params"].values()))
             self.assertTrue(finding["path"] is None or finding["path"].endswith(samples.LS_SUFFIX), finding)
             seen.add(finding["code"])
-        self.assertEqual(seen, {"layout_stress." + n for n in set(self.PARAMS) - {"findings_truncated"}})  # findings_truncated has no sample yet
+        self.assertEqual(seen, {"layout_stress." + n for n in self.PARAMS})  # every code of the catalogue has a sample
 
     def test_the_problems_and_pointers_of_the_structure_sample_are_the_table_of_8_6(self):
         expected = self.by["layout-structure"].expected
@@ -460,7 +462,7 @@ class TheExpectations(unittest.TestCase):
             self.assertFalse(sample.hostile)
             self.assertEqual(run["modules"], ["layout_stress"])
             self.assertEqual([f["code"] for f in run["findings"]], sample.expected["codes"], run)
-            self.assertIsNone(run["ls"])  # the panel is pinned in stage 2, once the UI exists
+            self.assertEqual(run["ls"] is None, run["sample"] == "layout-not-candidates")  # a skipped module has no result
 
     def test_the_folder_and_the_zip_of_a_sample_show_the_same_findings(self):
         seen = {}
@@ -468,6 +470,9 @@ class TheExpectations(unittest.TestCase):
             seen.setdefault(run["sample"], set()).add(json.dumps(run["findings"], sort_keys=True))
         self.assertTrue(all(len(v) == 1 for v in seen.values()), seen)
         self.assertEqual(set(seen), {n for n in LS_NAMES if not n.startswith("hostile-")})
+        for run in self.plan:  # and the same result document
+            twin = next(r for r in self.plan if r["sample"] == run["sample"])
+            self.assertEqual(json.dumps(run["ls"]).replace("Menu-0.4/", ""), json.dumps(twin["ls"]).replace("Menu-0.4/", ""))
 
     def test_the_hostile_samples_have_expectations_of_their_own(self):
         for name in LS_NAMES:
@@ -490,23 +495,254 @@ class TheExpectations(unittest.TestCase):
                          [("layout_stress.exports_not_analyzed", "medium", None, {"exportsTotal": 5, "maxExports": 4})])
         self.assertEqual(len(self.by["layout-many"].tree), 5)
 
-    def test_the_switch_is_off_so_the_ui_plan_the_smoke_and_the_scenario_do_not_ask_for_these_runs(self):
-        self.assertIs(samples.LS_WIRED, False)
+    def test_the_switch_is_on_so_the_ui_plan_the_smoke_and_the_scenario_ask_for_these_runs(self):
+        self.assertIs(samples.LS_WIRED, True)
         plan = samples.e2e_plan()
-        self.assertEqual([r for r in plan if r["sample"].startswith("layout-")], [])
-        self.assertTrue(all("layout_stress" not in r["moduleStatus"] for r in plan))
-
-    def test_turned_on_the_plan_ends_with_the_layout_runs_and_every_older_run_gains_a_module_row(self):
-        before = samples.e2e_plan()
-        with mock.patch.object(samples, "LS_WIRED", True):
-            plan = samples.e2e_plan()
         added = [r for r in plan if r["sample"].startswith("layout-")]
         self.assertEqual(len(added), len(self.plan))
+        self.assertTrue(all("layout_stress" in r["moduleStatus"] for r in plan))
+
+    def test_the_plan_ends_with_the_layout_runs_and_every_older_run_has_a_skipped_module_row(self):
+        plan = samples.e2e_plan()
+        added = [r for r in plan if r["sample"].startswith("layout-")]
         self.assertEqual(plan[len(plan) - len(added):], added)
-        self.assertEqual(len(plan) - len(added), len(before))
-        for run in plan[:len(before)]:
+        for run in plan[:len(plan) - len(added)]:
             self.assertEqual(run["moduleStatus"]["layout_stress"], "skipped", run)
         self.assertTrue(all(r["bi"] is None and r["is"] is None and r["pb"] is None and r["ac"] is None and r["uc"] is None for r in added))
+        with mock.patch.object(samples, "LS_WIRED", False):
+            off = samples.e2e_plan()
+        self.assertEqual([r for r in off if r["sample"].startswith("layout-")], [])
+        self.assertEqual(len(off), len(plan) - len(added))
+
+
+# ---- the result documents, worked again ---------------------------------------------------------------------------------------------
+# A judge written from sections 3 and 4 of the document, on the generated bytes. It knows nothing of the plan or of the findings the samples carry.
+
+RULE_BITS = {"offscreen": 1, "outsideViewport": 2, "outsideSafeArea": 4, "clipped": 8, "overlap": 16, "covered": 32, "tooSmall": 64, "textOverflow": 128}
+
+
+def rect(e):
+    return (e["x"], e["y"], e["x"] + e["w"], e["y"] + e["h"])
+
+
+def judged_kind(e):
+    return e["kind"] in ("button", "text", "image") or (e["kind"] == "container" and e["interactive"])
+
+
+def ancestors(lay, e):
+    by = {x["id"]: x for x in lay["elements"]}
+    chain, parent = [], e.get("parent")
+    while parent:
+        chain.append(by[parent])
+        parent = by[parent].get("parent")
+    return chain
+
+
+def judge(lay, minimum=24):
+    """(issueBits per element id, findings per rule) of one layout, by 3 and 4: positions, clips, safe area, targets, text, pairs."""
+    width, height = lay["viewport"]["width"], lay["viewport"]["height"]
+    view = (0, 0, width, height)
+    safe = lay.get("safeArea")
+    bits = {}
+    rules = dict.fromkeys(RULE_BITS, 0)
+    candidates = []
+    for e in lay["elements"]:
+        if not judged_kind(e):
+            continue
+        chain = ancestors(lay, e)
+        clip = None
+        for a in chain:
+            if "clip" in a:
+                c = (a["clip"]["x"], a["clip"]["y"], a["clip"]["x"] + a["clip"]["w"], a["clip"]["y"] + a["clip"]["h"])
+                clip = c if clip is None else meet(clip, c)
+                if clip is None:
+                    clip = (0, 0, 0, 0)
+        scrolled = any(a.get("scrolls") for a in chain)
+        b = rect(e)
+        whole = e["w"] * e["h"]
+        mask = 0
+        if not scrolled:
+            inside = area(meet(b, view))
+            if inside == 0:
+                mask |= 1
+            elif inside < whole:
+                mask |= 2
+            elif safe and area(meet(b, (safe["x"], safe["y"], safe["x"] + safe["w"], safe["y"] + safe["h"]))) < whole:
+                mask |= 4
+            if clip is not None and area(meet(b, clip)) < whole:
+                mask |= 8
+        if e["interactive"] and min(e["w"], e["h"]) < minimum:
+            mask |= 64
+        if e.get("textOverflow") is True:
+            mask |= 128
+        bits[e["id"]] = mask
+        if e["interactive"]:
+            vis = meet(b, view)
+            vis = vis if vis is None or clip is None else meet(vis, clip)
+            if vis is not None:
+                candidates.append((e, vis, {a["id"] for a in chain}))
+    for i, (a, va, up_a) in enumerate(candidates):
+        for b, vb, up_b in candidates[i + 1:]:
+            if a["id"] in up_b or b["id"] in up_a:
+                continue
+            shared = area(meet(va, vb))
+            smaller = min(area(va), area(vb))
+            if shared == 0 or 10 * shared < smaller:
+                continue
+            lower, lower_vis = (a, va) if (a.get("z", 0), 0) <= (b.get("z", 0), 1) else (b, vb)
+            if shared == area(lower_vis):
+                bits[a["id"]] |= 32
+                bits[b["id"]] |= 32
+                rules["covered"] += 1
+            else:
+                bits[a["id"]] |= 16
+                bits[b["id"]] |= 16
+                rules["overlap"] += 1
+    for mask in bits.values():
+        for rule, bit in RULE_BITS.items():
+            if rule not in ("overlap", "covered") and mask & bit:
+                rules[rule] += 1
+    return bits, rules
+
+
+def work_out(export, path):
+    """The entry of `exports` of the result document (5.2) for one valid export document, from the judge."""
+    lays = export["layouts"]
+    every = [e for lay in lays for e in lay["elements"]]
+    described, failing_total, rules = [], 0, dict.fromkeys(RULE_BITS, 0)
+    for lay in lays:
+        bits, found = judge(lay)
+        failing = [e for e in lay["elements"] if bits.get(e["id"])]
+        items = [{"id": e["id"], "kind": e["kind"], "interactive": e["interactive"], "x": e["x"], "y": e["y"], "w": e["w"], "h": e["h"],
+                  "issueBits": bits[e["id"]]} for e in failing]
+        described.append({"screenId": lay["screen"], "width": lay["viewport"]["width"], "height": lay["viewport"]["height"],
+                          "safeArea": lay.get("safeArea"), "judged": sum(judged_kind(e) for e in lay["elements"]), "failing": len(failing),
+                          "items": items[:4], "itemsOmitted": max(0, len(items) - 4)})
+        failing_total += len(failing)
+        rules = {k: rules[k] + found[k] for k in rules}
+    ordered = [d for d in described if d["failing"]] + [d for d in described if not d["failing"]]
+    name = (export.get("export") or {}).get("name")
+    return {"path": path, "state": "ok", "export": {"name": name, "engine": None, "build": None},
+            "layoutsTotal": len(lays), "elementsTotal": len(every), "judgedElements": sum(judged_kind(e) for e in every),
+            "interactiveElements": sum(e["interactive"] for e in every), "decorElements": sum(e["kind"] == "decor" for e in every),
+            "failingElements": failing_total, "byRule": rules, "layouts": ordered[:8], "layoutsOmitted": max(0, len(ordered) - 8)}
+
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+class TheResultDocumentsAreWorkedAgain(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.by = {s.name: s for s in samples.build_samples()}
+        cls.plan = {(r["sample"], r["kind"]): r for r in samples.ls_plan()}
+
+    def document(self, name, kind="folder"):
+        return self.plan[(name, kind)]["ls"]
+
+    def test_the_complete_document_is_what_the_judge_finds_in_the_generated_bytes(self):
+        entry = work_out(json.loads(self.by["layout-complete"].tree[samples.LS_FILE]), samples.LS_FILE)
+        self.assertEqual(self.document("layout-complete")["exports"], [entry])
+        self.assertEqual((entry["failingElements"], entry["byRule"], [lay["items"] for lay in entry["layouts"]]), (0, dict.fromkeys(RULE_BITS, 0), [[], [], []]))
+
+    def test_the_broken_document_is_what_the_judge_finds_in_the_generated_bytes(self):
+        entry = work_out(json.loads(self.by["layout-broken"].tree[samples.LS_FILE]), samples.LS_FILE)
+        self.assertEqual(self.document("layout-broken")["exports"], [entry])
+        self.assertEqual((entry["failingElements"], entry["layoutsOmitted"]), (11, 0))
+        self.assertEqual([(lay["screenId"], lay["width"], lay["failing"]) for lay in entry["layouts"]],
+                         [("inventory", 3440, 3), ("hud", 1280, 7), ("inventory", 1280, 1), ("inventory", 1920, 0)])
+        hud = entry["layouts"][1]
+        self.assertEqual(([i["id"] for i in hud["items"]], [i["issueBits"] for i in hud["items"]], hud["itemsOmitted"]),
+                         (["health_text", "heal_button", "buff_button", "shop_button"], [4, 16, 16, 32], 3))
+        self.assertEqual([i["issueBits"] for i in entry["layouts"][0]["items"]], [128, 2, 10])  # 10 = outside the viewport (2) and clipped (8)
+
+    def test_the_findings_per_rule_are_the_findings_of_the_samples(self):
+        found = {}
+        for f in samples.ls_broken_findings():
+            found[f["code"]] = found.get(f["code"], 0) + 1
+        by_rule = self.document("layout-broken")["exports"][0]["byRule"]
+        for rule, code in (("offscreen", "element_offscreen"), ("outsideViewport", "element_outside_viewport"), ("outsideSafeArea", "element_outside_safe_area"),
+                           ("clipped", "element_clipped"), ("overlap", "interactive_overlap"), ("covered", "interactive_covered"),
+                           ("tooSmall", "target_too_small"), ("textOverflow", "text_overflow")):
+            self.assertEqual(by_rule[rule], found["layout_stress." + code], rule)
+
+    def test_the_documents_are_the_canonical_json_printed_in_8_3_and_8_4(self):
+        for name, heading, end, size in (("layout-complete", "### 8.3", "At level `AAA`", 921), ("layout-broken", "### 8.4", "(1731 bytes", 1850)):
+            block = section(heading, end).split("```json\n")[-1].split("\n```", 1)[0]
+            document = self.document(name)
+            self.assertEqual(canonical(document), block, name)
+            self.assertEqual(len(canonical(document).encode()), size, name)
+        wrapped = self.document("layout-wrapped", "zip")
+        self.assertEqual(wrapped["exports"][0]["path"], "Menu-0.4/layouts.layout-stress.json")
+        self.assertEqual({**wrapped["exports"][0], "path": samples.LS_FILE}, self.document("layout-broken")["exports"][0])
+
+    def test_the_documents_stay_under_the_limits_of_the_sink(self):
+        for run in samples.ls_plan():
+            if run["ls"] is not None:
+                self.assertLess(len(canonical(run["ls"]).encode()), 64 * 1024, run["sample"])
+
+    def test_the_failing_document_is_what_the_judge_finds_and_has_the_numbers_of_8_6(self):
+        export = json.loads(self.by["layout-failing-5000"].tree[samples.LS_FAILING_FILE])
+        self.assertEqual((len(export["layouts"]), {len(lay["elements"]) for lay in export["layouts"]}), (20, {250}))
+        every = [e for lay in export["layouts"] for e in lay["elements"]]
+        self.assertEqual((len(every), all(e["interactive"] and (e["w"], e["h"]) == (16, 16) for e in every)), (5000, True))
+        entry = work_out(export, samples.LS_FAILING_FILE)
+        self.assertEqual(self.document("layout-failing-5000")["exports"], [entry])
+        self.assertEqual((entry["failingElements"], entry["byRule"]["tooSmall"], len(entry["layouts"]), entry["layoutsOmitted"]), (5000, 5000, 8, 12))
+        self.assertEqual({(len(lay["items"]), lay["itemsOmitted"], lay["failing"]) for lay in entry["layouts"]}, {(4, 246, 250)})
+        self.assertEqual(sum(v for k, v in entry["byRule"].items() if k != "tooSmall"), 0)  # a grid with gaps: no pair overlaps, nothing is outside
+        self.assertEqual(2 * 16 >= 24, True)  # medium, not high
+
+    def test_the_failing_findings_are_the_first_200_of_the_document_and_the_marker(self):
+        export = json.loads(self.by["layout-failing-5000"].tree[samples.LS_FAILING_FILE])
+        first = [(lay["screen"], e["id"]) for lay in export["layouts"] for e in lay["elements"]][:200]
+        found = samples.ls_failing_findings()
+        self.assertEqual([(f["params"]["screenId"], f["params"]["elementId"]) for f in found[:200]], first)
+        self.assertEqual({f["severity"] for f in found}, {"medium"})
+        self.assertEqual(found[200], {"code": "layout_stress.findings_truncated", "severity": "medium", "path": samples.LS_FAILING_FILE,
+                                      "params": {"maxFindings": 200, "findingsTotal": 5000}})
+        self.assertEqual(len(found), 201)
+        self.assertEqual(self.by["layout-failing-5000"].expected["codes"], [f["code"] for f in found])
+        self.assertEqual(len(self.by["layout-failing-5000"].tree[samples.LS_FAILING_FILE]) < 8 * 1024 * 1024, True)
+
+    def test_the_failing_grid_has_no_two_boxes_that_share_a_pixel(self):
+        lay = json.loads(self.by["layout-failing-5000"].tree[samples.LS_FAILING_FILE])["layouts"][0]
+        boxes = [rect(e) for e in lay["elements"]]
+        self.assertTrue(all(area(meet(a, b)) == 0 for i, a in enumerate(boxes) for b in boxes[i + 1:]))
+        self.assertTrue(all(b[2] <= 1280 and b[3] <= 720 for b in boxes))
+
+    def test_the_structure_and_many_documents(self):
+        structure = self.document("layout-structure")
+        self.assertEqual((structure["exportsTotal"], structure["exportsAnalyzed"]), (4, 4))
+        by_path = {e["path"]: e for e in structure["exports"]}
+        self.assertEqual(list(by_path), sorted(by_path))
+        for name in ("cut", "version2", "wrongtype"):
+            entry = by_path[f"{name}.layout-stress.json"]
+            self.assertEqual((entry["state"], entry["export"], entry["layouts"], entry["layoutsTotal"], entry["failingElements"]), ("invalid", None, [], 0, 0))
+            self.assertEqual(entry["byRule"], dict.fromkeys(RULE_BITS, 0))
+        empty = by_path["empty.layout-stress.json"]
+        self.assertEqual((empty["state"], empty["layoutsTotal"], empty["elementsTotal"], empty["judgedElements"], empty["layouts"]), ("empty", 1, 0, 0, []))
+        many = self.document("layout-many")
+        self.assertEqual((many["exportsTotal"], many["exportsAnalyzed"], [e["path"] for e in many["exports"]]),
+                         (5, 4, [f"export-{n}.layout-stress.json" for n in range(1, 5)]))
+        one = work_out(json.loads(samples.LS_PASSING), "export-1.layout-stress.json")
+        self.assertEqual(many["exports"][0], one)
+        self.assertEqual((one["judgedElements"], one["failingElements"], one["layouts"][0]["items"]), (1, 0, []))
+
+    def test_the_thresholds_are_the_level_aa_of_3_3_and_the_overlap_constant_of_4_8(self):
+        for run in samples.ls_plan():
+            if run["ls"] is not None:
+                self.assertEqual(run["ls"]["thresholds"], {"level": "AA", "minTargetPx": 24, "overlapMinPercent": 10})
+        self.assertIn("| `AA` (default) | 24 |", DOC)
+        self.assertIn("| Overlap | at least 10 percent of the smaller visible region (`overlapMinPercent` 10) |", DOC)
+
+    def test_the_bits_and_the_order_of_the_rules_are_the_table_of_5_2(self):
+        self.assertIn("the sum of **1** `offscreen`, **2** `outsideViewport`, **4** `outsideSafeArea`, **8** `clipped`, **16** `overlap`, **32** `covered`, "
+                      "**64** `tooSmall`, **128** `textOverflow`", DOC)
+        self.assertEqual([(b, r) for b, r, _ in samples.LS_RULE_BITS], [(1, "offscreen"), (2, "outside_viewport"), (4, "outside_safe_area"), (8, "clipped"),
+                                                                       (16, "overlap"), (32, "covered"), (64, "too_small"), (128, "text_overflow")])
+        self.assertEqual({k: b for b, _, k in samples.LS_RULE_BITS}, RULE_BITS)
 
 
 if __name__ == "__main__":

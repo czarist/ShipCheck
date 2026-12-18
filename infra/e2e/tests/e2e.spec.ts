@@ -2,7 +2,7 @@
 // app://shipcheck, exactly as D2b's `external` run opens it) against the real backend of the integrated stack, through every
 // screen. Everything the run page must show comes from the plan next to the sample generator (infra/scripts/samples.py, written to
 // `samples.json` of the samples volume): the findings (code, severity, path), the Build Integrity panel, the Input Sequence panel and the
-// Performance Budget panel (X14), the Audio Cues panel (X15) and the UI Contrast panel (X16).
+// Performance Budget panel (X14), the Audio Cues panel (X15), the UI Contrast panel (X16) and the Layout Stress panel (X17).
 // The texts that are compared come from the locale files of the build the page runs; nothing is copied here.
 import { _electron, expect, test, type ConsoleMessage, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import * as fs from 'node:fs';
@@ -491,6 +491,174 @@ async function checkUiContrast(run: PlannedRun): Promise<void> {
   }
 }
 
+/** The whole numbers of a text, in order, thousands separators removed ("x 120, y 0, 3,200 by 1,440 pixels" reads 120, 0, 3200, 1440). */
+function numbersIn(text: string | null): number[] {
+  return (text ?? '').match(/-?\d[\d,]*/g)?.map((n) => Number(n.replace(/,/g, ''))) ?? [];
+}
+
+/** A part of the layout export in permille as the English page writes it: 208 reads "20.8%", 1000 "100%", 120 "12%" (the page divides by 10). */
+function permilleText(permille: number | string): string {
+  return `${(Number(permille) / 10).toLocaleString('en-US')}%`;
+}
+
+/** `issueBits` of docs/layout-stress.md 5.2: the rules the bits name, in the order of the table, and the key of each in `byRule`. */
+const LS_RULES = [
+  { bit: 1, rule: 'offscreen', key: 'offscreen' },
+  { bit: 2, rule: 'outside_viewport', key: 'outsideViewport' },
+  { bit: 4, rule: 'outside_safe_area', key: 'outsideSafeArea' },
+  { bit: 8, rule: 'clipped', key: 'clipped' },
+  { bit: 16, rule: 'overlap', key: 'overlap' },
+  { bit: 32, rule: 'covered', key: 'covered' },
+  { bit: 64, rule: 'too_small', key: 'tooSmall' },
+  { bit: 128, rule: 'text_overflow', key: 'textOverflow' },
+] as const;
+
+/** The panel of the Layout Stress module (docs/layout-stress.md 5.2, 8.3, 8.4, 8.6): the totals, the level in force, each export, its layouts, the
+ *  figure of each layout drawn from the document and the table of its failing elements. */
+async function checkLayoutStress(run: PlannedRun): Promise<void> {
+  const panel = page.locator('section#layout-stress');
+  if (run.ls === null || run.ls === undefined) {
+    await expect(panel, 'no Layout Stress panel').toHaveCount(0);
+    return;
+  }
+  const result = run.ls;
+  await expect(panel.locator('#layout-stress-title')).toHaveText(t('en', 'layout_stress.heading'));
+  await expectNumber(panel.locator('#layout-stress-found'), result.exportsTotal, 'exports found');
+  await expectNumber(panel.locator('#layout-stress-analyzed'), result.exportsAnalyzed, 'exports analyzed');
+  await expect(panel.locator('#layout-stress-not-analyzed')).toHaveCount(result.exportsTotal > result.exportsAnalyzed ? 1 : 0);
+  await expect(panel.locator('#layout-stress-thresholds-not-judged'), 'the rules ran: the level is judged').toHaveCount(0);
+  const limits = panel.locator('#layout-stress-thresholds');
+  await expect(limits.locator('dd'), 'the level and the two values in force').toHaveCount(3);
+  await expectText(limits.locator('[data-part="level"]'), result.thresholds.level, 'the level');
+  await expectText(limits.locator('[data-part="min-target"]'), `${english(result.thresholds.minTargetPx)} px`, 'the smallest target');
+  await expectText(limits.locator('[data-part="overlap-min"]'), `${english(result.thresholds.overlapMinPercent)}%`, 'the overlap that counts');
+  await expect(panel.locator('#layout-stress-none'), 'exports listed').toHaveCount(result.exports.length === 0 ? 1 : 0);
+  const exportsList = panel.locator('li[data-export]');
+  await expect(exportsList).toHaveCount(result.exports.length);
+  for (const [position, entry] of result.exports.entries()) {
+    const box = exportsList.nth(position);
+    await expectText(box.locator('h4'), entry.path, `export ${position}`);
+    const state = box.locator('[data-state]').first();
+    await expect(state).toHaveAttribute('data-state', entry.state);
+    await expect(state).toContainText(t('en', `layout_stress.state.${entry.state}`));
+    const layouts = box.locator('li[data-layout]');
+    if (entry.state === 'invalid') {
+      await expect(box.locator('[data-part="invalid-note"]'), `${entry.path}: the note that it could not be used`).toHaveCount(1);
+      await expect(box.locator('[data-part="layouts-total"]'), `${entry.path}: no facts`).toHaveCount(0);
+      await expect(layouts, `${entry.path}: no layout card`).toHaveCount(0);
+      continue;
+    }
+    const facts = box.locator(':scope > dl > dd');
+    const label = entry.export ?? { name: null, engine: null, build: null };
+    for (const [nth, value, what] of [[0, label.name, 'name'], [1, label.engine, 'engine'], [2, label.build, 'build']] as [number, string | null, string][]) {
+      await expectText(facts.nth(nth), value ?? t('en', 'layout_stress.export.not_given'), `${entry.path}: ${what}`);
+    }
+    const count = async (part: string): Promise<number> => groupedNumber(await box.locator(`:scope > dl > dd[data-part="${part}"]`).textContent());
+    expect(await count('layouts-total'), `${entry.path}: layouts`).toBe(entry.layoutsTotal);
+    expect(await count('elements-total'), `${entry.path}: elements`).toBe(entry.elementsTotal);
+    expect(await count('judged-elements'), `${entry.path}: judged elements`).toBe(entry.judgedElements);
+    expect(await count('interactive-elements'), `${entry.path}: interactive elements`).toBe(entry.interactiveElements);
+    expect(await count('decor-elements'), `${entry.path}: decoration elements`).toBe(entry.decorElements);
+    expect(await count('failing-elements'), `${entry.path}: failing elements`).toBe(entry.failingElements);
+    for (const { rule, key } of LS_RULES) expect(await count(`rule-${rule}`), `${entry.path}: findings of ${rule}`).toBe(entry.byRule[key]);
+    await expect(box.locator('[data-part="not-judged"]'), `${entry.path}: every statistic is judged`).toHaveCount(0);
+    await expect(box.locator('[data-part="empty-note"]'), `${entry.path}: the note of an export with nothing to judge`).toHaveCount(entry.state === 'empty' ? 1 : 0);
+    if (entry.state === 'empty') {
+      await expect(layouts, `${entry.path}: no layout card`).toHaveCount(0);
+      continue;
+    }
+    await expect(box.locator('[data-part="export-not-judged"]')).toHaveCount(0);
+    await expect(layouts, `${entry.path}: the layout cards`).toHaveCount(entry.layouts.length);
+    await expect(box.locator('[data-part="layouts-none"]')).toHaveCount(entry.layouts.length === 0 ? 1 : 0);
+    await expect(box.locator('[data-part="layouts-omitted"]'), `${entry.path}: the layouts left out`).toHaveCount(entry.layoutsOmitted > 0 ? 1 : 0);
+    if (entry.layoutsOmitted > 0) {
+      expect(groupedNumber(await box.locator('[data-part="layouts-omitted"]').textContent()), `${entry.path}: how many layouts are left out`).toBe(entry.layoutsOmitted);
+    }
+    for (const [l, layout] of entry.layouts.entries()) {
+      const card = layouts.nth(l);
+      const part = (name: string): Locator => card.locator(`[data-part="${name}"]`);
+      const title = clean(await card.locator('h6').first().textContent());
+      expect(title, `${entry.path}: layout ${l}`).toContain(layout.screenId);
+      expect(numbersIn(title), `${layout.screenId}: the size in the title`).toEqual(numbersIn(layout.screenId).concat([layout.width, layout.height]));
+      expect(numbersIn(await part('layout-viewport').textContent()), `${layout.screenId}: the visible area`).toEqual([layout.width, layout.height]);
+      if (layout.safeArea === null) {
+        await expectText(part('layout-safe-area'), t('en', 'layout_stress.layout.safe_area_none'), `${layout.screenId}: no safe area`);
+      } else {
+        const safe = layout.safeArea;
+        expect(numbersIn(await part('layout-safe-area').textContent()), `${layout.screenId}: the safe area`).toEqual([safe.x, safe.y, safe.w, safe.h]);
+      }
+      expect(groupedNumber(await part('layout-judged').textContent()), `${layout.screenId}: judged`).toBe(layout.judged);
+      expect(groupedNumber(await part('layout-failing').textContent()), `${layout.screenId}: failing`).toBe(layout.failing);
+      await expect(part('items-omitted'), `${layout.screenId}: the elements left out`).toHaveCount(layout.itemsOmitted > 0 ? 1 : 0);
+      if (layout.itemsOmitted > 0) {
+        expect(groupedNumber(await part('items-omitted').textContent()), `${layout.screenId}: how many elements are left out`).toBe(layout.itemsOmitted);
+      }
+      const figure = card.locator('svg[data-chart="layout-figure"]');
+      const rows = card.locator('table[data-part="layout-items"] tr[data-item]');
+      if (layout.items.length === 0) {
+        await expect(part('items-none'), `${layout.screenId}: nothing to draw`).toHaveCount(1);
+        await expect(figure).toHaveCount(0);
+        await expect(rows).toHaveCount(0);
+        continue;
+      }
+      await expect(part('items-none')).toHaveCount(0);
+      // The figure is drawn from the numbers of the document: the viewport, the safe area and one box per failing element, numbered as the table.
+      await expect(figure).toHaveCount(1);
+      await expect(figure).toHaveAttribute('role', 'img');
+      const viewport = figure.locator('rect[data-chart-part="viewport"]');
+      await expect(viewport).toHaveAttribute('width', String(layout.width));
+      await expect(viewport).toHaveAttribute('height', String(layout.height));
+      await expect(figure.locator('rect[data-chart-part="safe-area"]'), `${layout.screenId}: the dashed safe area`).toHaveCount(layout.safeArea === null ? 0 : 1);
+      if (layout.safeArea !== null) {
+        const safeRect = figure.locator('rect[data-chart-part="safe-area"]');
+        for (const [name, value] of [['x', layout.safeArea.x], ['y', layout.safeArea.y], ['width', layout.safeArea.w], ['height', layout.safeArea.h]] as [string, number][]) {
+          await expect(safeRect, `${layout.screenId}: safe area ${name}`).toHaveAttribute(name, String(value));
+        }
+      }
+      const boxes = figure.locator('rect[data-chart-part="box"]');
+      await expect(boxes, `${layout.screenId}: one box for each failing element described`).toHaveCount(layout.items.length);
+      await expect(figure.locator('text[data-chart-part="box-number"]')).toHaveCount(layout.items.length);
+      await expect(rows, `${layout.screenId}: the table rows`).toHaveCount(layout.items.length);
+      for (const [c, item] of layout.items.entries()) {
+        const drawn = boxes.nth(c);
+        await expect(drawn, `${item.id}: interactive is the outline`).toHaveAttribute('data-interactive', String(item.interactive));
+        for (const [name, value] of [['x', item.x], ['y', item.y], ['width', item.w], ['height', item.h]] as [string, number][]) {
+          await expect(drawn, `${item.id}: box ${name}`).toHaveAttribute(name, String(value));
+        }
+        await expectText(figure.locator('text[data-chart-part="box-number"]').nth(c), String(c + 1), `${item.id}: its number in the figure`);
+        const row = rows.nth(c);
+        await expectText(row.locator('[data-part="item-id"]'), item.id, `${layout.screenId}: element ${c}`);
+        await expect(row.locator('[data-part="item-kind"]')).toContainText(t('en', `layout_stress.kind.${item.kind}`));
+        await expect(row.locator('[data-part="item-interactive"]'), `${item.id}: interactive`).toHaveCount(item.interactive ? 1 : 0);
+        expect(numbersIn(await row.locator('[data-part="item-box"]').textContent()), `${item.id}: its box`).toEqual([item.x, item.y, item.w, item.h]);
+        const wanted = LS_RULES.filter(({ bit }) => (item.issueBits & bit) !== 0).map(({ rule }) => rule);
+        const issues = row.locator('li[data-issue]');
+        await expect(issues, `${item.id}: its problems`).toHaveCount(wanted.length);
+        for (const [i, rule] of wanted.entries()) {
+          await expect(issues.nth(i)).toHaveAttribute('data-issue', rule);
+          await expect(issues.nth(i)).toContainText(t('en', `layout_stress.issue.${rule}`));
+        }
+      }
+    }
+  }
+  // The parts of the findings in permille read as percents ("20.8%": the page divides by 10) and the sizes with their separators; only when the
+  // whole list is on the page.
+  if (run.findings.length > 0 && run.findings.length <= FINDINGS_PAGE) {
+    const texts = (await page.$$eval('section[aria-labelledby="findings-title"] ul[aria-busy] > li p.break-words', (nodes) => nodes.map((n) => n.textContent ?? ''))).map(clean);
+    for (const finding of run.findings) {
+      const params = finding.params ?? {};
+      if (params.elementId === undefined) continue;
+      const needles = [String(params.elementId)];
+      for (const [name, value] of Object.entries(params)) {
+        if (name.endsWith('Permille')) needles.push(permilleText(value));
+        if (name === 'otherElementId' || name === 'coveringElementId') needles.push(String(value));
+      }
+      if (params.viewportWidthPx !== undefined) needles.push(`${english(params.viewportWidthPx)} by ${english(params.viewportHeightPx)} pixels`);
+      expect(texts.some((text) => needles.every((needle) => text.includes(needle))), `the text of ${finding.code} of ${params.elementId}: ${needles.join(' | ')}`).toBe(true);
+    }
+  }
+}
+
 /** With AI off: the preview is built without a server, the confirmation is refused and no report exists afterwards. */
 async function checkAiOff(runId: string, moduleId: string, step: string): Promise<void> {
   const id = (name: string): string => `#ai-report-${name}-${moduleId}`;
@@ -579,6 +747,7 @@ for (const [position, run] of plan.entries()) {
     await checkPerformance(run);
     await checkAudio(run);
     await checkUiContrast(run);
+    await checkLayoutStress(run);
     await snap(page, `${name}-result`);
 
     // The buttons that lead from a panel to its findings.
@@ -606,6 +775,12 @@ for (const [position, run] of plan.entries()) {
       await expect(page.locator('section[aria-labelledby="findings-title"] ul[aria-busy] > li')).toHaveCount(run.findings.length);
       await snap(page, `${name}-filtered-to-module`);
     }
+    if (run.ls != null && run.findings.length > 0 && run.sample === 'layout-broken' && run.kind === 'folder') {
+      await page.locator('#layout-stress-show-findings').click();
+      await expect(page.locator('#filter-module')).toHaveValue('layout_stress');
+      await expect(page.locator('section[aria-labelledby="findings-title"] ul[aria-busy] > li')).toHaveCount(run.findings.length);
+      await snap(page, `${name}-filtered-to-module`);
+    }
     // AI is off by default: the AI report is previewed locally and refused, and no call is made.
     if (run.sample === 'starfall-broken' && run.kind === 'folder' && run.modules.length === 1 && run.bi !== null) {
       await checkAiOff(runId, 'build_integrity', name);
@@ -614,6 +789,7 @@ for (const [position, run] of plan.entries()) {
     if (run.sample === 'perf-broken' && run.kind === 'folder') await checkAiOff(runId, 'performance_budget', name);
     if (run.sample === 'audio-broken' && run.kind === 'folder') await checkAiOff(runId, 'audio_cues', name);
     if (run.sample === 'ui-broken' && run.kind === 'folder') await checkAiOff(runId, 'ui_contrast', name);
+    if (run.sample === 'layout-broken' && run.kind === 'folder') await checkAiOff(runId, 'layout_stress', name);
   });
 }
 

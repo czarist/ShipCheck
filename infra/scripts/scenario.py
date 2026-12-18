@@ -22,16 +22,16 @@ import samples  # noqa: E402
 LABELS = Path(__file__).resolve().parents[1] / "e2e" / "scenarios" / "labels.json"
 PROJECT = "e2e-mcp-flow"
 SAMPLES_ROOT = "/samples"
-MODULES = ("audio_cues", "build_integrity", "input_sequence", "performance_budget", "ui_contrast")  # the order of the form: by id
+MODULES = ("audio_cues", "build_integrity", "input_sequence", "layout_stress", "performance_budget", "ui_contrast")  # the order of the form: by id
 SEVERITIES = ("critical", "high", "medium", "low", "info")
 STATUS_ORDER = ("ok", "missing", "optional_missing", "size_mismatch", "hash_mismatch", "case_mismatch", "skipped", "unverified")
 # The samples of the scenario, and which runs of the plan are walked: the folder form of each, the runs that choose the modules, and
 # the run of the zip form with every module (none ticked), so a zip, each module alone and all of them are all seen once.
 REPRESENTATIVE = ("starfall-complete", "starfall-broken", "racer-complete", "racer-broken", "racer-structure", "perf-complete", "perf-broken", "perf-structure",
-                  "audio-complete", "audio-broken", "audio-structure", "ui-complete", "ui-broken", "ui-structure")
+                  "audio-complete", "audio-broken", "audio-structure", "ui-complete", "ui-broken", "ui-structure", "layout-complete", "layout-broken", "layout-structure")
 AI_RUNS = (("starfall-broken", "folder", ("build_integrity",), "build_integrity"), ("racer-broken", "folder", ("input_sequence",), "input_sequence"),
            ("perf-broken", "folder", ("performance_budget",), "performance_budget"), ("audio-broken", "folder", ("audio_cues",), "audio_cues"),
-           ("ui-broken", "folder", ("ui_contrast",), "ui_contrast"))
+           ("ui-broken", "folder", ("ui_contrast",), "ui_contrast"), ("layout-broken", "folder", ("layout_stress",), "layout_stress"))
 
 
 class Locale:
@@ -270,6 +270,59 @@ def contrast_lines(w, run):
                   f"{L.get('ui_contrast.item.required')} {ratio(item['requiredHundredths'])}:1, \"{verdict}\"{ends}; four colour pairs (normal vision and the three modes) with a swatch each.")
 
 
+def number(value):
+    """A whole number as the English page writes it: 3440 reads 3,440."""
+    return f"{value:,}"
+
+
+def layout_lines(w, run):
+    L = w.locale
+    result = run.get("ls")
+    if result is None:
+        w.add(f"- There is no {L.get('layout_stress.heading')} panel on the page.")
+        return
+    limits = result["thresholds"]
+    w.add(f"- The {w.label('layout_stress.heading')} panel shows {L.get('layout_stress.totals.found')} {result['exportsTotal']} and "
+          f"{L.get('layout_stress.totals.analyzed')} {result['exportsAnalyzed']}"
+          f"{' (and a note that only some of them were analyzed)' if result['exportsTotal'] > result['exportsAnalyzed'] else ''}, "
+          f"and {w.label('layout_stress.thresholds.heading')} with three values: {L.get('layout_stress.thresholds.level')} {limits['level']}, "
+          f"{L.get('layout_stress.thresholds.min_target')} {number(limits['minTargetPx'])} px, {L.get('layout_stress.thresholds.overlap_min')} "
+          f"{number(limits['overlapMinPercent'])}%.")
+    w.add(f"- It lists {len(result['exports'])} export(s) under {w.label('layout_stress.exports.heading')}:")
+    for entry in result["exports"]:
+        state = L.get("layout_stress.state." + entry["state"])
+        if entry["state"] == "invalid":
+            w.add(f"  - `{entry['path']}`: {L.get('layout_stress.export.state')} \"{state}\"; the note \"{L.get('layout_stress.export.invalid_note')}\" and no layout card.")
+            continue
+        label = entry["export"] or {}
+        rules = "; ".join(f"{L.get('layout_stress.export.rule').replace('{rule}', L.get('layout_stress.issue.' + rule))} {entry['byRule'][key]}"
+                          for rule, key in samples.LS_RULE_KEYS)
+        w.add(f"  - `{entry['path']}`: \"{state}\"; {L.get('layout_stress.export.name')} \"{label.get('name') or L.get('layout_stress.export.not_given')}\", "
+              f"{L.get('layout_stress.export.layouts')} {number(entry['layoutsTotal'])}, {L.get('layout_stress.export.elements')} {number(entry['elementsTotal'])}, "
+              f"{L.get('layout_stress.export.judged')} {number(entry['judgedElements'])}, {L.get('layout_stress.export.interactive')} {number(entry['interactiveElements'])}, "
+              f"{L.get('layout_stress.export.decor')} {number(entry['decorElements'])}, {L.get('layout_stress.export.failing')} {number(entry['failingElements'])}; {rules}.")
+        if entry["state"] == "empty":
+            w.add("    - The note \"" + L.get("layout_stress.export.empty_note") + "\" and no layout card (nothing to judge).")
+            continue
+        w.add(f"    - {len(entry['layouts'])} layout card(s) under {w.label('layout_stress.layouts.heading')}"
+              f"{', and a note that ' + number(entry['layoutsOmitted']) + ' more are not listed' if entry['layoutsOmitted'] else ''}, in this order:")
+        for layout in entry["layouts"]:
+            safe = layout["safeArea"]
+            where = (f"{L.get('layout_stress.layout.safe_area')} x {number(safe['x'])}, y {number(safe['y'])}, {number(safe['w'])} by {number(safe['h'])}"
+                     if safe else f"{L.get('layout_stress.layout.safe_area')} \"{L.get('layout_stress.layout.safe_area_none')}\"")
+            w.add(f"      - `{layout['screenId']}` at {number(layout['width'])} by {number(layout['height'])}: {L.get('layout_stress.layout.judged')} {number(layout['judged'])}, "
+                  f"{L.get('layout_stress.layout.failing')} {number(layout['failing'])}; {where}"
+                  f"{'; and a note that ' + number(layout['itemsOmitted']) + ' more elements are not listed' if layout['itemsOmitted'] else ''}.")
+            if not layout["items"]:
+                w.add(f"        - No figure and no table: \"{L.get('layout_stress.items.none')}\".")
+                continue
+            w.add(f"        - A figure with {len(layout['items'])} numbered box(es) and a table, one row per failing element, in this order:")
+            for position, item in enumerate(layout["items"], 1):
+                problems = ", ".join(f"\"{L.get('layout_stress.issue.' + rule)}\"" for bit, rule, _ in samples.LS_RULE_BITS if item["issueBits"] & bit)
+                kind = L.get("layout_stress.kind." + item["kind"]) + (f" ({L.get('layout_stress.items.interactive')})" if item["interactive"] else "")
+                w.add(f"          - {position}. `{item['id']}`: {kind}, box {number(item['x'])}, {number(item['y'])}, {number(item['w'])}, {number(item['h'])}; {problems}.")
+
+
 def run_step(w, run, ai):
     L = w.locale
     ticked = [L.get("modules.name." + module) for module in run["modules"]]
@@ -292,6 +345,7 @@ def run_step(w, run, ai):
     performance_lines(w, run)
     audio_lines(w, run)
     contrast_lines(w, run)
+    layout_lines(w, run)
     w.indent = ""
     if ai is not None:
         w.add(f"5. Scroll to {w.label('ai_report.heading').replace('{module}', L.get('modules.name.' + ai))} and click {w.label('ai_report.preview.button')}:")

@@ -1114,6 +1114,10 @@ def build_samples():
                "(exports_not_analyzed).",
                {f"export-{n}{LS_SUFFIX}": lf(LS_PASSING) for n in range(1, 6)}, module="layout_stress",
                expected={"codes": ls_codes("exports_not_analyzed")}),
+        Sample("layout-failing-5000", "LS 8.6", "One valid export of 5000 interactive buttons of 16 by 16 pixels in 20 layouts of 250 (24 px is the smallest "
+               "target): the first 200 get a target_too_small, one finding says the rest were left out (findings_truncated).",
+               {LS_FAILING_FILE: ls_failing_document()}, module="layout_stress",
+               expected={"codes": ls_codes("target_too_small") * LS_MAX_FINDINGS + ls_codes("findings_truncated")}),
         Sample("layout-not-candidates", "LS 8.6", "Valid exports under names that are not candidates (letter case, no stem, another suffix, a manifest, "
                "__MACOSX, an AppleDouble file): the module is skipped.",
                {name: lf(LS_SMALLEST) for name in ("Menus.Layout-Stress.JSON", LS_SUFFIX, "a" + LS_SUFFIX + ".txt", "__MACOSX/a" + LS_SUFFIX, "Saved/._a" + LS_SUFFIX)}
@@ -1581,12 +1585,30 @@ def uc_plan():
 
 
 # --- docs/layout-stress.md 8.3 to 8.6: what the Layout Stress samples must give (task X17) -----------------------------------
-# THE SWITCH. False in stage 1 of X17: the backend module (B27, B28) and the UI (F16) do not exist, so e2e_plan(), the smoke and
-# scenario.py do not ask for these runs. Stage 2 sets it to True: ls_plan() is then appended to e2e_plan() and the module rows of
-# the older runs gain `layout_stress`. samples.json carries the plan either way (`layoutStress.plan`) and says whether it is wired. The
-# version of the document is a constant here (the generator has no docs/ folder); a test compares it with the document's own version row.
-LS_WIRED = False
+# THE SWITCH. True since stage 2 of X17: the backend module (B27, B28) and the UI (F16) exist, so e2e_plan() appends ls_plan() and the
+# module rows of the older runs gain `layout_stress`; the e2e spec, the smoke and scenario.py read the same plan, and samples.json says so
+# (`layoutStress.wired`). The version of the document is a constant here (the generator has no docs/ folder); a test compares it with the
+# document's own version row.
+LS_WIRED = True
 LS_DOC_VERSION = "0.1.1"
+# 8.6: one valid export of 5000 interactive buttons of 16 by 16 pixels on a grid with gaps (no pair overlaps), in 20 layouts of 250:
+# `target_too_small` (medium: 2 * 16 = 32 >= 24) on every one, the biggest result a run can have: 200 findings and the one that says the rest
+# were left out.
+LS_FAILING_FILE = "failing" + LS_SUFFIX
+LS_FAILING_LAYOUTS = 20
+LS_FAILING_PER_LAYOUT = 250
+LS_FAILING_ELEMENTS = LS_FAILING_LAYOUTS * LS_FAILING_PER_LAYOUT
+LS_FAILING_COLUMNS = 25  # a grid of 25 columns and 10 rows at a pitch of 40 pixels: x 0 to 976, y 0 to 360
+LS_FAILING_PITCH = 40
+LS_MAX_FINDINGS = 200  # 4.9 (LS7): the findings kept per export
+LS_MAX_RESULT_LAYOUTS = 8  # 5.2: the layouts described per export
+LS_MAX_ITEMS = 4  # 5.2: the elements described per layout
+LS_RULES = ("clipped", "covered", "offscreen", "outsideSafeArea", "outsideViewport", "overlap", "textOverflow", "tooSmall")
+# 5.2 `issueBits`: the bit, the rule as the locale files and the page name it, and its key in `byRule`, in the order of the table.
+LS_RULE_BITS = ((1, "offscreen", "offscreen"), (2, "outside_viewport", "outsideViewport"), (4, "outside_safe_area", "outsideSafeArea"),
+                (8, "clipped", "clipped"), (16, "overlap", "overlap"), (32, "covered", "covered"), (64, "too_small", "tooSmall"),
+                (128, "text_overflow", "textOverflow"))
+LS_RULE_KEYS = tuple((rule, key) for _, rule, key in LS_RULE_BITS)
 
 
 def ls_finding(code, severity, path, **params):
@@ -1613,10 +1635,90 @@ def ls_broken_findings(prefix=""):
     ]
 
 
+def ls_box(ident, kind, interactive, x, y, w, h, bits):
+    """One failing element of a layout of the result (5.2 `items`): the members as the document names them."""
+    return {"id": ident, "kind": kind, "interactive": interactive, "x": x, "y": y, "w": w, "h": h, "issueBits": bits}
+
+
+def ls_layout(screen, width, height, safe, judged, failing, items=(), omitted=0):
+    """One entry of an export's `layouts` (5.2); `safe` is a rect or None."""
+    return {"screenId": screen, "width": width, "height": height, "safeArea": safe, "judged": judged, "failing": failing, "items": list(items),
+            "itemsOmitted": omitted}
+
+
+def ls_entry(path, state, name=None, sizes=(0, 0, 0, 0, 0), failing=0, by_rule=None, layouts=(), omitted=0, labeled=True):
+    """One entry of the result's `exports` (5.2); `sizes`: layouts, elements, judged, interactive and decor elements; `by_rule`: rule -> findings.
+    An invalid export has no `export` and every number 0 (5.2 "What each task writes")."""
+    counts = dict.fromkeys(LS_RULES, 0) | (by_rule or {})
+    return {"path": path, "state": state, "export": {"name": name, "engine": None, "build": None} if labeled else None,
+            "layoutsTotal": sizes[0], "elementsTotal": sizes[1], "judgedElements": sizes[2], "interactiveElements": sizes[3], "decorElements": sizes[4],
+            "failingElements": failing, "byRule": counts, "layouts": list(layouts), "layoutsOmitted": omitted}
+
+
+def ls_result(total, analyzed, exports):
+    """The `document` of the result: the thresholds are those of level AA (3.3, 4.6)."""
+    return {"exportsTotal": total, "exportsAnalyzed": analyzed, "exports": exports,
+            "thresholds": {"level": "AA", "minTargetPx": 24, "overlapMinPercent": 10}}
+
+
+def ls_complete_result():
+    """8.3: three layouts, 19 elements (14 judged, 5 interactive, 2 decor), none failing."""
+    return ls_result(1, 1, [ls_entry(LS_FILE, "ok", "Inventory and HUD", (3, 19, 14, 5, 2), layouts=[
+        ls_layout("inventory", 1920, 1080, None, 4, 0),
+        ls_layout("inventory", 3440, 1440, ls_rect(120, 0, 3200, 1440), 4, 0),
+        ls_layout("hud", 1280, 720, ls_rect(64, 36, 1152, 648), 6, 0)])])
+
+
+def ls_broken_result(prefix=""):
+    """8.4: four layouts, the failing ones first (3440x1440 with 3, the HUD with 7 of which 4 are described, 1280x720 with 1, then 1920x1080)."""
+    layouts = [
+        ls_layout("inventory", 3440, 1440, ls_rect(120, 0, 3200, 1440), 4, 3, [
+            ls_box("title", "text", False, 1140, 330, 400, 48, 128), ls_box("item_icon", "image", False, -20, 400, 96, 96, 2),
+            ls_box("use_button", "button", True, 3400, 1040, 180, 56, 10)]),
+        ls_layout("hud", 1280, 720, ls_rect(64, 36, 1152, 648), 7, 7, [
+            ls_box("health_text", "text", False, 40, 36, 200, 32, 4), ls_box("heal_button", "button", True, 500, 600, 100, 48, 16),
+            ls_box("buff_button", "button", True, 560, 600, 100, 48, 16), ls_box("shop_button", "button", True, 700, 500, 40, 40, 32)], 3),
+        ls_layout("inventory", 1280, 720, None, 1, 1, [ls_box("use_button", "button", True, 1300, 600, 120, 56, 1)]),
+        ls_layout("inventory", 1920, 1080, None, 4, 0)]
+    rules = {"clipped": 1, "covered": 1, "offscreen": 1, "outsideSafeArea": 1, "outsideViewport": 2, "overlap": 1, "textOverflow": 1, "tooSmall": 2}
+    return ls_result(1, 1, [ls_entry(prefix + LS_FILE, "ok", "Inventory and HUD, stressed", (4, 21, 16, 11, 2), 11, rules, layouts)])
+
+
+def ls_grid(number):
+    """The element `number` (0 to 249) of a layout of the failing export: its column and row on the grid, no pair sharing a pixel."""
+    return (number % LS_FAILING_COLUMNS) * LS_FAILING_PITCH, (number // LS_FAILING_COLUMNS) * LS_FAILING_PITCH
+
+
+def ls_failing_document():
+    """8.6: 20 layouts `s0` to `s19` of 250 buttons `e0` to `e249` (ids repeat across layouts, which is allowed), a valid export of about 0.45 MB."""
+    layouts = []
+    for layout in range(LS_FAILING_LAYOUTS):
+        buttons = ",".join('{"id":"e%d","kind":"button","interactive":true,"x":%d,"y":%d,"w":16,"h":16}' % ((n,) + ls_grid(n))
+                           for n in range(LS_FAILING_PER_LAYOUT))
+        layouts.append('{"screen":"s%d",' % layout + LS_V + ',"elements":[' + buttons + "]}")
+    return lf("{" + LS_H + ',"layouts":[' + ",".join(layouts) + "]}")
+
+
+def ls_failing_findings():
+    """8.6: 200 `target_too_small` (the first 200 elements of the file: all of layout `s0` but the last 50) and one `findings_truncated`."""
+    found = [ls_finding("target_too_small", "medium", LS_FAILING_FILE, elementId=f"e{n}", heightPx=16, requiredPx=24, screenId="s0",
+                        viewportHeightPx=720, viewportWidthPx=1280, widthPx=16) for n in range(LS_MAX_FINDINGS)]
+    return found + [ls_finding("findings_truncated", "medium", LS_FAILING_FILE, maxFindings=LS_MAX_FINDINGS, findingsTotal=LS_FAILING_ELEMENTS)]
+
+
+def ls_failing_result():
+    """8.6: 5000 failing elements: 8 layouts of 4 described elements (`itemsOmitted` 246), `layoutsOmitted` 12."""
+    layouts = [ls_layout(f"s{n}", 1280, 720, None, LS_FAILING_PER_LAYOUT, LS_FAILING_PER_LAYOUT,
+                         [ls_box(f"e{c}", "button", True, *ls_grid(c), 16, 16, 64) for c in range(LS_MAX_ITEMS)], LS_FAILING_PER_LAYOUT - LS_MAX_ITEMS)
+               for n in range(LS_MAX_RESULT_LAYOUTS)]
+    return ls_result(1, 1, [ls_entry(LS_FAILING_FILE, "ok", None, (LS_FAILING_LAYOUTS, LS_FAILING_ELEMENTS, LS_FAILING_ELEMENTS, LS_FAILING_ELEMENTS, 0),
+                                     LS_FAILING_ELEMENTS, {"tooSmall": LS_FAILING_ELEMENTS}, layouts, LS_FAILING_LAYOUTS - LS_MAX_RESULT_LAYOUTS)])
+
+
 def ls_plan():
-    """The runs for the Layout Stress samples, in the shape of e2e_plan() (the same keys, plus `ls`, the panel, which stage 2 pins from 8.3 and 8.4
-    once the UI exists): the sample and how it is given, the modules ticked, the findings (code, severity, path, params) and the status of each
-    module row (six modules once the backend lists this one)."""
+    """The runs for the Layout Stress samples, in the shape of e2e_plan() (the same keys, plus `ls`, the `document` of the result that the page draws
+    from, 8.3 to 8.6): the sample and how it is given, the modules ticked, the findings (code, severity, path, params) and the status of each
+    module row (six modules)."""
     only_ls = ["layout_stress"]
     others = {"build_integrity": "skipped", "input_sequence": "skipped", "performance_budget": "skipped", "audio_cues": "skipped",
               "ui_contrast": "skipped"}  # not ticked
@@ -1624,19 +1726,28 @@ def ls_plan():
     invalid = lambda path, problem, pointer: ls_finding("export_invalid", "high", path, layoutProblem=problem, layoutPointer=pointer)  # noqa: E731
     structure = [invalid("cut" + LS_SUFFIX, "syntax", ""), ls_finding("export_empty", "medium", "empty" + LS_SUFFIX),
                  invalid("version2" + LS_SUFFIX, "unsupported_version", "/formatVersion"), invalid("wrongtype" + LS_SUFFIX, "wrong_type", "")]
+    # The empty export is valid and has nothing to judge (one layout, no element); an invalid one has no `export` and every number 0.
+    structure_result = ls_result(4, 4, [
+        ls_entry("cut" + LS_SUFFIX, "invalid", labeled=False), ls_entry("empty" + LS_SUFFIX, "empty", sizes=(1, 0, 0, 0, 0)),
+        ls_entry("version2" + LS_SUFFIX, "invalid", labeled=False), ls_entry("wrongtype" + LS_SUFFIX, "invalid", labeled=False)])
     not_analyzed = [ls_finding("exports_not_analyzed", "medium", None, exportsTotal=5, maxExports=LS_MAX_EXPORTS)]
+    # `layout-many`: the first four exports are judged; each has the one passing button `play` of 8.1 (a layout `menu` of 1280 by 720).
+    many = ls_result(5, 4, [ls_entry(f"export-{n}{LS_SUFFIX}", "ok", None, (1, 1, 1, 1, 0), layouts=[ls_layout("menu", 1280, 720, None, 1, 0)])
+                            for n in range(1, 5)])
     runs = [
-        ("layout-complete", "folder", [], rows),
-        ("layout-complete", "zip", [], rows),
-        ("layout-broken", "folder", ls_broken_findings(), rows),
-        ("layout-broken", "zip", ls_broken_findings(), rows),
-        ("layout-wrapped", "zip", ls_broken_findings(LS_WRAPPER + "/"), rows),
-        ("layout-structure", "folder", structure, rows),
-        ("layout-many", "folder", not_analyzed, rows),
-        ("layout-many", "zip", not_analyzed, rows),
-        ("layout-not-candidates", "folder", [], {**others, "layout_stress": "skipped"}),
+        ("layout-complete", "folder", [], ls_complete_result(), rows),
+        ("layout-complete", "zip", [], ls_complete_result(), rows),
+        ("layout-broken", "folder", ls_broken_findings(), ls_broken_result(), rows),
+        ("layout-broken", "zip", ls_broken_findings(), ls_broken_result(), rows),
+        ("layout-wrapped", "zip", ls_broken_findings(LS_WRAPPER + "/"), ls_broken_result(LS_WRAPPER + "/"), rows),
+        ("layout-structure", "folder", structure, structure_result, rows),
+        ("layout-many", "folder", not_analyzed, many, rows),
+        ("layout-many", "zip", not_analyzed, many, rows),
+        ("layout-failing-5000", "folder", ls_failing_findings(), ls_failing_result(), rows),
+        ("layout-not-candidates", "folder", [], None, {**others, "layout_stress": "skipped"}),
     ]
-    return [{"sample": sample, "kind": kind, "modules": only_ls, "findings": found, "ls": None, "moduleStatus": status} for sample, kind, found, status in runs]
+    return [{"sample": sample, "kind": kind, "modules": only_ls, "findings": found, "ls": panel, "moduleStatus": status}
+            for sample, kind, found, panel, status in runs]
 
 
 # --- docs/session-stability.md 8.3 to 8.6: what the Session Stability samples must give (task X18) -------------------------

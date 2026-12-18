@@ -133,6 +133,49 @@ export interface UcResult {
   thresholds: { level: string; textHundredths: number; largeTextHundredths: number; componentHundredths: number };
   exports: UcExport[];
 }
+export interface LsBox {
+  id: string;
+  kind: 'button' | 'text' | 'image' | 'container' | 'decor';
+  interactive: boolean;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** The sum of 1 offscreen, 2 outsideViewport, 4 outsideSafeArea, 8 clipped, 16 overlap, 32 covered, 64 tooSmall, 128 textOverflow. */
+  issueBits: number;
+}
+export interface LsLayout {
+  screenId: string;
+  width: number;
+  height: number;
+  safeArea: { x: number; y: number; w: number; h: number } | null;
+  judged: number;
+  failing: number;
+  items: LsBox[];
+  itemsOmitted: number;
+}
+export interface LsExport {
+  path: string;
+  state: string;
+  /** `null` for an invalid export. */
+  export: { name: string | null; engine: string | null; build: string | null } | null;
+  layoutsTotal: number;
+  elementsTotal: number;
+  judgedElements: number;
+  interactiveElements: number;
+  decorElements: number;
+  failingElements: number;
+  byRule: Record<'offscreen' | 'outsideViewport' | 'outsideSafeArea' | 'clipped' | 'overlap' | 'covered' | 'tooSmall' | 'textOverflow', number>;
+  layouts: LsLayout[];
+  layoutsOmitted: number;
+}
+/** The `document` of the module result (docs/layout-stress.md 5.2): what the page draws from. */
+export interface LsResult {
+  exportsTotal: number;
+  exportsAnalyzed: number;
+  thresholds: { level: string; minTargetPx: number; overlapMinPercent: number };
+  exports: LsExport[];
+}
 export interface PlannedRun {
   sample: string;
   kind: 'folder' | 'zip';
@@ -146,6 +189,8 @@ export interface PlannedRun {
   ac?: AcResult | null;
   /** Absent in the runs of the older modules. */
   uc?: UcResult | null;
+  /** Absent in the runs of the older modules. */
+  ls?: LsResult | null;
   moduleStatus: Record<string, string>;
 }
 export interface SampleIndex {
@@ -153,7 +198,7 @@ export interface SampleIndex {
   e2e: PlannedRun[];
 }
 
-export const MODULES = ['audio_cues', 'build_integrity', 'input_sequence', 'performance_budget', 'ui_contrast'] as const;
+export const MODULES = ['audio_cues', 'build_integrity', 'input_sequence', 'layout_stress', 'performance_budget', 'ui_contrast'] as const;
 export const SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'] as const;
 
 function required(name: string): string {

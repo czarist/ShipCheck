@@ -321,7 +321,7 @@ class GeneratedFiles(unittest.TestCase):
             index = json.loads((Path(folder) / "samples.json").read_text(encoding="utf-8"))
             self.assertEqual(index["uiContrast"], {"wired": True})  # the plan is the `e2e` member only, not a second copy
             self.assertEqual([r for r in index["e2e"] if r["sample"].startswith("ui-")],
-                             json.loads(json.dumps([{**run, "bi": None, "is": None, "pb": None, "ac": None} for run in samples.uc_plan()])))
+                             json.loads(json.dumps([{**run, "bi": None, "is": None, "pb": None, "ac": None, "moduleStatus": {**run["moduleStatus"], "layout_stress": "skipped"}} for run in samples.uc_plan()])))
             by = {s["name"]: s for s in index["samples"]}
             for name in UC_NAMES:
                 self.assertEqual(by[name]["module"], "ui_contrast", name)
@@ -475,7 +475,8 @@ class TheExpectations(unittest.TestCase):
         plan = samples.e2e_plan()
         added = [r for r in plan if r["sample"].startswith("ui-")]
         self.assertEqual(len(added), len(self.plan))
-        self.assertEqual(plan[len(plan) - len(added):], added)  # appended, in the order of uc_plan() (the next modules come after them)
+        first = plan.index(added[0])
+        self.assertEqual(plan[first:first + len(added)], added)  # appended, in the order of uc_plan() (the Layout Stress runs of X17 come after them)
         self.assertTrue(all(r["bi"] is None and r["is"] is None and r["pb"] is None and r["ac"] is None for r in added))
         for run in plan:
             self.assertIn("ui_contrast", run["moduleStatus"], run)
