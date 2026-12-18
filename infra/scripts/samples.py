@@ -1586,7 +1586,7 @@ def uc_plan():
 # the older runs gain `layout_stress`. samples.json carries the plan either way (`layoutStress.plan`) and says whether it is wired. The
 # version of the document is a constant here (the generator has no docs/ folder); a test compares it with the document's own version row.
 LS_WIRED = False
-LS_DOC_VERSION = "0.1.0"
+LS_DOC_VERSION = "0.1.1"
 
 
 def ls_finding(code, severity, path, **params):
