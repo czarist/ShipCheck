@@ -37,6 +37,7 @@ final class SandboxScanner {
         FILE_SYSTEM,
         FRAMEWORK_AND_STORAGE,
         PARSERS,
+        IMAGES,
         AI,
         LAYERING
     }
@@ -189,6 +190,10 @@ final class SandboxScanner {
                 || name.startsWith("tools/jackson/")
                 || name.startsWith("com/fasterxml/jackson/")) {
             return Group.PARSERS;
+        }
+        // docs/ui-contrast.md 7: the module has no way to open a picture
+        if (name.startsWith("javax/imageio/") || name.startsWith("java/awt/image/") || name.startsWith("javax/swing/")) {
+            return Group.IMAGES;
         }
         if (name.startsWith(BACKEND + "ai/")) {
             return Group.AI;

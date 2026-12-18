@@ -127,6 +127,22 @@ class ModuleSandboxTest {
         assertEquals(List.of(), found);
     }
 
+    @Test
+    void givenTheScanOfTheModulesPackage_whenItsClassesAreListed_thenItVisitsTheUiContrastModuleAndItsHelpers() throws Exception {
+        Path classes = root(GenericEngineAdapter.class);
+
+        List<String> visited = SandboxScanner.classFiles(classes.resolve("io/shipcheck/backend/modules")).stream()
+                .map(file -> classes.relativize(file).toString().replace('\\', '/'))
+                .toList();
+
+        for (String name : List.of("UiContrastModule", "ExportReader", "UiExport", "Discovery", "Summary", "ExportProblem")) {
+            assertTrue(visited.contains("io/shipcheck/backend/modules/ui_contrast/" + name + ".class"), name + " in " + visited);
+        }
+        List<Violation> found = SandboxScanner.scanTree(
+                classes, classes.resolve("io/shipcheck/backend/modules/ui_contrast"), n -> Layer.module(segment(n, "modules/")));
+        assertEquals(List.of(), found);
+    }
+
     // ---- the scanner tests itself --------------------------------------------------------------
 
     @Test
@@ -134,6 +150,7 @@ class ModuleSandboxTest {
         List<Violation> found = scanFixture("BadFixture", Layer.module("fixture"));
         found = new java.util.ArrayList<>(found);
         found.addAll(SandboxScanner.scan("generated/Storage", referencing("jakarta/persistence/Entity", "jakarta/persistence/EntityManager"), Layer.module("fixture")));
+        found.addAll(SandboxScanner.scan("generated/Images", referencing("javax/imageio/ImageIO", "java/awt/image/BufferedImage", "javax/swing/ImageIcon"), Layer.module("fixture")));
         found.addAll(SandboxScanner.scan("generated/Ai", referencing("io/shipcheck/backend/ai/AiAnalysisService"), Layer.module("fixture")));
 
         Set<String> references = found.stream().map(Violation::reference).collect(Collectors.toCollection(TreeSet::new));
@@ -195,6 +212,10 @@ class ModuleSandboxTest {
                 // parsers
                 "javax/xml/parsers/DocumentBuilderFactory",
                 "tools/jackson/databind/json/JsonMapper",
+                // images (docs/ui-contrast.md, 7)
+                "javax/imageio/ImageIO",
+                "java/awt/image/BufferedImage",
+                "javax/swing/ImageIcon",
                 // AI
                 "io/shipcheck/backend/ai/AiAnalysisService"));
 

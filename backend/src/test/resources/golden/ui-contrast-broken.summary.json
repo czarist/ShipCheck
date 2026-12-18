@@ -1,0 +1,17 @@
+{
+  "exportsTotal": 1,
+  "exportsAnalyzed": 1,
+  "thresholds": null,
+  "exports": [
+    {
+      "path": "screens.ui-contrast.json",
+      "state": "ok",
+      "export": { "name": "Menu, HUD and settings", "engine": null, "build": null },
+      "screens": 3,
+      "textElements": 6,
+      "componentElements": 3,
+      "exemptElements": 1,
+      "failingText": null, "failingComponent": null, "collapsing": null, "worstRatioHundredths": null, "screenList": null, "screensOmitted": null, "items": null, "itemsOmitted": null
+    }
+  ]
+}

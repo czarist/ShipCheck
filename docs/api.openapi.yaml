@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ShipCheck local API
-  version: 0.6.0
+  version: 0.7.0
   summary: REST contract of the ShipCheck backend, scope 0.4 (health, version, settings, projects, runs, artifacts, findings, modules, module results, AI reports, errors).
   description: |
     Machine-readable twin of `docs/api.md`; both files carry the same version and must agree.
@@ -10,7 +10,7 @@ info:
     codes and `ParamExpectedType` `array`; nothing that exists changes. 0.3.0 (B7 stage 2) added the result document of a
     module (`GET /runs/{runId}/modules/{moduleId}/result`), the AI report operations, five error codes,
     `RunModule.hasResult`, `Module.aiReport` and the finding codes of the module `build_integrity`.
-    Status: approved 0.6.0 (0.6.0 is a minor, additive release, published whole by B20, which implemented part of it (three of the eight codes of `audio_cues` and the file-level members of its result document) and B21 the rest; 0.5.0 is a minor, additive release, published whole by B14, which implemented part of it and B15 the rest; 0.4.0 is a minor, additive release, published whole by B10, which implemented part of it,
+    Status: approved 0.7.0 (0.7.0 is a minor, additive release, published whole by B25, which implements part of it (three of the seven codes of `ui_contrast` and the file-level members of its result document) and B26 the rest; 0.6.0 is a minor, additive release, published whole by B20, which implemented part of it (three of the eight codes of `audio_cues` and the file-level members of its result document) and B21 the rest; 0.5.0 is a minor, additive release, published whole by B14, which implemented part of it and B15 the rest; 0.4.0 is a minor, additive release, published whole by B10, which implemented part of it,
     and B11 the rest (both are implemented); 0.3.0 is a minor, additive release, see above; 0.2.0 only added to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules; 0.2.2 changes no wire shape and states what the first implementation of the `POST` and the worker settled: see the changelog and "Settled by the first implementation" of `docs/api.md`; 0.2.3 changes no response shape and no endpoint, member, code or status, but tightens what `PATCH /settings` accepts: which base URLs and which keys are `validation.invalid_url` and `validation.invalid_characters`, and at most 20 `validation.unknown_field` violations per request; see the changelog). Owner: backend lane.
     Errors carry a stable `code` and `params`, never display text; the frontend translates them.
     404, 405 and 413 apply to every path. A 405 carries an `Allow` header listing the methods the path supports.
@@ -204,10 +204,10 @@ paths:
               schema: { $ref: "#/components/schemas/VersionInfo" }
               examples:
                 versions:
-                  summary: Application 0.1.0.0 serving contract 0.6.0.
+                  summary: Application 0.1.0.0 serving contract 0.7.0.
                   value:
                     version: "0.1.0.0"
-                    apiVersion: "0.6.0"
+                    apiVersion: "0.7.0"
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1442,7 +1442,7 @@ paths:
               schema: { $ref: "#/components/schemas/ModuleList" }
               examples:
                 builtIn:
-                  summary: The built-in module, Build Integrity and Input Sequence, the contract whole (the thirteen codes of Build Integrity and the ten of Input Sequence, and the AI report of both; the running backend lists exactly this since B11).
+                  summary: The built-in module, Build Integrity and Input Sequence, the contract whole (the thirteen codes of Build Integrity and the ten of Input Sequence, and the AI report of both; the running backend lists exactly this since B11, except for `ui_contrast`, whose example shows its codes and `aiReport` true whole, the running list has only its three structure codes and `aiReport` false until B26).
                   value:
                     items:
                       - id: audio_cues
@@ -1519,6 +1519,18 @@ paths:
                           - performance_budget.memory_growth
                           - performance_budget.memory_over
                           - performance_budget.scene_not_captured
+                      - id: ui_contrast
+                        version: "0.1.0"
+                        state: ready
+                        aiReport: true
+                        findingCodes:
+                          - ui_contrast.component_contrast_low
+                          - ui_contrast.cvd_collapse
+                          - ui_contrast.export_empty
+                          - ui_contrast.export_invalid
+                          - ui_contrast.exports_not_analyzed
+                          - ui_contrast.findings_truncated
+                          - ui_contrast.text_contrast_low
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1681,6 +1693,75 @@ paths:
                             - { id: door_open, directional: false, windowMs: 500, alternatives: 1, occurrences: 2, covered: 2, directionLost: 0, missed: 0, uncoveredMs: [] }
                             - { id: timer_expired, directional: false, windowMs: 200, alternatives: 1, occurrences: 1, covered: 1, directionLost: 0, missed: 0, uncoveredMs: [] }
                           cuesOmitted: 0
+                recordedUiExports:
+                  summary: One export judged, the broken sample of `docs/ui-contrast.md` 8.4 (three of its nine described elements shown; the rest are counted in `itemsOmitted`).
+                  value:
+                    runId: 019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f
+                    moduleId: ui_contrast
+                    moduleVersion: "0.1.0"
+                    schema: ui_contrast.summary/1
+                    document:
+                      exportsTotal: 1
+                      exportsAnalyzed: 1
+                      thresholds: { level: AA, textHundredths: 450, largeTextHundredths: 300, componentHundredths: 300 }
+                      exports:
+                        - path: screens.ui-contrast.json
+                          state: ok
+                          export: { name: "Menu, HUD and settings", engine: null, build: null }
+                          screens: 3
+                          textElements: 6
+                          componentElements: 3
+                          exemptElements: 1
+                          failingText: 3
+                          failingComponent: 1
+                          collapsing: { protanopia: 2, deuteranopia: 0, tritanopia: 0 }
+                          worstRatioHundredths: 157
+                          screenList:
+                            - { id: main_menu, judged: 4, failing: 2, collapsing: 0 }
+                            - { id: hud, judged: 2, failing: 0, collapsing: 2 }
+                            - { id: settings, judged: 3, failing: 2, collapsing: 0 }
+                          screensOmitted: 0
+                          items:
+                            - screenId: main_menu
+                              id: error_text
+                              kind: text
+                              sizeClass: normal
+                              fg: "#ff0000"
+                              bg: "#202020"
+                              ratioHundredths: 407
+                              requiredHundredths: 450
+                              passes: false
+                              simulated:
+                                protanopia: { fg: "#6d5f00", bg: "#202020", ratioHundredths: 254, collapses: false }
+                                deuteranopia: { fg: "#a39000", bg: "#202020", ratioHundredths: 509, collapses: false }
+                                tritanopia: { fg: "#ff000f", bg: "#202020", ratioHundredths: 408, collapses: false }
+                            - screenId: hud
+                              id: danger_label
+                              kind: text
+                              sizeClass: normal
+                              fg: "#ff0000"
+                              bg: "#000000"
+                              ratioHundredths: 525
+                              requiredHundredths: 450
+                              passes: true
+                              simulated:
+                                protanopia: { fg: "#6d5f00", bg: "#000000", ratioHundredths: 328, collapses: true }
+                                deuteranopia: { fg: "#a39000", bg: "#000000", ratioHundredths: 656, collapses: false }
+                                tritanopia: { fg: "#ff000f", bg: "#000000", ratioHundredths: 525, collapses: false }
+                            - screenId: main_menu
+                              id: play_border
+                              kind: component
+                              sizeClass: null
+                              fg: "#e0e0e0"
+                              bg: "#202020"
+                              ratioHundredths: 1234
+                              requiredHundredths: 300
+                              passes: true
+                              simulated:
+                                protanopia: { fg: "#e0e0e0", bg: "#202020", ratioHundredths: 1234, collapses: false }
+                                deuteranopia: { fg: "#e0e0e0", bg: "#202020", ratioHundredths: 1234, collapses: false }
+                                tritanopia: { fg: "#e0e0e0", bg: "#202020", ratioHundredths: 1234, collapses: false }
+                          itemsOmitted: 6
                 noManifest:
                   summary: The build has no manifest.
                   value:
@@ -2240,7 +2321,7 @@ components:
           type: string
           pattern: '^\d+\.\d+\.\d+$'
           description: Equals `info.version` of this document.
-          examples: ["0.6.0"]
+          examples: ["0.7.0"]
     Settings:
       type: object
       required: [language, ai]
@@ -2967,6 +3048,32 @@ components:
               $ref: "#/components/schemas/FindingParamFirstOccurrenceIndex"
             firstOccurrenceMs:
               $ref: "#/components/schemas/FindingParamFirstOccurrenceMs"
+            exportProblem:
+              $ref: "#/components/schemas/FindingParamExportProblem"
+            exportPointer:
+              $ref: "#/components/schemas/FindingParamExportPointer"
+            maxExports:
+              $ref: "#/components/schemas/FindingParamMaxExports"
+            exportsTotal:
+              $ref: "#/components/schemas/FindingParamExportsTotal"
+            screenId:
+              $ref: "#/components/schemas/FindingParamScreenId"
+            elementId:
+              $ref: "#/components/schemas/FindingParamElementId"
+            ratioHundredths:
+              $ref: "#/components/schemas/FindingParamRatioHundredths"
+            requiredHundredths:
+              $ref: "#/components/schemas/FindingParamRequiredHundredths"
+            simulatedRatioHundredths:
+              $ref: "#/components/schemas/FindingParamSimulatedRatioHundredths"
+            visionMode:
+              $ref: "#/components/schemas/FindingParamVisionMode"
+            sizeClass:
+              $ref: "#/components/schemas/FindingParamSizeClass"
+            maxFindings:
+              $ref: "#/components/schemas/FindingParamMaxFindings"
+            findingsTotal:
+              $ref: "#/components/schemas/FindingParamFindingsTotal"
         location:
           $ref: "#/components/schemas/FindingLocation"
         evidence:
@@ -3048,6 +3155,13 @@ components:
         - audio_cues.cue_sometimes_missed
         - audio_cues.cue_direction_lost
         - audio_cues.cue_not_exercised
+        - ui_contrast.export_invalid
+        - ui_contrast.export_empty
+        - ui_contrast.exports_not_analyzed
+        - ui_contrast.text_contrast_low
+        - ui_contrast.component_contrast_low
+        - ui_contrast.cvd_collapse
+        - ui_contrast.findings_truncated
     FindingParamMaxFiles:
       type: integer
       minimum: 1
@@ -3594,6 +3708,134 @@ components:
         moduleVersion: { $ref: "#/components/schemas/SemVer" }
         schema: { type: string, const: "audio_cues.summary/1" }
         document: { $ref: "#/components/schemas/AudioCuesSummary" }
+    UiContrastState:
+      type: string
+      enum: [ok, empty, invalid]
+      description: "`state` of an export in `UiContrastSummary`: `ok` (read, valid, at least one judged element), `empty` (valid, no judged element), `invalid` (a finding explains it). Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11)."
+    UiContrastThresholds:
+      type: object
+      required: [level, textHundredths, largeTextHundredths, componentHundredths]
+      description: "The level in force (the property `shipcheck.ui-contrast.level`) and the three requirements it gives, as integers (`docs/ui-contrast.md` 3.3)."
+      properties:
+        level: { type: string, enum: [AA, AAA] }
+        textHundredths: { type: integer, enum: [450, 700] }
+        largeTextHundredths: { type: integer, enum: [300, 450] }
+        componentHundredths: { type: integer, const: 300 }
+    UiContrastExportLabels:
+      type: object
+      required: [name, engine, build]
+      description: "The labels of the export (`docs/ui-contrast.md` 2.3): untrusted text, at most 120 code points each."
+      properties:
+        name: { type: [string, "null"], maxLength: 120 }
+        engine: { type: [string, "null"], maxLength: 120 }
+        build: { type: [string, "null"], maxLength: 120 }
+    UiContrastCollapsing:
+      type: object
+      required: [protanopia, deuteranopia, tritanopia]
+      description: "How many elements collapse under each vision mode (`docs/ui-contrast.md` 4.5)."
+      properties:
+        protanopia: { type: integer, minimum: 0, maximum: 5000 }
+        deuteranopia: { type: integer, minimum: 0, maximum: 5000 }
+        tritanopia: { type: integer, minimum: 0, maximum: 5000 }
+    UiContrastSimulatedPair:
+      type: object
+      required: [fg, bg, ratioHundredths, collapses]
+      description: "One element as simulated for one vision mode: the two colours, for the UI to paint side by side, the ratio on them and whether the pair collapses (`false` for an element that did not pass in normal vision)."
+      properties:
+        fg: { type: string, pattern: '^#[0-9a-f]{6}$' }
+        bg: { type: string, pattern: '^#[0-9a-f]{6}$' }
+        ratioHundredths: { type: integer, minimum: 100, maximum: 2100 }
+        collapses: { type: boolean }
+    UiContrastSimulated:
+      type: object
+      required: [protanopia, deuteranopia, tritanopia]
+      properties:
+        protanopia: { $ref: "#/components/schemas/UiContrastSimulatedPair" }
+        deuteranopia: { $ref: "#/components/schemas/UiContrastSimulatedPair" }
+        tritanopia: { $ref: "#/components/schemas/UiContrastSimulatedPair" }
+    UiContrastItem:
+      type: object
+      required: [screenId, id, kind, sizeClass, fg, bg, ratioHundredths, requiredHundredths, passes, simulated]
+      description: "One judged element (`docs/ui-contrast.md` 5.2). `fg` is the composited foreground and `bg` the background, as `#rrggbb` produced by the module; `sizeClass` is `null` for a component."
+      properties:
+        screenId: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}$' }
+        id: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}$' }
+        kind: { type: string, enum: [text, component] }
+        sizeClass:
+          type: [string, "null"]
+          enum: [normal, large, null]
+        fg: { type: string, pattern: '^#[0-9a-f]{6}$' }
+        bg: { type: string, pattern: '^#[0-9a-f]{6}$' }
+        ratioHundredths: { type: integer, minimum: 100, maximum: 2100 }
+        requiredHundredths: { type: integer, minimum: 300, maximum: 700 }
+        passes: { type: boolean }
+        simulated: { $ref: "#/components/schemas/UiContrastSimulated" }
+    UiContrastScreen:
+      type: object
+      required: [id, judged, failing, collapsing]
+      description: "One screen of the list of screens (`docs/ui-contrast.md` 5.2): judged elements, failing elements and elements that collapse under at least one mode."
+      properties:
+        id: { type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}$' }
+        judged: { type: integer, minimum: 0, maximum: 5000 }
+        failing: { type: integer, minimum: 0, maximum: 5000 }
+        collapsing: { type: integer, minimum: 0, maximum: 5000 }
+    UiContrastEntry:
+      type: object
+      required: [path, state, export, screens, textElements, componentElements, exemptElements, failingText, failingComponent, collapsing, worstRatioHundredths, screenList, screensOmitted, items, itemsOmitted]
+      description: "One export judged. For `invalid` the labels are `null` and the numbers 0 and the lists empty; for `empty` there is no judged element, so the counts of the rules are 0 and the lists empty; for `ok` the members of the rules are `null` until the rules of B26 fill them (`docs/ui-contrast.md` 5.2). `path` and the labels are untrusted text."
+      properties:
+        path: { type: string, maxLength: 1024 }
+        state: { $ref: "#/components/schemas/UiContrastState" }
+        export:
+          oneOf:
+            - $ref: "#/components/schemas/UiContrastExportLabels"
+            - type: "null"
+        screens: { type: integer, minimum: 0, maximum: 100 }
+        textElements: { type: integer, minimum: 0, maximum: 5000 }
+        componentElements: { type: integer, minimum: 0, maximum: 5000 }
+        exemptElements: { type: integer, minimum: 0, maximum: 5000 }
+        failingText: { type: [integer, "null"], minimum: 0, maximum: 5000 }
+        failingComponent: { type: [integer, "null"], minimum: 0, maximum: 5000 }
+        collapsing:
+          oneOf:
+            - $ref: "#/components/schemas/UiContrastCollapsing"
+            - type: "null"
+        worstRatioHundredths: { type: [integer, "null"], minimum: 100, maximum: 2100 }
+        screenList:
+          type: [array, "null"]
+          maxItems: 8
+          items: { $ref: "#/components/schemas/UiContrastScreen" }
+        screensOmitted: { type: [integer, "null"], minimum: 0, maximum: 100 }
+        items:
+          type: [array, "null"]
+          maxItems: 12
+          items: { $ref: "#/components/schemas/UiContrastItem" }
+        itemsOmitted: { type: [integer, "null"], minimum: 0, maximum: 5000 }
+    UiContrastSummary:
+      type: object
+      required: [exportsTotal, exportsAnalyzed, thresholds, exports]
+      description: "The document `ui_contrast.summary/1` (the schema name is not a member). Semantics: `docs/ui-contrast.md` 5.2. `thresholds` holds the level in force and its requirements; it is `null` until B26."
+      properties:
+        exportsTotal: { type: integer, minimum: 1 }
+        exportsAnalyzed: { type: integer, minimum: 1, maximum: 4 }
+        thresholds:
+          oneOf:
+            - $ref: "#/components/schemas/UiContrastThresholds"
+            - type: "null"
+        exports:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items: { $ref: "#/components/schemas/UiContrastEntry" }
+    UiContrastResult:
+      type: object
+      required: [runId, moduleId, moduleVersion, schema, document]
+      properties:
+        runId: { $ref: "#/components/schemas/Id" }
+        moduleId: { $ref: "#/components/schemas/ModuleId" }
+        moduleVersion: { $ref: "#/components/schemas/SemVer" }
+        schema: { type: string, const: "ui_contrast.summary/1" }
+        document: { $ref: "#/components/schemas/UiContrastSummary" }
     ModuleResult:
       description: The result document of a module, with the schema that names it. One named schema per known document; a client that does not know a `schema` shows nothing for the result.
       oneOf:
@@ -3601,6 +3843,7 @@ components:
         - $ref: "#/components/schemas/InputSequenceResult"
         - $ref: "#/components/schemas/PerformanceBudgetResult"
         - $ref: "#/components/schemas/AudioCuesResult"
+        - $ref: "#/components/schemas/UiContrastResult"
       discriminator:
         propertyName: schema
         mapping:
@@ -3608,6 +3851,7 @@ components:
           "input_sequence.summary/1": "#/components/schemas/InputSequenceResult"
           "performance_budget.summary/1": "#/components/schemas/PerformanceBudgetResult"
           "audio_cues.summary/1": "#/components/schemas/AudioCuesResult"
+          "ui_contrast.summary/1": "#/components/schemas/UiContrastResult"
     AiReportFact:
       type: object
       required: [label, value]
@@ -4086,3 +4330,68 @@ components:
       minimum: 0
       description: "`params.firstOccurrenceMs` of the rule findings of `audio_cues`: the time of that occurrence from the origin of the log, in milliseconds."
       examples: [40000]
+    FindingParamExportProblem:
+      type: string
+      enum: [syntax, encoding, too_large, too_deep, too_many_items, too_long, duplicate_key, unknown_member, missing_member, wrong_type, invalid_value, duplicate_name, unsupported_version, unreadable, more_problems]
+      description: "`params.exportProblem` of `ui_contrast.export_invalid`: why the export is not valid (`docs/ui-contrast.md`, 2.9). The values are those of `logProblem` without `invalid_reference` and `time_order`, which this format has no use for, declared apart because a param name has one meaning. `more_problems` says that the export has more problems than the 20 reported; `unreadable` says that the file was skipped by the ingestion or could not be read. Response-only enum."
+    FindingParamExportPointer:
+      type: string
+      maxLength: 128
+      description: "`params.exportPointer` of `ui_contrast.export_invalid`: an RFC 6901 pointer to the wrong member of the export, or to the member that should exist; `\"\"` for the whole document. An invented member name is cut."
+      examples: ["/screens/0/elements/3/fg"]
+    FindingParamMaxExports:
+      type: integer
+      minimum: 1
+      description: "`params.maxExports` of `ui_contrast.exports_not_analyzed`: how many exports a run judges (4)."
+      examples: [4]
+    FindingParamExportsTotal:
+      type: integer
+      minimum: 5
+      description: "`params.exportsTotal` of `ui_contrast.exports_not_analyzed`: how many exports the input has, more than `maxExports`."
+      examples: [5]
+    FindingParamScreenId:
+      type: string
+      pattern: '^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}$'
+      description: "`params.screenId` of the rule findings of `ui_contrast`: the id of the screen in the export. Data, shown as it is."
+      examples: [settings]
+    FindingParamElementId:
+      type: string
+      pattern: '^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}$'
+      description: "`params.elementId` of the rule findings of `ui_contrast`: the id of the element in its screen. Data, shown as it is."
+      examples: [label_hint]
+    FindingParamRatioHundredths:
+      type: integer
+      minimum: 100
+      maximum: 2100
+      description: "`params.ratioHundredths` of the rule findings of `ui_contrast`: the WCAG contrast ratio of the element in normal vision (the composited colours), times 100, rounded down (447 is 4.47 to 1)."
+      examples: [447]
+    FindingParamRequiredHundredths:
+      type: integer
+      minimum: 300
+      maximum: 700
+      description: "`params.requiredHundredths` of the rule findings of `ui_contrast`: the requirement of the element at the level in force, times 100: one of 300 (3:1), 450 (4.5:1) or 700 (7:1)."
+      examples: [450]
+    FindingParamSimulatedRatioHundredths:
+      type: integer
+      minimum: 100
+      maximum: 2100
+      description: "`params.simulatedRatioHundredths` of `ui_contrast.cvd_collapse`: the WCAG contrast ratio of the element as simulated for `visionMode`, times 100, rounded down."
+      examples: [328]
+    FindingParamVisionMode:
+      type: string
+      enum: [protanopia, deuteranopia, tritanopia]
+      description: "`params.visionMode` of `ui_contrast.cvd_collapse`: the colour-vision deficiency whose simulation collapses the pair. Response-only enum."
+    FindingParamSizeClass:
+      type: string
+      enum: [normal, large]
+      description: "`params.sizeClass` of `ui_contrast.text_contrast_low`: the size class of the text element (`docs/ui-contrast.md` 2.8). Response-only enum."
+    FindingParamMaxFindings:
+      type: integer
+      minimum: 1
+      description: "`params.maxFindings` of `ui_contrast.findings_truncated`: how many element findings are kept per export (200)."
+      examples: [200]
+    FindingParamFindingsTotal:
+      type: integer
+      minimum: 201
+      description: "`params.findingsTotal` of `ui_contrast.findings_truncated`: how many element findings the export would have had."
+      examples: [5000]

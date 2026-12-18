@@ -289,6 +289,18 @@ The module `audio_cues` (`docs/audio-cues.md`, REST 0.6.0) reads the audio cue l
 
 The window applies to a cue that has no `windowMs` of its own (the cue's wins). A value outside its range stops the start with an error that names the property (`it/AudioCuesPropertiesIT`); `AudioCuesThresholdsAppliedTest` proves that they reach the rules. **Tests.** `modules/audio_cues/` (`LogReaderTest` with the table of 8.6, `DiscoveryTest`, `ModelTest`, `RulesTest` for the window, the sectors, every evidence minimum and severity edge, `RulesReferenceTest` (an independent naive model against `Rules` on the samples and 400 random logs), `ReportFactsTest` with the golden prompt and the worst case, `AudioCuesModuleTest` with the goldens `src/test/resources/golden/audio-cues-*`, `SampleAudioLogsTest` with the size and SHA-256 of the samples, `AudioCuesResultSizeTest` with the worst case of 5.2, `AudioCuesMemoryTest` with the two control runs (the probe runs the whole module, so the strict reader, the model and its index, the rules and the result document all run in the 96 MB heap), `AudioCuesPerformanceTest` (the reader, the index and the rules on the quadratic trap shape), `ai/AudioCuesPromptRenderingTest` (the worst case through the real renderer), `ThresholdsTest`, `SummaryTest`), `contract/OpenApiYamlStrictTest`, `B20AcceptanceTest` and `B21AcceptanceTest`.
 
+## UI Contrast (B25)
+
+The module `ui_contrast` (`docs/ui-contrast.md`, REST 0.7.0) reads the UI exports of a build (`*.ui-contrast.json`, at most four judged per run). B25 delivers the discovery, the strict reader on `SafeJson`, the model and the structure findings; the contrast rules, the colour-vision simulation, the property `shipcheck.ui-contrast.level` and the AI summary come with B26 (`aiReport` is `false` in the running list until then).
+
+| Where (`io.shipcheck.backend.modules.ui_contrast.`) | What it holds |
+| --- | --- |
+| `UiContrastModule` | The descriptor with the three codes of B25, the self check (a constant export read by the reader) and the run |
+| `ExportReader`, `ExportProblem` | UC2: the strict reader (8 MiB, 100 screens, 5000 elements, nesting 6, 20 problems) and the 15 values of `exportProblem` |
+| `UiExport` | UC3: the screens and the judged elements, colours as integers, the size class |
+| `Discovery` | UC1: the candidate names and the four-export limit |
+| `Summary` | The result document `ui_contrast.summary/1` (the members of the rules are `null` for an `ok` export until B26) |
+
 ## AI report (B9)
 
 The AI report of a module in a run (`docs/manifest.md` section 6, REST 0.3.0): the user previews what would be sent, asks for the report, and polls it; the answer is plain text beside the findings and changes none of them. `build_integrity` (B9), `input_sequence` (B11), `performance_budget` (B15) and `audio_cues` (B21) can write one (`GET /modules` says `aiReport` true because they implement `ReportEnricher`).
