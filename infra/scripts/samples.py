@@ -1420,7 +1420,7 @@ def ac_plan():
 # the older runs gain `ui_contrast`. samples.json carries the plan either way (`uiContrast.plan`) and says whether it is wired. The version
 # of the document is a constant here (the generator has no docs/ folder); a test compares it with the document's own version row.
 UC_WIRED = False
-UC_DOC_VERSION = "0.1.0"
+UC_DOC_VERSION = "0.1.1"
 
 
 def uc_finding(code, severity, path, **params):
