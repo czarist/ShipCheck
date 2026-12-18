@@ -36,6 +36,8 @@ NAMES = [
     "hostile-audio-too-large", "hostile-audio-too-many-audio-events", "hostile-audio-too-many-visual-events", "hostile-audio-25-problems",
     "ui-complete", "ui-broken", "ui-wrapped", "ui-structure", "ui-many", "ui-not-candidates",
     "hostile-ui-too-large", "hostile-ui-too-many-screens", "hostile-ui-too-many-elements", "hostile-ui-25-problems",
+    "layout-complete", "layout-broken", "layout-wrapped", "layout-structure", "layout-many", "layout-not-candidates",
+    "hostile-layout-too-large", "hostile-layout-too-many-layouts", "hostile-layout-too-many-elements", "hostile-layout-25-problems",
 ]
 
 
@@ -179,7 +181,7 @@ class Samples(unittest.TestCase):
 
     def test_it_writes_every_sample_and_reads_it_back(self):
         self.assertEqual((self.code, self.err), (0, ""), self.out)
-        self.assertIn("samples: ok, 53 samples", self.out)
+        self.assertIn("samples: ok, 63 samples", self.out)
         self.assertEqual(run("verify", str(self.root))[0], 0)
 
     def test_the_samples_are_the_ones_the_task_names(self):
@@ -199,11 +201,12 @@ class Samples(unittest.TestCase):
                 else:
                     self.assertIsNone(entry["zipSha256"])
         both = [e["name"] for e in self.index["samples"] if e["folder"] and e["zip"]]
-        self.assertEqual(len(both), 40)
+        self.assertEqual(len(both), 46)
         self.assertEqual([e["name"] for e in self.index["samples"] if not e["folder"]],
                          ["hostile-manifest-long-wrapper", "racer-wrapped", "perf-wrapped", "hostile-perf-too-large", "hostile-perf-too-many-frames",
                           "audio-wrapped", "hostile-audio-too-large", "hostile-audio-too-many-audio-events", "hostile-audio-too-many-visual-events",
-                          "ui-wrapped", "hostile-ui-too-large", "hostile-ui-too-many-screens", "hostile-ui-too-many-elements"])
+                          "ui-wrapped", "hostile-ui-too-large", "hostile-ui-too-many-screens", "hostile-ui-too-many-elements",
+                          "layout-wrapped", "hostile-layout-too-large", "hostile-layout-too-many-layouts", "hostile-layout-too-many-elements"])
 
     def test_folder_and_zip_of_a_sample_hold_the_same_entries(self):
         for sample in samples.build_samples():
@@ -263,7 +266,9 @@ class Samples(unittest.TestCase):
                     self.assertEqual(info.compress_type, zipfile.ZIP_DEFLATED if path.stem in ("hostile-manifest-too-large", "hostile-perf-too-large", "hostile-perf-too-many-frames",
                                                                                                 "hostile-audio-too-large", "hostile-audio-too-many-audio-events",
                                                                                                 "hostile-audio-too-many-visual-events", "hostile-ui-too-large",
-                                                                                                "hostile-ui-too-many-screens", "hostile-ui-too-many-elements") else zipfile.ZIP_STORED)
+                                                                                                "hostile-ui-too-many-screens", "hostile-ui-too-many-elements",
+                                                                                                "hostile-layout-too-large", "hostile-layout-too-many-layouts",
+                                                                                                "hostile-layout-too-many-elements") else zipfile.ZIP_STORED)
 
     def test_the_folders_have_fixed_modes_and_times(self):
         for path in (self.root / "folders" / "starfall-complete").rglob("*"):

@@ -136,6 +136,13 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # The Layout Stress exports of `make samples` and their expectations are checked against this document (X17).
+      - type: bind
+        source: ./docs/layout-stress.md
+        target: /repo/docs/layout-stress.md
+        read_only: true
+        bind:
+          create_host_path: false
       # The English and Brazilian Portuguese texts of the screens, read by the scenario of X9 (infra/scripts/scenario.py).
       - type: bind
         source: ./frontend/src/locales

@@ -533,6 +533,158 @@ def uc_25_problems():
     return sorted(found, key=lambda f: json.dumps({"exportProblem": f[0], "exportPointer": f[1]}, sort_keys=True, separators=(",", ":")))
 
 
+# --- docs/layout-stress.md section 8: the exports of the Layout Stress module (task X17) -------------------------------------
+LS_SUFFIX = ".layout-stress.json"
+LS_PREFIX = "layout_stress."
+LS_FILE = "layouts" + LS_SUFFIX
+LS_WRAPPER = "Menu-0.4"
+# The members of an element, in the order of 8.2: the first seven always, the others only when set.
+LS_ORDER = ("id", "kind", "interactive", "x", "y", "w", "h", "z", "parent", "clip", "scrolls", "textOverflow")
+
+
+def ls_el(ident, kind, interactive, x, y, w, h, **extra):
+    """One element of 8.2 as a dict whose keys are already in the order of the document."""
+    element = {"id": ident, "kind": kind, "interactive": interactive, "x": x, "y": y, "w": w, "h": h, **extra}
+    return {key: element[key] for key in LS_ORDER if key in element}
+
+
+def ls_rect(x, y, w, h):
+    return {"x": x, "y": y, "w": w, "h": h}
+
+
+def ls_inventory(width, height, safe, px, py, *, overflow=None, icon_x=None, use_x=None):
+    """The inventory panel of 8.2 (1200 by 800, centred by the caller, a clipping container over a decor backdrop that bleeds 40 px) at one
+    resolution; the three arguments after `py` are the faults of `broken` (the title that overflows, the icon 20 px off the left edge, the
+    "Use" button anchored to a 16:9 offset)."""
+    title = {"parent": "panel"} | ({} if overflow is None else {"textOverflow": overflow})
+    icon = {"parent": "panel"} if icon_x is None else {}
+    elements = [ls_el("backdrop", "decor", False, -40, -40, width + 80, height + 80),
+                ls_el("panel", "container", False, px, py, 1200, 800, clip=ls_rect(px, py, 1200, 800)),
+                ls_el("title", "text", False, px + 20, py + 10, 400, 48, **title),
+                ls_el("item_icon", "image", False, px + 40 if icon_x is None else icon_x, py + 80, 96, 96, **icon),
+                ls_el("close_button", "button", True, px + 1140, py + 10, 48, 48, z=1, parent="panel"),
+                ls_el("use_button", "button", True, px + 1000 if use_x is None else use_x, py + 720, 180, 56, z=1, parent="panel")]
+    return ("inventory", width, height, safe, elements)
+
+
+LS_HUD_SAFE = ls_rect(64, 36, 1152, 648)
+LS_INVENTORY_WIDE_SAFE = ls_rect(120, 0, 3200, 1440)
+LS_PROFILES = {
+    "complete": ("Inventory and HUD", [
+        ls_inventory(1920, 1080, None, 360, 140),
+        ls_inventory(3440, 1440, LS_INVENTORY_WIDE_SAFE, 1120, 320),
+        ("hud", 1280, 720, LS_HUD_SAFE, [
+            ls_el("health_text", "text", False, 64, 36, 200, 32, textOverflow=False),
+            ls_el("minimap", "image", False, 1000, 36, 216, 216),
+            ls_el("pause_button", "button", True, 1128, 600, 80, 48, z=1),
+            ls_el("quest_list", "container", False, 64, 120, 320, 240, clip=ls_rect(64, 120, 320, 240), scrolls=True),
+            ls_el("quest_1", "text", False, 64, 120, 320, 32, parent="quest_list"),
+            ls_el("quest_2", "text", False, 64, 160, 320, 32, parent="quest_list"),
+            ls_el("quest_9", "text", False, 64, 400, 320, 32, parent="quest_list")])]),
+    "broken": ("Inventory and HUD, stressed", [
+        ls_inventory(1920, 1080, None, 360, 140),
+        ls_inventory(3440, 1440, LS_INVENTORY_WIDE_SAFE, 1120, 320, overflow=True, icon_x=-20, use_x=3400),
+        ("hud", 1280, 720, LS_HUD_SAFE, [
+            ls_el("health_text", "text", False, 40, 36, 200, 32),
+            ls_el("heal_button", "button", True, 500, 600, 100, 48, z=1),
+            ls_el("buff_button", "button", True, 560, 600, 100, 48, z=1),
+            ls_el("shop_button", "button", True, 700, 500, 40, 40, z=1),
+            ls_el("shop_popup_button", "button", True, 690, 490, 100, 100, z=2),
+            ls_el("menu_button", "button", True, 900, 600, 80, 20, z=1),
+            ls_el("mute_button", "button", True, 1000, 600, 10, 10, z=1)]),
+        ("inventory", 1280, 720, None, [
+            ls_el("panel", "container", False, 40, 60, 1200, 600),
+            ls_el("use_button", "button", True, 1300, 600, 120, 56, z=1)])]),
+}
+# The size, SHA-256, layouts and elements of each generated file: the sizes and hashes are those of docs/layout-stress.md 8.2 (a test
+# compares them with the document), the counts are 8.3 and 8.4 (layouts; elements of every kind); checked at every run.
+LS_DOC_FILES = {
+    "complete": (2815, "2ef36a783c6d1428229aab7fca80394304cb19a591e4901b365a2ff61bfc0d04", 3, 19),
+    "broken": (3021, "de80183e8422ef53941f675f35f157b5f7159b0a0921ccab05dd3f5b12ef9198", 4, 21),
+}
+# 8.1: the smallest useful export (the block of the document, with its closing LF); `quit` is half outside the viewport.
+LS_SMALLEST = ('{ "format": "shipcheck.layout-stress", "formatVersion": 1,\n'
+               '  "export": { "name": "Menu", "engine": "godot 4.4", "build": "0.2.1" },\n'
+               '  "layouts": [ { "screen": "menu", "viewport": { "width": 1280, "height": 720 }, "elements": [\n'
+               '    { "id": "play", "kind": "button", "interactive": true, "x": 560, "y": 300, "w": 160, "h": 48 },\n'
+               '    { "id": "quit", "kind": "button", "interactive": true, "x": 1200, "y": 300, "w": 160, "h": 48 } ] } ] }')
+# The five valid exports of `layout-many` have one passing element (the `play` of 8.1), so no finding but the one of the fifth export.
+LS_PASSING = ('{"format":"shipcheck.layout-stress","formatVersion":1,"layouts":[{"screen":"menu","viewport":{"width":1280,"height":720},"elements":['
+              '{"id":"play","kind":"button","interactive":true,"x":560,"y":300,"w":160,"h":48}]}]}')
+# 8.6: H, V, B and S, and the documents built from them (one line and one LF each).
+LS_H = '"format":"shipcheck.layout-stress","formatVersion":1'
+LS_V = '"viewport":{"width":1280,"height":720}'
+LS_B = '{"id":"a","kind":"button","interactive":true,"x":0,"y":0,"w":100,"h":50}'
+LS_S = '"layouts":[{"screen":"s",' + LS_V + ',"elements":[' + LS_B + "]}]"
+LS_CUT = '{ "format": '
+LS_WRONG_TYPE = "[]"
+LS_VERSION_2 = '{"format":"shipcheck.layout-stress","formatVersion":2,"layouts":[[true]]}'
+LS_EMPTY = "{" + LS_H + ',"layouts":[{"screen":"s",' + LS_V + ',"elements":[]}]}'
+LS_MAX_BYTES = 8 * 1024 * 1024  # 2.7: the file size limit
+LS_MAX_LAYOUTS = 120  # 2.7: the layout limit
+LS_MAX_ELEMENTS = 1000  # 2.7: the element limit (one layout)
+LS_MAX_EXPORTS = 4  # 1.1: the exports judged in one run
+
+
+def ls_export(profile):
+    """The bytes of one generated export of 8.2 and its facts (layouts, elements); the layout paragraph, line by line."""
+    name, layouts = LS_PROFILES[profile]
+    lines = ["{", '"format": "shipcheck.layout-stress",', '"formatVersion": 1,', '"export": {"name": "' + name + '"},', '"layouts": [']
+    for number, (screen, width, height, safe, elements) in enumerate(layouts):
+        head = f'{{"screen": "{screen}", "viewport": {{"width": {width}, "height": {height}}}'
+        head += "" if safe is None else ", " + '"safeArea": ' + json.dumps(safe)
+        lines.append(head + ', "elements": [')
+        lines += [json.dumps(e) + ("," if n < len(elements) - 1 else "") for n, e in enumerate(elements)]
+        lines.append("]}" + ("," if number < len(layouts) - 1 else ""))
+    lines += ["]", "}"]
+    return ("\n".join(lines) + "\n").encode("utf-8"), len(layouts), sum(len(elements) for *_, elements in layouts)
+
+
+def ls_exports():
+    """Profile -> bytes of the two exports, after checking size, hash and counts against the table above and section 8.3/8.4."""
+    files = {}
+    for profile, (size, digest, n_layouts, n_elements) in LS_DOC_FILES.items():
+        data, layouts, elements = ls_export(profile)
+        if (len(data), sha256(data), layouts, elements) != (size, digest, n_layouts, n_elements):
+            raise AssertionError(f"layout stress export {profile}: {len(data)} bytes, {sha256(data)}, {layouts} layouts/{elements} elements; "
+                                 f"X17 pins {size}, {digest}, {n_layouts}/{n_elements} (docs/layout-stress.md 8.2 to 8.4)")
+        files[profile] = data
+    return files
+
+
+def ls_hostile_too_large():
+    """8 MiB + 1 bytes of one valid document and white space (2.7: too_large, checked from the size before anything is read)."""
+    prefix = ("{" + LS_H + "," + LS_S + "}").encode()
+    return prefix + b" " * (LS_MAX_BYTES + 1 - len(prefix) - 1) + b"\n"
+
+
+def ls_hostile_too_many_layouts():
+    """121 layouts of one screen each at its own name, with no element (about 6 KB): too_many_items on /layouts."""
+    layouts = ",".join('{"screen":"s%d",' % n + LS_V + ',"elements":[]}' for n in range(LS_MAX_LAYOUTS + 1))
+    return lf("{" + LS_H + ',"layouts":[' + layouts + "]}")
+
+
+def ls_hostile_too_many_elements():
+    """1001 non-interactive text elements in one layout (about 0.1 MB; 256 interactive is a limit of its own): too_many_items on
+    /layouts/0/elements."""
+    elements = ",".join('{"id":"e%d","kind":"text","interactive":false,"x":0,"y":0,"w":10,"h":10}' % n for n in range(LS_MAX_ELEMENTS + 1))
+    return lf("{" + LS_H + ',"layouts":[{"screen":"s",' + LS_V + ',"elements":[' + elements + "]}]}")
+
+
+def ls_25_problems_document():
+    """25 elements of `"kind":"label"` (each otherwise valid): 20 x invalid_value on the kind, then more_problems."""
+    elements = ",".join('{"id":"e%d","kind":"label","interactive":true,"x":0,"y":0,"w":100,"h":50}' % n for n in range(25))
+    return lf("{" + LS_H + ',"layouts":[{"screen":"s",' + LS_V + ',"elements":[' + elements + "]}]}")
+
+
+def ls_25_problems():
+    """The 21 findings of the 25-element export as (layoutProblem, layoutPointer), in the order the core stores them: findings that tie on path,
+    line and code are sorted by their params as canonical JSON (RunFindingSink.CANONICAL_ORDER: names sorted, no white space, code point order),
+    so `""` comes first and `.../elements/10/kind` before `.../elements/2/kind`."""
+    found = [("invalid_value", f"/layouts/0/elements/{n}/kind") for n in range(20)] + [("more_problems", "")]
+    return sorted(found, key=lambda f: json.dumps({"layoutProblem": f[0], "layoutPointer": f[1]}, sort_keys=True, separators=(",", ":")))
+
+
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -811,6 +963,51 @@ def build_samples():
                {"problems" + UC_SUFFIX: uc_25_problems_document()}, hostile=True, module="ui_contrast",
                expected={"codes": uc_codes("export_invalid") * 21, "problems": [p for p, _ in uc_25_problems()],
                          "pointers": [q for _, q in uc_25_problems()]}),
+    ]
+    ls = ls_exports()
+    ls_codes = lambda *names: [LS_PREFIX + name for name in names]  # noqa: E731
+    ls_broken_codes = [f["code"] for f in ls_broken_findings()]
+    ls_broken_tree = {LS_FILE: ls["broken"]}
+    samples += [
+        Sample("layout-complete", "LS 8.3", "The complete export: every judged element is inside the viewport, its safe area and its clip, no pair of "
+               "buttons overlaps and every target is at least 24 px (the quest scrolled out of its list is not judged). No finding of layout_stress.",
+               {LS_FILE: ls["complete"]}, module="layout_stress", expected={"codes": []}),
+        Sample("layout-broken", "LS 8.4", "The same inventory and HUD with the faults of other resolutions: a button off the screen and clipped, an icon "
+               "partly outside, a text that overflows, a text off its safe area, two buttons that overlap, one hidden under a pop-up and two that are too "
+               "small (the 10 findings of the document).", ls_broken_tree, module="layout_stress", expected={"codes": ls_broken_codes}),
+        Sample("layout-wrapped", "LS 8.5", "The broken export packed from the folder Menu-0.4/ with a __MACOSX entry beside it: the findings of 8.4 "
+               "with the prefix on the path (a zip only).",
+               {**wrapped(ls_broken_tree, LS_WRAPPER), "__MACOSX/._" + LS_FILE: lf("AppleDouble-resource-fork")},
+               folder=False, module="layout_stress", expected={"codes": ls_broken_codes, "prefix": LS_WRAPPER + "/"}),
+        Sample("layout-structure", "LS 8.6", "Four exports that are not what they should be: cut off (export_invalid, syntax, line 1), a top-level array "
+               "(wrong_type), a format version 2 (unsupported_version) and a valid one with no element (export_empty).",
+               {"cut" + LS_SUFFIX: lf(LS_CUT), "empty" + LS_SUFFIX: lf(LS_EMPTY), "version2" + LS_SUFFIX: lf(LS_VERSION_2),
+                "wrongtype" + LS_SUFFIX: lf(LS_WRONG_TYPE)},
+               module="layout_stress", expected={"codes": ls_codes("export_invalid", "export_empty", "export_invalid", "export_invalid"),
+                                                 "problems": ["syntax", None, "unsupported_version", "wrong_type"], "pointers": ["", None, "/formatVersion", ""],
+                                                 "lines": [1, None, None, None]}),
+        Sample("layout-many", "LS 8.6", "Five valid exports (one passing element each): the first four are judged, one finding says the fifth was not "
+               "(exports_not_analyzed).",
+               {f"export-{n}{LS_SUFFIX}": lf(LS_PASSING) for n in range(1, 6)}, module="layout_stress",
+               expected={"codes": ls_codes("exports_not_analyzed")}),
+        Sample("layout-not-candidates", "LS 8.6", "Valid exports under names that are not candidates (letter case, no stem, another suffix, a manifest, "
+               "__MACOSX, an AppleDouble file): the module is skipped.",
+               {name: lf(LS_SMALLEST) for name in ("Menus.Layout-Stress.JSON", LS_SUFFIX, "a" + LS_SUFFIX + ".txt", "__MACOSX/a" + LS_SUFFIX, "Saved/._a" + LS_SUFFIX)}
+               | {MANIFEST_NAME: lf(MINIMAL)}, module="layout_stress", expected={"codes": [], "moduleStatus": "skipped"}),
+        # Deflated on purpose: over a size limit inside a zip is the highly compressed path that B17 fixed.
+        Sample("hostile-layout-too-large", "LS 8.6", "An export of 8 MiB + 1 bytes (the limit is 8 MiB): too_large.",
+               {"big" + LS_SUFFIX: ls_hostile_too_large()}, folder=False, deflate=True, hostile=True, module="layout_stress",
+               expected={"codes": ls_codes("export_invalid"), "problems": ["too_large"], "pointers": [""]}),
+        Sample("hostile-layout-too-many-layouts", "LS 8.6", "An export of 121 layouts (the limit is 120): too_many_items.",
+               {"many-layouts" + LS_SUFFIX: ls_hostile_too_many_layouts()}, folder=False, deflate=True, hostile=True, module="layout_stress",
+               expected={"codes": ls_codes("export_invalid"), "problems": ["too_many_items"], "pointers": ["/layouts"]}),
+        Sample("hostile-layout-too-many-elements", "LS 8.6", "An export of 1001 elements in one layout (the limit is 1000): too_many_items.",
+               {"many-elements" + LS_SUFFIX: ls_hostile_too_many_elements()}, folder=False, deflate=True, hostile=True, module="layout_stress",
+               expected={"codes": ls_codes("export_invalid"), "problems": ["too_many_items"], "pointers": ["/layouts/0/elements"]}),
+        Sample("hostile-layout-25-problems", "LS 8.6", "An export with 25 elements of kind label: 20 problems are reported, then more_problems.",
+               {"problems" + LS_SUFFIX: ls_25_problems_document()}, hostile=True, module="layout_stress",
+               expected={"codes": ls_codes("export_invalid") * 21, "problems": [p for p, _ in ls_25_problems()],
+                         "pointers": [q for _, q in ls_25_problems()]}),
     ]
     for sample in samples:
         if sample.folder and any(len(segment.encode()) > NAME_MAX for path in sample.tree for segment in path.split("/")):
@@ -1108,6 +1305,65 @@ def uc_plan():
     return [{"sample": sample, "kind": kind, "modules": only_uc, "findings": found, "uc": None, "moduleStatus": status} for sample, kind, found, status in runs]
 
 
+# --- docs/layout-stress.md 8.3 to 8.6: what the Layout Stress samples must give (task X17) -----------------------------------
+# THE SWITCH. False in stage 1 of X17: the backend module (B27, B28) and the UI (F16) do not exist, so e2e_plan(), the smoke and
+# scenario.py do not ask for these runs. Stage 2 sets it to True: ls_plan() is then appended to e2e_plan() and the module rows of
+# the older runs gain `layout_stress`. samples.json carries the plan either way (`layoutStress.plan`) and says whether it is wired. The
+# version of the document is a constant here (the generator has no docs/ folder); a test compares it with the document's own version row.
+LS_WIRED = False
+LS_DOC_VERSION = "0.1.0"
+
+
+def ls_finding(code, severity, path, **params):
+    """A finding with the params the document gives (8.4, 8.6); `path` None is the run itself."""
+    return {"code": LS_PREFIX + code, "severity": severity, "path": path, "params": params}
+
+
+def ls_broken_findings(prefix=""):
+    """8.4, in the canonical order of the core: path, line, code, params as canonical JSON (ids included)."""
+    path = prefix + LS_FILE
+    wide = {"viewportWidthPx": 3440, "viewportHeightPx": 1440}
+    hud = {"screenId": "hud", "viewportWidthPx": 1280, "viewportHeightPx": 720}
+    return [
+        ls_finding("element_clipped", "high", path, elementId="use_button", clippedPermille=1000, screenId="inventory", **wide),
+        ls_finding("element_offscreen", "high", path, elementId="use_button", screenId="inventory", viewportWidthPx=1280, viewportHeightPx=720),
+        ls_finding("element_outside_safe_area", "medium", path, elementId="health_text", outsideSafeAreaPermille=120, **hud),
+        ls_finding("element_outside_viewport", "medium", path, elementId="item_icon", outsideViewportPermille=208, screenId="inventory", **wide),
+        ls_finding("element_outside_viewport", "high", path, elementId="use_button", outsideViewportPermille=777, screenId="inventory", **wide),
+        ls_finding("interactive_covered", "high", path, elementId="shop_button", coveringElementId="shop_popup_button", **hud),
+        ls_finding("interactive_overlap", "medium", path, elementId="heal_button", otherElementId="buff_button", overlapPermille=400, **hud),
+        ls_finding("target_too_small", "medium", path, elementId="menu_button", heightPx=20, requiredPx=24, widthPx=80, **hud),
+        ls_finding("target_too_small", "high", path, elementId="mute_button", heightPx=10, requiredPx=24, widthPx=10, **hud),
+        ls_finding("text_overflow", "medium", path, elementId="title", screenId="inventory", **wide),
+    ]
+
+
+def ls_plan():
+    """The runs for the Layout Stress samples, in the shape of e2e_plan() (the same keys, plus `ls`, the panel, which stage 2 pins from 8.3 and 8.4
+    once the UI exists): the sample and how it is given, the modules ticked, the findings (code, severity, path, params) and the status of each
+    module row (six modules once the backend lists this one)."""
+    only_ls = ["layout_stress"]
+    others = {"build_integrity": "skipped", "input_sequence": "skipped", "performance_budget": "skipped", "audio_cues": "skipped",
+              "ui_contrast": "skipped"}  # not ticked
+    rows = {**others, "layout_stress": "completed"}
+    invalid = lambda path, problem, pointer: ls_finding("export_invalid", "high", path, layoutProblem=problem, layoutPointer=pointer)  # noqa: E731
+    structure = [invalid("cut" + LS_SUFFIX, "syntax", ""), ls_finding("export_empty", "medium", "empty" + LS_SUFFIX),
+                 invalid("version2" + LS_SUFFIX, "unsupported_version", "/formatVersion"), invalid("wrongtype" + LS_SUFFIX, "wrong_type", "")]
+    not_analyzed = [ls_finding("exports_not_analyzed", "medium", None, exportsTotal=5, maxExports=LS_MAX_EXPORTS)]
+    runs = [
+        ("layout-complete", "folder", [], rows),
+        ("layout-complete", "zip", [], rows),
+        ("layout-broken", "folder", ls_broken_findings(), rows),
+        ("layout-broken", "zip", ls_broken_findings(), rows),
+        ("layout-wrapped", "zip", ls_broken_findings(LS_WRAPPER + "/"), rows),
+        ("layout-structure", "folder", structure, rows),
+        ("layout-many", "folder", not_analyzed, rows),
+        ("layout-many", "zip", not_analyzed, rows),
+        ("layout-not-candidates", "folder", [], {**others, "layout_stress": "skipped"}),
+    ]
+    return [{"sample": sample, "kind": kind, "modules": only_ls, "findings": found, "ls": None, "moduleStatus": status} for sample, kind, found, status in runs]
+
+
 def e2e_plan():
     """The runs of `make e2e`, in order: the sample and how it is given, the modules ticked in the new-run form (none ticked: all of
     them), and everything the run page must show: the findings (code, severity, path; `None` is the run itself), the Build Integrity
@@ -1158,6 +1414,10 @@ def e2e_plan():
         for run in plan:
             run["moduleStatus"] = {**run["moduleStatus"], "ui_contrast": "skipped"}
         plan += [{**run, "bi": None, "is": None, "pb": None, "ac": None} for run in uc_plan()]
+    if LS_WIRED:  # X17 stage 2: a sixth module row everywhere, and the new runs have the keys of the other modules empty
+        for run in plan:
+            run["moduleStatus"] = {**run["moduleStatus"], "layout_stress": "skipped"}
+        plan += [{**run, "bi": None, "is": None, "pb": None, "ac": None, "uc": None} for run in ls_plan()]
     return plan
 
 
@@ -1219,7 +1479,9 @@ def index_of(samples, zip_hashes):
             "audioCuesDocument": f"docs/audio-cues.md {AC_DOC_VERSION}",
             "audioCues": {"wired": AC_WIRED},
             "uiContrastDocument": f"docs/ui-contrast.md {UC_DOC_VERSION}",
-            "uiContrast": {"wired": UC_WIRED, "plan": uc_plan()}}
+            "uiContrast": {"wired": UC_WIRED, "plan": uc_plan()},
+            "layoutStressDocument": f"docs/layout-stress.md {LS_DOC_VERSION}",
+            "layoutStress": {"wired": LS_WIRED, "plan": ls_plan()}}
 
 
 def render_index(samples, zip_hashes):
