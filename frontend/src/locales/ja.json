@@ -370,7 +370,7 @@
       "logs_not_analyzed": {
         "description": "入力には {logsTotal, number} 件のログがありますが、1 回の実行で分析するのは最大 {maxLogs, number} 件です。パスの順で先頭のものが判定されました。",
         "remediation": "残りを確認するには、ログの数が少ないフォルダーでもう一度チェックを実行してください。",
-        "title": "すべてのログは分析されませんでした"
+        "title": "一部のログは分析されませんでした"
       }
     },
     "build_integrity": {
@@ -558,7 +558,7 @@
       "exports_not_analyzed": {
         "description": "入力には {exportsTotal, number} 件のエクスポートがありますが、1 回の実行で分析するのは最大 {maxExports, number} 件です。パスの順で先頭のものが判定されました。",
         "remediation": "エクスポートの数が少ないフォルダーで再度チェックすると、残りを確認できます。",
-        "title": "すべてのエクスポートは分析されませんでした"
+        "title": "一部のエクスポートは分析されませんでした"
       },
       "findings_truncated": {
         "description": "このエクスポートには要素に関する検出結果が {findingsTotal, number} 件ありますが、保持されるのは最初の {maxFindings, number} 件だけです。",
@@ -605,7 +605,7 @@
       "captures_not_analyzed": {
         "description": "入力には {capturesTotal, plural, other {# 件のキャプチャ}}がありますが、1 回の実行で分析するのは最大 {maxCaptures, number} 件です。パスの順で先頭のものが判定されました。",
         "remediation": "残りを確認するには、キャプチャの数が少ないフォルダーでもう一度チェックを実行してください。",
-        "title": "すべてのキャプチャは分析されませんでした"
+        "title": "一部のキャプチャは分析されませんでした"
       },
       "draw_calls_over": {
         "description": "シーン {sceneId} で、フレームあたりの描画コールの 95 パーセンタイルは {drawCallsP95, number} で、上限の {maxDrawCalls, number} を超えています。ピークは {peakDrawCalls, number} です。上限を最初に超えたフレームはフレーム {firstFrameIndex, number}（{startMs, number} ms）です。",
@@ -677,7 +677,7 @@
       "logs_not_analyzed": {
         "description": "入力には {sessionLogsTotal, number} 件のログがありますが、1 回の実行で分析するのは最大 {maxSessionLogs, number} 件です。パスの順で先頭のものが判定されました。",
         "remediation": "ログの数が少ないフォルダーで再度チェックすると、残りを確認できます。",
-        "title": "すべてのログは分析されませんでした"
+        "title": "一部のログは分析されませんでした"
       },
       "resource_not_judged": {
         "description": "リソース {resourceId} は判定されませんでした: {notJudgedReason}。分析した区間は {analyzedMs, number} 分で、{binsFilled, number} 個の区分に {windowSamples, number} 個のサンプルがあります。傾向の判定には、少なくとも {minAnalyzedMs, number} 分、サンプル {minSamples, number} 個、区分 {minBins, number} 個が必要です。",
@@ -714,7 +714,7 @@
       "exports_not_analyzed": {
         "description": "入力には {exportsTotal, number} 件のエクスポートがありますが、1 回の実行で分析するのは最大 {maxExports, number} 件です。パスの順で先頭のものが判定されました。",
         "remediation": "残りを確認するには、エクスポートの数が少ないフォルダーでもう一度チェックを実行してください。",
-        "title": "すべてのエクスポートは分析されませんでした"
+        "title": "一部のエクスポートは分析されませんでした"
       },
       "findings_truncated": {
         "description": "エクスポートには要素に関する検出結果が {findingsTotal, number} 件ありますが、保持されるのは先頭の {maxFindings, number} 件のみです。",

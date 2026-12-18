@@ -894,7 +894,7 @@
   },
   "layout_stress": {
     "export": {
-      "build": "Compilación",
+      "build": "Build",
       "decor": "Elementos de decoración (se cuentan, nunca se juzgan)",
       "elements": "Elementos",
       "empty_note": "Esta exportación es válida, pero todos sus elementos son decoración o contenedores sin interacción, así que no se comprobó nada.",
@@ -1542,8 +1542,8 @@
   },
   "ui_contrast": {
     "export": {
-      "build": "Compilación",
-      "collapsing": "Elementos que colapsan ({mode})",
+      "build": "Build",
+      "collapsing": "Elementos que pierden contraste ({mode})",
       "component_elements": "Elementos de componente",
       "empty_note": "Esta exportación es válida pero no tiene ningún elemento de texto ni de componente que juzgar, así que no se comprobó nada.",
       "engine": "Motor",
@@ -1566,7 +1566,7 @@
     "failed": "No se pudo cargar el resultado del contraste de la interfaz.",
     "heading": "Contraste de la interfaz",
     "item": {
-      "collapses": "Colapsa: por debajo del requisito en la simulación",
+      "collapses": "Pierde contraste: por debajo del requisito en la simulación",
       "colours": "Primer plano {fg}, fondo {bg}",
       "fail": "Por debajo del requisito",
       "holds": "Se mantiene",
@@ -1595,7 +1595,7 @@
     "ratio": "{ratio, number}:1",
     "scope_note": "Las exportaciones de la interfaz (archivos llamados *.ui-contrast.json) se leen como datos y nunca se ejecutan, y no se examina ninguna captura de pantalla. Los colores y la simulación de la visión del color vienen del cálculo de ShipCheck sobre lo que exportó el juego; el propio juego escribe la exportación, así que ShipCheck no la verifica.",
     "screens": {
-      "collapsing": "Colapsan",
+      "collapsing": "Pierden contraste",
       "failing": "No cumplen",
       "heading": "Pantallas",
       "id": "Pantalla",
