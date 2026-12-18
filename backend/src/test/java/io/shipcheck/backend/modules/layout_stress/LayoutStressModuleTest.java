@@ -87,7 +87,7 @@ class LayoutStressModuleTest {
     }
 
     @Test
-    void givenTheBrokenSample_whenAnalyzed_thenTheStructureHasNoFindingAndTheRuleMembersAreNullUntilTheRulesTask() throws Exception {
+    void givenTheBrokenSample_whenAnalyzed_thenItHasTheTenFindingsOfSection84AndTheResultIsTheGoldenOne() throws Exception {
         Outcome outcome = run(sample(SampleLayoutExports.broken()));
 
         ModuleTestKit.assertGolden("layout-stress-broken.json", outcome);
@@ -127,13 +127,49 @@ class LayoutStressModuleTest {
                 List.of(
                         run(ModuleTestKit.text("a-bad.layout-stress.json", "{\n  \"format\": x\n}")),
                         run(ModuleTestKit.text("e.layout-stress.json", EMPTY)),
-                        run(fiveExports())));
+                        run(fiveExports()),
+                        run(sample(SampleLayoutExports.broken())),
+                        run(ModuleTestKit.text("many.layout-stress.json", manySmallButtons(300)))));
+    }
+
+    /** {@code count} buttons of 16 by 16 pixels on a grid with gaps, in layouts of 250: each too small, none overlapping. */
+    static String manySmallButtons(int count) {
+        StringBuilder text = new StringBuilder("{" + H + ",\"layouts\":[");
+        int layouts = (count + 249) / 250;
+        int made = 0;
+        for (int l = 0; l < layouts; l++) {
+            text.append(l == 0 ? "" : ",").append("{\"screen\":\"s").append(l).append("\"," + V + ",\"elements\":[");
+            for (int e = 0; e < 250 && made < count; e++, made++) {
+                text.append(e == 0 ? "" : ",")
+                        .append("{\"id\":\"b")
+                        .append(e)
+                        .append("\",\"kind\":\"button\",\"interactive\":true,\"x\":")
+                        .append(e % 25 * 40)
+                        .append(",\"y\":")
+                        .append(e / 25 * 40)
+                        .append(",\"w\":16,\"h\":16}");
+            }
+            text.append("]}");
+        }
+        return text.append("]}").toString();
     }
 
     @Test
-    void givenTheDescriptor_whenRead_thenItDeclaresTheThreeCodesOfTheStructure() {
+    void givenTheDescriptor_whenRead_thenItDeclaresTheTwelveCodesOfTheContract() {
         assertEquals(
-                List.of("layout_stress.export_invalid", "layout_stress.export_empty", "layout_stress.exports_not_analyzed"),
+                List.of(
+                        "layout_stress.export_invalid",
+                        "layout_stress.export_empty",
+                        "layout_stress.exports_not_analyzed",
+                        "layout_stress.element_offscreen",
+                        "layout_stress.element_outside_viewport",
+                        "layout_stress.element_outside_safe_area",
+                        "layout_stress.element_clipped",
+                        "layout_stress.interactive_overlap",
+                        "layout_stress.interactive_covered",
+                        "layout_stress.target_too_small",
+                        "layout_stress.text_overflow",
+                        "layout_stress.findings_truncated"),
                 MODULE.descriptor().findingCodes().stream().map(code -> code.code()).toList());
         assertEquals("layout_stress", MODULE.descriptor().id());
         assertEquals("0.1.0", MODULE.descriptor().version());
@@ -249,7 +285,7 @@ class LayoutStressModuleTest {
         assertEquals(0, entry.get("byRule").get("covered").asInt());
         assertEquals(8, entry.get("byRule").size());
         assertEquals(0, entry.get("layoutsOmitted").asInt());
-        assertTrue(document(outcome).get("thresholds").isNull());
+        assertEquals("AA", document(outcome).get("thresholds").get("level").asString());
     }
 
     @Test
@@ -298,15 +334,21 @@ class LayoutStressModuleTest {
     }
 
     @Test
-    void givenAnOkExport_whenAnalyzed_thenTheMembersOfTheRulesAreNullUntilTheRulesTask() throws Exception {
+    void givenAnOkExportWithoutFinding_whenAnalyzed_thenTheMembersOfTheRulesAreFinalZerosAndTheLayoutIsListed() throws Exception {
         Outcome outcome = run(ModuleTestKit.text("a.layout-stress.json", VALID));
         JsonNode entry = document(outcome).get("exports").get(0);
 
         assertEquals("ok", entry.get("state").asString());
-        assertTrue(entry.get("failingElements").isNull());
-        assertTrue(entry.get("byRule").isNull());
-        assertTrue(entry.get("layouts").isNull());
-        assertTrue(entry.get("layoutsOmitted").isNull());
+        assertEquals(0, entry.get("failingElements").asInt());
+        assertEquals(8, entry.get("byRule").size());
+        for (String rule : Summary.RULES) {
+            assertEquals(0, entry.get("byRule").get(rule).asInt(), rule);
+        }
+        assertEquals(1, entry.get("layouts").size());
+        assertEquals(0, entry.get("layouts").get(0).get("failing").asInt());
+        assertEquals(1, entry.get("layouts").get(0).get("judged").asInt());
+        assertTrue(entry.get("layouts").get(0).get("safeArea").isNull());
+        assertEquals(0, entry.get("layoutsOmitted").asInt());
         assertEquals(1, entry.get("layoutsTotal").asInt());
         assertEquals(1, entry.get("elementsTotal").asInt());
         assertEquals(1, entry.get("judgedElements").asInt());

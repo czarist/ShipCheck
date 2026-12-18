@@ -1,16 +1,19 @@
 package io.shipcheck.backend.modules.layout_stress;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 /**
- * The result document {@code layout_stress.summary/1} (docs/layout-stress.md, 5.2): the state of each export, its labels and
- * the sizes of the export. The members that the rules LS4 to LS7 will fill (the failing count, the count per rule, the
- * described layouts) and {@code thresholds} are {@code null} for an {@code ok} export until then: the document never says 0
- * or "fine" for a statistic that was not computed. An export with nothing to judge has nothing to compute, so its members of
- * the rules are final: 0, eight zeros and empty lists.
+ * The result document {@code layout_stress.summary/1} (docs/layout-stress.md, 5.2): the state of each export, its labels, the
+ * sizes of the export and, for an {@code ok} export, the statistics of the rules LS4 to LS7: the failing count, the count per
+ * rule, the layouts (at most 8, the failing ones first) and in each the failing elements (at most 4) with their
+ * {@code issueBits}. An export with nothing to judge ({@code empty}) or that could not be read ({@code invalid}) has the
+ * final values: 0, eight zeros and empty lists, never a statistic that was not computed. Nesting is exactly 7 levels at the
+ * deepest (document, {@code exports}, an entry, {@code layouts}, a layout, {@code items}, an item): no member may be added
+ * below an item.
  */
 final class Summary {
 
@@ -24,7 +27,7 @@ final class Summary {
         }
     }
 
-    /** The eight rules of {@code byRule} (5.2), by the member name. */
+    /** The eight rules of {@code byRule} (5.2), by the member name, in the order of the bits of {@code issueBits}. */
     static final List<String> RULES = List.of(
             "offscreen", "outsideViewport", "outsideSafeArea", "clipped", "overlap", "covered", "tooSmall", "textOverflow");
 
@@ -55,8 +58,11 @@ final class Summary {
         return entry;
     }
 
-    /** An export that was read: {@code ok}, or {@code empty} when it has no element to judge. */
-    static Map<String, Object> of(String path, LayoutExport export) {
+    /**
+     * An export that was read: {@code ok}, or {@code empty} when it has no element to judge. {@code analysis} is what the
+     * rules found out; it is ignored (and may be null) for an {@code empty} export.
+     */
+    static Map<String, Object> of(String path, LayoutExport export, Rules.Analysis analysis) {
         boolean empty = export.judgedElements() == 0;
         Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("path", path);
@@ -74,10 +80,7 @@ final class Summary {
         if (empty) {
             settled(entry);
         } else {
-            entry.put("failingElements", null);
-            entry.put("byRule", null);
-            entry.put("layouts", null);
-            entry.put("layoutsOmitted", null);
+            statistics(entry, analysis);
         }
         return entry;
     }
@@ -92,5 +95,56 @@ final class Summary {
         entry.put("byRule", byRule);
         entry.put("layouts", List.of());
         entry.put("layoutsOmitted", 0L);
+    }
+
+    /** The members of the rules of an export that was judged (5.2). */
+    private static void statistics(Map<String, Object> entry, Rules.Analysis analysis) {
+        entry.put("failingElements", analysis.failingElements());
+        Map<String, Object> byRule = new LinkedHashMap<>();
+        for (int rule = 0; rule < RULES.size(); rule++) {
+            byRule.put(RULES.get(rule), analysis.byRule()[rule]);
+        }
+        entry.put("byRule", byRule);
+        List<Rules.LayoutStat> listed = analysis.layoutList();
+        List<Map<String, Object>> layouts = new ArrayList<>();
+        for (Rules.LayoutStat stat : listed) {
+            layouts.add(layout(stat));
+        }
+        entry.put("layouts", List.copyOf(layouts));
+        entry.put("layoutsOmitted", (long) (analysis.layouts().size() - listed.size()));
+    }
+
+    private static Map<String, Object> layout(Rules.LayoutStat stat) {
+        LayoutExport.Layout layout = stat.layout();
+        Map<String, Object> described = new LinkedHashMap<>();
+        described.put("screenId", layout.screen());
+        described.put("width", (long) layout.width());
+        described.put("height", (long) layout.height());
+        described.put("safeArea", layout.safeArea() == null ? null : box(layout.safeArea()));
+        described.put("judged", (long) layout.judged());
+        described.put("failing", stat.failing());
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (int index : stat.items()) {
+            LayoutExport.Element element = layout.elements().get(index);
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", element.id());
+            item.put("kind", element.kind().name().toLowerCase(Locale.ROOT));
+            item.put("interactive", element.interactive());
+            item.putAll(box(element.box()));
+            item.put("issueBits", (long) stat.bits()[index]);
+            items.add(item);
+        }
+        described.put("items", List.copyOf(items));
+        described.put("itemsOmitted", stat.failing() - items.size());
+        return described;
+    }
+
+    private static Map<String, Object> box(LayoutExport.Rect rect) {
+        Map<String, Object> box = new LinkedHashMap<>();
+        box.put("x", (long) rect.x());
+        box.put("y", (long) rect.y());
+        box.put("w", (long) rect.w());
+        box.put("h", (long) rect.h());
+        return box;
     }
 }

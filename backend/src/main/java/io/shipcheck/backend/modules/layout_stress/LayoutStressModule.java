@@ -6,17 +6,22 @@ import io.shipcheck.backend.module.FileEntry;
 import io.shipcheck.backend.module.FindingCodeSpec;
 import io.shipcheck.backend.module.FindingDraft;
 import io.shipcheck.backend.module.InputFiles;
+import io.shipcheck.backend.module.EnrichmentInput;
 import io.shipcheck.backend.module.InputKind;
 import io.shipcheck.backend.module.InvalidFindingException;
 import io.shipcheck.backend.module.ModuleDescriptor;
 import io.shipcheck.backend.module.ModuleHealth;
 import io.shipcheck.backend.module.ParamSpec;
 import io.shipcheck.backend.module.ParamType;
+import io.shipcheck.backend.module.ReportEnricher;
+import io.shipcheck.backend.module.ReportPrompt;
 import io.shipcheck.backend.module.Severity;
 import io.shipcheck.backend.modules.layout_stress.ExportReader.Problem;
 import io.shipcheck.backend.modules.layout_stress.LayoutExport.Element;
+import io.shipcheck.backend.modules.layout_stress.LayoutExport.Kind;
 import io.shipcheck.backend.modules.layout_stress.LayoutExport.Layout;
 import io.shipcheck.backend.modules.layout_stress.LayoutExport.Rect;
+import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -30,17 +35,18 @@ import java.util.function.Function;
 /**
  * Layout Stress (docs/layout-stress.md): reads the layout exports of the input of a run (files named
  * {@code *.layout-stress.json}, at any depth, at most four judged), validates each with the strict reader and says what is
- * wrong with an export that cannot be used. L1 (B27) delivers the discovery, the parse and the model of the layouts and
- * elements: the findings {@code export_invalid}, {@code export_empty} and {@code exports_not_analyzed}, and the members of
- * the file in the result document. The rules LS4 to LS7, the property {@code shipcheck.layout-stress.level}, the geometry
- * and the AI summary come with a later task (B28).
+ * wrong with an export that cannot be used. It then judges every element of a valid export with the integer geometry of
+ * section 3: the position against the viewport, the safe area and the clips of its ancestors, the hit target, the overlap and
+ * covering of the interactive elements and the text-overflow report of the engine (rules LS4 to LS7, one property
+ * {@code shipcheck.layout-stress.level}), and writes the findings and the result document; its AI summary is the
+ * {@link ReportEnricher} (B27 delivered the format and the structure, B28 the rules and the summary).
  *
  * <p>The module reads names, integers and booleans through {@link InputFiles}; it executes nothing, lays nothing out, opens
  * no image and decides by rules only, so the same input always gives the same findings. It holds no state: every run works
  * on its own context.
  */
 @Singleton
-public class LayoutStressModule implements AnalyzerModule {
+public class LayoutStressModule implements AnalyzerModule, ReportEnricher {
 
     public static final String ID = "layout_stress";
     public static final String VERSION = "0.1.0";
@@ -72,7 +78,74 @@ public class LayoutStressModule implements AnalyzerModule {
                             Set.of(Severity.MEDIUM),
                             List.of(
                                     ParamSpec.required("maxExports", ParamType.INTEGER),
-                                    ParamSpec.required("exportsTotal", ParamType.INTEGER)))));
+                                    ParamSpec.required("exportsTotal", ParamType.INTEGER))),
+                    rule(Rules.OFFSCREEN, Set.of(Severity.MEDIUM, Severity.HIGH)),
+                    rule(Rules.OUTSIDE_VIEWPORT, Set.of(Severity.MEDIUM, Severity.HIGH), integer("outsideViewportPermille")),
+                    rule(Rules.OUTSIDE_SAFE_AREA, Set.of(Severity.MEDIUM), integer("outsideSafeAreaPermille")),
+                    rule(Rules.CLIPPED, Set.of(Severity.MEDIUM, Severity.HIGH), integer("clippedPermille")),
+                    rule(
+                            Rules.OVERLAP,
+                            Set.of(Severity.MEDIUM),
+                            ParamSpec.required("otherElementId", ParamType.STRING),
+                            integer("overlapPermille")),
+                    rule(Rules.COVERED, Set.of(Severity.HIGH), ParamSpec.required("coveringElementId", ParamType.STRING)),
+                    rule(
+                            Rules.TARGET_TOO_SMALL,
+                            Set.of(Severity.MEDIUM, Severity.HIGH),
+                            integer("widthPx"),
+                            integer("heightPx"),
+                            integer("requiredPx")),
+                    rule(Rules.TEXT_OVERFLOW, Set.of(Severity.MEDIUM, Severity.HIGH)),
+                    new FindingCodeSpec(
+                            Rules.TRUNCATED,
+                            Set.of(Severity.MEDIUM),
+                            List.of(integer("maxFindings"), integer("findingsTotal")))));
+
+    /** A code of a rule: the four params that name the layout and the element, then its own. */
+    private static FindingCodeSpec rule(String code, Set<Severity> severities, ParamSpec... own) {
+        List<ParamSpec> params = new ArrayList<>(List.of(
+                ParamSpec.required("screenId", ParamType.STRING),
+                integer("viewportWidthPx"),
+                integer("viewportHeightPx"),
+                ParamSpec.required("elementId", ParamType.STRING)));
+        params.addAll(List.of(own));
+        return new FindingCodeSpec(code, severities, params);
+    }
+
+    private static ParamSpec integer(String name) {
+        return ParamSpec.required(name, ParamType.INTEGER);
+    }
+
+    private final Thresholds thresholds;
+
+    /** The module with the default of the property ({@code AA}). */
+    public LayoutStressModule() {
+        this(Thresholds.defaults());
+    }
+
+    /**
+     * @throws IllegalArgumentException for a level that is neither {@code AA} nor {@code AAA}, naming the property, so a
+     *     wrong property stops the start
+     */
+    @Inject
+    public LayoutStressModule(LayoutStressConfig config) {
+        this(Thresholds.of(config));
+    }
+
+    LayoutStressModule(Thresholds thresholds) {
+        this.thresholds = thresholds;
+    }
+
+    /** The thresholds in force. */
+    Thresholds thresholds() {
+        return thresholds;
+    }
+
+    /** The question of the AI summary of the result (docs/layout-stress.md, 6): facts of the stored result, no file. */
+    @Override
+    public ReportPrompt prompt(EnrichmentInput input) {
+        return ReportFacts.prompt(input);
+    }
 
     @Override
     public ModuleDescriptor descriptor() {
@@ -129,6 +202,41 @@ public class LayoutStressModule implements AnalyzerModule {
                 || first.elements().get(0).judged()) {
             return ModuleHealth.unavailable("the export model does not hold a constant export as expected");
         }
+        return checkRules();
+    }
+
+    /**
+     * One export of one layout of 200 by 100 pixels must give exactly three findings: a button half outside the viewport
+     * ({@code high}, 500), a text half hidden by its panel's clip ({@code medium}, 500) and two buttons that overlap by
+     * half (500): the whole rule chain on constants.
+     */
+    private static ModuleHealth checkRules() {
+        Rect panelBox = new Rect(0, 0, 100, 100);
+        List<Element> elements = List.of(
+                new Element("p", Kind.CONTAINER, false, panelBox, 0, -1, 0, panelBox, false, false, null, false),
+                new Element("c", Kind.BUTTON, true, new Rect(150, 10, 100, 40), 0, -1, 0, null, false, false, null, false),
+                new Element("d", Kind.TEXT, false, new Rect(90, 50, 20, 20), 0, 0, 1, null, false, false, panelBox, false),
+                new Element("e", Kind.BUTTON, true, new Rect(0, 60, 40, 30), 0, -1, 0, null, false, false, null, false),
+                new Element("f", Kind.BUTTON, true, new Rect(20, 60, 40, 30), 0, -1, 0, null, false, false, null, false));
+        LayoutExport constant = new LayoutExport(null, null, null, List.of(new Layout("s", 200, 100, null, elements)));
+        try {
+            Rules.Analysis analysis = Rules.analyze(constant, Thresholds.defaults(), () -> false);
+            List<Rules.Finding> findings = analysis.findings();
+            if (findings.size() != 3
+                    || !findings.get(0).code().equals(Rules.OUTSIDE_VIEWPORT)
+                    || findings.get(0).severity() != Severity.HIGH
+                    || !Long.valueOf(500).equals(findings.get(0).params().get("outsideViewportPermille"))
+                    || !findings.get(1).code().equals(Rules.CLIPPED)
+                    || !Long.valueOf(500).equals(findings.get(1).params().get("clippedPermille"))
+                    || !findings.get(2).code().equals(Rules.OVERLAP)
+                    || !Long.valueOf(500).equals(findings.get(2).params().get("overlapPermille"))
+                    || analysis.failingElements() != 4
+                    || analysis.pairTests() != 3) {
+                return ModuleHealth.unavailable("the rules do not judge a constant export as expected");
+            }
+        } catch (InterruptedException e) {
+            return ModuleHealth.unavailable("the rules were interrupted on a constant export");
+        }
         return ModuleHealth.READY;
     }
 
@@ -165,7 +273,7 @@ public class LayoutStressModule implements AnalyzerModule {
             context.cancellation().throwIfCancelled();
             entries.add(judge(context, candidate.getKey(), candidate.getValue()));
         }
-        context.results().put(SUMMARY_SCHEMA, Summary.document(total, entries, null));
+        context.results().put(SUMMARY_SCHEMA, Summary.document(total, entries, thresholds.toDocument()));
     }
 
     /** One export: its findings and its entry of the result document. */
@@ -196,8 +304,13 @@ public class LayoutStressModule implements AnalyzerModule {
         LayoutExport export = result.export();
         if (export.judgedElements() == 0) {
             context.findings().emit(new FindingDraft(EXPORT_EMPTY, Severity.MEDIUM, Map.of(), path, null, null));
+            return Summary.of(path, export, null);
         }
-        return Summary.of(path, export);
+        Rules.Analysis analysis = Rules.analyze(export, thresholds, context.cancellation());
+        for (Rules.Finding finding : analysis.findings()) {
+            context.findings().emit(new FindingDraft(finding.code(), finding.severity(), finding.params(), path, null, null));
+        }
+        return Summary.of(path, export, analysis);
     }
 
     /**

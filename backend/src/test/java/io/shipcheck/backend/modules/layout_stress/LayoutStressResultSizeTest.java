@@ -23,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  * largest export that the reader accepts (120 layouts, 10000 elements, 64-character ids, labels of four-byte characters),
  * written by {@code Summary.of}, the production path, four times with the longest paths, serialised as the sink does. The
  * second test fills every member that the rules task will write with its widest value, exactly as 5.2 computes its worst
- * case (8 layouts of 4 items, ids of 64 characters, every box member at 1000000, {@code issueBits} 255, level {@code AAA}),
+ * case (8 layouts of 4 items, ids of 64 characters, x and y at -1000000, w and h at 1000000, {@code issueBits} 255, level {@code AAA}),
  * so that a later change of a cap or a member fails here and not in a run. Both must stay below the three limits of the
  * channel, and the second must have the nesting of exactly seven levels that 5.2 states.
  */
@@ -76,7 +76,7 @@ class LayoutStressResultSizeTest {
     }
 
     private static Map<String, Object> widestItem() {
-        Map<String, Object> item = new LinkedHashMap<>(rect(1_000_000, 1_000_000, 1_000_000, 1_000_000));
+        Map<String, Object> item = new LinkedHashMap<>(rect(-1_000_000, -1_000_000, 1_000_000, 1_000_000));
         item.put("id", "e".repeat(64));
         item.put("kind", "container");
         item.put("interactive", true);
@@ -102,10 +102,19 @@ class LayoutStressResultSizeTest {
     }
 
     private static Map<String, Object> worst(boolean widest) {
-        LayoutExport export = worstExport();
+        return worst(worstExport(), widest);
+    }
+
+    private static Map<String, Object> worst(LayoutExport export, boolean widest) {
+        Rules.Analysis analysis;
+        try {
+            analysis = Rules.analyze(export, Thresholds.of(() -> "AAA"), () -> false);
+        } catch (InterruptedException e) {
+            throw new AssertionError(e);
+        }
         List<Map<String, Object>> entries = new ArrayList<>();
         for (int i = 0; i < LayoutStressModule.MAX_EXPORTS; i++) {
-            Map<String, Object> entry = Summary.of(longest(1024), export);
+            Map<String, Object> entry = Summary.of(longest(1024), export, analysis);
             if (widest) {
                 entry.put("layoutsTotal", 120L);
                 entry.put("failingElements", 10000L);
@@ -127,7 +136,7 @@ class LayoutStressResultSizeTest {
         thresholds.put("level", "AAA");
         thresholds.put("minTargetPx", 44L);
         thresholds.put("overlapMinPercent", 10L);
-        return Summary.document(Integer.MAX_VALUE, entries, widest ? thresholds : null);
+        return Summary.document(Integer.MAX_VALUE, entries, widest ? thresholds : Thresholds.of(() -> "AAA").toDocument());
     }
 
     private static int values(JsonNode node) {
@@ -173,7 +182,45 @@ class LayoutStressResultSizeTest {
 
         int bytes = tree.toString().getBytes(StandardCharsets.UTF_8).length;
         assertTrue(bytes > 40_000, "the worst case must really be large, it is " + bytes + " bytes");
+        // docs/layout-stress.md 5.2 computes 53715 bytes and 1671 values for the same shape (it takes -1000000 for w and h too, which the format
+        // does not allow, so it is an upper bound of this one); the number of values and the nesting are exact
+        assertTrue(bytes <= 53_715, bytes + " bytes against the 53715 of the format document");
+        assertEquals(1671, values(tree) - 1);
         // the nesting is exactly seven levels: document, exports, entry, layouts, layout, items, item
         assertEquals(7, depth(tree));
+    }
+
+    /** The heaviest legal input of 4.9 through the rules and the production summary: every pair of 39 full layouts conflicts. */
+    @Test
+    void givenThe39FullLayoutsWhoseEveryPairConflicts_whenJudgedAndSummarised_thenTheDocumentIsBelowTheLimitsWithTheCompleteCounts() {
+        List<Layout> layouts = new ArrayList<>();
+        for (int l = 0; l < 40; l++) {
+            List<Element> elements = new ArrayList<>();
+            for (int e = 0; e < (l < 39 ? 256 : 16); e++) {
+                elements.add(new Element(
+                        "e".repeat(60) + String.format("%04d", e),
+                        Kind.BUTTON,
+                        true,
+                        new Rect(50, 50, 50, 50),
+                        0,
+                        -1,
+                        0,
+                        null,
+                        false,
+                        false,
+                        null,
+                        false));
+            }
+            layouts.add(new Layout("s".repeat(60) + String.format("%04d", l), 1280, 720, null, elements));
+        }
+
+        JsonNode tree = assertBelowTheLimits(worst(new LayoutExport(longest(120), longest(120), longest(120), layouts), false));
+
+        JsonNode entry = tree.get("exports").get(0);
+        assertEquals(1_273_080, entry.get("byRule").get("covered").asLong());
+        assertEquals(39 * 256 + 16, entry.get("failingElements").asLong());
+        assertEquals(8, entry.get("layouts").size());
+        assertEquals(32, entry.get("layouts").get(0).get("items").get(0).get("issueBits").asInt());
+        assertEquals("AAA", tree.get("thresholds").get("level").asString());
     }
 }

@@ -36,9 +36,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * B27, as a user sees it (docs/layout-stress.md, section 8): a project, the sample exports written to a real folder and a
  * real zip, a run started through the API with the real pipeline and the real Layout Stress module, with and without
- * {@code moduleIds}, and the findings, the run's modules and the result document read back through the API. B27 delivers the
- * format and its structure (the three codes and the file-level members of the result); the rules and their findings come
- * with B28, so the broken sample has no finding yet and the members of the rules are {@code null}.
+ * {@code moduleIds}, and the findings, the run's modules and the result document read back through the API. B27 delivered the
+ * format and its structure (the three codes and the file-level members of the result); the rules, their findings and the
+ * statistics came with B28 and are proved by {@code B28AcceptanceTest}.
  */
 @QuarkusTest
 @TestProfile(B27AcceptanceTest.WorkerOn.class)
@@ -156,7 +156,7 @@ class B27AcceptanceTest {
     }
 
     @Test
-    void givenTheCompleteSampleInAFolder_whenARunIsStarted_thenThereIsNoFindingAndTheResultIsTheFileLevelDocument() throws Exception {
+    void givenTheCompleteSampleInAFolder_whenARunIsStarted_thenThereIsNoFindingAndTheResultHasTheFileLevelMembers() throws Exception {
         JsonNode run = run(createProject(), "folder", folder(Map.of(SampleLayoutExports.NAME, SampleLayoutExports.complete())), null);
 
         assertEquals("completed", run.get("status").asString());
@@ -166,7 +166,7 @@ class B27AcceptanceTest {
         JsonNode document = result(run);
         assertEquals(1, document.get("exportsTotal").asInt());
         assertEquals(1, document.get("exportsAnalyzed").asInt());
-        assertTrue(document.get("thresholds").isNull());
+        assertEquals("AA", document.get("thresholds").get("level").asString());
         JsonNode export = document.get("exports").get(0);
         assertEquals("layouts.layout-stress.json", export.get("path").asString());
         assertEquals("ok", export.get("state").asString());
@@ -176,9 +176,9 @@ class B27AcceptanceTest {
         assertEquals(14, export.get("judgedElements").asInt());
         assertEquals(5, export.get("interactiveElements").asInt());
         assertEquals(2, export.get("decorElements").asInt());
-        assertTrue(export.get("failingElements").isNull());
-        assertTrue(export.get("byRule").isNull());
-        assertTrue(export.get("layouts").isNull());
+        assertEquals(0, export.get("failingElements").asInt());
+        assertEquals(0, export.get("byRule").get("offscreen").asInt());
+        assertEquals(3, export.get("layouts").size());
     }
 
     @Test
@@ -200,7 +200,7 @@ class B27AcceptanceTest {
         assertEquals(21, export.get("elementsTotal").asInt());
         assertEquals(16, export.get("judgedElements").asInt());
         assertEquals(11, export.get("interactiveElements").asInt());
-        assertEquals(List.of(), codes(findings(run, "layout_stress")), "the findings of docs/layout-stress.md 8.4 come with B28");
+        assertEquals(10, codes(findings(run, "layout_stress")).size(), "the findings of docs/layout-stress.md 8.4");
     }
 
     @Test

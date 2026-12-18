@@ -1,7 +1,7 @@
 {
   "exportsTotal": 1,
   "exportsAnalyzed": 1,
-  "thresholds": null,
+  "thresholds": { "level": "AA", "minTargetPx": 24, "overlapMinPercent": 10 },
   "exports": [
     {
       "path": "layouts.layout-stress.json",
@@ -12,10 +12,14 @@
       "judgedElements": 14,
       "interactiveElements": 5,
       "decorElements": 2,
-      "failingElements": null,
-      "byRule": null,
-      "layouts": null,
-      "layoutsOmitted": null
+      "failingElements": 0,
+      "byRule": { "offscreen": 0, "outsideViewport": 0, "outsideSafeArea": 0, "clipped": 0, "overlap": 0, "covered": 0, "tooSmall": 0, "textOverflow": 0 },
+      "layouts": [
+        { "screenId": "inventory", "width": 1920, "height": 1080, "safeArea": null, "judged": 4, "failing": 0, "items": [], "itemsOmitted": 0 },
+        { "screenId": "inventory", "width": 3440, "height": 1440, "safeArea": { "x": 120, "y": 0, "w": 3200, "h": 1440 }, "judged": 4, "failing": 0, "items": [], "itemsOmitted": 0 },
+        { "screenId": "hud", "width": 1280, "height": 720, "safeArea": { "x": 64, "y": 36, "w": 1152, "h": 648 }, "judged": 6, "failing": 0, "items": [], "itemsOmitted": 0 }
+      ],
+      "layoutsOmitted": 0
     }
   ]
 }
