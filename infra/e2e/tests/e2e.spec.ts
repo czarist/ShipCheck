@@ -2,7 +2,7 @@
 // app://shipcheck, exactly as D2b's `external` run opens it) against the real backend of the integrated stack, through every
 // screen. Everything the run page must show comes from the plan next to the sample generator (infra/scripts/samples.py, written to
 // `samples.json` of the samples volume): the findings (code, severity, path), the Build Integrity panel, the Input Sequence panel and the
-// Performance Budget panel (X14) and the Audio Cues panel (X15).
+// Performance Budget panel (X14), the Audio Cues panel (X15) and the UI Contrast panel (X16).
 // The texts that are compared come from the locale files of the build the page runs; nothing is copied here.
 import { _electron, expect, test, type ConsoleMessage, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import * as fs from 'node:fs';
@@ -139,10 +139,20 @@ async function checkFindings(run: PlannedRun): Promise<void> {
     await expect(section.locator('ul[aria-busy]')).toHaveCount(0);
     await expect(section.locator('h3')).toHaveText(t('en', 'results.findings.empty_title'));
   } else {
-    await expect(section.locator('ul[aria-busy] > li')).toHaveCount(want.length);
+    await expect(section.locator('ul[aria-busy] > li')).toHaveCount(Math.min(want.length, FINDINGS_PAGE));
   }
   const rows = (await findingRows()).map((row) => `${clean(row.code)}|${clean(row.severity)}|${row.path === null ? '<run>' : clean(row.path)}`).sort();
-  expect(rows, 'the findings shown (code | severity | path)').toEqual(want);
+  if (want.length <= FINDINGS_PAGE) {
+    expect(rows, 'the findings shown (code | severity | path)').toEqual(want);
+  } else {
+    // More findings than one page: the first page holds some of them (each one of the plan, as often as the plan has it).
+    const left = [...want];
+    for (const row of rows) {
+      const at = left.indexOf(row);
+      expect(at, `the finding shown is one of the plan: ${row}`).toBeGreaterThanOrEqual(0);
+      left.splice(at, 1);
+    }
+  }
   const counts = await severityCounts();
   expect(counts, 'the count of findings per severity').toEqual(SEVERITIES.map((severity) => run.findings.filter((f) => f.severity === severity).length));
 }
@@ -363,6 +373,124 @@ async function checkAudio(run: PlannedRun): Promise<void> {
   }
 }
 
+/** A ratio of the document (hundredths) as the English page writes it: 407 reads 4.07, 450 reads 4.5, 2100 reads 21. */
+function ratioText(hundredths: number | string): string {
+  return (Number(hundredths) / 100).toLocaleString('en-US');
+}
+
+const VISION_MODES = ['protanopia', 'deuteranopia', 'tritanopia'] as const;
+/** The findings list shows 25 rows a page (the run page); a run with more checks its first page and the bar of severities. */
+const FINDINGS_PAGE = 25;
+
+/** The panel of the UI Contrast module (docs/ui-contrast.md 5.2, 8.3, 8.4, 8.6): the totals, the level in force, each export, its screens and element cards. */
+async function checkUiContrast(run: PlannedRun): Promise<void> {
+  const panel = page.locator('section#ui-contrast');
+  if (run.uc === null || run.uc === undefined) {
+    await expect(panel, 'no UI Contrast panel').toHaveCount(0);
+    return;
+  }
+  const result = run.uc;
+  await expect(panel.locator('#ui-contrast-title')).toHaveText(t('en', 'ui_contrast.heading'));
+  await expectNumber(panel.locator('#ui-contrast-found'), result.exportsTotal, 'exports found');
+  await expectNumber(panel.locator('#ui-contrast-analyzed'), result.exportsAnalyzed, 'exports analyzed');
+  await expect(panel.locator('#ui-contrast-not-analyzed')).toHaveCount(result.exportsTotal > result.exportsAnalyzed ? 1 : 0);
+  const limits = panel.locator('#ui-contrast-thresholds');
+  await expect(limits.locator('dd'), 'the level and the three requirements in force').toHaveCount(4);
+  await expectText(limits.locator('[data-part="level"]'), result.thresholds.level, 'the level');
+  await expectText(limits.locator('[data-part="required-text"]'), `${ratioText(result.thresholds.textHundredths)}:1`, 'the text requirement');
+  await expectText(limits.locator('[data-part="required-large"]'), `${ratioText(result.thresholds.largeTextHundredths)}:1`, 'the large text requirement');
+  await expectText(limits.locator('[data-part="required-component"]'), `${ratioText(result.thresholds.componentHundredths)}:1`, 'the component requirement');
+  const exportsList = panel.locator('li[data-export]');
+  await expect(exportsList).toHaveCount(result.exports.length);
+  for (const [position, entry] of result.exports.entries()) {
+    const box = exportsList.nth(position);
+    await expectText(box.locator('h4'), entry.path, `export ${position}`);
+    const state = box.locator('[data-state]').first();
+    await expect(state).toHaveAttribute('data-state', entry.state);
+    await expect(state).toContainText(t('en', `ui_contrast.state.${entry.state}`));
+    const items = box.locator('li[data-item]');
+    if (entry.state === 'invalid') {
+      await expect(box.locator('[data-part="screens"]'), `${entry.path}: no facts`).toHaveCount(0);
+      await expect(items, `${entry.path}: no element card`).toHaveCount(0);
+      continue;
+    }
+    const facts = box.locator(':scope > dl > dd');
+    const label = entry.export ?? { name: null, engine: null, build: null };
+    for (const [nth, value, what] of [[0, label.name, 'name'], [1, label.engine, 'engine'], [2, label.build, 'build']] as [number, string | null, string][]) {
+      await expectText(facts.nth(nth), value ?? t('en', 'ui_contrast.export.not_given'), `${entry.path}: ${what}`);
+    }
+    const count = async (part: string): Promise<number> => groupedNumber(await box.locator(`:scope > dl > dd[data-part="${part}"]`).textContent());
+    expect(await count('screens'), `${entry.path}: screens`).toBe(entry.screens);
+    expect(await count('text-elements'), `${entry.path}: text elements`).toBe(entry.textElements);
+    expect(await count('component-elements'), `${entry.path}: component elements`).toBe(entry.componentElements);
+    expect(await count('exempt-elements'), `${entry.path}: exempt elements`).toBe(entry.exemptElements);
+    expect(await count('failing-text'), `${entry.path}: failing text`).toBe(entry.failingText);
+    expect(await count('failing-component'), `${entry.path}: failing components`).toBe(entry.failingComponent);
+    for (const mode of VISION_MODES) expect(await count(`collapsing-${mode}`), `${entry.path}: collapsing under ${mode}`).toBe(entry.collapsing[mode]);
+    const worst = box.locator(':scope > dl > dd[data-part="worst-ratio"]');
+    if (entry.worstRatioHundredths === null) await expectText(worst, t('en', 'ui_contrast.export.worst_none'), `${entry.path}: no lowest ratio`);
+    else await expectText(worst, `${ratioText(entry.worstRatioHundredths)}:1`, `${entry.path}: the lowest ratio`);
+    if (entry.state === 'empty') {
+      await expect(box.locator('[data-section="screens"]'), `${entry.path}: no screen table`).toHaveCount(0);
+      await expect(items, `${entry.path}: no element card`).toHaveCount(0);
+      continue;
+    }
+    const rows = box.locator('tr[data-screen]');
+    await expect(rows, `${entry.path}: the screens listed`).toHaveCount(entry.screenList.length);
+    for (const [s, screen] of entry.screenList.entries()) {
+      await expectText(rows.nth(s).locator('th'), screen.id, `${entry.path}: screen ${s}`);
+      const cells = rows.nth(s).locator('td');
+      expect(groupedNumber(await cells.nth(0).textContent()), `${screen.id}: judged`).toBe(screen.judged);
+      expect(groupedNumber(await cells.nth(1).textContent()), `${screen.id}: failing`).toBe(screen.failing);
+      expect(groupedNumber(await cells.nth(2).textContent()), `${screen.id}: collapsing`).toBe(screen.collapsing);
+    }
+    await expect(box.locator('[data-part="screens-omitted"]'), `${entry.path}: the screens left out`).toHaveCount(entry.screensOmitted > 0 ? 1 : 0);
+    await expect(items, `${entry.path}: the element cards`).toHaveCount(entry.items.length);
+    await expect(box.locator('[data-part="items-omitted"]'), `${entry.path}: the elements left out`).toHaveCount(entry.itemsOmitted > 0 ? 1 : 0);
+    if (entry.itemsOmitted > 0) {
+      expect(groupedNumber(await box.locator('[data-part="items-omitted"]').textContent()), `${entry.path}: how many elements are left out`).toBe(entry.itemsOmitted);
+    }
+    for (const [c, item] of entry.items.entries()) {
+      const card = items.nth(c);
+      const part = (name: string): Locator => card.locator(`[data-part="${name}"]`);
+      const title = clean(await card.locator('h6').first().textContent());
+      expect(title, `${entry.path}: element ${c}`).toContain(item.id);
+      expect(title, `${item.id}: its screen`).toContain(item.screenId);
+      await expectText(part('item-kind'), t('en', item.kind === 'text' ? 'ui_contrast.item.kind_text' : 'ui_contrast.item.kind_component'), `${item.id}: kind`);
+      await expect(part('item-size-class'), `${item.id}: size class`).toHaveCount(item.sizeClass === null ? 0 : 1);
+      await expectText(part('item-ratio'), `${ratioText(item.ratioHundredths)}:1`, `${item.id}: ratio`);
+      await expectText(part('item-required'), `${ratioText(item.requiredHundredths)}:1`, `${item.id}: required ratio`);
+      await expect(part('item-result'), `${item.id}: result`).toHaveAttribute('data-passes', String(item.passes));
+      await expect(part('item-result')).toContainText(t('en', item.passes ? 'ui_contrast.item.pass' : 'ui_contrast.item.fail'));
+      // The four pairs of colours: normal vision, and the module's simulation under each mode (painted from the strings it wrote).
+      const normal = card.locator('li[data-vision="normal"]');
+      await expect(normal.locator('[data-part="swatch"]'), `${item.id}: swatch in normal vision`).toHaveAttribute('data-fg', item.fg);
+      await expect(normal.locator('[data-part="swatch"]')).toHaveAttribute('data-bg', item.bg);
+      await expect(normal).toContainText(`${ratioText(item.ratioHundredths)}:1`);
+      for (const mode of VISION_MODES) {
+        const pair = item.simulated[mode];
+        const seen = card.locator(`li[data-vision="${mode}"]`);
+        await expect(seen.locator('[data-part="swatch"]'), `${item.id}: swatch under ${mode}`).toHaveAttribute('data-fg', pair.fg);
+        await expect(seen.locator('[data-part="swatch"]')).toHaveAttribute('data-bg', pair.bg);
+        await expect(seen, `${item.id}: ratio under ${mode}`).toContainText(`${ratioText(pair.ratioHundredths)}:1`);
+        await expect(seen.locator('[data-collapses]'), `${item.id}: collapses under ${mode}`).toHaveAttribute('data-collapses', String(pair.collapses));
+        await expect(seen.locator('[data-collapses]')).toContainText(t('en', pair.collapses ? 'ui_contrast.item.collapses' : 'ui_contrast.item.holds'));
+      }
+    }
+  }
+  // The ratios of the findings read as numbers ("4.07 to 1"; ICU: 450 reads 4.5), not as hundredths; only when the whole list is on the page.
+  if (run.findings.length > 0 && run.findings.length <= FINDINGS_PAGE) {
+    const texts = (await page.$$eval('section[aria-labelledby="findings-title"] ul[aria-busy] > li p.break-words', (nodes) => nodes.map((n) => n.textContent ?? ''))).map(clean);
+    for (const finding of run.findings) {
+      const params = finding.params ?? {};
+      if (params.ratioHundredths === undefined) continue;
+      const needles = [String(params.elementId), `${ratioText(params.ratioHundredths)} to 1`, `${ratioText(params.requiredHundredths)} to 1`];
+      if (params.simulatedRatioHundredths !== undefined) needles.push(`${ratioText(params.simulatedRatioHundredths)} to 1`);
+      expect(texts.some((text) => needles.every((needle) => text.includes(needle))), `the text of ${finding.code} of ${params.elementId}: ${needles.join(' | ')}`).toBe(true);
+    }
+  }
+}
+
 /** With AI off: the preview is built without a server, the confirmation is refused and no report exists afterwards. */
 async function checkAiOff(runId: string, moduleId: string, step: string): Promise<void> {
   const id = (name: string): string => `#ai-report-${name}-${moduleId}`;
@@ -450,6 +578,7 @@ for (const [position, run] of plan.entries()) {
     await checkSequences(run);
     await checkPerformance(run);
     await checkAudio(run);
+    await checkUiContrast(run);
     await snap(page, `${name}-result`);
 
     // The buttons that lead from a panel to its findings.
@@ -471,6 +600,12 @@ for (const [position, run] of plan.entries()) {
       await expect(page.locator('section[aria-labelledby="findings-title"] ul[aria-busy] > li')).toHaveCount(run.findings.length);
       await snap(page, `${name}-filtered-to-module`);
     }
+    if (run.uc != null && run.findings.length > 0 && run.sample === 'ui-broken' && run.kind === 'folder') {
+      await page.locator('#ui-contrast-show-findings').click();
+      await expect(page.locator('#filter-module')).toHaveValue('ui_contrast');
+      await expect(page.locator('section[aria-labelledby="findings-title"] ul[aria-busy] > li')).toHaveCount(run.findings.length);
+      await snap(page, `${name}-filtered-to-module`);
+    }
     // AI is off by default: the AI report is previewed locally and refused, and no call is made.
     if (run.sample === 'starfall-broken' && run.kind === 'folder' && run.modules.length === 1 && run.bi !== null) {
       await checkAiOff(runId, 'build_integrity', name);
@@ -478,6 +613,7 @@ for (const [position, run] of plan.entries()) {
     if (run.sample === 'racer-broken' && run.kind === 'folder') await checkAiOff(runId, 'input_sequence', name);
     if (run.sample === 'perf-broken' && run.kind === 'folder') await checkAiOff(runId, 'performance_budget', name);
     if (run.sample === 'audio-broken' && run.kind === 'folder') await checkAiOff(runId, 'audio_cues', name);
+    if (run.sample === 'ui-broken' && run.kind === 'folder') await checkAiOff(runId, 'ui_contrast', name);
   });
 }
 

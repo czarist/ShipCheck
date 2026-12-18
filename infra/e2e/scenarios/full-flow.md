@@ -23,7 +23,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 
 - In **New project**, type `e2e-mcp-flow` into **Project name** and click **Create project**.
 - The project page opens; its heading contains `e2e-mcp-flow`; the form **Start a run** is there.
-- Under **Modules to run** there are exactly 4 choices: Audio cues, Build Integrity, Input Sequence, Performance Budget.
+- Under **Modules to run** there are exactly 5 choices: Audio cues, Build Integrity, Input Sequence, Performance Budget, UI contrast.
 - Screenshot: `browser_take_screenshot` with filename `02-project-created.png`.
 
 
@@ -38,12 +38,13 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 5 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Completed
      - Input Sequence: Skipped
      - Performance Budget: Skipped
      - Audio cues: Skipped
+     - UI contrast: Skipped
    - The findings list shows the title "No findings" and no finding.
    - The bar of findings by severity reads: Critical 0, High 0, Medium 0, Low 0, Info 0.
    - The **Build Integrity** panel shows **Manifest**: "Manifest valid".
@@ -58,6 +59,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
    - There is no Input Sequence panel on the page.
    - There is no Performance Budget panel on the page.
    - There is no Audio cues panel on the page.
+   - There is no UI contrast panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `03-starfall-complete-folder-build-integrity.png`.
 
 ### Step 4. Run `starfall-broken` as a folder (modules: Build Integrity)
@@ -69,12 +71,13 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 5 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Completed
      - Input Sequence: Skipped
      - Performance Budget: Skipped
      - Audio cues: Skipped
+     - UI contrast: Skipped
    - The **Findings** list has exactly 7 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `build_integrity.broken_reference` | High | `Starfall_Data/level0` [x2]
      - `build_integrity.file_case_mismatch` | High | `Starfall_Data/audio/sfx_jump.ogg`
@@ -95,6 +98,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
    - There is no Input Sequence panel on the page.
    - There is no Performance Budget panel on the page.
    - There is no Audio cues panel on the page.
+   - There is no UI contrast panel on the page.
 5. Scroll to **AI report: Build Integrity** and click **Preview what will be sent**:
    - The heading "What would be sent to your AI server" appears with an Instruction that is not empty. (screenshot `04-starfall-broken-folder-build-integrity-ai-preview.png`)
    - Click **Send and write the report**: the page says "AI is not available for this report." (AI is off; nothing is sent). (screenshot `04-starfall-broken-folder-build-integrity-ai-refused.png`)
@@ -109,12 +113,13 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 5 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Completed
      - Performance Budget: Skipped
      - Audio cues: Skipped
+     - UI contrast: Skipped
    - The findings list shows the title "No findings" and no finding.
    - The bar of findings by severity reads: Critical 0, High 0, Medium 0, Low 0, Info 0.
    - There is no Build Integrity panel on the page.
@@ -123,6 +128,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - `session1.input-sequence.json`: "Valid"; Name "Racer calibration", Profile "calibrated", Rows of raw input 228, Rows of the answer of the game 180; the Activity over time chart and 2 transfer curves.
    - There is no Performance Budget panel on the page.
    - There is no Audio cues panel on the page.
+   - There is no UI contrast panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `05-racer-complete-folder-input-sequence.png`.
 
 ### Step 6. Run `racer-broken` as a folder (modules: Input Sequence)
@@ -134,12 +140,13 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 5 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Completed
      - Performance Budget: Skipped
      - Audio cues: Skipped
+     - UI contrast: Skipped
    - The **Findings** list has exactly 8 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `input_sequence.axes_dead_zone_mismatch` | Medium | `session-a.input-sequence.json`
      - `input_sequence.axes_range_mismatch` | Low | `session-a.input-sequence.json`
@@ -156,6 +163,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - `session-b.input-sequence.json`: "Valid"; Name "Racer calibration", Profile "zero dead zone, laggy button", Rows of raw input 228, Rows of the answer of the game 224; the Activity over time chart and 2 transfer curves.
    - There is no Performance Budget panel on the page.
    - There is no Audio cues panel on the page.
+   - There is no UI contrast panel on the page.
 5. Scroll to **AI report: Input Sequence** and click **Preview what will be sent**:
    - The heading "What would be sent to your AI server" appears with an Instruction that is not empty. (screenshot `06-racer-broken-folder-input-sequence-ai-preview.png`)
    - Click **Send and write the report**: the page says "AI is not available for this report." (AI is off; nothing is sent). (screenshot `06-racer-broken-folder-input-sequence-ai-refused.png`)
@@ -170,12 +178,13 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 5 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Completed
      - Performance Budget: Skipped
      - Audio cues: Skipped
+     - UI contrast: Skipped
    - The **Findings** list has exactly 2 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `input_sequence.sequence_empty` | Medium | `empty.input-sequence.json`
      - `input_sequence.sequence_invalid` | High | `cut.input-sequence.json`
@@ -187,6 +196,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - `empty.input-sequence.json`: State "Empty"; no chart and no curve.
    - There is no Performance Budget panel on the page.
    - There is no Audio cues panel on the page.
+   - There is no UI contrast panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `07-racer-structure-folder-input-sequence.png`.
 
 ### Step 8. Run `starfall-broken` as a folder (modules: Input Sequence)
@@ -198,18 +208,20 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 5 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
      - Performance Budget: Skipped
      - Audio cues: Skipped
+     - UI contrast: Skipped
    - The findings list shows the title "No findings" and no finding.
    - The bar of findings by severity reads: Critical 0, High 0, Medium 0, Low 0, Info 0.
    - There is no Build Integrity panel on the page.
    - There is no Input Sequence panel on the page.
    - There is no Performance Budget panel on the page.
    - There is no Audio cues panel on the page.
+   - There is no UI contrast panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `08-starfall-broken-folder-input-sequence.png`.
 
 ### Step 9. Run `racer-complete` as a folder (modules: Build Integrity)
@@ -221,12 +233,13 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 5 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Completed
      - Input Sequence: Skipped
      - Performance Budget: Skipped
      - Audio cues: Skipped
+     - UI contrast: Skipped
    - The **Findings** list has exactly 1 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `build_integrity.manifest_missing` | High | `The whole run`
    - The bar of findings by severity reads: Critical 0, High 1, Medium 0, Low 0, Info 0.
@@ -235,6 +248,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
    - There is no Input Sequence panel on the page.
    - There is no Performance Budget panel on the page.
    - There is no Audio cues panel on the page.
+   - There is no UI contrast panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `09-racer-complete-folder-build-integrity.png`.
 
 ### Step 10. Run `racer-broken` as a zip file (modules: all)
@@ -246,12 +260,13 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 5 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Completed
      - Input Sequence: Completed
      - Performance Budget: Skipped
      - Audio cues: Skipped
+     - UI contrast: Skipped
    - The **Findings** list has exactly 9 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `build_integrity.manifest_missing` | High | `The whole run`
      - `input_sequence.axes_dead_zone_mismatch` | Medium | `session-a.input-sequence.json`
@@ -270,6 +285,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - `session-b.input-sequence.json`: "Valid"; Name "Racer calibration", Profile "zero dead zone, laggy button", Rows of raw input 228, Rows of the answer of the game 224; the Activity over time chart and 2 transfer curves.
    - There is no Performance Budget panel on the page.
    - There is no Audio cues panel on the page.
+   - There is no UI contrast panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `10-racer-broken-zip-all.png`.
 
 ### Step 11. Run `perf-complete` as a folder (modules: Performance Budget)
@@ -281,12 +297,13 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 5 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
      - Performance Budget: Completed
      - Audio cues: Skipped
+     - UI contrast: Skipped
    - The findings list shows the title "No findings" and no finding.
    - The bar of findings by severity reads: Critical 0, High 0, Medium 0, Low 0, Info 0.
    - There is no Build Integrity panel on the page.
@@ -295,6 +312,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
    - It lists 1 capture(s) under **Capture by capture**:
      - `playtest.perf-capture.json`: "Valid"; Name "Racer playtest", Frames 3,250, Scene markers 3; 3 scene card(s), in this order: `menu`, `forest`, `boss_arena`; each scene card has a table of ten rows, the Frame time over the scene chart and, where the findings name a stretch under the budget, the Stretches under the FPS budget chart.
    - There is no Audio cues panel on the page.
+   - There is no UI contrast panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `11-perf-complete-folder-performance-budget.png`.
 
 ### Step 12. Run `perf-broken` as a folder (modules: Performance Budget)
@@ -306,12 +324,13 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 5 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
      - Performance Budget: Completed
      - Audio cues: Skipped
+     - UI contrast: Skipped
    - The **Findings** list has exactly 5 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `performance_budget.capture_gap` | Medium | `playtest.perf-capture.json`
      - `performance_budget.draw_calls_over` | Medium | `playtest.perf-capture.json`
@@ -325,6 +344,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
    - It lists 1 capture(s) under **Capture by capture**:
      - `playtest.perf-capture.json`: "Valid"; Name "Racer playtest", Frames 3,250, Scene markers 3; 3 scene card(s), in this order: `forest`, `boss_arena`, `menu`; each scene card has a table of ten rows, the Frame time over the scene chart and, where the findings name a stretch under the budget, the Stretches under the FPS budget chart.
    - There is no Audio cues panel on the page.
+   - There is no UI contrast panel on the page.
 5. Scroll to **AI report: Performance Budget** and click **Preview what will be sent**:
    - The heading "What would be sent to your AI server" appears with an Instruction that is not empty. (screenshot `12-perf-broken-folder-performance-budget-ai-preview.png`)
    - Click **Send and write the report**: the page says "AI is not available for this report." (AI is off; nothing is sent). (screenshot `12-perf-broken-folder-performance-budget-ai-refused.png`)
@@ -339,12 +359,13 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 5 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
      - Performance Budget: Completed
      - Audio cues: Skipped
+     - UI contrast: Skipped
    - The **Findings** list has exactly 4 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `performance_budget.capture_empty` | Medium | `empty.perf-capture.json`
      - `performance_budget.capture_invalid` | High | `cut.perf-capture.json`
@@ -360,6 +381,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - `version2.perf-capture.json`: State "Not valid"; no scene and no chart.
      - `wrongtype.perf-capture.json`: State "Not valid"; no scene and no chart.
    - There is no Audio cues panel on the page.
+   - There is no UI contrast panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `13-perf-structure-folder-performance-budget.png`.
 
 ### Step 14. Run `audio-complete` as a folder (modules: Audio cues)
@@ -371,12 +393,13 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 5 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
      - Performance Budget: Skipped
      - Audio cues: Completed
+     - UI contrast: Skipped
    - The findings list shows the title "No findings" and no finding.
    - The bar of findings by severity reads: Critical 0, High 0, Medium 0, Low 0, Info 0.
    - There is no Build Integrity panel on the page.
@@ -389,6 +412,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
        - `objective_complete`: Times it played 2, With an alternative in time 2, Without an alternative in time 0; First uncovered times: None.
        - `door_open`: Times it played 2, With an alternative in time 2, Without an alternative in time 0; First uncovered times: None.
        - `timer_expired`: Times it played 1, With an alternative in time 1, Without an alternative in time 0; First uncovered times: None.
+   - There is no UI contrast panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `14-audio-complete-folder-audio-cues.png`.
 
 ### Step 15. Run `audio-broken` as a folder (modules: Audio cues)
@@ -400,12 +424,13 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 5 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
      - Performance Budget: Skipped
      - Audio cues: Completed
+     - UI contrast: Skipped
    - The **Findings** list has exactly 6 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `audio_cues.cue_direction_lost` | Medium | `session.audio-cues.json`
      - `audio_cues.cue_never_covered` | High | `session.audio-cues.json`
@@ -426,6 +451,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
        - `low_health_beep`: Times it played 4, With an alternative in time 0, Without an alternative in time 4; First uncovered times: 12,000 ms, 22,000 ms, 33,000 ms, 43,000 ms.
        - `boss_roar`: Times it played 0, With an alternative in time 0, Without an alternative in time 0; First uncovered times: None.
        - `door_open`: Times it played 2, With an alternative in time 2, Without an alternative in time 0; First uncovered times: None.
+   - There is no UI contrast panel on the page.
 5. Scroll to **AI report: Audio cues** and click **Preview what will be sent**:
    - The heading "What would be sent to your AI server" appears with an Instruction that is not empty. (screenshot `15-audio-broken-folder-audio-cues-ai-preview.png`)
    - Click **Send and write the report**: the page says "AI is not available for this report." (AI is off; nothing is sent). (screenshot `15-audio-broken-folder-audio-cues-ai-refused.png`)
@@ -440,12 +466,13 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 5 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
      - Performance Budget: Skipped
      - Audio cues: Completed
+     - UI contrast: Skipped
    - The **Findings** list has exactly 4 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `audio_cues.log_empty` | Medium | `empty.audio-cues.json`
      - `audio_cues.log_invalid` | High | `cut.audio-cues.json`
@@ -461,31 +488,150 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - `empty.audio-cues.json`: State "No audio events"; no timeline and no cue card.
      - `version2.audio-cues.json`: State "Not valid"; no timeline and no cue card.
      - `wrongtype.audio-cues.json`: State "Not valid"; no timeline and no cue card.
+   - There is no UI contrast panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `16-audio-structure-folder-audio-cues.png`.
+
+### Step 17. Run `ui-complete` as a folder (modules: UI contrast)
+
+1. Open the project "e2e-mcp-flow" (click it in the list of **Projects**). In **Start a run**:
+   - **Kind of input**: choose "Folder".
+   - **Modules to run**: tick exactly: UI contrast.
+   - **Path on this computer**: type `/samples/folders/ui-complete`.
+2. Click **Start run**. A new line appears at the top of **Runs** with that path.
+3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
+4. The page must show:
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
+     - Core: Completed
+     - Build Integrity: Skipped
+     - Input Sequence: Skipped
+     - Performance Budget: Skipped
+     - Audio cues: Skipped
+     - UI contrast: Completed
+   - The findings list shows the title "No findings" and no finding.
+   - The bar of findings by severity reads: Critical 0, High 0, Medium 0, Low 0, Info 0.
+   - There is no Build Integrity panel on the page.
+   - There is no Input Sequence panel on the page.
+   - There is no Performance Budget panel on the page.
+   - There is no Audio cues panel on the page.
+   - The **UI contrast** panel shows Exports found 1 and Exports analyzed 1, and **Rules in force** with four values: Level AA, Text 4.5:1, Large text 3:1, Components (border, icon, control) 3:1.
+   - It lists 1 export(s) under **Export by export**:
+     - `screens.ui-contrast.json`: "Valid"; Name "Menu and HUD", Screens 2, Text elements 6, Component elements 2, Text elements below the requirement 0, Components below the requirement 0; Elements that collapse (protanopia (red-blind)) 0; Elements that collapse (deuteranopia (green-blind)) 0; Elements that collapse (tritanopia (blue-blind)) 0; Lowest contrast ratio 3.03:1.
+       - **Screens** table, one row per screen, in this order: `main_menu` 4 judged, 0 failing, 0 collapsing; `hud` 4 judged, 0 failing, 0 collapsing.
+       - 8 element card(s) under **Elements judged**, in this order:
+         - `title` on screen `main_menu`: Contrast ratio 16.29:1, Required ratio 3:1, "Meets the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
+         - `subtitle` on screen `main_menu`: Contrast ratio 12.34:1, Required ratio 4.5:1, "Meets the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
+         - `play_label` on screen `main_menu`: Contrast ratio 12.34:1, Required ratio 4.5:1, "Meets the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
+         - `play_border` on screen `main_menu`: Contrast ratio 12.34:1, Required ratio 3:1, "Meets the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
+         - `health_text` on screen `hud`: Contrast ratio 15.3:1, Required ratio 4.5:1, "Meets the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
+         - `ammo_text` on screen `hud`: Contrast ratio 10.77:1, Required ratio 4.5:1, "Meets the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
+         - `score_text` on screen `hud`: Contrast ratio 3.03:1, Required ratio 3:1, "Meets the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
+         - `health_icon` on screen `hud`: Contrast ratio 5.25:1, Required ratio 3:1, "Meets the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
+- Screenshot: `browser_take_screenshot` with filename `17-ui-complete-folder-ui-contrast.png`.
+
+### Step 18. Run `ui-broken` as a folder (modules: UI contrast)
+
+1. Open the project "e2e-mcp-flow" (click it in the list of **Projects**). In **Start a run**:
+   - **Kind of input**: choose "Folder".
+   - **Modules to run**: tick exactly: UI contrast.
+   - **Path on this computer**: type `/samples/folders/ui-broken`.
+2. Click **Start run**. A new line appears at the top of **Runs** with that path.
+3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
+4. The page must show:
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
+     - Core: Completed
+     - Build Integrity: Skipped
+     - Input Sequence: Skipped
+     - Performance Budget: Skipped
+     - Audio cues: Skipped
+     - UI contrast: Completed
+   - The **Findings** list has exactly 6 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
+     - `ui_contrast.component_contrast_low` | High | `screens.ui-contrast.json`
+     - `ui_contrast.cvd_collapse` | High | `screens.ui-contrast.json`
+     - `ui_contrast.cvd_collapse` | Medium | `screens.ui-contrast.json`
+     - `ui_contrast.text_contrast_low` | High | `screens.ui-contrast.json`
+     - `ui_contrast.text_contrast_low` | Medium | `screens.ui-contrast.json` [x2]
+   - The bar of findings by severity reads: Critical 0, High 3, Medium 3, Low 0, Info 0.
+   - There is no Build Integrity panel on the page.
+   - There is no Input Sequence panel on the page.
+   - There is no Performance Budget panel on the page.
+   - There is no Audio cues panel on the page.
+   - The **UI contrast** panel shows Exports found 1 and Exports analyzed 1, and **Rules in force** with four values: Level AA, Text 4.5:1, Large text 3:1, Components (border, icon, control) 3:1.
+   - It lists 1 export(s) under **Export by export**:
+     - `screens.ui-contrast.json`: "Valid"; Name "Menu, HUD and settings", Screens 3, Text elements 6, Component elements 3, Text elements below the requirement 3, Components below the requirement 1; Elements that collapse (protanopia (red-blind)) 2; Elements that collapse (deuteranopia (green-blind)) 0; Elements that collapse (tritanopia (blue-blind)) 0; Lowest contrast ratio 1.57:1.
+       - **Screens** table, one row per screen, in this order: `main_menu` 4 judged, 2 failing, 0 collapsing; `hud` 2 judged, 0 failing, 2 collapsing; `settings` 3 judged, 2 failing, 0 collapsing.
+       - 9 element card(s) under **Elements judged**, in this order:
+         - `error_text` on screen `main_menu`: Contrast ratio 4.07:1, Required ratio 4.5:1, "Below the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
+         - `divider` on screen `main_menu`: Contrast ratio 1.57:1, Required ratio 3:1, "Below the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
+         - `danger_label` on screen `hud`: Contrast ratio 5.25:1, Required ratio 4.5:1, "Meets the requirement"; "Collapses: below the requirement as simulated" under protanopia (red-blind); four colour pairs (normal vision and the three modes) with a swatch each.
+         - `health_icon` on screen `hud`: Contrast ratio 3.02:1, Required ratio 3:1, "Meets the requirement"; "Collapses: below the requirement as simulated" under protanopia (red-blind); four colour pairs (normal vision and the three modes) with a swatch each.
+         - `label_hint` on screen `settings`: Contrast ratio 4.47:1, Required ratio 4.5:1, "Below the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
+         - `caption_large` on screen `settings`: Contrast ratio 2.99:1, Required ratio 3:1, "Below the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
+         - `title` on screen `main_menu`: Contrast ratio 16.29:1, Required ratio 3:1, "Meets the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
+         - `play_border` on screen `main_menu`: Contrast ratio 12.34:1, Required ratio 3:1, "Meets the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
+         - `label_ok` on screen `settings`: Contrast ratio 4.54:1, Required ratio 4.5:1, "Meets the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
+5. Scroll to **AI report: UI contrast** and click **Preview what will be sent**:
+   - The heading "What would be sent to your AI server" appears with an Instruction that is not empty. (screenshot `18-ui-broken-folder-ui-contrast-ai-preview.png`)
+   - Click **Send and write the report**: the page says "AI is not available for this report." (AI is off; nothing is sent). (screenshot `18-ui-broken-folder-ui-contrast-ai-refused.png`)
+- Screenshot: `browser_take_screenshot` with filename `18-ui-broken-folder-ui-contrast.png`.
+
+### Step 19. Run `ui-structure` as a folder (modules: UI contrast)
+
+1. Open the project "e2e-mcp-flow" (click it in the list of **Projects**). In **Start a run**:
+   - **Kind of input**: choose "Folder".
+   - **Modules to run**: tick exactly: UI contrast.
+   - **Path on this computer**: type `/samples/folders/ui-structure`.
+2. Click **Start run**. A new line appears at the top of **Runs** with that path.
+3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
+4. The page must show:
+   - The table **Analyzer modules** has 6 rows (**Module** / **Status**):
+     - Core: Completed
+     - Build Integrity: Skipped
+     - Input Sequence: Skipped
+     - Performance Budget: Skipped
+     - Audio cues: Skipped
+     - UI contrast: Completed
+   - The **Findings** list has exactly 4 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
+     - `ui_contrast.export_empty` | Medium | `empty.ui-contrast.json`
+     - `ui_contrast.export_invalid` | High | `cut.ui-contrast.json`
+     - `ui_contrast.export_invalid` | High | `version2.ui-contrast.json`
+     - `ui_contrast.export_invalid` | High | `wrongtype.ui-contrast.json`
+   - The bar of findings by severity reads: Critical 0, High 3, Medium 1, Low 0, Info 0.
+   - There is no Build Integrity panel on the page.
+   - There is no Input Sequence panel on the page.
+   - There is no Performance Budget panel on the page.
+   - There is no Audio cues panel on the page.
+   - The **UI contrast** panel shows Exports found 4 and Exports analyzed 4, and **Rules in force** with four values: Level AA, Text 4.5:1, Large text 3:1, Components (border, icon, control) 3:1.
+   - It lists 4 export(s) under **Export by export**:
+     - `cut.ui-contrast.json`: State "Not valid"; no screen table and no element card.
+     - `empty.ui-contrast.json`: "No element to judge"; Name "Not given", Screens 1, Text elements 0, Component elements 0, Text elements below the requirement 0, Components below the requirement 0; Elements that collapse (protanopia (red-blind)) 0; Elements that collapse (deuteranopia (green-blind)) 0; Elements that collapse (tritanopia (blue-blind)) 0; Lowest contrast ratio None: no element was judged.
+       - No screen table and no element card (nothing to judge).
+     - `version2.ui-contrast.json`: State "Not valid"; no screen table and no element card.
+     - `wrongtype.ui-contrast.json`: State "Not valid"; no screen table and no element card.
+- Screenshot: `browser_take_screenshot` with filename `19-ui-structure-folder-ui-contrast.png`.
 
 
 ## C. Settings, language, cleanup
 
-### Step 17. Settings with AI off
+### Step 20. Settings with AI off
 
 - Click **Settings** in the header. The heading reads "Settings".
 - The box **Use AI assistance** is NOT ticked.
-- Under **Analyzer modules** 5 modules are listed: Core, Audio cues, Build Integrity, Input Sequence, Performance Budget.
-- Screenshot: `browser_take_screenshot` with filename `17-settings-ai-off.png`.
+- Under **Analyzer modules** 6 modules are listed: Core, Audio cues, Build Integrity, Input Sequence, Performance Budget, UI contrast.
+- Screenshot: `browser_take_screenshot` with filename `20-settings-ai-off.png`.
 
-### Step 18. Language switch to Brazilian Portuguese and back
+### Step 21. Language switch to Brazilian Portuguese and back
 
 - Click **Projects**. In the selector **Language** choose "Português (Brasil)".
-- The heading now reads "Projetos" and the two links of the header read "Projetos" and "Configurações". (screenshot `18-language-projects-pt-br.png`)
-- Click "Configurações": the heading reads "Configurações". (screenshot `18-language-settings-pt-br.png`)
+- The heading now reads "Projetos" and the two links of the header read "Projetos" and "Configurações". (screenshot `21-language-projects-pt-br.png`)
+- Click "Configurações": the heading reads "Configurações". (screenshot `21-language-settings-pt-br.png`)
 - On that page, in the language selector choose "English": the heading reads "Settings" again.
-- Screenshot: `browser_take_screenshot` with filename `18-language.png`.
+- Screenshot: `browser_take_screenshot` with filename `21-language.png`.
 
-### Step 19. Delete the project
+### Step 22. Delete the project
 
 - Click **Projects**. On the card of `e2e-mcp-flow` click the button "Delete project e2e-mcp-flow".
-- A dialog titled "Delete this project?" opens. (screenshot `19-project-deleted-confirm.png`) Click **Delete** in it.
+- A dialog titled "Delete this project?" opens. (screenshot `22-project-deleted-confirm.png`) Click **Delete** in it.
 - `e2e-mcp-flow` is gone from the list of projects.
-- Screenshot: `browser_take_screenshot` with filename `19-project-deleted.png`.
+- Screenshot: `browser_take_screenshot` with filename `22-project-deleted.png`.
 
 End of the scenario. Close nothing: leave the app as it is.

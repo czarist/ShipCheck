@@ -31,7 +31,7 @@ from smoke_bi import API, ODD_ANSWER, Flow, cleanup, finding_key, short
 MODULE = "performance_budget"
 PREFIX = "performance_budget."
 SCHEMA = "performance_budget.summary/1"
-OTHERS = ("build_integrity", "input_sequence", "audio_cues")
+OTHERS = ("build_integrity", "input_sequence", "audio_cues", "ui_contrast")
 # docs/performance-budget.md 3.3: the budget of every scene that sets none of its own (the one of the generated sessions).
 THRESHOLDS = {"minFps": 30, "sustainMs": 1000, "spikeMs": 100, "maxSpikes": 0}
 # 8.3 and 8.4 (and 5.2): the numbers of the scenes of the two generated sessions that the page draws from, by scene id.

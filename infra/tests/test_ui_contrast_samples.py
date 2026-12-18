@@ -3,9 +3,8 @@
 The exports are generated, never committed, so the tests prove that the bytes the script builds are the exports of
 docs/ui-contrast.md 8.2 (size and SHA-256 read from the document itself, the layout paragraph, the element tables), that the ratios of
 8.3 and 8.4 follow from them (WCAG 2.x worked again here, on the generated elements, by a few lines of independent code), that the output
-is deterministic, and that the expectations written next to the samples are the findings of the document. Stage 1 only: the smoke, the
-e2e test and the MCP scenario do not ask for these runs until `samples.UC_WIRED` is switched on in stage 2; this file pins that it is
-off and that the plan is ready. Everything runs in a temporary folder; nothing needs Docker. Run with `make test-infra`.
+is deterministic, and that the expectations written next to the samples are the findings and the result documents of section 8. Stage 2
+(`samples.UC_WIRED` is on): the plan is appended to `e2e_plan()` and read by the smoke, the e2e test and the MCP scenario. Everything runs in a temporary folder; nothing needs Docker. Run with `make test-infra`.
 """
 import hashlib
 import io
@@ -25,7 +24,7 @@ import samples  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 DOC = (ROOT / "docs" / "ui-contrast.md").read_text(encoding="utf-8")
-UC_NAMES = ["ui-complete", "ui-broken", "ui-wrapped", "ui-structure", "ui-many", "ui-not-candidates",
+UC_NAMES = ["ui-complete", "ui-broken", "ui-wrapped", "ui-structure", "ui-many", "ui-failing-5000", "ui-not-candidates",
             "hostile-ui-too-large", "hostile-ui-too-many-screens", "hostile-ui-too-many-elements", "hostile-ui-25-problems"]
 getcontext().prec = 60
 
@@ -320,13 +319,84 @@ class GeneratedFiles(unittest.TestCase):
             for name in ("hostile-ui-too-large", "hostile-ui-too-many-screens", "hostile-ui-too-many-elements"):
                 self.assertEqual(zipfile.ZipFile(Path(folder) / "zips" / f"{name}.zip").infolist()[0].compress_type, zipfile.ZIP_DEFLATED, name)
             index = json.loads((Path(folder) / "samples.json").read_text(encoding="utf-8"))
-            self.assertEqual(index["uiContrast"]["wired"], False)
-            self.assertEqual(index["uiContrast"]["plan"], json.loads(json.dumps(samples.uc_plan())))
-            self.assertEqual([r for r in index["e2e"] if r["sample"].startswith("ui-")], [])  # not demanded yet
+            self.assertEqual(index["uiContrast"], {"wired": True})  # the plan is the `e2e` member only, not a second copy
+            self.assertEqual([r for r in index["e2e"] if r["sample"].startswith("ui-")],
+                             json.loads(json.dumps([{**run, "bi": None, "is": None, "pb": None, "ac": None} for run in samples.uc_plan()])))
             by = {s["name"]: s for s in index["samples"]}
             for name in UC_NAMES:
                 self.assertEqual(by[name]["module"], "ui_contrast", name)
                 self.assertEqual(by[name]["expected"], self.by[name].expected, name)
+
+
+# The matrices of 4.5 in millionths, as printed in the document (and in the paper, Table 1, severity 1.0).
+MATRICES = {
+    "protanopia": [[152286, 1052583, -204868], [114503, 786281, 99216], [-3882, -48116, 1051998]],
+    "deuteranopia": [[367322, 860646, -227968], [280085, 672501, 47413], [-11820, 42940, 968881]],
+    "tritanopia": [[1255528, -76749, -178779], [-78411, 930809, 147602], [4733, 691367, 303900]],
+}
+
+
+def simulate(rgb, mode):
+    """4.5, written again here: the simulated linear channels (10^-10 units) and the swatch colour (the nearest table entry, ties to the smaller index)."""
+    v = [lin(c) for c in rgb]
+    s = [min(max((sum(MATRICES[mode][i][j] * v[j] for j in range(3)) + 500000) // 1000000, 0), 10**10) for i in range(3)]
+    nearest = [min(range(256), key=lambda c: (abs(lin(c) - x), c)) for x in s]
+    return s, "#%02x%02x%02x" % tuple(nearest)
+
+
+def simulated_pair(fg, bg, mode):
+    """(simulated fg as #rrggbb, simulated bg, simulated ratio) of a pair, the foreground composited over the background first (4.2)."""
+    (sf, hf), (sb, hb) = simulate(composite(fg, bg), mode), simulate(rgb_of(bg), mode)
+    high, low = max(2126 * sf[0] + 7152 * sf[1] + 722 * sf[2], 2126 * sb[0] + 7152 * sb[1] + 722 * sb[2]), \
+        min(2126 * sf[0] + 7152 * sf[1] + 722 * sf[2], 2126 * sb[0] + 7152 * sb[1] + 722 * sb[2])
+    return hf, hb, (100 * (high + 5 * 10**12)) // (low + 5 * 10**12)
+
+
+class TheSimulationIsWorkedAgain(unittest.TestCase):
+    """4.5 on the generated elements by independent code: every pair of colours, ratio and verdict that the result documents of the plan carry."""
+
+    def check_entry(self, entry, elements):
+        """`elements`: (screen id, element id) -> the element of the generated export."""
+        for item in entry["items"]:
+            e = elements[(item["screenId"], item["id"])]
+            self.assertEqual(item["bg"], e["bg"], item)
+            self.assertEqual(item["fg"], "#%02x%02x%02x" % composite(e["fg"], e["bg"]), item)  # the composited foreground (4.2)
+            self.assertEqual(item["ratioHundredths"], ratio(e["fg"], e["bg"]), item)
+            for mode, pair in item["simulated"].items():
+                fg, bg, simulated = simulated_pair(e["fg"], e["bg"], mode)
+                self.assertEqual((pair["fg"], pair["bg"], pair["ratioHundredths"]), (fg, bg, simulated), (item["id"], mode))
+                # The collapse rule (UC-6): only a pair that passed is judged, and it collapses when the simulated ratio is 0.02 or more under R.
+                self.assertEqual(pair["collapses"], item["passes"] and simulated + 2 <= item["requiredHundredths"], (item["id"], mode))
+
+    @staticmethod
+    def elements_of(document):
+        return {(s["id"], e["id"]): e for s in document["screens"] for e in s["elements"] if e["kind"] != "exempt"}
+
+    def test_the_two_generated_sessions_follow_the_matrices_of_the_paper(self):
+        for profile, result in (("complete", samples.uc_complete_result()), ("broken", samples.uc_broken_result())):
+            self.check_entry(result["exports"][0], self.elements_of(parse(profile)[1]))
+
+    def test_the_valid_exports_of_the_many_and_the_5000_samples_follow_them_too(self):
+        by = {s.name: s for s in samples.build_samples()}
+        for name in ("ui-many", "ui-failing-5000"):
+            plan = next(r for r in samples.uc_plan() if r["sample"] == name)
+            for entry in plan["uc"]["exports"]:
+                self.assertEqual(entry["state"], "ok")
+                document = json.loads(by[name].tree[entry["path"]])
+                self.check_entry(entry, self.elements_of(document))
+        # White on black keeps its colours under every mode but loses 1e-6 of white under the deuteranopia matrix (rows summing to 0.999999 to 1.000001).
+        self.assertEqual({m: simulated_pair("#ffffff", "#000000", m)[2] for m in MATRICES}, {"protanopia": 2100, "deuteranopia": 2099, "tritanopia": 2100})
+
+    def test_the_numbers_of_8_4_for_the_two_coloured_elements_are_the_hand_worked_ones(self):
+        self.assertEqual({m: simulated_pair("#ff0000", "#000000", m)[2] for m in MATRICES}, {"protanopia": 328, "deuteranopia": 656, "tritanopia": 525})
+        self.assertEqual({m: simulated_pair("#ff0000", "#004000", m)[2] for m in MATRICES}, {"protanopia": 181, "deuteranopia": 390, "tritanopia": 303})
+        self.assertEqual(simulate(rgb_of("#ff0000"), "protanopia")[0], [1522860000, 1145030000, 0])  # 8.4: s_R, s_G and the clamped s_B
+
+    def test_the_rows_of_the_matrices_are_the_ones_of_the_table_of_the_document(self):
+        text = section("### 4.5", "**The computation**")
+        for mode, rows in MATRICES.items():
+            for row in rows:
+                self.assertIn(", ".join(f"{n / 10**6:.6f}" for n in row), text, (mode, row))
 
 
 class TheExpectations(unittest.TestCase):
@@ -351,7 +421,7 @@ class TheExpectations(unittest.TestCase):
                 self.assertTrue(f["path"] is None or f["path"].endswith(samples.UC_SUFFIX), f)
                 seen.add(f["code"])
         self.assertEqual(seen, {"ui_contrast." + n for n in ("component_contrast_low", "cvd_collapse", "text_contrast_low", "export_invalid",
-                                                              "export_empty", "exports_not_analyzed")})  # findings_truncated has no sample yet
+                                                              "export_empty", "exports_not_analyzed", "findings_truncated")})
 
     def test_the_problems_and_pointers_of_the_structure_sample_are_the_table_of_8_6(self):
         expected = self.by["ui-structure"].expected
@@ -370,7 +440,7 @@ class TheExpectations(unittest.TestCase):
             self.assertFalse(sample.hostile)
             self.assertEqual(run["modules"], ["ui_contrast"])
             self.assertEqual([f["code"] for f in run["findings"]], sample.expected["codes"], run)
-            self.assertIsNone(run["uc"])  # the panel is pinned in stage 2, once the UI exists
+            self.assertEqual(run["uc"] is None, run["sample"] == "ui-not-candidates")  # the `document` of the result; none when the module is skipped
 
     def test_the_folder_and_the_zip_of_a_sample_show_the_same_findings(self):
         seen = {}
@@ -400,23 +470,93 @@ class TheExpectations(unittest.TestCase):
                          [("ui_contrast.exports_not_analyzed", "medium", None, {"exportsTotal": 5, "maxExports": 4})])
         self.assertEqual(len(self.by["ui-many"].tree), 5)
 
-    def test_the_switch_is_off_so_the_ui_plan_the_smoke_and_the_scenario_do_not_ask_for_these_runs(self):
-        self.assertIs(samples.UC_WIRED, False)
+    def test_the_switch_is_on_so_the_plan_ends_with_the_ui_runs_and_every_older_run_has_the_fifth_module_row(self):
+        self.assertIs(samples.UC_WIRED, True)
         plan = samples.e2e_plan()
-        self.assertEqual([r for r in plan if r["sample"].startswith("ui-")], [])
-        self.assertTrue(all("ui_contrast" not in r["moduleStatus"] for r in plan))
-
-    def test_turned_on_the_plan_ends_with_the_ui_runs_and_every_older_run_gains_a_fifth_module_row(self):
-        before = samples.e2e_plan()
-        with mock.patch.object(samples, "UC_WIRED", True):
-            plan = samples.e2e_plan()
         added = [r for r in plan if r["sample"].startswith("ui-")]
         self.assertEqual(len(added), len(self.plan))
-        self.assertEqual(plan[len(plan) - len(added):], added)
-        self.assertEqual(len(plan) - len(added), len(before))
-        for run in plan[:len(before)]:
-            self.assertEqual(run["moduleStatus"]["ui_contrast"], "skipped", run)
+        self.assertEqual(plan[len(plan) - len(added):], added)  # appended, in the order of uc_plan() (the next modules come after them)
         self.assertTrue(all(r["bi"] is None and r["is"] is None and r["pb"] is None and r["ac"] is None for r in added))
+        for run in plan:
+            self.assertIn("ui_contrast", run["moduleStatus"], run)
+            if not run["sample"].startswith("ui-"):
+                self.assertEqual(run["moduleStatus"]["ui_contrast"], "skipped", run)
+        self.assertEqual(samples.UC_DOC_VERSION, "0.1.2")
+
+    def test_the_failing_5000_sample_is_the_valid_and_bounded_export_of_8_6(self):
+        self.assertIn("an export of **5000** failing text elements (`\"fg\":\"#777777\"` on white, 16 px) is `ok` and gets **200** `text_contrast_low` findings "
+                      "(`medium`, the first 200 of the file, since they are equal in severity and code) and one `ui_contrast.findings_truncated` (`medium`) "
+                      "with `maxFindings` 200 and `findingsTotal` 5000; the result has `failingText` 5000 and 12 `items`", DOC)
+        data = self.by["ui-failing-5000"].tree[samples.UC_FAILING_FILE]
+        document = json.loads(data)
+        elements = document["screens"][0]["elements"]
+        self.assertEqual((len(document["screens"]), len(elements), len({e["id"] for e in elements})), (1, 5000, 5000))
+        self.assertTrue(all((e["fg"], e["bg"], e["sizePx"], e["kind"]) == ("#777777", "#ffffff", 16, "text") for e in elements))
+        self.assertEqual(ratio("#777777", "#ffffff"), 447)
+        self.assertTrue(data.endswith(b"}\n") and data.count(b"\n") == 1 and len(data) < 8 * 1024 * 1024)
+        run = next(r for r in self.plan if r["sample"] == "ui-failing-5000")
+        found = run["findings"]
+        self.assertEqual([f["code"] for f in found], self.by["ui-failing-5000"].expected["codes"])
+        self.assertEqual(len(found), 201)
+        low = [f for f in found if f["code"] == "ui_contrast.text_contrast_low"]
+        self.assertEqual([f["params"]["elementId"] for f in low], [e["id"] for e in elements[:200]])  # the first 200 of the file
+        self.assertTrue(all((f["severity"], f["path"]) == ("medium", samples.UC_FAILING_FILE) for f in found))
+        self.assertEqual(found[-1], {"code": "ui_contrast.findings_truncated", "severity": "medium", "path": samples.UC_FAILING_FILE,
+                                     "params": {"maxFindings": 200, "findingsTotal": 5000}})
+        entry = run["uc"]["exports"][0]
+        self.assertEqual((entry["failingText"], len(entry["items"]), entry["itemsOmitted"], entry["worstRatioHundredths"]), (5000, 12, 4988, 447))
+        self.assertEqual((entry["textElements"], entry["screenList"]), (5000, [{"id": "a", "judged": 5000, "failing": 5000, "collapsing": 0}]))
+        self.assertEqual([i["id"] for i in entry["items"]], [e["id"] for e in elements[:12]])  # the elements with a finding come first, in file order
+
+    def test_the_result_of_the_broken_sample_is_the_document_of_8_4_as_printed(self):
+        block = section("### 8.4", "(4644 bytes.)").split("```json\n")[-1].split("```", 1)[0]
+        self.assertEqual(json.loads(block), samples.uc_broken_result())
+        wrapped = samples.uc_broken_result("Menu-0.4/")
+        self.assertEqual(wrapped["exports"][0]["path"], "Menu-0.4/screens.ui-contrast.json")
+        self.assertEqual({**wrapped, "exports": [{**wrapped["exports"][0], "path": "screens.ui-contrast.json"}]}, samples.uc_broken_result())
+
+    def test_the_result_of_the_complete_sample_follows_from_8_3(self):
+        entry = samples.uc_complete_result()["exports"][0]
+        statistics = {k: entry[k] for k in ("screens", "textElements", "componentElements", "exemptElements", "failingText", "failingComponent",
+                                              "worstRatioHundredths", "screensOmitted", "itemsOmitted")}
+        self.assertEqual(statistics, {"screens": 2, "textElements": 6, "componentElements": 2, "exemptElements": 1, "failingText": 0,
+                                      "failingComponent": 0, "worstRatioHundredths": 303, "screensOmitted": 0, "itemsOmitted": 0})
+        self.assertEqual(entry["collapsing"], {"protanopia": 0, "deuteranopia": 0, "tritanopia": 0})
+        self.assertEqual(entry["screenList"], [{"id": "main_menu", "judged": 4, "failing": 0, "collapsing": 0}, {"id": "hud", "judged": 4, "failing": 0, "collapsing": 0}])
+        self.assertIn("`screens` 2, `textElements` 6, `componentElements` 2, `exemptElements` 1, `failingText` 0, `failingComponent` 0, `collapsing` all 0, "
+                      "`worstRatioHundredths` 303 (`score_text`), `screenList` `main_menu` (judged 4) and `hud` (judged 4)", DOC)
+        # The eight elements, in the order of the file, with the ratio and requirement the generated export gives by the independent arithmetic.
+        got = judged("complete")
+        self.assertEqual([(i["screenId"], i["id"]) for i in entry["items"]], list(got))
+        for item in entry["items"]:
+            self.assertEqual((item["ratioHundredths"], item["requiredHundredths"]), got[(item["screenId"], item["id"])], item)
+            self.assertTrue(item["passes"])
+            self.assertTrue(all(not pair["collapses"] for pair in item["simulated"].values()), item)
+        # `ammo_text` is the composited colour of 8.3 (#ffffffcc over #202020), and `health_text` has the three pairs the document prints.
+        by_id = {i["id"]: i for i in entry["items"]}
+        self.assertEqual(by_id["ammo_text"]["fg"], "#d2d2d2")
+        self.assertIn("`health_text` has `simulated` protanopia `#ffe500` on `#000000` 1649, deuteranopia `#efd63a` 1434 and tritanopia `#00f7d9` 1531", DOC)
+        self.assertEqual({m: (p["fg"], p["bg"], p["ratioHundredths"]) for m, p in by_id["health_text"]["simulated"].items()},
+                         {"protanopia": ("#ffe500", "#000000", 1649), "deuteranopia": ("#efd63a", "#000000", 1434), "tritanopia": ("#00f7d9", "#000000", 1531)})
+        self.assertEqual({m: p["ratioHundredths"] for m, p in by_id["health_icon"]["simulated"].items()}, {"protanopia": 328, "deuteranopia": 656, "tritanopia": 525})
+        self.assertEqual(entry["export"], {"name": "Menu and HUD", "engine": None, "build": None})
+
+    def test_every_result_has_the_level_aa_and_the_totals_the_findings_say(self):
+        limits = {"level": "AA", "textHundredths": 450, "largeTextHundredths": 300, "componentHundredths": 300}
+        for run in self.plan:
+            if run["uc"] is None:
+                continue
+            self.assertEqual(run["uc"]["thresholds"], limits, run["sample"])
+            self.assertEqual(run["uc"]["exportsAnalyzed"], len(run["uc"]["exports"]), run["sample"])
+        many = next(r for r in self.plan if r["sample"] == "ui-many")["uc"]
+        self.assertEqual((many["exportsTotal"], many["exportsAnalyzed"]), (5, 4))
+        self.assertEqual([e["path"] for e in many["exports"]], [f"export-{n}.ui-contrast.json" for n in range(1, 5)])
+        structure = next(r for r in self.plan if r["sample"] == "ui-structure")["uc"]
+        self.assertEqual([(e["path"], e["state"]) for e in structure["exports"]],
+                         [("cut.ui-contrast.json", "invalid"), ("empty.ui-contrast.json", "empty"), ("version2.ui-contrast.json", "invalid"),
+                          ("wrongtype.ui-contrast.json", "invalid")])  # the ordinal order of the paths
+        self.assertTrue(all(e["export"] is None for e in structure["exports"] if e["state"] == "invalid"))
+        self.assertEqual(structure["exports"][1]["screens"], 1)  # valid, one screen without an element
 
 
 if __name__ == "__main__":

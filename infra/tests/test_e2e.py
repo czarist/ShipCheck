@@ -120,7 +120,7 @@ class ThePlanTheUiIsComparedWith(unittest.TestCase):
             sample = self.by[run["sample"]]
             self.assertTrue(sample.folder if run["kind"] == "folder" else sample.zip, run)
             self.assertFalse(sample.hostile)
-            self.assertLessEqual(set(run["modules"]), {"audio_cues", "build_integrity", "input_sequence", "performance_budget"})
+            self.assertLessEqual(set(run["modules"]), {"audio_cues", "build_integrity", "input_sequence", "performance_budget", "ui_contrast"})
 
     def test_a_run_of_the_module_of_its_sample_shows_the_codes_the_sample_is_meant_to_give(self):
         for run in self.plan:
@@ -137,18 +137,20 @@ class ThePlanTheUiIsComparedWith(unittest.TestCase):
             self.assertEqual(len(set(values)), 1, key)
 
     def test_the_module_choices_are_all_there_each_module_alone_and_none_ticked(self):
-        self.assertEqual({tuple(run["modules"]) for run in self.plan}, {(), ("audio_cues",), ("build_integrity",), ("input_sequence",), ("performance_budget",)})
-        none = {"audio_cues": "skipped", "build_integrity": "skipped", "input_sequence": "skipped", "performance_budget": "skipped"}
+        self.assertEqual({tuple(run["modules"]) for run in self.plan}, {(), ("audio_cues",), ("build_integrity",), ("input_sequence",), ("performance_budget",), ("ui_contrast",)})
+        none = {"audio_cues": "skipped", "build_integrity": "skipped", "input_sequence": "skipped", "performance_budget": "skipped", "ui_contrast": "skipped"}
         self.assertTrue(any(run["moduleStatus"] == none for run in self.plan))
         self.assertTrue(any(run["moduleStatus"] == {**none, "performance_budget": "completed"} for run in self.plan))
         self.assertTrue(any(run["moduleStatus"] == {**none, "audio_cues": "completed"} for run in self.plan))
+        self.assertTrue(any(run["moduleStatus"] == {**none, "ui_contrast": "completed"} for run in self.plan))
 
     def test_every_run_has_a_row_for_each_module_and_the_spec_lists_the_same_modules(self):
-        self.assertEqual({tuple(sorted(run["moduleStatus"])) for run in self.plan}, {("audio_cues", "build_integrity", "input_sequence", "performance_budget")})
+        self.assertEqual({tuple(sorted(run["moduleStatus"])) for run in self.plan}, {("audio_cues", "build_integrity", "input_sequence", "performance_budget", "ui_contrast")})
         listed = re.search(r"export const MODULES = \[([^\]]*)\] as const;", SUPPORT).group(1)
-        self.assertEqual(re.findall(r"'(\w+)'", listed), ["audio_cues", "build_integrity", "input_sequence", "performance_budget"])
+        self.assertEqual(re.findall(r"'(\w+)'", listed), ["audio_cues", "build_integrity", "input_sequence", "performance_budget", "ui_contrast"])
         self.assertIn("checkPerformance(run)", SPEC)
         self.assertIn("checkAudio(run)", SPEC)
+        self.assertIn("checkUiContrast(run)", SPEC)
         self.assertIn("MODULES.length + 1", SPEC)  # settings: core and every module, not a number written in the test
 
     def test_the_build_integrity_numbers_are_the_ones_of_the_documents(self):
@@ -177,6 +179,8 @@ class ThePlanTheUiIsComparedWith(unittest.TestCase):
             self.assertEqual({e["name"]: e["module"] for e in index["samples"]}["starfall-broken"], "build_integrity")
             self.assertEqual({e["name"]: e["module"] for e in index["samples"]}["perf-broken"], "performance_budget")
             self.assertEqual({e["name"]: e["module"] for e in index["samples"]}["audio-broken"], "audio_cues")
+            self.assertEqual({e["name"]: e["module"] for e in index["samples"]}["ui-broken"], "ui_contrast")
+            self.assertEqual(index["uiContrast"], {"wired": True})
             self.assertEqual(index["performanceBudget"], {"wired": True})
             self.assertEqual(index["audioCues"], {"wired": True})
             self.assertEqual(zipfile.ZipFile(root / "zips" / "racer-many.zip").namelist()[0], "session-1" + samples.IS_SUFFIX)

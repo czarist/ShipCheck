@@ -366,7 +366,7 @@ class GeneratedFiles(unittest.TestCase):
             self.assertFalse((Path(folder) / "folders" / "hostile-perf-too-large").exists())
             index = json.loads((Path(folder) / "samples.json").read_text(encoding="utf-8"))
             self.assertEqual(index["performanceBudget"], {"wired": True})  # the plan is the `e2e` member only, not a second copy
-            self.assertEqual([r for r in index["e2e"] if r["sample"].startswith("perf-")], json.loads(json.dumps([{**run, "bi": None, "is": None, "moduleStatus": {**run["moduleStatus"], "audio_cues": "skipped"}} for run in samples.pb_plan()])))
+            self.assertEqual([r for r in index["e2e"] if r["sample"].startswith("perf-")], json.loads(json.dumps([{**run, "bi": None, "is": None, "moduleStatus": {**run["moduleStatus"], "audio_cues": "skipped", "ui_contrast": "skipped"}} for run in samples.pb_plan()])))
 
 
 class TheExpectations(unittest.TestCase):
@@ -435,18 +435,19 @@ class TheExpectations(unittest.TestCase):
         added = [r for r in plan if r["sample"].startswith("perf-")]
         self.assertEqual(len(added), len(self.plan))
         first = plan.index(added[0])
-        self.assertEqual(plan[first:first + len(added)], added)  # appended, in the order of pb_plan() (the Audio Cues runs of X15 come after them)
+        self.assertEqual(plan[first:first + len(added)], added)  # appended, in the order of pb_plan() (the Audio Cues runs of X15 and the UI Contrast runs of X16 come after them)
         self.assertTrue(all(r["bi"] is None and r["is"] is None for r in added))
         self.assertEqual(json.loads(json.dumps(plan)), json.loads(json.dumps(samples.index_of(samples.build_samples(), {})["e2e"])))
 
     def test_every_run_of_the_plan_has_the_module_rows_the_page_shows(self):
         for run in samples.e2e_plan():
-            self.assertEqual(sorted(run["moduleStatus"]), ["audio_cues", "build_integrity", "input_sequence", "performance_budget"], run)
+            self.assertEqual(sorted(run["moduleStatus"]), ["audio_cues", "build_integrity", "input_sequence", "performance_budget", "ui_contrast"], run)
             if run["sample"].startswith("perf-"):
                 self.assertEqual(run["moduleStatus"]["build_integrity"], "skipped")
                 self.assertEqual(run["moduleStatus"]["input_sequence"], "skipped")
                 self.assertEqual(run["moduleStatus"]["audio_cues"], "skipped")
-            elif not run["sample"].startswith("audio-"):  # an input without captures: the module has nothing to read
+                self.assertEqual(run["moduleStatus"]["ui_contrast"], "skipped")
+            elif not run["sample"].startswith(("audio-", "ui-")):  # an input without captures: the module has nothing to read
                 self.assertEqual(run["moduleStatus"]["performance_budget"], "skipped", run)
 
     def test_the_syntax_finding_carries_line_1_and_no_other_finding_of_the_sample_has_a_line(self):

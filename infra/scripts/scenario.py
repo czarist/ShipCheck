@@ -22,15 +22,16 @@ import samples  # noqa: E402
 LABELS = Path(__file__).resolve().parents[1] / "e2e" / "scenarios" / "labels.json"
 PROJECT = "e2e-mcp-flow"
 SAMPLES_ROOT = "/samples"
-MODULES = ("audio_cues", "build_integrity", "input_sequence", "performance_budget")  # the order of the form: by id
+MODULES = ("audio_cues", "build_integrity", "input_sequence", "performance_budget", "ui_contrast")  # the order of the form: by id
 SEVERITIES = ("critical", "high", "medium", "low", "info")
 STATUS_ORDER = ("ok", "missing", "optional_missing", "size_mismatch", "hash_mismatch", "case_mismatch", "skipped", "unverified")
 # The samples of the scenario, and which runs of the plan are walked: the folder form of each, the runs that choose the modules, and
 # the run of the zip form with every module (none ticked), so a zip, each module alone and all of them are all seen once.
 REPRESENTATIVE = ("starfall-complete", "starfall-broken", "racer-complete", "racer-broken", "racer-structure", "perf-complete", "perf-broken", "perf-structure",
-                  "audio-complete", "audio-broken", "audio-structure")
+                  "audio-complete", "audio-broken", "audio-structure", "ui-complete", "ui-broken", "ui-structure")
 AI_RUNS = (("starfall-broken", "folder", ("build_integrity",), "build_integrity"), ("racer-broken", "folder", ("input_sequence",), "input_sequence"),
-           ("perf-broken", "folder", ("performance_budget",), "performance_budget"), ("audio-broken", "folder", ("audio_cues",), "audio_cues"))
+           ("perf-broken", "folder", ("performance_budget",), "performance_budget"), ("audio-broken", "folder", ("audio_cues",), "audio_cues"),
+           ("ui-broken", "folder", ("ui_contrast",), "ui_contrast"))
 
 
 class Locale:
@@ -220,6 +221,55 @@ def audio_lines(w, run):
                   f"{L.get('audio_cues.cue.missed')} {cue['missed']}; {L.get('audio_cues.cue.uncovered_times')}: {times}.")
 
 
+def ratio(hundredths):
+    """A ratio as the page writes it (ICU number, at most three decimals): 407 reads 4.07, 450 reads 4.5, 2100 reads 21."""
+    return f"{hundredths / 100:.2f}".rstrip("0").rstrip(".")
+
+
+def contrast_lines(w, run):
+    L = w.locale
+    result = run.get("uc")
+    if result is None:
+        w.add(f"- There is no {L.get('ui_contrast.heading')} panel on the page.")
+        return
+    limits = result["thresholds"]
+    w.add(f"- The {w.label('ui_contrast.heading')} panel shows {L.get('ui_contrast.totals.found')} {result['exportsTotal']} and "
+          f"{L.get('ui_contrast.totals.analyzed')} {result['exportsAnalyzed']}"
+          f"{' (and a note that only some of them were analyzed)' if result['exportsTotal'] > result['exportsAnalyzed'] else ''}, "
+          f"and {w.label('ui_contrast.thresholds.heading')} with four values: {L.get('ui_contrast.thresholds.level')} {limits['level']}, {L.get('ui_contrast.thresholds.text')} "
+          f"{ratio(limits['textHundredths'])}:1, {L.get('ui_contrast.thresholds.large_text')} {ratio(limits['largeTextHundredths'])}:1, "
+          f"{L.get('ui_contrast.thresholds.component')} {ratio(limits['componentHundredths'])}:1.")
+    w.add(f"- It lists {len(result['exports'])} export(s) under {w.label('ui_contrast.exports.heading')}:")
+    for entry in result["exports"]:
+        state = L.get("ui_contrast.state." + entry["state"])
+        if entry["state"] == "invalid":
+            w.add(f"  - `{entry['path']}`: {L.get('ui_contrast.export.state')} \"{state}\"; no screen table and no element card.")
+            continue
+        label = entry["export"] or {}
+        modes = "; ".join(f"{L.get('ui_contrast.export.collapsing').replace('{mode}', L.get('values.vision_mode.' + mode))} {entry['collapsing'][mode]}"
+                          for mode in samples.UC_MODES)
+        worst = f"{ratio(entry['worstRatioHundredths'])}:1" if entry["worstRatioHundredths"] is not None else L.get("ui_contrast.export.worst_none")
+        w.add(f"  - `{entry['path']}`: \"{state}\"; {L.get('ui_contrast.export.name')} \"{label.get('name') or L.get('ui_contrast.export.not_given')}\", "
+              f"{L.get('ui_contrast.export.screens')} {entry['screens']}, {L.get('ui_contrast.export.text_elements')} {entry['textElements']}, "
+              f"{L.get('ui_contrast.export.component_elements')} {entry['componentElements']}, {L.get('ui_contrast.export.failing_text')} {entry['failingText']}, "
+              f"{L.get('ui_contrast.export.failing_component')} {entry['failingComponent']}; {modes}; "
+              f"{L.get('ui_contrast.export.worst')} {worst}.")
+        if entry["state"] == "empty":
+            w.add("    - No screen table and no element card (nothing to judge).")
+            continue
+        screens = "; ".join(f"`{s['id']}` {s['judged']} judged, {s['failing']} failing, {s['collapsing']} collapsing" for s in entry["screenList"])
+        w.add(f"    - {w.label('ui_contrast.screens.heading')} table, one row per screen, in this order: {screens}"
+              f"{'; and a note that ' + str(entry['screensOmitted']) + ' more are not listed' if entry['screensOmitted'] else ''}.")
+        w.add(f"    - {len(entry['items'])} element card(s) under {w.label('ui_contrast.items.heading')}"
+              f"{', and a note that ' + format(entry['itemsOmitted'], ',') + ' more are not listed' if entry['itemsOmitted'] else ''}, in this order:")
+        for item in entry["items"]:
+            collapse = [L.get("values.vision_mode." + mode) for mode in samples.UC_MODES if item["simulated"][mode]["collapses"]]
+            ends = f"; \"{L.get('ui_contrast.item.collapses')}\" under {', '.join(collapse)}" if collapse else f"; \"{L.get('ui_contrast.item.holds')}\" under all three simulated modes"
+            verdict = L.get("ui_contrast.item.pass" if item["passes"] else "ui_contrast.item.fail")
+            w.add(f"      - `{item['id']}` on screen `{item['screenId']}`: {L.get('ui_contrast.item.ratio')} {ratio(item['ratioHundredths'])}:1, "
+                  f"{L.get('ui_contrast.item.required')} {ratio(item['requiredHundredths'])}:1, \"{verdict}\"{ends}; four colour pairs (normal vision and the three modes) with a swatch each.")
+
+
 def run_step(w, run, ai):
     L = w.locale
     ticked = [L.get("modules.name." + module) for module in run["modules"]]
@@ -241,6 +291,7 @@ def run_step(w, run, ai):
     sequence_lines(w, run)
     performance_lines(w, run)
     audio_lines(w, run)
+    contrast_lines(w, run)
     w.indent = ""
     if ai is not None:
         w.add(f"5. Scroll to {w.label('ai_report.heading').replace('{module}', L.get('modules.name.' + ai))} and click {w.label('ai_report.preview.button')}:")

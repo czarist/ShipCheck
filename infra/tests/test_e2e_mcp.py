@@ -271,6 +271,7 @@ class Scenario(Files):
         self.assertTrue(any(run["sample"] == "racer-complete" and run["modules"] == ["build_integrity"] for run in chosen))
         self.assertTrue(any(run["modules"] == ["performance_budget"] for run in chosen))
         self.assertTrue(any(run["modules"] == ["audio_cues"] for run in chosen))
+        self.assertTrue(any(run["modules"] == ["ui_contrast"] for run in chosen))
         # X14: the scenes of each Performance Budget capture, in the order the page lists them, and the findings of the plan are in the text.
         for run in chosen:
             for capture in (run.get("pb") or {"captures": []})["captures"]:
@@ -285,6 +286,16 @@ class Scenario(Files):
                 for cue in log["cues"]:
                     self.assertIn(f"`{cue['id']}`: Times it played {cue['occurrences']}, With an alternative in time {cue['covered']}", text)
         self.assertIn("**Audio cues** panel shows Logs found 1 and Logs analyzed 1", text)
+        # X16: the exports of each UI Contrast run, their element cards in the order the page lists them, with the ratios as the page writes them.
+        for run in chosen:
+            for entry in (run.get("uc") or {"exports": []})["exports"]:
+                self.assertIn(f"`{entry['path']}`", text)
+                for item in entry["items"]:
+                    self.assertIn(f"`{item['id']}` on screen `{item['screenId']}`: Contrast ratio {scenario.ratio(item['ratioHundredths'])}:1, "
+                                  f"Required ratio {scenario.ratio(item['requiredHundredths'])}:1", text)
+        self.assertIn("**UI contrast** panel shows Exports found 1 and Exports analyzed 1", text)
+        self.assertEqual(scenario.ratio(407), "4.07")
+        self.assertEqual((scenario.ratio(450), scenario.ratio(2100), scenario.ratio(300)), ("4.5", "21", "3"))
 
     def test_every_step_names_a_screenshot_and_the_whole_flow_is_there(self):
         text = read(E2E / "scenarios" / "full-flow.md")
@@ -296,7 +307,7 @@ class Scenario(Files):
             self.assertIn(title, text)
         for words in ("Preview what will be sent", "Send and write the report", "AI is not available for this report."):
             self.assertIn(words, text)
-        self.assertEqual(text.count("Preview what will be sent"), 4)  # Build Integrity, Input Sequence, Performance Budget and Audio Cues, AI off
+        self.assertEqual(text.count("Preview what will be sent"), 5)  # Build Integrity, Input Sequence, Performance Budget, Audio Cues and UI Contrast, AI off
         self.assertNotIn("/api/", text)  # the tester works through the screens, never the API
 
     def test_the_scenario_points_only_at_samples_that_exist(self):

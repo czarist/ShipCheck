@@ -58,7 +58,8 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] A highly compressed zip entry over a module's size limit is read and judged `too_large`, not skipped as `unreadable` (B17, a zip reader bug)
 - [x] Audio Cues: format approved (B19), module with rules and AI summary (B20, B21), results screen (F13), samples, smoke and end-to-end (X15)
 - [x] Translation review of the Audio Cues texts in es, ja, ko, zh-CN and zh-TW (F14)
-- New modules from `docs/modules.md` (UI contrast, layout stress, long-session stability)
+- [x] UI Contrast: format approved (B22), module with rules and AI summary (B25, B26), results screen (F15), samples, smoke and end-to-end (X16)
+- New modules from `docs/modules.md` (layout stress, long-session stability)
 
 **Internal MVP**: Phase 2 complete
 **Public MVP**: Phase 4 complete

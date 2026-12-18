@@ -379,17 +379,18 @@ class TheExpectations(unittest.TestCase):
         plan = samples.e2e_plan()
         added = [r for r in plan if r["sample"].startswith("audio-")]
         self.assertEqual(len(added), len(self.plan))
-        self.assertEqual(plan[len(plan) - len(added):], added)  # appended after the runs of the other modules
-        for run in plan[:len(plan) - len(added)]:
+        first = plan.index(added[0])
+        self.assertEqual(plan[first:first + len(added)], added)  # appended after the runs of the older modules (the UI Contrast runs of X16 come after them)
+        for run in plan[:first]:
             self.assertEqual(run["moduleStatus"]["audio_cues"], "skipped", run)  # no log in those inputs, and the module is not ticked
         self.assertTrue(all(r["bi"] is None and r["is"] is None and r["pb"] is None for r in added))
         self.assertEqual([r["ac"] for r in added], [r["ac"] for r in self.plan])
-        self.assertTrue(all("ac" not in r for r in plan[:len(plan) - len(added)]))
+        self.assertTrue(all("ac" not in r for r in plan[:first]))
         smoke = (ROOT / "infra" / "scripts" / "smoke_bi.py").read_text(encoding="utf-8")
         self.assertIn('if sample.get("module", MODULE) != MODULE:', smoke)
 
     def test_turned_off_the_plan_goes_back_to_the_three_older_modules(self):
-        with mock.patch.object(samples, "AC_WIRED", False):
+        with mock.patch.object(samples, "AC_WIRED", False), mock.patch.object(samples, "UC_WIRED", False):  # the later modules name this one in their rows
             plan = samples.e2e_plan()
         self.assertEqual([r for r in plan if r["sample"].startswith("audio-")], [])
         self.assertTrue(all("audio_cues" not in r["moduleStatus"] for r in plan))

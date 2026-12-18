@@ -1065,6 +1065,10 @@ def build_samples():
                "(exports_not_analyzed).",
                {f"export-{n}{UC_SUFFIX}": lf(UC_PASSING) for n in range(1, 6)}, module="ui_contrast",
                expected={"codes": uc_codes("exports_not_analyzed")}),
+        Sample("ui-failing-5000", "UC 8.6", "One valid export of 5000 failing text elements (#777777 on white, 4.47 to 1): the first 200 get "
+               "text_contrast_low and one findings_truncated says the rest were left out; the result describes 12 elements and counts the other 4988.",
+               {UC_FAILING_FILE: uc_failing_document()}, module="ui_contrast",
+               expected={"codes": uc_codes("text_contrast_low") * UC_MAX_FINDINGS + uc_codes("findings_truncated")}),
         Sample("ui-not-candidates", "UC 8.6", "Valid exports under names that are not candidates (letter case, no stem, another suffix, a manifest, "
                "__MACOSX, an AppleDouble file): the module is skipped.",
                {name: lf(UC_SMALLEST) for name in ("Menus.UI-Contrast.JSON", UC_SUFFIX, "a" + UC_SUFFIX + ".txt", "__MACOSX/a" + UC_SUFFIX, "Saved/._a" + UC_SUFFIX)}
@@ -1415,12 +1419,19 @@ def ac_plan():
 
 
 # --- docs/ui-contrast.md 8.3 to 8.6: what the UI Contrast samples must give (task X16) ----------------------------------------
-# THE SWITCH. False in stage 1 of X16: the backend module (B25, B26) and the UI (F15) do not exist, so e2e_plan(), the smoke and
-# scenario.py do not ask for these runs. Stage 2 sets it to True: uc_plan() is then appended to e2e_plan() and the module rows of
-# the older runs gain `ui_contrast`. samples.json carries the plan either way (`uiContrast.plan`) and says whether it is wired. The version
-# of the document is a constant here (the generator has no docs/ folder); a test compares it with the document's own version row.
-UC_WIRED = False
-UC_DOC_VERSION = "0.1.1"
+# THE SWITCH. True since stage 2 of X16: the backend module (B25, B26) and the UI (F15) exist, so e2e_plan() appends uc_plan() and the
+# module rows of the older runs gain `ui_contrast`; the e2e spec, the smoke and scenario.py read the same plan, and samples.json says so
+# (`uiContrast.wired`). The version of the document is a constant here (the generator has no docs/ folder); a test compares it with the
+# document's own version row.
+UC_WIRED = True
+UC_DOC_VERSION = "0.1.2"
+# 8.6: one valid export of 5000 failing text elements (`#777777` on white, 16 px: 4.47, under the 4.5 of normal text), the biggest one a
+# run can judge: 200 findings and the one that says the rest were left out.
+UC_FAILING_FILE = "failing" + UC_SUFFIX
+UC_FAILING_ELEMENTS = 5000
+UC_MAX_FINDINGS = 200  # 4.6 (UC6): the findings of the rules kept per export
+UC_MAX_ITEMS = 12  # 5.2: the elements described per export
+UC_MODES = ("protanopia", "deuteranopia", "tritanopia")
 
 
 def uc_finding(code, severity, path, **params):
@@ -1446,29 +1457,127 @@ def uc_broken_findings(prefix=""):
     ]
 
 
+def uc_item(screen, ident, kind, size, fg, bg, ratio, required, passes, simulated=None):
+    """One element card (5.2 `items`). `simulated`: mode -> (fg, bg, ratio, collapses); None: the pair is the same under every mode."""
+    modes = simulated or {mode: (fg, bg, ratio, False) for mode in UC_MODES}
+    return {"screenId": screen, "id": ident, "kind": kind, "sizeClass": size, "fg": fg, "bg": bg, "ratioHundredths": ratio,
+            "requiredHundredths": required, "passes": passes,
+            "simulated": {mode: {"fg": a, "bg": b, "ratioHundredths": c, "collapses": d} for mode, (a, b, c, d) in modes.items()}}
+
+
+def uc_export_entry(path, state, name=None, counts=(0, 0, 0, 0), failing=(0, 0), collapsing=(0, 0, 0), worst=None, screens=(), screens_omitted=0,
+                    items=(), items_omitted=0, labeled=True):
+    """One entry of the result's `exports` (5.2); `counts`: screens, text, component and exempt elements. An invalid export has no `export`."""
+    return {"path": path, "state": state, "export": {"name": name, "engine": None, "build": None} if labeled else None,
+            "screens": counts[0], "textElements": counts[1], "componentElements": counts[2], "exemptElements": counts[3],
+            "failingText": failing[0], "failingComponent": failing[1], "collapsing": dict(zip(UC_MODES, collapsing)),
+            "worstRatioHundredths": worst, "screenList": [{"id": a, "judged": b, "failing": c, "collapsing": d} for a, b, c, d in screens],
+            "screensOmitted": screens_omitted, "items": list(items), "itemsOmitted": items_omitted}
+
+
+def uc_result(total, analyzed, exports):
+    """The `document` of the result: the thresholds are those of level AA (3.3)."""
+    return {"exportsTotal": total, "exportsAnalyzed": analyzed, "exports": exports,
+            "thresholds": {"level": "AA", "textHundredths": 450, "largeTextHundredths": 300, "componentHundredths": 300}}
+
+
+def uc_complete_result():
+    """8.3: eight elements in the order of the file (no finding, so no reordering), all passing, none collapsing."""
+    sim = lambda a, b, c: {"protanopia": a + (False,), "deuteranopia": b + (False,), "tritanopia": c + (False,)}  # noqa: E731
+    items = [
+        uc_item("main_menu", "title", "text", "large", "#ffffff", "#202020", 1629, 300, True),
+        uc_item("main_menu", "subtitle", "text", "normal", "#e0e0e0", "#202020", 1234, 450, True),
+        uc_item("main_menu", "play_label", "text", "normal", "#202020", "#e0e0e0", 1234, 450, True),
+        uc_item("main_menu", "play_border", "component", None, "#e0e0e0", "#202020", 1234, 300, True),
+        uc_item("hud", "health_text", "text", "normal", "#00ff00", "#000000", 1530, 450, True,
+                sim(("#ffe500", "#000000", 1649), ("#efd63a", "#000000", 1434), ("#00f7d9", "#000000", 1531))),
+        uc_item("hud", "ammo_text", "text", "normal", "#d2d2d2", "#202020", 1077, 450, True),
+        uc_item("hud", "score_text", "text", "large", "#949494", "#ffffff", 303, 300, True),
+        uc_item("hud", "health_icon", "component", None, "#ff0000", "#000000", 525, 300, True,
+                sim(("#6d5f00", "#000000", 328), ("#a39000", "#000000", 656), ("#ff000f", "#000000", 525))),
+    ]
+    return uc_result(1, 1, [uc_export_entry(UC_FILE, "ok", "Menu and HUD", (2, 6, 2, 1), worst=303, items=items,
+                                            screens=[("main_menu", 4, 0, 0), ("hud", 4, 0, 0)])])
+
+
+def uc_broken_result(prefix=""):
+    """8.4: the nine elements in the order of the document (the six with a finding first, in the order of the file), three screens."""
+    sim = lambda a, b, c: {"protanopia": a, "deuteranopia": b, "tritanopia": c}  # noqa: E731
+    items = [
+        uc_item("main_menu", "error_text", "text", "normal", "#ff0000", "#202020", 407, 450, False,
+                sim(("#6d5f00", "#202020", 254, False), ("#a39000", "#202020", 509, False), ("#ff000f", "#202020", 408, False))),
+        uc_item("main_menu", "divider", "component", None, "#404040", "#202020", 157, 300, False),
+        uc_item("hud", "danger_label", "text", "normal", "#ff0000", "#000000", 525, 450, True,
+                sim(("#6d5f00", "#000000", 328, True), ("#a39000", "#000000", 656, False), ("#ff000f", "#000000", 525, False))),
+        uc_item("hud", "health_icon", "component", None, "#ff0000", "#004000", 302, 300, True,
+                sim(("#6d5f00", "#423900", 181, True), ("#a39000", "#3b3407", 390, False), ("#ff000f", "#003e35", 303, False))),
+        uc_item("settings", "label_hint", "text", "normal", "#777777", "#ffffff", 447, 450, False),
+        uc_item("settings", "caption_large", "text", "large", "#959595", "#ffffff", 299, 300, False),
+        uc_item("main_menu", "title", "text", "large", "#ffffff", "#202020", 1629, 300, True),
+        uc_item("main_menu", "play_border", "component", None, "#e0e0e0", "#202020", 1234, 300, True),
+        uc_item("settings", "label_ok", "text", "normal", "#767676", "#ffffff", 454, 450, True),
+    ]
+    return uc_result(1, 1, [uc_export_entry(prefix + UC_FILE, "ok", "Menu, HUD and settings", (3, 6, 3, 1), (3, 1), (2, 0, 0), 157, items=items,
+                                            screens=[("main_menu", 4, 2, 0), ("hud", 2, 0, 2), ("settings", 3, 2, 0)])])
+
+
+def uc_failing_findings():
+    """8.6: 200 `text_contrast_low` (the first 200 elements of the file) and one `findings_truncated` on the export."""
+    found = [uc_finding("text_contrast_low", "medium", UC_FAILING_FILE, elementId=f"e{n}", ratioHundredths=447, requiredHundredths=450, screenId="a",
+                        sizeClass="normal") for n in range(UC_MAX_FINDINGS)]
+    return found + [uc_finding("findings_truncated", "medium", UC_FAILING_FILE, maxFindings=UC_MAX_FINDINGS, findingsTotal=UC_FAILING_ELEMENTS)]
+
+
+def uc_failing_result():
+    """8.6: 5000 failing text elements: the first 12 are described, the rest counted (`itemsOmitted` 4988)."""
+    items = [uc_item("a", f"e{n}", "text", "normal", "#777777", "#ffffff", 447, 450, False) for n in range(UC_MAX_ITEMS)]
+    return uc_result(1, 1, [uc_export_entry(UC_FAILING_FILE, "ok", None, (1, UC_FAILING_ELEMENTS, 0, 0), (UC_FAILING_ELEMENTS, 0), worst=447,
+                                            items=items, items_omitted=UC_FAILING_ELEMENTS - UC_MAX_ITEMS,
+                                            screens=[("a", UC_FAILING_ELEMENTS, UC_FAILING_ELEMENTS, 0)])])
+
+
+def uc_failing_document():
+    """8.6: one screen `a` of 5000 elements `e0` to `e4999` (a valid export, about 0.35 MB)."""
+    elements = ",".join('{"id":"e%d","kind":"text","fg":"#777777","bg":"#ffffff","sizePx":16}' % n for n in range(UC_FAILING_ELEMENTS))
+    return lf("{" + UC_H + ',"screens":[{"id":"a","elements":[' + elements + "]}]}")
+
+
 def uc_plan():
-    """The runs for the UI Contrast samples, in the shape of e2e_plan() (the same keys, plus `uc`, the panel, which stage 2 pins from 8.3 and 8.4
-    once the UI exists): the sample and how it is given, the modules ticked, the findings (code, severity, path, params) and the status of each
-    module row (five modules once the backend lists this one)."""
+    """The runs for the UI Contrast samples, in the shape of e2e_plan() (the same keys, plus `uc`, the `document` of the result that the page draws
+    from, 8.3 to 8.6): the sample and how it is given, the modules ticked, the findings (code, severity, path, params) and the status of each
+    module row."""
     only_uc = ["ui_contrast"]
     others = {"build_integrity": "skipped", "input_sequence": "skipped", "performance_budget": "skipped", "audio_cues": "skipped"}  # not ticked
     rows = {**others, "ui_contrast": "completed"}
     invalid = lambda path, problem, pointer: uc_finding("export_invalid", "high", path, exportProblem=problem, exportPointer=pointer)  # noqa: E731
     structure = [invalid("cut" + UC_SUFFIX, "syntax", ""), uc_finding("export_empty", "medium", "empty" + UC_SUFFIX),
                  invalid("version2" + UC_SUFFIX, "unsupported_version", "/formatVersion"), invalid("wrongtype" + UC_SUFFIX, "wrong_type", "")]
+    # The empty export is valid and has nothing to judge; an invalid one has no `export`, no count and no number (5.2 "What each task writes").
+    structure_result = uc_result(4, 4, [
+        uc_export_entry("cut" + UC_SUFFIX, "invalid", labeled=False), uc_export_entry("empty" + UC_SUFFIX, "empty", counts=(1, 0, 0, 0)),
+        uc_export_entry("version2" + UC_SUFFIX, "invalid", labeled=False), uc_export_entry("wrongtype" + UC_SUFFIX, "invalid", labeled=False)])
     not_analyzed = [uc_finding("exports_not_analyzed", "medium", None, exportsTotal=5, maxExports=UC_MAX_EXPORTS)]
+    # `ui-many`: the first four exports are judged; each has the one passing element `title` of 8.1 (white on black, 21 to 1; the rows of the
+    # deuteranopia matrix sum to 0.999999 to 1.000001, so white loses 1e-6 and the simulated ratio is 20.99 to 1, still far above 4.5).
+    passing = [uc_item("main_menu", "title", "text", "normal", "#ffffff", "#000000", 2100, 450, True,
+                       {"protanopia": ("#ffffff", "#000000", 2100, False), "deuteranopia": ("#ffffff", "#000000", 2099, False),
+                        "tritanopia": ("#ffffff", "#000000", 2100, False)})]
+    many = uc_result(5, 4, [uc_export_entry(f"export-{n}{UC_SUFFIX}", "ok", None, (1, 1, 0, 0), worst=2100, items=passing,
+                                            screens=[("main_menu", 1, 0, 0)]) for n in range(1, 5)])
     runs = [
-        ("ui-complete", "folder", [], rows),
-        ("ui-complete", "zip", [], rows),
-        ("ui-broken", "folder", uc_broken_findings(), rows),
-        ("ui-broken", "zip", uc_broken_findings(), rows),
-        ("ui-wrapped", "zip", uc_broken_findings(UC_WRAPPER + "/"), rows),
-        ("ui-structure", "folder", structure, rows),
-        ("ui-many", "folder", not_analyzed, rows),
-        ("ui-many", "zip", not_analyzed, rows),
-        ("ui-not-candidates", "folder", [], {**others, "ui_contrast": "skipped"}),
+        ("ui-complete", "folder", [], uc_complete_result(), rows),
+        ("ui-complete", "zip", [], uc_complete_result(), rows),
+        ("ui-broken", "folder", uc_broken_findings(), uc_broken_result(), rows),
+        ("ui-broken", "zip", uc_broken_findings(), uc_broken_result(), rows),
+        ("ui-wrapped", "zip", uc_broken_findings(UC_WRAPPER + "/"), uc_broken_result(UC_WRAPPER + "/"), rows),
+        ("ui-structure", "folder", structure, structure_result, rows),
+        ("ui-many", "folder", not_analyzed, many, rows),
+        ("ui-many", "zip", not_analyzed, many, rows),
+        ("ui-failing-5000", "folder", uc_failing_findings(), uc_failing_result(), rows),
+        ("ui-not-candidates", "folder", [], None, {**others, "ui_contrast": "skipped"}),
     ]
-    return [{"sample": sample, "kind": kind, "modules": only_uc, "findings": found, "uc": None, "moduleStatus": status} for sample, kind, found, status in runs]
+    return [{"sample": sample, "kind": kind, "modules": only_uc, "findings": found, "uc": panel, "moduleStatus": status}
+            for sample, kind, found, panel, status in runs]
 
 
 # --- docs/layout-stress.md 8.3 to 8.6: what the Layout Stress samples must give (task X17) -----------------------------------
@@ -1704,7 +1813,7 @@ def index_of(samples, zip_hashes):
             "audioCuesDocument": f"docs/audio-cues.md {AC_DOC_VERSION}",
             "audioCues": {"wired": AC_WIRED},
             "uiContrastDocument": f"docs/ui-contrast.md {UC_DOC_VERSION}",
-            "uiContrast": {"wired": UC_WIRED, "plan": uc_plan()},
+            "uiContrast": {"wired": UC_WIRED},
             "layoutStressDocument": f"docs/layout-stress.md {LS_DOC_VERSION}",
             "layoutStress": {"wired": LS_WIRED, "plan": ls_plan()},
             "sessionStabilityDocument": f"docs/session-stability.md {SS_DOC_VERSION}",

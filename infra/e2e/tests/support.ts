@@ -89,6 +89,50 @@ export interface AcResult {
   logsAnalyzed: number;
   logs: AcLog[];
 }
+export interface UcPair {
+  fg: string;
+  bg: string;
+  ratioHundredths: number;
+  collapses: boolean;
+}
+export interface UcItem {
+  screenId: string;
+  id: string;
+  kind: 'text' | 'component';
+  sizeClass: 'normal' | 'large' | null;
+  fg: string;
+  bg: string;
+  ratioHundredths: number;
+  requiredHundredths: number;
+  passes: boolean;
+  /** The pair under each colour-vision mode (the module's own simulation). */
+  simulated: Record<'protanopia' | 'deuteranopia' | 'tritanopia', UcPair>;
+}
+export interface UcExport {
+  path: string;
+  state: string;
+  /** `null` for an invalid export. */
+  export: { name: string | null; engine: string | null; build: string | null } | null;
+  screens: number;
+  textElements: number;
+  componentElements: number;
+  exemptElements: number;
+  failingText: number;
+  failingComponent: number;
+  collapsing: Record<'protanopia' | 'deuteranopia' | 'tritanopia', number>;
+  worstRatioHundredths: number | null;
+  screenList: { id: string; judged: number; failing: number; collapsing: number }[];
+  screensOmitted: number;
+  items: UcItem[];
+  itemsOmitted: number;
+}
+/** The `document` of the module result (docs/ui-contrast.md 5.2): what the page draws from. */
+export interface UcResult {
+  exportsTotal: number;
+  exportsAnalyzed: number;
+  thresholds: { level: string; textHundredths: number; largeTextHundredths: number; componentHundredths: number };
+  exports: UcExport[];
+}
 export interface PlannedRun {
   sample: string;
   kind: 'folder' | 'zip';
@@ -100,6 +144,8 @@ export interface PlannedRun {
   pb?: PbResult | null;
   /** Absent in the runs of the older modules. */
   ac?: AcResult | null;
+  /** Absent in the runs of the older modules. */
+  uc?: UcResult | null;
   moduleStatus: Record<string, string>;
 }
 export interface SampleIndex {
@@ -107,7 +153,7 @@ export interface SampleIndex {
   e2e: PlannedRun[];
 }
 
-export const MODULES = ['audio_cues', 'build_integrity', 'input_sequence', 'performance_budget'] as const;
+export const MODULES = ['audio_cues', 'build_integrity', 'input_sequence', 'performance_budget', 'ui_contrast'] as const;
 export const SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'] as const;
 
 function required(name: string): string {

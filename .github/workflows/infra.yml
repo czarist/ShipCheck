@@ -21,6 +21,7 @@ on:
       - 'docs/manifest.md'
       - 'docs/performance-budget.md'
       - 'docs/audio-cues.md'
+      - 'docs/ui-contrast.md'
       - 'desktop/README.md'
       - '.env.example'
   pull_request:
@@ -35,6 +36,7 @@ on:
       - 'docs/manifest.md'
       - 'docs/performance-budget.md'
       - 'docs/audio-cues.md'
+      - 'docs/ui-contrast.md'
       - 'desktop/README.md'
       - '.env.example'
   workflow_dispatch:
