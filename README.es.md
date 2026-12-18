@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="Pruebas del backend" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="Pruebas del frontend" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="Pruebas del desktop" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Versión 0.5.0.1" src="https://img.shields.io/badge/versi%C3%B3n-0.5.0.1-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Versión 0.6.0.0" src="https://img.shields.io/badge/versi%C3%B3n-0.6.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="Smoke (Linux y Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Estado: desarrollo inicial.** La versión 0.5.0.1 está publicada con instaladores para Windows y Linux, y los módulos Build Integrity, Input Sequence, Presupuesto de rendimiento y Señales de audio funcionan. Espera cambios antes de la 1.0; el `ROADMAP.md` registra lo que ya está hecho.
+> **Estado: desarrollo inicial.** La versión 0.6.0.0 está publicada con instaladores para Windows y Linux, y los módulos Build Integrity, Input Sequence, Presupuesto de rendimiento, Señales de audio, Contraste de la interfaz, Estrés del diseño y Estabilidad de sesión funcionan. Espera cambios antes de la 1.0; el `ROADMAP.md` registra lo que ya está hecho.
 
 ## Funcionalidades
 
@@ -81,9 +81,24 @@
 - **Sonidos que necesitan una alternativa visual.** Carga logs de señales de audio exportados de sesiones de juego y comprueba, para cada señal de gameplay, si su alternativa visual declarada apareció dentro de la ventana de tiempo cada vez que sonó y, para una señal direccional, en el lado correcto de la pantalla.
 - **Cuándo faltó.** Cada hallazgo indica el log, la señal y la primera vez que quedó sin cubrir, con una línea de tiempo de la sesión que resalta las apariciones sin cubrir.
 
+### Contraste de la interfaz
+
+- **Textos y controles difíciles de ver.** Carga exportaciones de la interfaz de tus pantallas (los colores de cada texto y componente y de lo que hay detrás) y consulta cada relación de contraste junto al nivel WCAG que necesita.
+- **Para cada tipo de visión del color.** Cada elemento también se comprueba simulado para protanopía, deuteranopía y tritanopía, con las muestras de color en pantalla, para detectar el contraste que solo se sostiene por el tono.
+
+### Estrés del diseño
+
+- **Cada resolución y relación de aspecto.** Carga exportaciones de diseño con las cajas de los elementos de cada pantalla por resolución y ve qué queda fuera de la pantalla, fuera del área segura, recortado, tapado o superpuesto, botones demasiado pequeños para pulsarlos y texto que se desborda.
+- **Dibujado a escala.** Cada diseño se dibuja con su área visible, su área segura y los elementos con problemas, y cada hallazgo indica la pantalla, el elemento y la resolución.
+
+### Estabilidad de sesión
+
+- **Fugas en sesiones largas.** Carga las series de recursos de una sesión de juego larga (memoria, handles, hilos) y ve qué recurso sigue creciendo después del calentamiento, frente al límite de crecimiento que definiste.
+- **Escalones y huecos.** Un recurso que subió una vez y se quedó ahí se distingue de una fuga, y los huecos del log se marcan en el gráfico de tendencia de cada recurso.
+
 ### Cualquier motor
 
-Los motores se conectan mediante adaptadores detrás de una única interfaz de módulos. No se requiere ningún motor: basta una carpeta, un zip o un log exportado. Los módulos nuevos (contraste de la interfaz, estrés de layout, estabilidad en sesiones largas) se listan en [docs/modules.md](docs/modules.md).
+Los motores se conectan mediante adaptadores detrás de una única interfaz de módulos. No se requiere ningún motor: basta una carpeta, un zip o un log exportado. Todos los módulos candidatos de [docs/modules.md](docs/modules.md) ya están hechos.
 
 ### IA opcional, con tu propia suscripción
 
@@ -156,7 +171,7 @@ Electron (main) ── elige un puerto libre + token de sesión ──▶ backen
      │                                                               │
      └─ ventana: interfaz Angular ── REST + token ───────────────────┤
                                                                      ├─ ingesta: carpeta / zip (extracción segura)
-                                                                     ├─ módulos: Integridad de la build, Input / secuencias, Presupuesto de rendimiento, Señales de audio (adaptadores por motor)
+                                                                     ├─ módulos: Integridad de la build, Input / secuencias, Presupuesto de rendimiento, Señales de audio, Contraste de la interfaz, Estrés del diseño, Estabilidad de sesión (adaptadores por motor)
                                                                      │     └─ reglas deterministas → hallazgos (código + parámetros)
                                                                      └─ AiAnalysisService ──▶ tu API compatible con OpenAI (opcional)
 ```

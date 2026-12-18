@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="Testes do backend" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="Testes do frontend" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="Testes do desktop" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Versão 0.5.0.1" src="https://img.shields.io/badge/vers%C3%A3o-0.5.0.1-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Versão 0.6.0.0" src="https://img.shields.io/badge/vers%C3%A3o-0.6.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="Smoke (Linux e Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Status: início do desenvolvimento.** A versão 0.5.0.1 foi publicada com instaladores para Windows e Linux, e os módulos Build Integrity, Input Sequence, Orçamento de desempenho e Sinais sonoros funcionam. Espere mudanças antes da 1.0; o `ROADMAP.md` mostra o que já está pronto.
+> **Status: início do desenvolvimento.** A versão 0.6.0.0 foi publicada com instaladores para Windows e Linux, e os módulos Build Integrity, Input Sequence, Orçamento de desempenho, Sinais sonoros, Contraste da interface, Estresse de layout e Estabilidade de sessão funcionam. Espere mudanças antes da 1.0; o `ROADMAP.md` mostra o que já está pronto.
 
 ## Funcionalidades
 
@@ -81,9 +81,24 @@
 - **Sons que precisam de alternativa visual.** Carregue logs de sinais sonoros exportados de sessões de jogo e veja, para cada sinal de gameplay, se a alternativa visual declarada apareceu dentro da janela de tempo toda vez que o som tocou e, para um sinal com direção, no lado certo da tela.
 - **Quando faltou.** Cada achado indica o log, o sinal e a primeira vez que ficou sem cobertura, com uma linha do tempo da sessão que destaca as ocorrências descobertas.
 
+### Contraste da interface
+
+- **Textos e controles difíceis de ver.** Carregue exportações de interface das suas telas (as cores de cada texto e componente e do que está atrás dele) e veja cada razão de contraste ao lado do nível WCAG exigido.
+- **Para todo tipo de visão de cores.** Cada elemento também é verificado como simulado para protanopia, deuteranopia e tritanopia, com as amostras de cor na tela, para achar o contraste que só existe pela matiz.
+
+### Estresse de layout
+
+- **Toda resolução e proporção de tela.** Carregue exportações de layout com as caixas dos elementos de cada tela por resolução e veja o que fica fora da tela, fora da área segura, cortado, coberto ou sobreposto, botões pequenos demais para acertar e texto que transborda.
+- **Desenhado em escala.** Cada layout é desenhado com a área visível, a área segura e os elementos com problema, e cada achado indica a tela, o elemento e a resolução.
+
+### Estabilidade de sessão
+
+- **Vazamentos em sessões longas.** Carregue as séries de recursos de uma sessão longa de jogo (memória, handles, threads) e veja qual recurso continua crescendo depois do aquecimento, comparado ao limite de crescimento que você definiu.
+- **Degraus e lacunas.** Um recurso que subiu uma vez e ficou é separado de um vazamento, e as lacunas do log aparecem no gráfico de tendência de cada recurso.
+
 ### Qualquer engine
 
-As engines entram por adaptadores atrás de uma única interface de módulos. Nenhuma engine é obrigatória: uma pasta, um zip ou um log exportado bastam. Novos módulos (contraste de interface, estresse de layout, estabilidade em sessões longas) estão em [docs/modules.md](docs/modules.md).
+As engines entram por adaptadores atrás de uma única interface de módulos. Nenhuma engine é obrigatória: uma pasta, um zip ou um log exportado bastam. Todos os módulos candidatos de [docs/modules.md](docs/modules.md) já foram feitos.
 
 ### IA opcional, com a sua assinatura
 
@@ -156,7 +171,7 @@ Electron (main) ── escolhe uma porta livre + token da sessão ──▶ back
      │                                                               │
      └─ janela: interface Angular ── REST + token ───────────────────┤
                                                                      ├─ entrada: pasta / zip (extração segura)
-                                                                     ├─ módulos: Integridade da build, Input / sequências, Orçamento de desempenho, Sinais sonoros (adaptadores por engine)
+                                                                     ├─ módulos: Integridade da build, Input / sequências, Orçamento de desempenho, Sinais sonoros, Contraste da interface, Estresse de layout, Estabilidade de sessão (adaptadores por engine)
                                                                      │     └─ regras determinísticas → achados (código + parâmetros)
                                                                      └─ AiAnalysisService ──▶ sua API compatível com OpenAI (opcional)
 ```

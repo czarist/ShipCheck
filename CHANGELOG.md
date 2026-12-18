@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.6.0.0] - 2026-12-18
+
 ### Added
 
 - B22: `docs/ui-contrast.md` 0.1.0, a draft for the owner's approval: the UI export format (`*.ui-contrast.json`, exported UI data with declared element kinds, resolved sRGB colours, text size and weight), the exact WCAG 2.x contrast arithmetic on integers, the colour-vision collapse rule (Machado 2009, severity 1.0), the seven finding codes, the result document with simulated colours, the optional AI summary and the generated samples of a UI Contrast module (module 6 of `docs/modules.md`). No code and no contract change until the owner approves it (the next REST minor is proposed).

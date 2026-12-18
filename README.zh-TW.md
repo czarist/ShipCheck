@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="後端測試" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="前端測試" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="桌面端測試" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="版本 0.5.0.1" src="https://img.shields.io/badge/version-0.5.0.1-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="版本 0.6.0.0" src="https://img.shields.io/badge/version-0.6.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="冒煙測試（Linux 與 Windows）" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **狀態：早期開發中。** 0.5.0.1 版已發行，提供 Windows 與 Linux 安裝程式，Build Integrity、Input Sequence、效能預算與音訊提示模組皆可運作。1.0 之前請預期會有變動；`ROADMAP.md` 記錄了已完成的項目。
+> **狀態：早期開發中。** 0.6.0.0 版已發行，提供 Windows 與 Linux 安裝程式，Build Integrity、Input Sequence、效能預算、音訊提示、介面對比度、版面壓力測試與工作階段穩定性模組皆可運作。1.0 之前請預期會有變動；`ROADMAP.md` 記錄了已完成的項目。
 
 ## 功能特色
 
@@ -81,9 +81,24 @@
 - **需要視覺替代的聲音。** 載入從遊戲工作階段匯出的音訊提示記錄檔，查看每個遊戲玩法提示所宣告的視覺替代，是否在每次聲音播放時都於時間範圍內出現；有方向的提示，其視覺替代還必須出現在畫面的正確一側。
 - **何時缺漏。** 每項發現都會指出記錄檔、提示，以及第一次沒有替代的時間，並附上工作階段的時間軸，醒目標示沒有替代的播放。
 
+### 介面對比度
+
+- **難以看清的文字與控制項。** 載入遊戲畫面的介面匯出檔（每個文字與元件及其背後內容的顏色），查看每個對比度與所需 WCAG 等級的對照。
+- **顧及每一種色覺。** 每個元素也會在紅色盲、綠色盲與藍色盲的模擬下檢查，並顯示色票，找出只靠色相差異維持的對比度。
+
+### 版面壓力測試
+
+- **每種解析度與長寬比。** 載入依解析度記錄每個畫面元素外框的版面匯出檔，查看哪些元素在螢幕外、在安全區域外、被裁切、被遮住或互相重疊，哪些按鈕小到難以點中，哪些文字溢出。
+- **依比例繪製。** 每個版面都會連同可見區域、安全區域與有問題的元素一起繪製，每項發現都會指出畫面、元素與解析度。
+
+### 工作階段穩定性
+
+- **長時間工作階段中的洩漏。** 載入一次長時間遊戲工作階段的資源序列（記憶體、控制代碼、執行緒），對照你設定的增長上限，查看哪些資源在暖機之後仍持續增長。
+- **階差與缺口。** 只上升一次後就維持不變的資源會與洩漏區分開來，記錄檔中的缺口會標示在每個資源的趨勢圖上。
+
 ### 任何引擎
 
-引擎透過轉接器接入同一個模組介面。不需要任何特定引擎：一個資料夾、一個 zip 檔或一份匯出的記錄檔就足夠。新模組（UI 對比度、版面壓力測試、長時間執行的穩定性）列於 [docs/modules.md](docs/modules.md)。
+引擎透過轉接器接入同一個模組介面。不需要任何特定引擎：一個資料夾、一個 zip 檔或一份匯出的記錄檔就足夠。[docs/modules.md](docs/modules.md) 中的候選模組已全部完成。
 
 ### 選用的 AI，使用你自己的訂閱
 
@@ -156,7 +171,7 @@ Electron (main) ── picks a free port + session token ──▶ Quarkus backe
      │                                                        │
      └─ window: Angular UI ── REST + token ───────────────────┤
                                                               ├─ ingestion: folder / zip (safe extraction)
-                                                              ├─ modules: Build Integrity, Input / Sequence, Performance Budget, Audio Cues (engine adapters)
+                                                              ├─ modules: Build Integrity, Input / Sequence, Performance Budget, Audio Cues, UI Contrast, Layout Stress, Session Stability (engine adapters)
                                                               │     └─ deterministic rules → findings (code + parameters)
                                                               └─ AiAnalysisService ──▶ your OpenAI-compatible API (optional)
 ```

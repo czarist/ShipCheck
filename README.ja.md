@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="バックエンドのテスト" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="フロントエンドのテスト" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="デスクトップのテスト" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="バージョン 0.5.0.1" src="https://img.shields.io/badge/version-0.5.0.1-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="バージョン 0.6.0.0" src="https://img.shields.io/badge/version-0.6.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="スモークテスト (Linux と Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">変更履歴</a>
 </p>
 
-> **ステータス: 開発初期。** バージョン 0.5.0.1 を Windows と Linux 用インストーラーとともにリリースしており、Build Integrity、Input Sequence、パフォーマンスバジェット、音の合図の各モジュールが動作します。1.0 より前に変更が入る可能性があります。完了済みの内容は `ROADMAP.md` で確認できます。
+> **ステータス: 開発初期。** バージョン 0.6.0.0 を Windows と Linux 用インストーラーとともにリリースしており、Build Integrity、Input Sequence、パフォーマンスバジェット、音の合図、UIのコントラスト、レイアウトストレス、セッションの安定性の各モジュールが動作します。1.0 より前に変更が入る可能性があります。完了済みの内容は `ROADMAP.md` で確認できます。
 
 ## 機能
 
@@ -81,9 +81,24 @@
 - **視覚的な代替が必要な音。** プレイセッションから書き出した音の合図のログを読み込み、ゲームプレイ上の合図ごとに、宣言した視覚的な代替が音が鳴るたびに時間の範囲内に表示されたか、方向のある合図では画面の正しい方向に表示されたかを確認できます。
 - **いつ欠けたか。** 各検出結果はログ、合図、最初に代替が表示されなかった時刻を示し、表示されなかった発生を強調したセッションのタイムラインを表示します。
 
+### UIのコントラスト
+
+- **見えにくいテキストとコントロール。** 画面の UI エクスポート (各テキストやコンポーネントとその背景の色) を読み込み、各コントラスト比を必要な WCAG レベルと並べて確認できます。
+- **あらゆる色覚に対応。** 各要素は 1型2色覚、2型2色覚、3型2色覚のシミュレーションでも確認され、色見本も表示されるため、色相の違いだけで保たれているコントラストを見つけられます。
+
+### レイアウトストレス
+
+- **あらゆる解像度とアスペクト比。** 解像度ごとに各画面の要素の矩形を含むレイアウトエクスポートを読み込み、画面外、セーフエリア外、切り取られた要素、隠れた要素や重なった要素、押すには小さすぎるボタン、はみ出したテキストを確認できます。
+- **縮尺どおりに描画。** 各レイアウトは表示領域、セーフエリア、問題のある要素とともに描画され、各検出結果は画面、要素、解像度を示します。
+
+### セッションの安定性
+
+- **長時間セッションでのリーク。** 長時間のプレイセッションのリソース系列 (メモリ、ハンドル、スレッド) を読み込み、ウォームアップ後も増え続けるリソースを、設定した増加の上限と比べて確認できます。
+- **段差と欠落。** 一度だけ増えてそのまま留まったリソースはリークと区別され、ログの欠落は各リソースの傾向グラフに表示されます。
+
 ### あらゆるエンジンに対応
 
-エンジンは、単一のモジュールインターフェースの背後にあるアダプターを通じて接続されます。特定のエンジンは必須ではなく、フォルダー、zip、またはエクスポートしたログがあれば十分です。新しいモジュール (UI のコントラスト、レイアウトのストレス、長時間セッションの安定性) は [docs/modules.md](docs/modules.md) に記載されています。
+エンジンは、単一のモジュールインターフェースの背後にあるアダプターを通じて接続されます。特定のエンジンは必須ではなく、フォルダー、zip、またはエクスポートしたログがあれば十分です。[docs/modules.md](docs/modules.md) の候補モジュールはすべて実装済みです。
 
 ### 任意の AI、ご自身のサブスクリプションで
 
@@ -156,7 +171,7 @@ Electron (main) ── 空きポート + セッショントークンを選ぶ �
      │                                                        │
      └─ ウィンドウ: Angular UI ── REST + トークン ────────────┤
                                                               ├─ 取り込み: フォルダー / zip (安全な展開)
-                                                              ├─ モジュール: Build Integrity、Input / Sequence、パフォーマンスバジェット、音の合図 (エンジンアダプター)
+                                                              ├─ モジュール: Build Integrity、Input / Sequence、パフォーマンスバジェット、音の合図、UIのコントラスト、レイアウトストレス、セッションの安定性 (エンジンアダプター)
                                                               │     └─ 決定論的ルール → 検出結果 (コード + パラメーター)
                                                               └─ AiAnalysisService ──▶ お使いの OpenAI 互換 API (任意)
 ```

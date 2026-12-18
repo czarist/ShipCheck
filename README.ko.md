@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="백엔드 테스트" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="프론트엔드 테스트" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="데스크톱 테스트" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="버전 0.5.0.1" src="https://img.shields.io/badge/version-0.5.0.1-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="버전 0.6.0.0" src="https://img.shields.io/badge/version-0.6.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="스모크 테스트 (Linux 및 Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">변경 이력</a>
 </p>
 
-> **상태: 초기 개발 단계.** 버전 0.5.0.1이 Windows 및 Linux용 설치 프로그램과 함께 출시되었으며, Build Integrity, Input Sequence, 성능 예산, 오디오 신호 모듈이 동작합니다. 1.0 이전에는 변경이 있을 수 있습니다. 완료된 항목은 `ROADMAP.md`에서 확인할 수 있습니다.
+> **상태: 초기 개발 단계.** 버전 0.6.0.0이 Windows 및 Linux용 설치 프로그램과 함께 출시되었으며, Build Integrity, Input Sequence, 성능 예산, 오디오 신호, UI 대비, 레이아웃 스트레스, 세션 안정성 모듈이 동작합니다. 1.0 이전에는 변경이 있을 수 있습니다. 완료된 항목은 `ROADMAP.md`에서 확인할 수 있습니다.
 
 ## 주요 기능
 
@@ -81,9 +81,24 @@
 - **시각 대체 수단이 필요한 소리.** 플레이 세션에서 내보낸 오디오 신호 로그를 불러와, 게임플레이 신호마다 선언한 시각 대체 수단이 소리가 날 때마다 시간 범위 안에 나타났는지, 방향이 있는 신호는 화면의 올바른 방향에 나타났는지 확인할 수 있습니다.
 - **언제 빠졌는지.** 각 발견 항목은 로그, 신호, 처음으로 대체 수단이 없었던 시각을 알려 주며, 누락된 발생을 강조한 세션 타임라인을 보여 줍니다.
 
+### UI 대비
+
+- **잘 보이지 않는 텍스트와 컨트롤.** 화면의 UI 내보내기 파일(각 텍스트와 컴포넌트, 그리고 그 뒤에 있는 것의 색상)을 불러와 각 대비율을 필요한 WCAG 수준과 나란히 확인할 수 있습니다.
+- **모든 색각을 고려.** 각 요소는 적색맹, 녹색맹, 청색맹 시뮬레이션으로도 검사되며 색 견본이 함께 표시되므로, 색조 차이로만 유지되는 대비를 찾아낼 수 있습니다.
+
+### 레이아웃 스트레스
+
+- **모든 해상도와 화면비.** 해상도별로 각 화면의 요소 상자가 담긴 레이아웃 내보내기 파일을 불러와, 화면 밖이나 안전 영역 밖에 있는 요소, 잘리거나 가려지거나 겹친 요소, 누르기에 너무 작은 버튼, 넘치는 텍스트를 확인할 수 있습니다.
+- **축척에 맞게 그림.** 각 레이아웃은 표시 영역, 안전 영역, 문제가 있는 요소와 함께 그려지며, 각 발견 항목은 화면, 요소, 해상도를 알려 줍니다.
+
+### 세션 안정성
+
+- **장시간 세션의 누수.** 긴 플레이 세션의 리소스 시계열(메모리, 핸들, 스레드)을 불러와, 워밍업 이후에도 계속 늘어나는 리소스를 설정한 증가 한도와 비교해 확인할 수 있습니다.
+- **계단과 빈 구간.** 한 번 늘어난 뒤 그대로 머문 리소스는 누수와 구분되며, 샘플의 빈 구간은 리소스별 추세 차트에 표시됩니다.
+
 ### 모든 엔진 지원
 
-엔진은 하나의 모듈 인터페이스 뒤에 있는 어댑터를 통해 연결됩니다. 특정 엔진이 필요하지 않습니다. 폴더, zip 파일 또는 내보낸 로그만 있으면 충분합니다. 새 모듈(UI 대비, 레이아웃 스트레스, 장시간 세션 안정성)은 [docs/modules.md](docs/modules.md)에 나열되어 있습니다.
+엔진은 하나의 모듈 인터페이스 뒤에 있는 어댑터를 통해 연결됩니다. 특정 엔진이 필요하지 않습니다. 폴더, zip 파일 또는 내보낸 로그만 있으면 충분합니다. [docs/modules.md](docs/modules.md)의 후보 모듈은 모두 구현되었습니다.
 
 ### 선택 사항인 AI, 본인의 구독으로
 
@@ -156,7 +171,7 @@ Electron (main) ── 빈 포트 + 세션 토큰 선택 ──▶ Quarkus 백�
      │                                                  │
      └─ 창: Angular UI ── REST + 토큰 ──────────────────┤
                                                         ├─ 수집: 폴더 / zip (안전한 압축 해제)
-                                                        ├─ 모듈: Build Integrity, Input / Sequence, 성능 예산, 오디오 신호 (엔진 어댑터)
+                                                        ├─ 모듈: Build Integrity, Input / Sequence, 성능 예산, 오디오 신호, UI 대비, 레이아웃 스트레스, 세션 안정성 (엔진 어댑터)
                                                         │     └─ 결정적 규칙 → 발견 사항 (코드 + 매개변수)
                                                         └─ AiAnalysisService ──▶ 사용자의 OpenAI 호환 API (선택 사항)
 ```

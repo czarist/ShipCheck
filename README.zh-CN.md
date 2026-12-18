@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="后端测试" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="前端测试" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="桌面端测试" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="版本 0.5.0.1" src="https://img.shields.io/badge/version-0.5.0.1-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="版本 0.6.0.0" src="https://img.shields.io/badge/version-0.6.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="冒烟测试（Linux 和 Windows）" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">更新日志</a>
 </p>
 
-> **状态：早期开发。** 版本 0.5.0.1 已发布，提供 Windows 和 Linux 安装包，Build Integrity、Input Sequence、性能预算和音频提示模块可以正常使用。1.0 之前可能会有变动；`ROADMAP.md` 记录了已完成的内容。
+> **状态：早期开发。** 版本 0.6.0.0 已发布，提供 Windows 和 Linux 安装包，Build Integrity、Input Sequence、性能预算、音频提示、界面对比度、布局压力测试和会话稳定性模块可以正常使用。1.0 之前可能会有变动；`ROADMAP.md` 记录了已完成的内容。
 
 ## 功能特性
 
@@ -81,9 +81,24 @@
 - **需要视觉替代的声音。** 加载从游戏会话导出的音频提示日志，查看每个玩法提示声明的视觉替代是否在每次声音播放时都在时间窗口内出现；对于有方向的提示，视觉替代还要出现在屏幕的正确一侧。
 - **何时缺失。** 每条发现都会指出日志、提示以及第一次未被覆盖的时间，并配有一条会话时间线，高亮显示未被覆盖的播放。
 
+### 界面对比度
+
+- **难以看清的文本和控件。** 加载游戏界面的导出文件（每个文本和组件及其背后内容的颜色），查看每个对比度与所需 WCAG 级别的对照。
+- **照顾每一种色觉。** 每个元素还会在红色盲、绿色盲和蓝色盲的模拟下检查，并显示色样，从而找出只靠色相差异维持的对比度。
+
+### 布局压力测试
+
+- **每种分辨率和宽高比。** 加载按分辨率记录每个界面元素方框的布局导出文件，查看哪些元素在屏幕外、在安全区域外、被裁剪、被遮挡或相互重叠，哪些按钮小到难以点中，哪些文本放不下。
+- **按比例绘制。** 每个布局都会连同可见区域、安全区域和有问题的元素一起绘制，每条发现项都会指出界面、元素和分辨率。
+
+### 会话稳定性
+
+- **长时间会话中的泄漏。** 加载一次长时间游戏会话的资源序列（内存、句柄、线程），对照你设定的增长上限，查看哪些资源在预热之后仍在持续增长。
+- **台阶与缺口。** 只上升一次后保持不变的资源会与泄漏区分开，日志中的缺口会在每个资源的趋势图上标出。
+
 ### 任意引擎
 
-引擎通过适配器接入，背后是同一个模块接口。不要求任何特定引擎：一个文件夹、一个 zip 或一份导出的日志就足够了。新模块（界面对比度、布局压力测试、长时间会话稳定性）列在 [docs/modules.md](docs/modules.md) 中。
+引擎通过适配器接入，背后是同一个模块接口。不要求任何特定引擎：一个文件夹、一个 zip 或一份导出的日志就足够了。[docs/modules.md](docs/modules.md) 中的候选模块已全部实现。
 
 ### 可选的 AI，使用你自己的订阅
 
@@ -156,7 +171,7 @@ Electron (main) ── 选取空闲端口 + 会话令牌 ──▶ Quarkus 后�
      │                                                        │
      └─ 窗口：Angular 界面 ── REST + 令牌 ───────────────────┤
                                                               ├─ 摄取：文件夹 / zip（安全解压）
-                                                              ├─ 模块：Build Integrity、Input / Sequence、性能预算、音频提示（引擎适配器）
+                                                              ├─ 模块：Build Integrity、Input / Sequence、性能预算、音频提示、界面对比度、布局压力测试、会话稳定性（引擎适配器）
                                                               │     └─ 确定性规则 → 发现（代码 + 参数）
                                                               └─ AiAnalysisService ──▶ 你的兼容 OpenAI 的 API（可选）
 ```
