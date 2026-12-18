@@ -643,6 +643,53 @@
         "title": "有場景沒有影格"
       }
     },
+    "session_stability": {
+      "bytes_leak_suspected": {
+        "description": "資源 {resourceId}（{resourceKind}）在暖機之後的 {analyzedMs, number} 分鐘內每分鐘增長 {trendBytesPerMinute, number} 位元組，超過了每分鐘 {maxTrendBytesPerMinute, number} 位元組的上限：從 {startBytes, number} 位元組增至 {endBytes, number} 位元組。視窗內的增長是洩漏的跡象，而不是證明。",
+        "remediation": "請尋找從未釋放的物件、監聽器或快取，修正後重新執行工作階段，看增長是否停止。",
+        "title": "資源持續增長"
+      },
+      "bytes_step_up": {
+        "description": "資源 {resourceId}（{resourceKind}）在工作階段開始後約 {stepMs, number} 分鐘時增加了 {stepBytes, number} 位元組（計入的最小階差為 {minStepBytes, number} 位元組），並停留在新的水準。",
+        "remediation": "請檢查遊戲在那一刻載入或建立了什麼，以及之後是否應該釋放。",
+        "title": "資源上升一次後維持不變"
+      },
+      "items_leak_suspected": {
+        "description": "資源 {resourceId}（{resourceKind}）在暖機之後的 {analyzedMs, number} 分鐘內每分鐘增長 {trendItemsPerMinute, number} 個，超過了每分鐘 {maxTrendItemsPerMinute, number} 個的上限：從 {startItems, number} 個增至 {endItems, number} 個。視窗內的增長是洩漏的跡象，而不是證明。",
+        "remediation": "請尋找開啟後未關閉的控制代碼、啟動後未結束的執行緒或從未釋放的物件，修正後重新執行工作階段，看增長是否停止。",
+        "title": "資源持續增長"
+      },
+      "items_step_up": {
+        "description": "資源 {resourceId}（{resourceKind}）在工作階段開始後約 {stepMs, number} 分鐘時增加了 {stepItems, number} 個（計入的最小階差為 {minStepItems, number} 個），並停留在新的水準。",
+        "remediation": "請檢查遊戲在那一刻開啟或建立了什麼，以及之後是否應該關閉或釋放。",
+        "title": "資源上升一次後維持不變"
+      },
+      "log_empty": {
+        "description": "記錄檔有效，但一個樣本也沒有，因此沒有判定任何資源。",
+        "remediation": "請匯出一次長時間工作階段的序列，然後重新執行檢查。",
+        "title": "記錄檔中沒有可判定的內容"
+      },
+      "log_invalid": {
+        "description": "無法使用此記錄檔：{sessionProblem}。在記錄檔中的位置（JSON Pointer）：{sessionPointer}",
+        "remediation": "請修正記錄檔；對無效的記錄檔不會執行任何規則。",
+        "title": "無法使用工作階段記錄檔"
+      },
+      "logs_not_analyzed": {
+        "description": "輸入中有 {sessionLogsTotal, number} 個記錄檔，但一次執行最多分析 {maxSessionLogs, number} 個：已依路徑順序判定前面的幾個。",
+        "remediation": "請在記錄檔較少的資料夾上重新執行檢查，以查看其餘部分。",
+        "title": "並非所有記錄檔都已分析"
+      },
+      "resource_not_judged": {
+        "description": "資源 {resourceId} 未被判定：{notJudgedReason}。所分析的視窗長 {analyzedMs, number} 分鐘，在 {binsFilled, number} 個有資料的部分中有 {windowSamples, number} 個樣本；判定趨勢至少需要 {minAnalyzedMs, number} 分鐘、{minSamples, number} 個樣本和 {minBins, number} 個部分。",
+        "remediation": "請匯出更長的工作階段，或更頻繁地對資源取樣，然後重新執行檢查。這不代表通過。",
+        "title": "資源的依據不足"
+      },
+      "series_gap": {
+        "description": "資源 {resourceId} 有 {sampleGaps, number} 處相鄰兩個樣本相隔超過 {maxGapMs, number} 分鐘。最長的為 {longestSampleGapMs, number} 分鐘，第一處出現在工作階段開始後 {firstGapMs, number} 分鐘。",
+        "remediation": "請依固定間隔對資源取樣，避免趨勢只依賴少數幾個點。",
+        "title": "序列中有缺口"
+      }
+    },
     "ui_contrast": {
       "component_contrast_low": {
         "description": "介面 {screenId} 上的元件 {elementId} 與其背景的對比度為 {ratioHundredths, number} 比 1；元件至少需要 {requiredHundredths, number} 比 1。",
@@ -980,6 +1027,7 @@
       "input_sequence": "檢查控制器、鍵盤與滑鼠輸入的錄製。",
       "layout_stress": "在遊戲介面的匯出檔中，依多種解析度檢查元素是否留在螢幕內與安全區域內，是否被裁切或遮住，尺寸是否足夠觸控，文字是否放得下。",
       "performance_budget": "對照預算檢查遊玩工作階段的影格時間、繪製呼叫與記憶體。",
+      "session_stability": "檢查遊戲在長時間工作階段中匯出的序列，確認記憶體、控制代碼、執行緒等資源在暖機之後沒有持續增長。",
       "ui_contrast": "在遊戲介面的匯出檔中檢查文字與控制項的對比度，也包括色覺異常時的呈現。"
     },
     "name": {
@@ -989,6 +1037,7 @@
       "input_sequence": "Input Sequence",
       "layout_stress": "版面壓力測試",
       "performance_budget": "效能預算",
+      "session_stability": "工作階段穩定性",
       "ui_contrast": "介面對比度"
     },
     "state": {
@@ -1352,6 +1401,108 @@
     },
     "when": "{when, date, medium} {when, time, short}"
   },
+  "session_stability": {
+    "bins_value": "{total, number} 個中的 {filled, number} 個",
+    "failed": "無法載入工作階段穩定性結果。",
+    "heading": "工作階段穩定性",
+    "limit_note": "一次執行最多判定 {maxLogs, number} 個記錄檔，每個記錄檔最多描述 {maxResources, number} 個資源，有發現的排在前面。詳細資訊見發現清單。",
+    "log": {
+      "build": "建置",
+      "duration": "工作階段長度",
+      "empty_note": "此記錄檔有效，但一個樣本也沒有，因此沒有判定任何資源。",
+      "engine": "引擎",
+      "invalid_note": "此記錄檔無法使用。原因見發現，且沒有對它執行任何規則。",
+      "name": "名稱",
+      "not_given": "未提供",
+      "resources": "宣告的資源",
+      "samples": "樣本",
+      "state": "狀態",
+      "warmup": "暖機（從不判定）"
+    },
+    "logs": {
+      "heading": "逐個記錄檔"
+    },
+    "minutes": "{value, number} 分鐘",
+    "none": "在此輸入中找不到工作階段記錄檔。",
+    "not_analyzed": "{total, number} 個記錄檔中只分析了 {analyzed, number} 個；其餘的依路徑順序被排除。",
+    "not_judged": "未判定",
+    "number": "{value, number}",
+    "per_minute": "每分鐘 {value}",
+    "pointer_root": "整個記錄檔",
+    "resource": {
+      "bins": "有樣本的視窗部分",
+      "end": "結束時的水準",
+      "gaps": "樣本中的缺口",
+      "gaps_note": "有 {count, number} 處相鄰兩個樣本相隔超過一分鐘：趨勢所依據的點比視窗所顯示的更少。",
+      "kind": "類型",
+      "limit": "增長上限",
+      "longest_gap": "樣本之間的最長間隔",
+      "no_series": "沒有為此資源寫入趨勢序列。",
+      "no_step": "沒有階差",
+      "not_judged_note": "未判定：規則尚未計算此資源的數值，因此不繪製它的趨勢。這不代表通過。",
+      "peak": "最高水準",
+      "rate": "增長率",
+      "start": "開始時的水準",
+      "step": "階差",
+      "step_value": "{size}，在工作階段開始後約 {minutes, number} 分鐘",
+      "tail_rate": "視窗末段的增長率",
+      "too_little_note": "未判定：視窗中的依據不足以判定趨勢（此模組的發現說明了具體原因），因此不繪製趨勢。這不代表通過。",
+      "trend": "趨勢",
+      "unit": "單位",
+      "window": "所分析的視窗",
+      "window_samples": "視窗內的樣本"
+    },
+    "resources": {
+      "heading": "資源",
+      "omitted": "這裡還有 {count, number} 個資源未列出；有發現的資源排在前面。"
+    },
+    "scope_note": "工作階段記錄檔（名為 *.session-stability.json 的檔案）只當作資料讀取，從不執行。它們保存遊戲在長時間工作階段中匯出的記憶體、控制代碼、執行緒等資源的序列，並依暖機之後的原樣判定；記錄檔由遊戲自己寫出，因此 ShipCheck 不會驗證它。視窗內的增長是洩漏的跡象，而不是證明。",
+    "seconds": "{value, number} 秒",
+    "show_findings": "顯示此模組的發現",
+    "state": {
+      "empty": "沒有樣本",
+      "invalid": "無效",
+      "ok": "有效",
+      "unknown": "未知狀態"
+    },
+    "thresholds": {
+      "bytes": "以位元組計的資源增長上限",
+      "heading": "生效的規則",
+      "items": "以個數計的資源增長上限",
+      "not_judged": "未判定：規則尚未對此結果執行，因此沒有生效的上限，也沒有計算任何統計。這不代表通過。",
+      "note": "這些是預設上限。宣告了自己上限的資源會在它的卡片上顯示該上限。"
+    },
+    "totals": {
+      "analyzed": "已分析的記錄檔",
+      "found": "找到的記錄檔",
+      "heading": "記錄檔"
+    },
+    "trend": {
+      "growing": "持續增長",
+      "not_judged": "未判定",
+      "plateau": "增長後停止",
+      "recovered": "增長後回落",
+      "stable": "穩定",
+      "step": "上升一次後維持不變"
+    },
+    "trend_chart": {
+      "caption": "所分析視窗的每個時段中資源的水準",
+      "col_level": "水準",
+      "col_slot": "時段",
+      "col_time": "工作階段中的時間",
+      "label": "資源 {resource} 的趨勢：{trend}。折線連接了根據所分析視窗的水準畫出的 {count, number} 個點。下方的表格用文字說明了同樣的內容。",
+      "label_step": "資源 {resource} 的趨勢：{trend}。折線連接了根據所分析視窗的水準畫出的 {count, number} 個點，並在工作階段開始後約 {minutes, number} 分鐘處標出了階差。下方的表格用文字說明了同樣的內容。",
+      "legend": "折線依序連接所分析視窗的水準，每個時段一個點。基線上的叉號表示沒有樣本的時段，折線在此斷開；帶三角形的垂直虛線標出階差（如果有）。",
+      "no_samples": "沒有樣本",
+      "range": "最低 {min}，最高 {max}。",
+      "show_values": "顯示圖表的數值",
+      "step_here": "階差"
+    },
+    "unit": {
+      "bytes": "位元組",
+      "count": "個"
+    }
+  },
   "settings": {
     "ai": {
       "api_key": "API 金鑰",
@@ -1593,9 +1744,22 @@
       "base_url": "基底 URL",
       "model": "模型"
     },
+    "not_judged_reason": {
+      "too_few_bins": "樣本只涵蓋視窗中很少的部分",
+      "too_few_samples": "視窗中的樣本太少",
+      "too_short": "暖機之後的視窗太短"
+    },
     "reason": {
       "disabled": "它在設定中已關閉",
       "not_configured": "它已開啟，但缺少位址、模型或金鑰"
+    },
+    "resource_kind": {
+      "gpu_memory": "GPU 記憶體",
+      "handles": "控制代碼",
+      "memory": "記憶體",
+      "objects": "物件",
+      "other": "其他",
+      "threads": "執行緒"
     },
     "sequence_problem": {
       "duplicate_key": "物件中有重複的名稱",
@@ -1615,6 +1779,24 @@
       "unreadable": "無法讀取檔案",
       "unsupported_version": "不支援此格式版本",
       "wrong_type": "值的類型錯誤"
+    },
+    "session_problem": {
+      "duplicate_key": "物件中有重複的名稱",
+      "duplicate_name": "有識別碼被使用了兩次",
+      "encoding": "文字不是有效的 UTF-8",
+      "invalid_value": "有不允許的值",
+      "missing_member": "缺少必要的成員",
+      "more_problems": "問題比已回報的 20 個更多",
+      "syntax": "JSON 格式有誤",
+      "time_order": "事件的時間沒有依順序排列",
+      "too_deep": "巢狀層級過深",
+      "too_large": "檔案過大",
+      "too_long": "文字過長",
+      "too_many_items": "項目過多",
+      "unknown_member": "有不屬於該格式的成員",
+      "unreadable": "無法讀取檔案",
+      "unsupported_version": "不支援該格式版本",
+      "wrong_type": "值的類型不正確"
     },
     "size_class": {
       "large": "大",

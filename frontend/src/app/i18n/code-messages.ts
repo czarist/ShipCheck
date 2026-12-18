@@ -210,6 +210,18 @@ export class CodeMessages {
     // And for an export of the Layout Stress module (docs/api.md 0.8.0).
     if (code === 'layout_stress.export_invalid' && params['layoutPointer'] === '')
       return { ...params, layoutPointer: this.i18n.t('layout_stress.pointer_root') };
+    // A time of Session Stability is an integer in milliseconds (docs/api.md 0.9.0), but a session lasts minutes: the
+    // message shows minutes, so every param ending in `Ms` is divided by 60000 under the same argument name (3300000
+    // reads 55), rounded to two decimals; the text says "minutes".
+    if (code.startsWith('session_stability.')) {
+      const shown: Record<string, unknown> = { ...params };
+      if (code === 'session_stability.log_invalid' && params['sessionPointer'] === '')
+        shown['sessionPointer'] = this.i18n.t('session_stability.pointer_root');
+      for (const [name, value] of Object.entries(params))
+        if (name.endsWith('Ms') && typeof value === 'number')
+          shown[name] = Math.round(value / 600) / 100;
+      return shown as Params;
+    }
     // A part of Layout Stress is an integer in permille (docs/api.md 0.8.0): the message shows a percentage with one
     // decimal, so the value is divided by 10 under the same argument name (125 reads 12.5, then "%" in the text).
     if (code.startsWith('layout_stress.')) {

@@ -421,6 +421,7 @@ describe('ApiClient projects, runs, findings, artifacts and modules (API 0.3.0)'
           { id: 'input_sequence', aiReport: true },
           { id: 'layout_stress', aiReport: true },
           { id: 'performance_budget', aiReport: true },
+          { id: 'session_stability', aiReport: true },
           { id: 'ui_contrast', aiReport: true },
         ],
       },

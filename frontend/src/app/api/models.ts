@@ -51,6 +51,11 @@ export type LayoutStressLayout = Schemas['LayoutStressLayout'];
 export type LayoutStressItem = Schemas['LayoutStressItem'];
 export type LayoutStressSafeArea = Schemas['LayoutStressSafeArea'];
 export type LayoutStressThresholds = Schemas['LayoutStressThresholds'];
+export type SessionStabilitySummary = Schemas['SessionStabilitySummary'];
+export type SessionStabilityEntry = Schemas['SessionStabilityEntry'];
+export type SessionStabilityResource = Schemas['SessionStabilityResource'];
+export type SessionStabilityThresholds = Schemas['SessionStabilityThresholds'];
+export type SessionStabilityLabels = Schemas['SessionStabilityLabels'];
 export type AiReportPreview = Schemas['AiReportPreview'];
 export type AiReport = Schemas['AiReport'];
 

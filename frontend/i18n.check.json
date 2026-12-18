@@ -31,6 +31,12 @@
     { "schema": "AudioCuesState", "prefix": "audio_cues.state", "extra": ["unknown"] },
     { "schema": "UiContrastState", "prefix": "ui_contrast.state", "extra": ["unknown"] },
     { "schema": "LayoutStressState", "prefix": "layout_stress.state", "extra": ["unknown"] },
+    {
+      "schema": "SessionStabilityState",
+      "prefix": "session_stability.state",
+      "extra": ["unknown"]
+    },
+    { "schema": "SessionStabilityTrend", "prefix": "session_stability.trend" },
     { "schema": "AiReportStatus", "prefix": "ai_report.status", "extra": ["unknown"] },
     {
       "schema": "AiReportFailureStatus",

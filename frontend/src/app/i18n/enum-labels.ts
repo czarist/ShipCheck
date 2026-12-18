@@ -114,6 +114,8 @@ export class EnumLabels {
         return this.i18n.t('modules.name.ui_contrast');
       case 'layout_stress':
         return this.i18n.t('modules.name.layout_stress');
+      case 'session_stability':
+        return this.i18n.t('modules.name.session_stability');
       default:
         return id;
     }
@@ -134,6 +136,8 @@ export class EnumLabels {
         return this.i18n.t('modules.description.ui_contrast');
       case 'layout_stress':
         return this.i18n.t('modules.description.layout_stress');
+      case 'session_stability':
+        return this.i18n.t('modules.description.session_stability');
       default:
         return null;
     }
@@ -413,6 +417,60 @@ export class EnumLabels {
         return this.i18n.t('layout_stress.issue.text_overflow');
       default:
         return rule;
+    }
+  }
+
+  /** `state` of a log in the Session Stability result. */
+  sessionState(value: string): string {
+    switch (value) {
+      case 'ok':
+        return this.i18n.t('session_stability.state.ok');
+      case 'empty':
+        return this.i18n.t('session_stability.state.empty');
+      case 'invalid':
+        return this.i18n.t('session_stability.state.invalid');
+      default:
+        return this.i18n.t('session_stability.state.unknown');
+    }
+  }
+
+  /** The trend of a resource in the Session Stability result (docs/session-stability.md 4.6); another value is shown as it is. */
+  sessionTrend(value: string): string {
+    switch (value) {
+      case 'growing':
+        return this.i18n.t('session_stability.trend.growing');
+      case 'step':
+        return this.i18n.t('session_stability.trend.step');
+      case 'recovered':
+        return this.i18n.t('session_stability.trend.recovered');
+      case 'plateau':
+        return this.i18n.t('session_stability.trend.plateau');
+      case 'stable':
+        return this.i18n.t('session_stability.trend.stable');
+      case 'not_judged':
+        return this.i18n.t('session_stability.trend.not_judged');
+      default:
+        return value;
+    }
+  }
+
+  /** The kind of a resource of the Session Stability result (`values.resource_kind.*`); another value is shown as it is. */
+  resourceKind(value: string): string {
+    switch (value) {
+      case 'memory':
+        return this.i18n.t('values.resource_kind.memory');
+      case 'gpu_memory':
+        return this.i18n.t('values.resource_kind.gpu_memory');
+      case 'handles':
+        return this.i18n.t('values.resource_kind.handles');
+      case 'threads':
+        return this.i18n.t('values.resource_kind.threads');
+      case 'objects':
+        return this.i18n.t('values.resource_kind.objects');
+      case 'other':
+        return this.i18n.t('values.resource_kind.other');
+      default:
+        return value;
     }
   }
 

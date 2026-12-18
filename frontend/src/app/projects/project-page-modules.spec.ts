@@ -54,6 +54,7 @@ describe('ProjectPage module choice (F4, REST 0.4.0 moduleIds)', () => {
       'run-module-input_sequence',
       'run-module-layout_stress',
       'run-module-performance_budget',
+      'run-module-session_stability',
       'run-module-ui_contrast',
     ]);
     for (const input of all<HTMLInputElement>(group, 'input[type="checkbox"]')) {

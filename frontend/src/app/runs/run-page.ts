@@ -31,6 +31,7 @@ import { TranslatePipe } from '../i18n/translate.pipe';
 import { AudioCuesPanel } from '../audio-cues/audio-cues-panel';
 import { UiContrastPanel } from '../ui-contrast/ui-contrast-panel';
 import { LayoutStressPanel } from '../layout-stress/layout-stress-panel';
+import { SessionStabilityPanel } from '../session-stability/session-stability-panel';
 import { AiReportPanel } from '../ai-report/ai-report-panel';
 import { BuildIntegrityPanel } from '../integrity/build-integrity-panel';
 import { InputSequencePanel } from '../input-sequence/input-sequence-panel';
@@ -75,6 +76,7 @@ const isActive = (run: Run): boolean => run.status === 'queued' || run.status ==
     InputSequencePanel,
     UiContrastPanel,
     LayoutStressPanel,
+    SessionStabilityPanel,
     PerformanceBudgetPanel,
     FailureAlert,
     Pager,
@@ -171,6 +173,17 @@ export class RunPage {
     return (
       state.data.modules.find(
         (row) => row.moduleId === 'layout_stress' && row.status === 'completed' && row.hasResult,
+      ) ?? null
+    );
+  });
+  /** The row of the module `session_stability` when it has a result to show. */
+  protected readonly sessionStabilityRow = computed(() => {
+    const state = this.run();
+    if (state.kind !== 'ready') return null;
+    return (
+      state.data.modules.find(
+        (row) =>
+          row.moduleId === 'session_stability' && row.status === 'completed' && row.hasResult,
       ) ?? null
     );
   });

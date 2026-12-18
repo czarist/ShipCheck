@@ -945,8 +945,20 @@
   --fa: "\+";
 }
 
+.fa-arrow-trend-down {
+  --fa: "\e097";
+}
+
+.fa-arrow-trend-up {
+  --fa: "\e098";
+}
+
 .fa-filter-circle-xmark {
   --fa: "\e17b";
+}
+
+.fa-stairs {
+  --fa: "\e289";
 }
 
 .fa-gear {
@@ -995,6 +1007,10 @@
 
 .fa-arrow-left {
   --fa: "\f060";
+}
+
+.fa-minus {
+  --fa: "\f068";
 }
 
 .fa-circle-exclamation {

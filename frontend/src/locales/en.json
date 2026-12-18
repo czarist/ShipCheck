@@ -643,6 +643,53 @@
         "title": "A scene has no frames"
       }
     },
+    "session_stability": {
+      "bytes_leak_suspected": {
+        "description": "The resource {resourceId} ({resourceKind}) grew by {trendBytesPerMinute, number} bytes per minute over {analyzedMs, plural, one {# minute} other {# minutes}} after the warm-up, above the limit of {maxTrendBytesPerMinute, number} bytes per minute: from {startBytes, number} to {endBytes, number} bytes. Growth over a window is evidence of a leak, not proof.",
+        "remediation": "Look for objects, listeners or caches that are never released, and run the session again after a fix to see whether the growth stops.",
+        "title": "A resource keeps growing"
+      },
+      "bytes_step_up": {
+        "description": "The resource {resourceId} ({resourceKind}) went up by {stepBytes, number} bytes (the smallest step that counts is {minStepBytes, number} bytes) about {stepMs, plural, one {# minute} other {# minutes}} into the session, and stayed at the new level.",
+        "remediation": "Check what the game loaded or created at that moment and whether it should be released later.",
+        "title": "A resource rose once and stayed"
+      },
+      "items_leak_suspected": {
+        "description": "The resource {resourceId} ({resourceKind}) grew by {trendItemsPerMinute, number} units per minute over {analyzedMs, plural, one {# minute} other {# minutes}} after the warm-up, above the limit of {maxTrendItemsPerMinute, number} units per minute: from {startItems, number} to {endItems, number} units. Growth over a window is evidence of a leak, not proof.",
+        "remediation": "Look for handles opened and not closed, threads started and not ended, or objects never released, and run the session again after a fix to see whether the growth stops.",
+        "title": "A resource keeps growing"
+      },
+      "items_step_up": {
+        "description": "The resource {resourceId} ({resourceKind}) went up by {stepItems, number} units (the smallest step that counts is {minStepItems, number} units) about {stepMs, plural, one {# minute} other {# minutes}} into the session, and stayed at the new level.",
+        "remediation": "Check what the game opened or created at that moment and whether it should be closed or released later.",
+        "title": "A resource rose once and stayed"
+      },
+      "log_empty": {
+        "description": "The log is valid but has no sample at all, so no resource was judged.",
+        "remediation": "Export the series of a long session and run the check again.",
+        "title": "The log has nothing to judge"
+      },
+      "log_invalid": {
+        "description": "The log cannot be used: {sessionProblem}. Position in the log (JSON Pointer): {sessionPointer}",
+        "remediation": "Fix the log; no rule runs on a log that is not valid.",
+        "title": "Session log cannot be used"
+      },
+      "logs_not_analyzed": {
+        "description": "The input has {sessionLogsTotal, plural, one {# log} other {# logs}}, but a run analyzes at most {maxSessionLogs, number}: the first ones, in the order of their paths, were judged.",
+        "remediation": "Run the check again on a folder with fewer logs to see the rest.",
+        "title": "Not all logs were analyzed"
+      },
+      "resource_not_judged": {
+        "description": "The resource {resourceId} was not judged: {notJudgedReason}. The analysed window lasts {analyzedMs, plural, one {# minute} other {# minutes}} and has {windowSamples, number} samples in {binsFilled, number} filled parts; a trend needs at least {minAnalyzedMs, plural, one {# minute} other {# minutes}}, {minSamples, number} samples and {minBins, number} parts.",
+        "remediation": "Export a longer session, or sample the resource more often, and run the check again. This is not a pass.",
+        "title": "A resource has too little evidence"
+      },
+      "series_gap": {
+        "description": "The resource {resourceId} has {sampleGaps, plural, one {# interval} other {# intervals}} of more than {maxGapMs, plural, one {# minute} other {# minutes}} between two samples. The longest is {longestSampleGapMs, plural, one {# minute} other {# minutes}}, and the first is {firstGapMs, plural, one {# minute} other {# minutes}} into the session.",
+        "remediation": "Sample the resource at regular intervals, so that the trend does not rest on a few points.",
+        "title": "The series has gaps"
+      }
+    },
     "ui_contrast": {
       "component_contrast_low": {
         "description": "The component {elementId} on screen {screenId} has a contrast ratio of {ratioHundredths, number} to 1 against its background; a component needs at least {requiredHundredths, number} to 1.",
@@ -980,6 +1027,7 @@
       "input_sequence": "Checks recordings of controller, keyboard and mouse input.",
       "layout_stress": "Checks, in exports of the screens of the game at several resolutions, that elements stay on screen and inside the safe area, are not clipped or covered, are large enough to touch and have text that fits.",
       "performance_budget": "Checks frame time, draw calls and memory of play sessions against a budget.",
+      "session_stability": "Checks, in series that the game exported during a long session, that memory, handles, threads and other resources do not keep growing after the warm-up.",
       "ui_contrast": "Checks the contrast of text and controls, also as seen with colour blindness, in exports of the screens of the game."
     },
     "name": {
@@ -989,6 +1037,7 @@
       "input_sequence": "Input Sequence",
       "layout_stress": "Layout stress",
       "performance_budget": "Performance Budget",
+      "session_stability": "Session stability",
       "ui_contrast": "UI contrast"
     },
     "state": {
@@ -1352,6 +1401,108 @@
     },
     "when": "{when, date, medium} at {when, time, short}"
   },
+  "session_stability": {
+    "bins_value": "{filled, number} of {total, number}",
+    "failed": "The session stability result could not be loaded.",
+    "heading": "Session stability",
+    "limit_note": "A run judges at most {maxLogs, number} logs and describes at most {maxResources, number} resources of each, the ones with a finding first. The findings list has the details.",
+    "log": {
+      "build": "Build",
+      "duration": "Session length",
+      "empty_note": "This log is valid but has no sample at all, so no resource was judged.",
+      "engine": "Engine",
+      "invalid_note": "This log could not be used. The reason is in the findings, and no rule ran on it.",
+      "name": "Name",
+      "not_given": "Not given",
+      "resources": "Resources declared",
+      "samples": "Samples",
+      "state": "State",
+      "warmup": "Warm-up (never judged)"
+    },
+    "logs": {
+      "heading": "Log by log"
+    },
+    "minutes": "{value, number} min",
+    "none": "No session log was found in this input.",
+    "not_analyzed": "Only {analyzed, number} of {total, number} logs were analyzed; the others, in the order of their paths, were left out.",
+    "not_judged": "Not judged",
+    "number": "{value, number}",
+    "per_minute": "{value} per minute",
+    "pointer_root": "the whole log",
+    "resource": {
+      "bins": "Parts of the window with samples",
+      "end": "Level at the end",
+      "gaps": "Gaps in the samples",
+      "gaps_note": "{count, plural, one {# gap} other {# gaps}} of more than a minute between two samples: the trend rests on fewer points than the window suggests.",
+      "kind": "Kind",
+      "limit": "Growth limit",
+      "longest_gap": "Longest interval between samples",
+      "no_series": "No trend series was written for this resource.",
+      "no_step": "No step",
+      "not_judged_note": "Not judged: the rules have not computed the numbers of this resource yet, so its trend is not drawn. This is not a pass.",
+      "peak": "Highest level",
+      "rate": "Growth rate",
+      "start": "Level at the start",
+      "step": "Step",
+      "step_value": "{size} about {minutes, number} min into the session",
+      "tail_rate": "Growth rate at the end of the window",
+      "too_little_note": "Not judged: the window has too little evidence for a trend (the findings of this module say which), so no trend is drawn. This is not a pass.",
+      "trend": "Trend",
+      "unit": "Unit",
+      "window": "Analysed window",
+      "window_samples": "Samples in the window"
+    },
+    "resources": {
+      "heading": "Resources",
+      "omitted": "{count, plural, one {# more resource is} other {# more resources are}} not listed here; the resources with a finding come first."
+    },
+    "scope_note": "Session logs (files named *.session-stability.json) are read as data and never run. They hold the series of memory, handles, threads and other resources that the game exported during a long session, and are judged as they are after the warm-up; the game writes the log itself, so ShipCheck does not verify it. Growth over a window is evidence of a leak, not proof.",
+    "seconds": "{value, number} s",
+    "show_findings": "Show the findings of this module",
+    "state": {
+      "empty": "No sample",
+      "invalid": "Not valid",
+      "ok": "Valid",
+      "unknown": "Unknown state"
+    },
+    "thresholds": {
+      "bytes": "Growth limit of a resource in bytes",
+      "heading": "Rules in force",
+      "items": "Growth limit of a resource in units",
+      "not_judged": "Not judged: the rules have not run on this result yet, so no limit is in force and no statistic was computed. This is not a pass.",
+      "note": "These are the default limits. A resource that declares its own limit shows it on its card."
+    },
+    "totals": {
+      "analyzed": "Logs analyzed",
+      "found": "Logs found",
+      "heading": "Logs"
+    },
+    "trend": {
+      "growing": "Growing",
+      "not_judged": "Not judged",
+      "plateau": "Grew, then stopped",
+      "recovered": "Grew, then came back",
+      "stable": "Stable",
+      "step": "Rose once and stayed"
+    },
+    "trend_chart": {
+      "caption": "Level of the resource in each slot of the analysed window",
+      "col_level": "Level",
+      "col_slot": "Slot",
+      "col_time": "Time in the session",
+      "label": "Trend of the resource {resource}: {trend}. The line joins {count, plural, one {# point} other {# points}} drawn from the levels of the analysed window. The table below says the same in words.",
+      "label_step": "Trend of the resource {resource}: {trend}. The line joins {count, plural, one {# point} other {# points}} drawn from the levels of the analysed window, with a step marked at about {minutes, number} minutes into the session. The table below says the same in words.",
+      "legend": "The line joins the levels of the analysed window in order, one point per slot. A cross on the baseline marks a slot without samples, where the line breaks; a dashed vertical line with a triangle marks the step, when there is one.",
+      "no_samples": "No samples",
+      "range": "Lowest {min}, highest {max}.",
+      "show_values": "Show the values of the chart",
+      "step_here": "step"
+    },
+    "unit": {
+      "bytes": "Bytes",
+      "count": "Units"
+    }
+  },
   "settings": {
     "ai": {
       "api_key": "API key",
@@ -1593,9 +1744,22 @@
       "base_url": "the base URL",
       "model": "the model"
     },
+    "not_judged_reason": {
+      "too_few_bins": "the samples cover too few parts of the window",
+      "too_few_samples": "the window has too few samples",
+      "too_short": "the window after the warm-up is too short"
+    },
     "reason": {
       "disabled": "it is turned off in the settings",
       "not_configured": "it is turned on but the address, model or key is missing"
+    },
+    "resource_kind": {
+      "gpu_memory": "GPU memory",
+      "handles": "Handles",
+      "memory": "Memory",
+      "objects": "Objects",
+      "other": "Other",
+      "threads": "Threads"
     },
     "sequence_problem": {
       "duplicate_key": "a name is repeated in an object",
@@ -1607,6 +1771,24 @@
       "more_problems": "there are more problems than the 20 reported",
       "syntax": "the JSON is malformed",
       "time_order": "the times of the rows are not in order",
+      "too_deep": "the nesting is too deep",
+      "too_large": "the file is too large",
+      "too_long": "a text is too long",
+      "too_many_items": "there are too many items",
+      "unknown_member": "a member is not part of the format",
+      "unreadable": "the file could not be read",
+      "unsupported_version": "the format version is not supported",
+      "wrong_type": "a value has the wrong type"
+    },
+    "session_problem": {
+      "duplicate_key": "a name is repeated in an object",
+      "duplicate_name": "an id is used twice",
+      "encoding": "the text is not valid UTF-8",
+      "invalid_value": "a value is not allowed",
+      "missing_member": "a required member is missing",
+      "more_problems": "there are more problems than the 20 reported",
+      "syntax": "the JSON is malformed",
+      "time_order": "the times of the events are not in order",
       "too_deep": "the nesting is too deep",
       "too_large": "the file is too large",
       "too_long": "a text is too long",

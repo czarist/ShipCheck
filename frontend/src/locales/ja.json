@@ -643,6 +643,53 @@
         "title": "フレームのないシーンがあります"
       }
     },
+    "session_stability": {
+      "bytes_leak_suspected": {
+        "description": "リソース {resourceId} ({resourceKind}) は、ウォームアップ後の {analyzedMs, number} 分間に 1 分あたり {trendBytesPerMinute, number} バイト増加し、上限の 1 分あたり {maxTrendBytesPerMinute, number} バイトを超えています: {startBytes, number} バイトから {endBytes, number} バイトへ。区間内の増加はリークの証拠であり、証明ではありません。",
+        "remediation": "解放されないオブジェクト、リスナー、キャッシュがないか調べ、修正後にセッションをやり直して増加が止まるかを確認してください。",
+        "title": "リソースが増え続けています"
+      },
+      "bytes_step_up": {
+        "description": "リソース {resourceId} ({resourceKind}) は、セッション開始から約 {stepMs, number} 分の時点で {stepBytes, number} バイト増え (対象となる最小の段差は {minStepBytes, number} バイト)、新しい水準にとどまっています。",
+        "remediation": "そのときゲームが読み込んだ、または作成したものと、後で解放すべきかどうかを確認してください。",
+        "title": "リソースが一度上がってそのままです"
+      },
+      "items_leak_suspected": {
+        "description": "リソース {resourceId} ({resourceKind}) は、ウォームアップ後の {analyzedMs, number} 分間に 1 分あたり {trendItemsPerMinute, number} 個増加し、上限の 1 分あたり {maxTrendItemsPerMinute, number} 個を超えています: {startItems, number} 個から {endItems, number} 個へ。区間内の増加はリークの証拠であり、証明ではありません。",
+        "remediation": "閉じられていないハンドル、終了していないスレッド、解放されないオブジェクトがないか調べ、修正後にセッションをやり直して増加が止まるかを確認してください。",
+        "title": "リソースが増え続けています"
+      },
+      "items_step_up": {
+        "description": "リソース {resourceId} ({resourceKind}) は、セッション開始から約 {stepMs, number} 分の時点で {stepItems, number} 個増え (対象となる最小の段差は {minStepItems, number} 個)、新しい水準にとどまっています。",
+        "remediation": "そのときゲームが開いた、または作成したものと、後で閉じる・解放すべきかどうかを確認してください。",
+        "title": "リソースが一度上がってそのままです"
+      },
+      "log_empty": {
+        "description": "ログは有効ですが、サンプルが 1 つもないため、どのリソースも判定されませんでした。",
+        "remediation": "長時間のセッションの系列をエクスポートして、もう一度チェックしてください。",
+        "title": "ログに判定する対象がありません"
+      },
+      "log_invalid": {
+        "description": "ログを使用できません: {sessionProblem}。ログ内の位置 (JSON Pointer): {sessionPointer}",
+        "remediation": "ログを修正してください。無効なログにはルールが実行されません。",
+        "title": "セッションログを使用できません"
+      },
+      "logs_not_analyzed": {
+        "description": "入力には {sessionLogsTotal, number} 件のログがありますが、1 回の実行で分析するのは最大 {maxSessionLogs, number} 件です。パスの順で先頭のものが判定されました。",
+        "remediation": "ログの数が少ないフォルダーで再度チェックすると、残りを確認できます。",
+        "title": "すべてのログは分析されませんでした"
+      },
+      "resource_not_judged": {
+        "description": "リソース {resourceId} は判定されませんでした: {notJudgedReason}。分析した区間は {analyzedMs, number} 分で、{binsFilled, number} 個の区分に {windowSamples, number} 個のサンプルがあります。傾向の判定には、少なくとも {minAnalyzedMs, number} 分、サンプル {minSamples, number} 個、区分 {minBins, number} 個が必要です。",
+        "remediation": "より長いセッションをエクスポートするか、リソースをより頻繁にサンプリングして、もう一度チェックしてください。合格という意味ではありません。",
+        "title": "リソースの根拠が足りません"
+      },
+      "series_gap": {
+        "description": "リソース {resourceId} には、サンプル間が {maxGapMs, number} 分を超える箇所が {sampleGaps, number} 件あります。最長は {longestSampleGapMs, number} 分で、最初の欠落はセッション開始から {firstGapMs, number} 分の時点です。",
+        "remediation": "少数の点だけで傾向が決まらないよう、リソースを一定の間隔でサンプリングしてください。",
+        "title": "系列に欠落があります"
+      }
+    },
     "ui_contrast": {
       "component_contrast_low": {
         "description": "画面 {screenId} のコンポーネント {elementId} の背景に対するコントラスト比は {ratioHundredths, number} 対 1 です。コンポーネントには少なくとも {requiredHundredths, number} 対 1 が必要です。",
@@ -980,6 +1027,7 @@
       "input_sequence": "コントローラー、キーボード、マウスの入力の記録をチェックします。",
       "layout_stress": "ゲーム画面のエクスポートを複数の解像度で調べ、要素が画面内とセーフエリア内に収まり、切り取られたり隠れたりせず、タッチしやすい大きさで、文字が枠に収まっているかを確認します。",
       "performance_budget": "プレイセッションのフレーム時間、描画コール、メモリをバジェットと照らして確認します。",
+      "session_stability": "長時間のセッション中にゲームがエクスポートした系列を調べ、メモリ、ハンドル、スレッドなどのリソースがウォームアップ後も増え続けていないかを確認します。",
       "ui_contrast": "ゲーム画面のエクスポートで、文字やコントロールのコントラストを、色覚の違いによる見え方も含めて確認します。"
     },
     "name": {
@@ -989,6 +1037,7 @@
       "input_sequence": "Input Sequence",
       "layout_stress": "レイアウトストレス",
       "performance_budget": "パフォーマンスバジェット",
+      "session_stability": "セッションの安定性",
       "ui_contrast": "UIのコントラスト"
     },
     "state": {
@@ -1352,6 +1401,108 @@
     },
     "when": "{when, date, medium} {when, time, short}"
   },
+  "session_stability": {
+    "bins_value": "{total, number} 個中 {filled, number} 個",
+    "failed": "セッションの安定性の結果を読み込めませんでした。",
+    "heading": "セッションの安定性",
+    "limit_note": "1 回の実行で判定するログは最大 {maxLogs, number} 件で、それぞれのリソースは最大 {maxResources, number} 件を、検出結果のあるものから順に表示します。詳細は検出結果の一覧にあります。",
+    "log": {
+      "build": "ビルド",
+      "duration": "セッションの長さ",
+      "empty_note": "このログは有効ですが、サンプルが 1 つもないため、どのリソースも判定されませんでした。",
+      "engine": "エンジン",
+      "invalid_note": "このログは使用できませんでした。理由は検出結果にあり、ルールは実行されていません。",
+      "name": "名前",
+      "not_given": "未指定",
+      "resources": "宣言されたリソース",
+      "samples": "サンプル",
+      "state": "状態",
+      "warmup": "ウォームアップ (判定しない)"
+    },
+    "logs": {
+      "heading": "ログごと"
+    },
+    "minutes": "{value, number} 分",
+    "none": "この入力にはセッションログが見つかりませんでした。",
+    "not_analyzed": "{total, number} 件のうち {analyzed, number} 件のログのみ分析されました。残りはパスの順で除外されました。",
+    "not_judged": "未判定",
+    "number": "{value, number}",
+    "per_minute": "1 分あたり {value}",
+    "pointer_root": "ログ全体",
+    "resource": {
+      "bins": "サンプルのある区分",
+      "end": "終了時の水準",
+      "gaps": "サンプルの欠落",
+      "gaps_note": "サンプル間が 1 分を超える箇所が {count, number} 件あります。傾向は、区間から想像されるより少ない点に基づいています。",
+      "kind": "種類",
+      "limit": "増加の上限",
+      "longest_gap": "サンプル間の最長間隔",
+      "no_series": "このリソースには傾向の系列が書き込まれていません。",
+      "no_step": "段差なし",
+      "not_judged_note": "未判定: ルールがこのリソースの数値をまだ計算していないため、傾向は描画されません。合格という意味ではありません。",
+      "peak": "最高水準",
+      "rate": "増加率",
+      "start": "開始時の水準",
+      "step": "段差",
+      "step_value": "{size}、セッション開始から約 {minutes, number} 分の時点",
+      "tail_rate": "区間の終わりでの増加率",
+      "too_little_note": "未判定: 区間の根拠が傾向を判定するには足りません (どれが足りないかはこのモジュールの検出結果にあります)。そのため傾向は描画されません。合格という意味ではありません。",
+      "trend": "傾向",
+      "unit": "単位",
+      "window": "分析した区間",
+      "window_samples": "区間内のサンプル"
+    },
+    "resources": {
+      "heading": "リソース",
+      "omitted": "ここに表示していないリソースがさらに {count, number} 件あります。検出結果のあるリソースが先に表示されます。"
+    },
+    "scope_note": "セッションログ（*.session-stability.json という名前のファイル）はデータとして読み取るだけで、実行されません。長時間のセッション中にゲームがエクスポートしたメモリ、ハンドル、スレッドなどの系列が入っており、ウォームアップ後の内容をそのまま判定します。ログはゲーム自身が書くため、ShipCheck はその内容を検証しません。区間内の増加はリークの証拠であり、証明ではありません。",
+    "seconds": "{value, number} 秒",
+    "show_findings": "このモジュールの検出結果を表示",
+    "state": {
+      "empty": "サンプルなし",
+      "invalid": "無効",
+      "ok": "有効",
+      "unknown": "不明な状態"
+    },
+    "thresholds": {
+      "bytes": "バイト単位のリソースの増加の上限",
+      "heading": "適用中のルール",
+      "items": "個数単位のリソースの増加の上限",
+      "not_judged": "未判定: この結果にはまだルールが実行されていないため、適用中の上限はなく、統計も計算されていません。合格という意味ではありません。",
+      "note": "これらは既定の上限です。独自の上限を宣言したリソースには、そのカードに表示されます。"
+    },
+    "totals": {
+      "analyzed": "分析されたログ",
+      "found": "見つかったログ",
+      "heading": "ログ"
+    },
+    "trend": {
+      "growing": "増加中",
+      "not_judged": "未判定",
+      "plateau": "増えた後に止まった",
+      "recovered": "増えた後に戻った",
+      "stable": "安定",
+      "step": "一度上がってそのまま"
+    },
+    "trend_chart": {
+      "caption": "分析した区間の各スロットにおけるリソースの水準",
+      "col_level": "水準",
+      "col_slot": "スロット",
+      "col_time": "セッション内の時刻",
+      "label": "リソース {resource} の傾向: {trend}。線は、分析した区間の水準から描いた {count, number} 個の点をつないでいます。下の表に同じ内容を文章で示します。",
+      "label_step": "リソース {resource} の傾向: {trend}。線は、分析した区間の水準から描いた {count, number} 個の点をつなぎ、セッション開始から約 {minutes, number} 分の時点に段差の印があります。下の表に同じ内容を文章で示します。",
+      "legend": "線は、分析した区間の水準を順に、1 スロットにつき 1 点でつないでいます。基準線上の×印はサンプルのないスロットで、そこで線が途切れます。三角形の付いた縦の破線は、段差がある場合の位置を示します。",
+      "no_samples": "サンプルなし",
+      "range": "最低 {min}、最高 {max}。",
+      "show_values": "グラフの値を表示",
+      "step_here": "段差"
+    },
+    "unit": {
+      "bytes": "バイト",
+      "count": "個"
+    }
+  },
   "settings": {
     "ai": {
       "api_key": "API キー",
@@ -1593,9 +1744,22 @@
       "base_url": "ベース URL",
       "model": "モデル"
     },
+    "not_judged_reason": {
+      "too_few_bins": "サンプルが区間のごく一部にしかありません",
+      "too_few_samples": "区間内のサンプルが少なすぎます",
+      "too_short": "ウォームアップ後の区間が短すぎます"
+    },
     "reason": {
       "disabled": "設定でオフになっています",
       "not_configured": "オンになっていますが、アドレス、モデル、キーのいずれかが未設定です"
+    },
+    "resource_kind": {
+      "gpu_memory": "GPU メモリ",
+      "handles": "ハンドル",
+      "memory": "メモリ",
+      "objects": "オブジェクト",
+      "other": "その他",
+      "threads": "スレッド"
     },
     "sequence_problem": {
       "duplicate_key": "オブジェクト内で名前が重複しています",
@@ -1614,6 +1778,24 @@
       "unknown_member": "フォーマットに含まれないメンバーがあります",
       "unreadable": "ファイルを読み取れませんでした",
       "unsupported_version": "フォーマットのバージョンがサポートされていません",
+      "wrong_type": "値の型が正しくありません"
+    },
+    "session_problem": {
+      "duplicate_key": "オブジェクト内で名前が重複しています",
+      "duplicate_name": "ID が重複しています",
+      "encoding": "テキストが有効な UTF-8 ではありません",
+      "invalid_value": "許可されていない値があります",
+      "missing_member": "必須のメンバーがありません",
+      "more_problems": "報告された 20 件より多くの問題があります",
+      "syntax": "JSON の形式が正しくありません",
+      "time_order": "イベントの時刻が順番に並んでいません",
+      "too_deep": "入れ子が深すぎます",
+      "too_large": "ファイルが大きすぎます",
+      "too_long": "テキストが長すぎます",
+      "too_many_items": "項目が多すぎます",
+      "unknown_member": "形式に含まれないメンバーがあります",
+      "unreadable": "ファイルを読み取れませんでした",
+      "unsupported_version": "この形式のバージョンには対応していません",
       "wrong_type": "値の型が正しくありません"
     },
     "size_class": {

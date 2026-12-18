@@ -401,7 +401,7 @@ export interface components {
             version: string;
             /**
              * @description Equals `info.version` of this document.
-             * @example 0.8.0
+             * @example 0.9.0
              */
             apiVersion: string;
         };
@@ -867,6 +867,36 @@ export interface components {
                 widthPx?: components["schemas"]["FindingParamWidthPx"];
                 heightPx?: components["schemas"]["FindingParamHeightPx"];
                 requiredPx?: components["schemas"]["FindingParamRequiredPx"];
+                sessionProblem?: components["schemas"]["FindingParamSessionProblem"];
+                sessionPointer?: components["schemas"]["FindingParamSessionPointer"];
+                maxSessionLogs?: components["schemas"]["FindingParamMaxSessionLogs"];
+                sessionLogsTotal?: components["schemas"]["FindingParamSessionLogsTotal"];
+                resourceId?: components["schemas"]["FindingParamResourceId"];
+                resourceKind?: components["schemas"]["FindingParamResourceKind"];
+                notJudgedReason?: components["schemas"]["FindingParamNotJudgedReason"];
+                analyzedMs?: components["schemas"]["FindingParamAnalyzedMs"];
+                minAnalyzedMs?: components["schemas"]["FindingParamMinAnalyzedMs"];
+                windowSamples?: components["schemas"]["FindingParamWindowSamples"];
+                minSamples?: components["schemas"]["FindingParamMinSamples"];
+                binsFilled?: components["schemas"]["FindingParamBinsFilled"];
+                minBins?: components["schemas"]["FindingParamMinBins"];
+                sampleGaps?: components["schemas"]["FindingParamSampleGaps"];
+                longestSampleGapMs?: components["schemas"]["FindingParamLongestSampleGapMs"];
+                firstGapMs?: components["schemas"]["FindingParamFirstGapMs"];
+                maxGapMs?: components["schemas"]["FindingParamMaxGapMs"];
+                stepBytes?: components["schemas"]["FindingParamStepBytes"];
+                minStepBytes?: components["schemas"]["FindingParamMinStepBytes"];
+                stepItems?: components["schemas"]["FindingParamStepItems"];
+                minStepItems?: components["schemas"]["FindingParamMinStepItems"];
+                stepMs?: components["schemas"]["FindingParamStepMs"];
+                trendBytesPerMinute?: components["schemas"]["FindingParamTrendBytesPerMinute"];
+                maxTrendBytesPerMinute?: components["schemas"]["FindingParamMaxTrendBytesPerMinute"];
+                trendItemsPerMinute?: components["schemas"]["FindingParamTrendItemsPerMinute"];
+                maxTrendItemsPerMinute?: components["schemas"]["FindingParamMaxTrendItemsPerMinute"];
+                startBytes?: components["schemas"]["FindingParamStartBytes"];
+                endBytes?: components["schemas"]["FindingParamEndBytes"];
+                startItems?: components["schemas"]["FindingParamStartItems"];
+                endItems?: components["schemas"]["FindingParamEndItems"];
             } & {
                 [key: string]: unknown;
             };
@@ -890,7 +920,7 @@ export interface components {
          *     catalogue table of `docs/api.md`. The param naming rules are in the description of this document.
          * @enum {string}
          */
-        FindingCode: "core.files_limit_exceeded" | "core.bytes_limit_exceeded" | "core.entry_skipped" | "core.input_empty" | "core.run_failed" | "core.module_failed" | "core.findings_truncated" | "build_integrity.manifest_missing" | "build_integrity.manifest_ambiguous" | "build_integrity.manifest_invalid" | "build_integrity.file_missing" | "build_integrity.file_size_mismatch" | "build_integrity.file_hash_mismatch" | "build_integrity.file_case_mismatch" | "build_integrity.file_skipped" | "build_integrity.unexpected_file" | "build_integrity.broken_reference" | "build_integrity.hash_not_checked" | "build_integrity.hashing_limited" | "build_integrity.skip_list_truncated" | "input_sequence.sequence_invalid" | "input_sequence.sequence_empty" | "input_sequence.sequences_not_analyzed" | "input_sequence.dead_zone_large" | "input_sequence.dead_zone_small" | "input_sequence.axes_dead_zone_mismatch" | "input_sequence.axis_asymmetric" | "input_sequence.axes_range_mismatch" | "input_sequence.response_slow" | "input_sequence.input_ignored" | "performance_budget.capture_invalid" | "performance_budget.capture_empty" | "performance_budget.captures_not_analyzed" | "performance_budget.frames_without_scene" | "performance_budget.low_fps_sustained" | "performance_budget.frame_spikes" | "performance_budget.draw_calls_over" | "performance_budget.memory_over" | "performance_budget.memory_growth" | "performance_budget.capture_gap" | "performance_budget.scene_not_captured" | "audio_cues.log_invalid" | "audio_cues.log_empty" | "audio_cues.logs_not_analyzed" | "audio_cues.cue_without_alternative" | "audio_cues.cue_never_covered" | "audio_cues.cue_sometimes_missed" | "audio_cues.cue_direction_lost" | "audio_cues.cue_not_exercised" | "ui_contrast.export_invalid" | "ui_contrast.export_empty" | "ui_contrast.exports_not_analyzed" | "ui_contrast.text_contrast_low" | "ui_contrast.component_contrast_low" | "ui_contrast.cvd_collapse" | "ui_contrast.findings_truncated" | "layout_stress.export_invalid" | "layout_stress.export_empty" | "layout_stress.exports_not_analyzed" | "layout_stress.element_offscreen" | "layout_stress.element_outside_viewport" | "layout_stress.element_outside_safe_area" | "layout_stress.element_clipped" | "layout_stress.interactive_overlap" | "layout_stress.interactive_covered" | "layout_stress.target_too_small" | "layout_stress.text_overflow" | "layout_stress.findings_truncated";
+        FindingCode: "core.files_limit_exceeded" | "core.bytes_limit_exceeded" | "core.entry_skipped" | "core.input_empty" | "core.run_failed" | "core.module_failed" | "core.findings_truncated" | "build_integrity.manifest_missing" | "build_integrity.manifest_ambiguous" | "build_integrity.manifest_invalid" | "build_integrity.file_missing" | "build_integrity.file_size_mismatch" | "build_integrity.file_hash_mismatch" | "build_integrity.file_case_mismatch" | "build_integrity.file_skipped" | "build_integrity.unexpected_file" | "build_integrity.broken_reference" | "build_integrity.hash_not_checked" | "build_integrity.hashing_limited" | "build_integrity.skip_list_truncated" | "input_sequence.sequence_invalid" | "input_sequence.sequence_empty" | "input_sequence.sequences_not_analyzed" | "input_sequence.dead_zone_large" | "input_sequence.dead_zone_small" | "input_sequence.axes_dead_zone_mismatch" | "input_sequence.axis_asymmetric" | "input_sequence.axes_range_mismatch" | "input_sequence.response_slow" | "input_sequence.input_ignored" | "performance_budget.capture_invalid" | "performance_budget.capture_empty" | "performance_budget.captures_not_analyzed" | "performance_budget.frames_without_scene" | "performance_budget.low_fps_sustained" | "performance_budget.frame_spikes" | "performance_budget.draw_calls_over" | "performance_budget.memory_over" | "performance_budget.memory_growth" | "performance_budget.capture_gap" | "performance_budget.scene_not_captured" | "audio_cues.log_invalid" | "audio_cues.log_empty" | "audio_cues.logs_not_analyzed" | "audio_cues.cue_without_alternative" | "audio_cues.cue_never_covered" | "audio_cues.cue_sometimes_missed" | "audio_cues.cue_direction_lost" | "audio_cues.cue_not_exercised" | "ui_contrast.export_invalid" | "ui_contrast.export_empty" | "ui_contrast.exports_not_analyzed" | "ui_contrast.text_contrast_low" | "ui_contrast.component_contrast_low" | "ui_contrast.cvd_collapse" | "ui_contrast.findings_truncated" | "layout_stress.export_invalid" | "layout_stress.export_empty" | "layout_stress.exports_not_analyzed" | "layout_stress.element_offscreen" | "layout_stress.element_outside_viewport" | "layout_stress.element_outside_safe_area" | "layout_stress.element_clipped" | "layout_stress.interactive_overlap" | "layout_stress.interactive_covered" | "layout_stress.target_too_small" | "layout_stress.text_overflow" | "layout_stress.findings_truncated" | "session_stability.log_invalid" | "session_stability.log_empty" | "session_stability.logs_not_analyzed" | "session_stability.resource_not_judged" | "session_stability.series_gap" | "session_stability.bytes_step_up" | "session_stability.items_step_up" | "session_stability.bytes_leak_suspected" | "session_stability.items_leak_suspected";
         /**
          * @description `params.maxFiles` of `core.files_limit_exceeded`: the limit on the number of entries of an input (files and skipped entries; directories are not counted) that stopped the ingestion.
          * @example 200000
@@ -1462,8 +1492,83 @@ export interface components {
             schema: "layout_stress.summary/1";
             document: components["schemas"]["LayoutStressSummary"];
         };
+        /**
+         * @description `state` of a log in `SessionStabilitySummary`: `ok` (read, valid, at least one sample), `empty` (valid, no sample), `invalid` (a finding explains it). Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11).
+         * @enum {string}
+         */
+        SessionStabilityState: "ok" | "empty" | "invalid";
+        /**
+         * @description `trend` of a resource (`docs/session-stability.md` 4.6): the first that holds, in this order. Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11). Always set since B30 (`not_judged` for a resource that has no evidence).
+         * @enum {string}
+         */
+        SessionStabilityTrend: "growing" | "step" | "recovered" | "plateau" | "stable" | "not_judged";
+        /** @description The two growth limits in force (the properties `shipcheck.session-stability.max-growth-bytes-mib-per-min` and `max-growth-items-per-min`, `docs/session-stability.md` 3.3), in bytes per minute and in units per minute. */
+        SessionStabilityThresholds: {
+            maxGrowthBytesPerMinute: number;
+            maxGrowthItemsPerMinute: number;
+        };
+        /** @description The labels of the log (`docs/session-stability.md` 2.3): untrusted text, at most 120 code points each. */
+        SessionStabilityLabels: {
+            name: string | null;
+            engine: string | null;
+            build: string | null;
+        };
+        /** @description One described resource (`docs/session-stability.md` 5.2). The counts are computed from the log alone (B29); the members of the rules, from `maxGrowthPerMinute` to `series`, are `null` only where the format document says so (`not_judged`, no step), written by B30. */
+        SessionStabilityResource: {
+            id: string;
+            /** @enum {string} */
+            kind: "memory" | "gpu_memory" | "handles" | "threads" | "objects" | "other";
+            /** @enum {string} */
+            unit: "bytes" | "count";
+            samples: number;
+            windowSamples: number;
+            analyzedMs: number;
+            binsFilled: number;
+            gaps: number;
+            longestGapMs: number;
+            maxGrowthPerMinute: number | null;
+            trend: components["schemas"]["SessionStabilityTrend"] | null;
+            startLevel: number | null;
+            endLevel: number | null;
+            peakLevel: number | null;
+            ratePerMinute: number | null;
+            tailRatePerMinute: number | null;
+            stepSize: number | null;
+            stepMs: number | null;
+            series: (number | null)[] | null;
+        };
+        /** @description One log judged. For `invalid` the labels are `null`, the numbers 0 and `resources` empty; for `empty` there is no sample, so `resources` is empty; for `ok` the resources are described, at most twelve (`docs/session-stability.md` 5.2). `path` and the labels are untrusted text. */
+        SessionStabilityEntry: {
+            path: string;
+            state: components["schemas"]["SessionStabilityState"];
+            session: components["schemas"]["SessionStabilityLabels"] | null;
+            declaredResources: number;
+            samples: number;
+            durationMs: number;
+            warmupMs: number;
+            resources: components["schemas"]["SessionStabilityResource"][];
+            resourcesOmitted: number;
+        };
+        /** @description The document `session_stability.summary/1` (the schema name is not a member). Semantics: `docs/session-stability.md` 5.2. `thresholds` holds the two limits in force; B30 always sets it. */
+        SessionStabilitySummary: {
+            logsTotal: number;
+            logsAnalyzed: number;
+            thresholds: components["schemas"]["SessionStabilityThresholds"] | null;
+            logs: components["schemas"]["SessionStabilityEntry"][];
+        };
+        SessionStabilityResult: {
+            runId: components["schemas"]["Id"];
+            moduleId: components["schemas"]["ModuleId"];
+            moduleVersion: components["schemas"]["SemVer"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            schema: "session_stability.summary/1";
+            document: components["schemas"]["SessionStabilitySummary"];
+        };
         /** @description The result document of a module, with the schema that names it. One named schema per known document; a client that does not know a `schema` shows nothing for the result. */
-        ModuleResult: components["schemas"]["BuildIntegrityResult"] | components["schemas"]["InputSequenceResult"] | components["schemas"]["PerformanceBudgetResult"] | components["schemas"]["AudioCuesResult"] | components["schemas"]["UiContrastResult"] | components["schemas"]["LayoutStressResult"];
+        ModuleResult: components["schemas"]["BuildIntegrityResult"] | components["schemas"]["InputSequenceResult"] | components["schemas"]["PerformanceBudgetResult"] | components["schemas"]["AudioCuesResult"] | components["schemas"]["UiContrastResult"] | components["schemas"]["LayoutStressResult"] | components["schemas"]["SessionStabilityResult"];
         AiReportFact: {
             label: string;
             value: string;
@@ -2044,6 +2149,160 @@ export interface components {
          * @example 24
          */
         FindingParamRequiredPx: number;
+        /**
+         * @description `params.sessionProblem` of `session_stability.log_invalid`: why the log is not valid (`docs/session-stability.md`, 2.9). The values are those of `logProblem` without `invalid_reference`, declared apart because a param name has one meaning and one set of values.
+         * @enum {string}
+         */
+        FindingParamSessionProblem: "syntax" | "encoding" | "too_large" | "too_deep" | "too_many_items" | "too_long" | "duplicate_key" | "unknown_member" | "missing_member" | "wrong_type" | "invalid_value" | "duplicate_name" | "time_order" | "unsupported_version" | "unreadable" | "more_problems";
+        /**
+         * @description `params.sessionPointer` of `session_stability.log_invalid`: an RFC 6901 pointer to the wrong member of the log, or to the member that should exist; `""` for the whole document. An invented member name is cut.
+         * @example /resources/2/samples/17/0
+         */
+        FindingParamSessionPointer: string;
+        /**
+         * @description `params.maxSessionLogs` of `session_stability.logs_not_analyzed`: how many logs a run judges (3).
+         * @example 3
+         */
+        FindingParamMaxSessionLogs: number;
+        /**
+         * @description `params.sessionLogsTotal` of `session_stability.logs_not_analyzed`: how many logs the input has.
+         * @example 5
+         */
+        FindingParamSessionLogsTotal: number;
+        /**
+         * @description `params.resourceId` of the rule findings of `session_stability`: the id of the resource, as the log declares it. Data, shown as it is.
+         * @example process_memory
+         */
+        FindingParamResourceId: string;
+        /**
+         * @description `params.resourceKind` of the growth and step findings of `session_stability`: what the resource counts (`docs/session-stability.md`, 2.5). Labelled by the frontend (`values.resource_kind.<value>`).
+         * @enum {string}
+         */
+        FindingParamResourceKind: "memory" | "gpu_memory" | "handles" | "threads" | "objects" | "other";
+        /**
+         * @description `params.notJudgedReason` of `session_stability.resource_not_judged`: the first of the three evidence rules that the resource fails (`docs/session-stability.md`, 4.4). Labelled by the frontend (`values.not_judged_reason.<value>`).
+         * @enum {string}
+         */
+        FindingParamNotJudgedReason: "too_short" | "too_few_samples" | "too_few_bins";
+        /**
+         * @description `params.analyzedMs` of the rule findings of `session_stability`: the length, in milliseconds, of the window of the resource (after the warm-up).
+         * @example 3300000
+         */
+        FindingParamAnalyzedMs: number;
+        /**
+         * @description `params.minAnalyzedMs` of `session_stability.resource_not_judged`: the minimum window length, in milliseconds (15 minutes).
+         * @example 900000
+         * @constant
+         */
+        FindingParamMinAnalyzedMs: 900000;
+        /**
+         * @description `params.windowSamples` of `session_stability.resource_not_judged`: the samples of the resource in the window.
+         * @example 40
+         */
+        FindingParamWindowSamples: number;
+        /**
+         * @description `params.minSamples` of `session_stability.resource_not_judged`: the minimum samples in the window.
+         * @example 64
+         * @constant
+         */
+        FindingParamMinSamples: 64;
+        /**
+         * @description `params.binsFilled` of `session_stability.resource_not_judged`: the non-empty bins of the window (of 32).
+         * @example 20
+         */
+        FindingParamBinsFilled: number;
+        /**
+         * @description `params.minBins` of `session_stability.resource_not_judged`: the minimum non-empty bins.
+         * @example 24
+         * @constant
+         */
+        FindingParamMinBins: 24;
+        /**
+         * @description `params.sampleGaps` of `session_stability.series_gap`: how many intervals of more than 60000 ms the window has between two samples.
+         * @example 1
+         */
+        FindingParamSampleGaps: number;
+        /**
+         * @description `params.longestSampleGapMs` of `session_stability.series_gap`: the longest interval between two window samples, in milliseconds.
+         * @example 200000
+         */
+        FindingParamLongestSampleGapMs: number;
+        /**
+         * @description `params.firstGapMs` of `session_stability.series_gap`: the time, in milliseconds from the first sample of the log, of the sample after the first gap.
+         * @example 1200000
+         */
+        FindingParamFirstGapMs: number;
+        /**
+         * @description `params.maxGapMs` of `session_stability.series_gap`: the longest interval, in milliseconds, that is not a gap.
+         * @example 60000
+         * @constant
+         */
+        FindingParamMaxGapMs: 60000;
+        /**
+         * @description `params.stepBytes` of `session_stability.bytes_step_up`: the size, in bytes, of the step.
+         * @example 524288000
+         */
+        FindingParamStepBytes: number;
+        /**
+         * @description `params.minStepBytes` of `session_stability.bytes_step_up`: the smallest step, in bytes, that counts: ten minutes of the allowed growth.
+         * @example 52428800
+         */
+        FindingParamMinStepBytes: number;
+        /**
+         * @description `params.stepItems` of `session_stability.items_step_up`: the size, in units, of the step.
+         * @example 900
+         */
+        FindingParamStepItems: number;
+        /**
+         * @description `params.minStepItems` of `session_stability.items_step_up`: the smallest step, in units, that counts: ten minutes of the allowed growth.
+         * @example 100
+         */
+        FindingParamMinStepItems: number;
+        /**
+         * @description `params.stepMs` of the step findings of `session_stability`: the time, in milliseconds from the first sample of the log, of the first bin that holds the new level.
+         * @example 1650000
+         */
+        FindingParamStepMs: number;
+        /**
+         * @description `params.trendBytesPerMinute` of `session_stability.bytes_leak_suspected`: the growth rate of the series, in bytes per minute.
+         * @example 15733657
+         */
+        FindingParamTrendBytesPerMinute: number;
+        /**
+         * @description `params.maxTrendBytesPerMinute` of `session_stability.bytes_leak_suspected`: the limit in force, in bytes per minute.
+         * @example 5242880
+         */
+        FindingParamMaxTrendBytesPerMinute: number;
+        /**
+         * @description `params.trendItemsPerMinute` of `session_stability.items_leak_suspected`: the growth rate of the series, in units per minute.
+         * @example 31
+         */
+        FindingParamTrendItemsPerMinute: number;
+        /**
+         * @description `params.maxTrendItemsPerMinute` of `session_stability.items_leak_suspected`: the limit in force, in units per minute.
+         * @example 10
+         */
+        FindingParamMaxTrendItemsPerMinute: number;
+        /**
+         * @description `params.startBytes` of `session_stability.bytes_leak_suspected`: the level, in bytes, at the start of the window.
+         * @example 838860800
+         */
+        FindingParamStartBytes: number;
+        /**
+         * @description `params.endBytes` of `session_stability.bytes_leak_suspected`: the level, in bytes, at the end of the window.
+         * @example 1558183936
+         */
+        FindingParamEndBytes: number;
+        /**
+         * @description `params.startItems` of `session_stability.items_leak_suspected`: the level, in units, at the start of the window.
+         * @example 210
+         */
+        FindingParamStartItems: number;
+        /**
+         * @description `params.endItems` of `session_stability.items_leak_suspected`: the level, in units, at the end of the window.
+         * @example 1830
+         */
+        FindingParamEndItems: number;
     };
     responses: {
         /** @description An invalid query parameter (`validation.failed`, every violation at once, `field` is `/query/<name>`). */

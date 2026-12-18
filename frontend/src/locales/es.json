@@ -643,6 +643,53 @@
         "title": "Una escena no tiene fotogramas"
       }
     },
+    "session_stability": {
+      "bytes_leak_suspected": {
+        "description": "El recurso {resourceId} ({resourceKind}) creció {trendBytesPerMinute, number} bytes por minuto a lo largo de {analyzedMs, plural, one {# minuto} many {# de minutos} other {# minutos}} después del calentamiento, por encima del límite de {maxTrendBytesPerMinute, number} bytes por minuto: de {startBytes, number} a {endBytes, number} bytes. El crecimiento en una ventana es un indicio de fuga, no una prueba.",
+        "remediation": "Busca objetos, listeners o cachés que nunca se liberan, y vuelve a ejecutar la sesión después de una corrección para ver si el crecimiento se detiene.",
+        "title": "Un recurso sigue creciendo"
+      },
+      "bytes_step_up": {
+        "description": "El recurso {resourceId} ({resourceKind}) subió {stepBytes, number} bytes (el escalón mínimo que cuenta es de {minStepBytes, number} bytes) unos {stepMs, plural, one {# minuto} many {# de minutos} other {# minutos}} después del inicio de la sesión, y se quedó en el nuevo nivel.",
+        "remediation": "Comprueba qué cargó o creó el juego en ese momento y si debería liberarse más tarde.",
+        "title": "Un recurso subió una vez y se quedó"
+      },
+      "items_leak_suspected": {
+        "description": "El recurso {resourceId} ({resourceKind}) creció {trendItemsPerMinute, number} unidades por minuto a lo largo de {analyzedMs, plural, one {# minuto} many {# de minutos} other {# minutos}} después del calentamiento, por encima del límite de {maxTrendItemsPerMinute, number} unidades por minuto: de {startItems, number} a {endItems, number} unidades. El crecimiento en una ventana es un indicio de fuga, no una prueba.",
+        "remediation": "Busca handles abiertos y no cerrados, hilos iniciados y no terminados u objetos que nunca se liberan, y vuelve a ejecutar la sesión después de una corrección para ver si el crecimiento se detiene.",
+        "title": "Un recurso sigue creciendo"
+      },
+      "items_step_up": {
+        "description": "El recurso {resourceId} ({resourceKind}) subió {stepItems, number} unidades (el escalón mínimo que cuenta es de {minStepItems, number} unidades) unos {stepMs, plural, one {# minuto} many {# de minutos} other {# minutos}} después del inicio de la sesión, y se quedó en el nuevo nivel.",
+        "remediation": "Comprueba qué abrió o creó el juego en ese momento y si debería cerrarse o liberarse más tarde.",
+        "title": "Un recurso subió una vez y se quedó"
+      },
+      "log_empty": {
+        "description": "El registro es válido, pero no tiene ninguna muestra, así que no se juzgó ningún recurso.",
+        "remediation": "Exporta las series de una sesión larga y vuelve a ejecutar la comprobación.",
+        "title": "El registro no tiene nada que juzgar"
+      },
+      "log_invalid": {
+        "description": "El registro no se puede usar: {sessionProblem}. Posición en el registro (JSON Pointer): {sessionPointer}",
+        "remediation": "Corrige el registro; no se ejecuta ninguna regla sobre un registro que no es válido.",
+        "title": "El registro de la sesión no se puede usar"
+      },
+      "logs_not_analyzed": {
+        "description": "La entrada tiene {sessionLogsTotal, plural, one {# registro} many {# de registros} other {# registros}}, pero una ejecución analiza como máximo {maxSessionLogs, number}: se juzgaron los primeros, en el orden de sus rutas.",
+        "remediation": "Vuelve a ejecutar la comprobación sobre una carpeta con menos registros para ver el resto.",
+        "title": "No se analizaron todos los registros"
+      },
+      "resource_not_judged": {
+        "description": "El recurso {resourceId} no se juzgó: {notJudgedReason}. La ventana analizada dura {analyzedMs, plural, one {# minuto} many {# de minutos} other {# minutos}} y tiene {windowSamples, number} muestras en {binsFilled, number} partes ocupadas; una tendencia necesita al menos {minAnalyzedMs, plural, one {# minuto} many {# de minutos} other {# minutos}}, {minSamples, number} muestras y {minBins, number} partes.",
+        "remediation": "Exporta una sesión más larga, o muestrea el recurso con más frecuencia, y vuelve a ejecutar la comprobación. Esto no es una aprobación.",
+        "title": "Un recurso tiene muy poca evidencia"
+      },
+      "series_gap": {
+        "description": "El recurso {resourceId} tiene {sampleGaps, plural, one {# intervalo} many {# de intervalos} other {# intervalos}} de más de {maxGapMs, plural, one {# minuto} many {# de minutos} other {# minutos}} entre dos muestras. El más largo dura {longestSampleGapMs, plural, one {# minuto} many {# de minutos} other {# minutos}}, y el primero empieza {firstGapMs, plural, one {# minuto} many {# de minutos} other {# minutos}} después del inicio de la sesión.",
+        "remediation": "Muestrea el recurso a intervalos regulares, para que la tendencia no se apoye en pocos puntos.",
+        "title": "La serie tiene huecos"
+      }
+    },
     "ui_contrast": {
       "component_contrast_low": {
         "description": "El componente {elementId} en la pantalla {screenId} tiene una relación de contraste de {ratioHundredths, number} a 1 con su fondo; un componente necesita al menos {requiredHundredths, number} a 1.",
@@ -980,6 +1027,7 @@
       "input_sequence": "Comprueba grabaciones de entrada de mando, teclado y ratón.",
       "layout_stress": "Comprueba, en exportaciones de las pantallas del juego a varias resoluciones, que los elementos siguen en pantalla y dentro del área segura, sin recortes ni tapados, con tamaño suficiente para tocarlos y con texto que cabe.",
       "performance_budget": "Compara con un presupuesto el tiempo de fotograma, las llamadas de dibujo y la memoria de sesiones de juego.",
+      "session_stability": "Comprueba, en series que el juego exportó durante una sesión larga, que la memoria, los handles, los hilos y otros recursos no siguen creciendo después del calentamiento.",
       "ui_contrast": "Comprueba el contraste de textos y controles, también como lo ve una persona con daltonismo, en exportaciones de las pantallas del juego."
     },
     "name": {
@@ -989,6 +1037,7 @@
       "input_sequence": "Input Sequence",
       "layout_stress": "Estrés del diseño",
       "performance_budget": "Presupuesto de rendimiento",
+      "session_stability": "Estabilidad de sesión",
       "ui_contrast": "Contraste de la interfaz"
     },
     "state": {
@@ -1352,6 +1401,108 @@
     },
     "when": "{when, date, medium} a las {when, time, short}"
   },
+  "session_stability": {
+    "bins_value": "{filled, number} de {total, number}",
+    "failed": "No se pudo cargar el resultado de la estabilidad de sesión.",
+    "heading": "Estabilidad de sesión",
+    "limit_note": "Una ejecución juzga como máximo {maxLogs, number} registros y describe como máximo {maxResources, number} recursos de cada uno, primero los que tienen hallazgos. La lista de hallazgos tiene los detalles.",
+    "log": {
+      "build": "Build",
+      "duration": "Duración de la sesión",
+      "empty_note": "Este registro es válido, pero no tiene ninguna muestra, así que no se juzgó ningún recurso.",
+      "engine": "Motor",
+      "invalid_note": "Este registro no se pudo usar. El motivo está en los hallazgos, y no se ejecutó ninguna regla sobre él.",
+      "name": "Nombre",
+      "not_given": "No indicado",
+      "resources": "Recursos declarados",
+      "samples": "Muestras",
+      "state": "Estado",
+      "warmup": "Calentamiento (nunca se juzga)"
+    },
+    "logs": {
+      "heading": "Registro por registro"
+    },
+    "minutes": "{value, number} min",
+    "none": "No se encontró ningún registro de sesión en esta entrada.",
+    "not_analyzed": "Solo se analizaron {analyzed, number} de {total, number} registros; los demás, en el orden de sus rutas, quedaron fuera.",
+    "not_judged": "No evaluado",
+    "number": "{value, number}",
+    "per_minute": "{value} por minuto",
+    "pointer_root": "todo el registro",
+    "resource": {
+      "bins": "Partes de la ventana con muestras",
+      "end": "Nivel al final",
+      "gaps": "Huecos en las muestras",
+      "gaps_note": "{count, plural, one {# hueco} many {# de huecos} other {# huecos}} de más de un minuto entre dos muestras: la tendencia se apoya en menos puntos de lo que sugiere la ventana.",
+      "kind": "Tipo",
+      "limit": "Límite de crecimiento",
+      "longest_gap": "Intervalo más largo entre muestras",
+      "no_series": "No se escribió ninguna serie de tendencia para este recurso.",
+      "no_step": "Sin escalón",
+      "not_judged_note": "No evaluado: las reglas aún no han calculado los números de este recurso, así que no se dibuja su tendencia. Esto no es una aprobación.",
+      "peak": "Nivel más alto",
+      "rate": "Ritmo de crecimiento",
+      "start": "Nivel al principio",
+      "step": "Escalón",
+      "step_value": "{size}, unos {minutes, number} min después del inicio de la sesión",
+      "tail_rate": "Ritmo de crecimiento al final de la ventana",
+      "too_little_note": "No evaluado: la ventana tiene muy poca evidencia para una tendencia (los hallazgos de este módulo dicen cuál), así que no se dibuja ninguna tendencia. Esto no es una aprobación.",
+      "trend": "Tendencia",
+      "unit": "Unidad",
+      "window": "Ventana analizada",
+      "window_samples": "Muestras en la ventana"
+    },
+    "resources": {
+      "heading": "Recursos",
+      "omitted": "{count, plural, one {# recurso más no aparece} many {# de recursos más no aparecen} other {# recursos más no aparecen}} aquí; primero van los recursos con hallazgos."
+    },
+    "scope_note": "Los registros de sesión (archivos llamados *.session-stability.json) se leen como datos y nunca se ejecutan. Contienen las series de memoria, handles, hilos y otros recursos que el juego exportó durante una sesión larga, y se juzgan tal como están después del calentamiento; el propio juego escribe el registro, así que ShipCheck no lo verifica. El crecimiento en una ventana es un indicio de fuga, no una prueba.",
+    "seconds": "{value, number} s",
+    "show_findings": "Mostrar los hallazgos de este módulo",
+    "state": {
+      "empty": "Sin muestras",
+      "invalid": "No válido",
+      "ok": "Válido",
+      "unknown": "Estado desconocido"
+    },
+    "thresholds": {
+      "bytes": "Límite de crecimiento de un recurso en bytes",
+      "heading": "Reglas en vigor",
+      "items": "Límite de crecimiento de un recurso en unidades",
+      "not_judged": "No evaluado: las reglas aún no se han ejecutado sobre este resultado, así que no hay ningún límite en vigor ni se calculó ninguna estadística. Esto no es una aprobación.",
+      "note": "Estos son los límites predeterminados. Un recurso que declara su propio límite lo muestra en su tarjeta."
+    },
+    "totals": {
+      "analyzed": "Registros analizados",
+      "found": "Registros encontrados",
+      "heading": "Registros"
+    },
+    "trend": {
+      "growing": "Creciendo",
+      "not_judged": "No evaluado",
+      "plateau": "Creció y se detuvo",
+      "recovered": "Creció y volvió",
+      "stable": "Estable",
+      "step": "Subió una vez y se quedó"
+    },
+    "trend_chart": {
+      "caption": "Nivel del recurso en cada tramo de la ventana analizada",
+      "col_level": "Nivel",
+      "col_slot": "Tramo",
+      "col_time": "Tiempo en la sesión",
+      "label": "Tendencia del recurso {resource}: {trend}. La línea une {count, plural, one {# punto} many {# de puntos} other {# puntos}} dibujados a partir de los niveles de la ventana analizada. La tabla de abajo dice lo mismo con palabras.",
+      "label_step": "Tendencia del recurso {resource}: {trend}. La línea une {count, plural, one {# punto} many {# de puntos} other {# puntos}} dibujados a partir de los niveles de la ventana analizada, con un escalón marcado unos {minutes, number} minutos después del inicio de la sesión. La tabla de abajo dice lo mismo con palabras.",
+      "legend": "La línea une en orden los niveles de la ventana analizada, un punto por tramo. Una cruz en la línea base marca un tramo sin muestras, donde la línea se interrumpe; una línea vertical discontinua con un triángulo marca el escalón, cuando lo hay.",
+      "no_samples": "Sin muestras",
+      "range": "Mínimo {min}, máximo {max}.",
+      "show_values": "Mostrar los valores del gráfico",
+      "step_here": "escalón"
+    },
+    "unit": {
+      "bytes": "Bytes",
+      "count": "Unidades"
+    }
+  },
   "settings": {
     "ai": {
       "api_key": "Clave de API",
@@ -1593,9 +1744,22 @@
       "base_url": "la URL base",
       "model": "el modelo"
     },
+    "not_judged_reason": {
+      "too_few_bins": "las muestras cubren muy pocas partes de la ventana",
+      "too_few_samples": "la ventana tiene muy pocas muestras",
+      "too_short": "la ventana posterior al calentamiento es demasiado corta"
+    },
     "reason": {
       "disabled": "está desactivada en los ajustes",
       "not_configured": "está activada, pero falta la dirección, el modelo o la clave"
+    },
+    "resource_kind": {
+      "gpu_memory": "Memoria de la GPU",
+      "handles": "Handles",
+      "memory": "Memoria",
+      "objects": "Objetos",
+      "other": "Otro",
+      "threads": "Hilos"
     },
     "sequence_problem": {
       "duplicate_key": "un nombre se repite en un objeto",
@@ -1615,6 +1779,24 @@
       "unreadable": "no se pudo leer el archivo",
       "unsupported_version": "la versión del formato no se admite",
       "wrong_type": "un valor tiene el tipo incorrecto"
+    },
+    "session_problem": {
+      "duplicate_key": "un nombre se repite en un objeto",
+      "duplicate_name": "un identificador se usa dos veces",
+      "encoding": "el texto no es UTF-8 válido",
+      "invalid_value": "un valor no está permitido",
+      "missing_member": "falta un miembro obligatorio",
+      "more_problems": "hay más problemas que los 20 notificados",
+      "syntax": "el JSON está mal formado",
+      "time_order": "los tiempos de los eventos no están en orden",
+      "too_deep": "el anidamiento es demasiado profundo",
+      "too_large": "el archivo es demasiado grande",
+      "too_long": "un texto es demasiado largo",
+      "too_many_items": "hay demasiados elementos",
+      "unknown_member": "un miembro no forma parte del formato",
+      "unreadable": "no se pudo leer el archivo",
+      "unsupported_version": "la versión del formato no es compatible",
+      "wrong_type": "un valor tiene el tipo equivocado"
     },
     "size_class": {
       "large": "grande",

@@ -560,6 +560,7 @@ describe('MockApi findings, artifacts and modules', () => {
       'input_sequence',
       'layout_stress',
       'performance_budget',
+      'session_stability',
       'ui_contrast',
     ]);
     expect(exampleFindings('page').length).toBeGreaterThan(0);
@@ -608,7 +609,7 @@ describe('MockApi and the examples of API 0.3.0', () => {
   it('serves the version example with the contract version of the generated client', () => {
     const version = get(new MockApi(), '/version').data;
     expect(version).toEqual(API_EXAMPLES.getVersion['200'].versions);
-    expect(API_CONTRACT_VERSION).toBe('0.8.0');
+    expect(API_CONTRACT_VERSION).toBe('0.9.0');
   });
 });
 
@@ -1267,6 +1268,12 @@ describe('MockApi moduleIds and the Input Sequence module (API 0.4.0)', () => {
         hasResult: false,
       }),
       expect.objectContaining({
+        moduleId: 'session_stability',
+        status: 'skipped',
+        findings: 0,
+        hasResult: false,
+      }),
+      expect.objectContaining({
         moduleId: 'ui_contrast',
         status: 'skipped',
         findings: 0,
@@ -1290,7 +1297,7 @@ describe('MockApi moduleIds and the Input Sequence module (API 0.4.0)', () => {
       (get(api, `/runs/${empty.id}`).data.modules as { moduleId: string; status: string }[]).filter(
         (row) => row.status === 'skipped',
       ),
-    ).toHaveLength(6);
+    ).toHaveLength(7);
   });
 
   it('names the instruction of the module in the AI report and its preview', () => {

@@ -725,6 +725,7 @@ describe('ProjectPage choosers in the keyboard order and the descriptions (F3 re
       'run-module-input_sequence',
       'run-module-layout_stress',
       'run-module-performance_budget',
+      'run-module-session_stability',
       'run-module-ui_contrast',
       'run-path',
       en.runs.start.choose_folder,

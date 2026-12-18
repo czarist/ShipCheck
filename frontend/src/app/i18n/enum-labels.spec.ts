@@ -257,3 +257,41 @@ describe.each([
     expect(l.layoutIssue('teleported')).toBe('teleported');
   });
 });
+
+describe.each([
+  ['en', en],
+  ['pt-BR', ptBR],
+] as const)('EnumLabels of Session Stability in %s', (tag, catalogue) => {
+  const labels = async (): Promise<EnumLabels> => {
+    await startI18n({ hint: tag });
+    return TestBed.inject(EnumLabels);
+  };
+
+  it('labels the module, what it checks and the state of a log from the locale file', async () => {
+    const l = await labels();
+    expect(l.moduleName('session_stability')).toBe(catalogue.modules.name.session_stability);
+    expect(l.moduleDescription('session_stability')).toBe(
+      catalogue.modules.description.session_stability,
+    );
+    for (const value of ['ok', 'empty', 'invalid'] as const)
+      expect(l.sessionState(value)).toBe(catalogue.session_stability.state[value]);
+    expect(l.sessionState('half')).toBe(catalogue.session_stability.state.unknown);
+  });
+
+  it('labels the six trends and the six kinds, and shows any other value as it is', async () => {
+    const l = await labels();
+    for (const value of [
+      'growing',
+      'step',
+      'recovered',
+      'plateau',
+      'stable',
+      'not_judged',
+    ] as const)
+      expect(l.sessionTrend(value)).toBe(catalogue.session_stability.trend[value]);
+    for (const value of ['memory', 'gpu_memory', 'handles', 'threads', 'objects', 'other'] as const)
+      expect(l.resourceKind(value)).toBe(catalogue.values.resource_kind[value]);
+    expect(l.sessionTrend('soaring')).toBe('soaring');
+    expect(l.resourceKind('disk')).toBe('disk');
+  });
+});

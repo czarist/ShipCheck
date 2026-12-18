@@ -643,6 +643,53 @@
         "title": "有场景没有帧"
       }
     },
+    "session_stability": {
+      "bytes_leak_suspected": {
+        "description": "资源 {resourceId}（{resourceKind}）在预热之后的 {analyzedMs, number} 分钟内每分钟增长 {trendBytesPerMinute, number} 字节，超过了每分钟 {maxTrendBytesPerMinute, number} 字节的上限：从 {startBytes, number} 字节增至 {endBytes, number} 字节。窗口内的增长是泄漏的迹象，而不是证明。",
+        "remediation": "请查找从未释放的对象、监听器或缓存，修复后重新运行会话，看增长是否停止。",
+        "title": "资源持续增长"
+      },
+      "bytes_step_up": {
+        "description": "资源 {resourceId}（{resourceKind}）在会话开始后约 {stepMs, number} 分钟时增加了 {stepBytes, number} 字节（计入的最小台阶为 {minStepBytes, number} 字节），并停留在新的水平。",
+        "remediation": "请检查游戏在那一刻加载或创建了什么，以及之后是否应该释放。",
+        "title": "资源上升一次后保持不变"
+      },
+      "items_leak_suspected": {
+        "description": "资源 {resourceId}（{resourceKind}）在预热之后的 {analyzedMs, number} 分钟内每分钟增长 {trendItemsPerMinute, number} 个，超过了每分钟 {maxTrendItemsPerMinute, number} 个的上限：从 {startItems, number} 个增至 {endItems, number} 个。窗口内的增长是泄漏的迹象，而不是证明。",
+        "remediation": "请查找打开后未关闭的句柄、启动后未结束的线程或从未释放的对象，修复后重新运行会话，看增长是否停止。",
+        "title": "资源持续增长"
+      },
+      "items_step_up": {
+        "description": "资源 {resourceId}（{resourceKind}）在会话开始后约 {stepMs, number} 分钟时增加了 {stepItems, number} 个（计入的最小台阶为 {minStepItems, number} 个），并停留在新的水平。",
+        "remediation": "请检查游戏在那一刻打开或创建了什么，以及之后是否应该关闭或释放。",
+        "title": "资源上升一次后保持不变"
+      },
+      "log_empty": {
+        "description": "日志有效，但一个样本也没有，因此没有判定任何资源。",
+        "remediation": "请导出一次长时间会话的序列，然后重新运行检查。",
+        "title": "日志中没有可判定的内容"
+      },
+      "log_invalid": {
+        "description": "无法使用此日志：{sessionProblem}。在日志中的位置（JSON Pointer）：{sessionPointer}",
+        "remediation": "请修正日志；对无效的日志不会运行任何规则。",
+        "title": "无法使用会话日志"
+      },
+      "logs_not_analyzed": {
+        "description": "输入中有 {sessionLogsTotal, number} 个日志，但一次运行最多分析 {maxSessionLogs, number} 个：已按路径顺序判定前面的几个。",
+        "remediation": "请在日志更少的文件夹上重新运行检查，以查看其余部分。",
+        "title": "并非所有日志都已分析"
+      },
+      "resource_not_judged": {
+        "description": "资源 {resourceId} 未被判定：{notJudgedReason}。所分析的窗口长 {analyzedMs, number} 分钟，在 {binsFilled, number} 个有数据的部分中有 {windowSamples, number} 个样本；判定趋势至少需要 {minAnalyzedMs, number} 分钟、{minSamples, number} 个样本和 {minBins, number} 个部分。",
+        "remediation": "请导出更长的会话，或更频繁地对资源采样，然后重新运行检查。这并不表示通过。",
+        "title": "资源的依据不足"
+      },
+      "series_gap": {
+        "description": "资源 {resourceId} 有 {sampleGaps, number} 处相邻两个样本相隔超过 {maxGapMs, number} 分钟。最长的为 {longestSampleGapMs, number} 分钟，第一处出现在会话开始后 {firstGapMs, number} 分钟。",
+        "remediation": "请按固定间隔对资源采样，避免趋势只依赖少数几个点。",
+        "title": "序列中有缺口"
+      }
+    },
     "ui_contrast": {
       "component_contrast_low": {
         "description": "界面 {screenId} 上的组件 {elementId} 与其背景的对比度为 {ratioHundredths, number} 比 1；组件至少需要 {requiredHundredths, number} 比 1。",
@@ -980,6 +1027,7 @@
       "input_sequence": "检查控制器、键盘和鼠标输入的录制文件。",
       "layout_stress": "在游戏界面的导出文件中，按多种分辨率检查元素是否留在屏幕内和安全区域内，是否被裁剪或遮挡，尺寸是否足够触控，文字是否放得下。",
       "performance_budget": "对照预算检查游玩会话的帧时间、绘制调用和内存。",
+      "session_stability": "检查游戏在长时间会话中导出的序列，确认内存、句柄、线程等资源在预热之后没有持续增长。",
       "ui_contrast": "在游戏界面的导出文件中检查文字和控件的对比度，也包括色觉异常时的效果。"
     },
     "name": {
@@ -989,6 +1037,7 @@
       "input_sequence": "Input Sequence",
       "layout_stress": "布局压力测试",
       "performance_budget": "性能预算",
+      "session_stability": "会话稳定性",
       "ui_contrast": "界面对比度"
     },
     "state": {
@@ -1352,6 +1401,108 @@
     },
     "when": "{when, date, medium} {when, time, short}"
   },
+  "session_stability": {
+    "bins_value": "{total, number} 个中的 {filled, number} 个",
+    "failed": "无法加载会话稳定性结果。",
+    "heading": "会话稳定性",
+    "limit_note": "一次运行最多判定 {maxLogs, number} 个日志，每个日志最多描述 {maxResources, number} 个资源，有发现项的排在前面。详细信息见发现项列表。",
+    "log": {
+      "build": "构建",
+      "duration": "会话时长",
+      "empty_note": "此日志有效，但一个样本也没有，因此没有判定任何资源。",
+      "engine": "引擎",
+      "invalid_note": "此日志无法使用。原因见发现项，且没有对它运行任何规则。",
+      "name": "名称",
+      "not_given": "未提供",
+      "resources": "声明的资源",
+      "samples": "样本",
+      "state": "状态",
+      "warmup": "预热（从不判定）"
+    },
+    "logs": {
+      "heading": "逐个日志"
+    },
+    "minutes": "{value, number} 分钟",
+    "none": "在此输入中没有找到会话日志。",
+    "not_analyzed": "{total, number} 个日志中只分析了 {analyzed, number} 个；其余的按路径顺序被排除。",
+    "not_judged": "未判定",
+    "number": "{value, number}",
+    "per_minute": "每分钟 {value}",
+    "pointer_root": "整个日志",
+    "resource": {
+      "bins": "有样本的窗口部分",
+      "end": "结束时的水平",
+      "gaps": "样本中的缺口",
+      "gaps_note": "有 {count, number} 处相邻两个样本相隔超过一分钟：趋势所依据的点比窗口所显示的更少。",
+      "kind": "类型",
+      "limit": "增长上限",
+      "longest_gap": "样本之间的最长间隔",
+      "no_series": "没有为此资源写入趋势序列。",
+      "no_step": "没有台阶",
+      "not_judged_note": "未判定：规则尚未计算此资源的数值，因此不绘制它的趋势。这并不表示通过。",
+      "peak": "最高水平",
+      "rate": "增长率",
+      "start": "开始时的水平",
+      "step": "台阶",
+      "step_value": "{size}，在会话开始后约 {minutes, number} 分钟",
+      "tail_rate": "窗口末段的增长率",
+      "too_little_note": "未判定：窗口中的依据不足以判定趋势（此模块的发现项说明了具体原因），因此不绘制趋势。这并不表示通过。",
+      "trend": "趋势",
+      "unit": "单位",
+      "window": "所分析的窗口",
+      "window_samples": "窗口内的样本"
+    },
+    "resources": {
+      "heading": "资源",
+      "omitted": "这里还有 {count, number} 个资源未列出；有发现项的资源排在前面。"
+    },
+    "scope_note": "会话日志（名为 *.session-stability.json 的文件）只作为数据读取，从不运行。它们保存游戏在长时间会话中导出的内存、句柄、线程等资源的序列，并按预热之后的原样判定；日志由游戏自己写出，因此 ShipCheck 不会验证它。窗口内的增长是泄漏的迹象，而不是证明。",
+    "seconds": "{value, number} 秒",
+    "show_findings": "显示此模块的发现项",
+    "state": {
+      "empty": "没有样本",
+      "invalid": "无效",
+      "ok": "有效",
+      "unknown": "未知状态"
+    },
+    "thresholds": {
+      "bytes": "以字节计的资源增长上限",
+      "heading": "生效的规则",
+      "items": "以个数计的资源增长上限",
+      "not_judged": "未判定：规则尚未对此结果运行，因此没有生效的上限，也没有计算任何统计。这并不表示通过。",
+      "note": "这些是默认上限。声明了自己上限的资源会在它的卡片上显示该上限。"
+    },
+    "totals": {
+      "analyzed": "已分析的日志",
+      "found": "找到的日志",
+      "heading": "日志"
+    },
+    "trend": {
+      "growing": "持续增长",
+      "not_judged": "未判定",
+      "plateau": "增长后停止",
+      "recovered": "增长后回落",
+      "stable": "稳定",
+      "step": "上升一次后保持不变"
+    },
+    "trend_chart": {
+      "caption": "所分析窗口的每个时段中资源的水平",
+      "col_level": "水平",
+      "col_slot": "时段",
+      "col_time": "会话中的时间",
+      "label": "资源 {resource} 的趋势：{trend}。折线连接了根据所分析窗口的水平画出的 {count, number} 个点。下面的表格用文字说明了同样的内容。",
+      "label_step": "资源 {resource} 的趋势：{trend}。折线连接了根据所分析窗口的水平画出的 {count, number} 个点，并在会话开始后约 {minutes, number} 分钟处标出了台阶。下面的表格用文字说明了同样的内容。",
+      "legend": "折线按顺序连接所分析窗口的水平，每个时段一个点。基线上的叉号表示没有样本的时段，折线在此断开；带三角形的竖直虚线标出台阶（如果有）。",
+      "no_samples": "没有样本",
+      "range": "最低 {min}，最高 {max}。",
+      "show_values": "显示图表的数值",
+      "step_here": "台阶"
+    },
+    "unit": {
+      "bytes": "字节",
+      "count": "个"
+    }
+  },
   "settings": {
     "ai": {
       "api_key": "API 密钥",
@@ -1593,9 +1744,22 @@
       "base_url": "基础 URL",
       "model": "模型"
     },
+    "not_judged_reason": {
+      "too_few_bins": "样本只覆盖了窗口中很少的部分",
+      "too_few_samples": "窗口中的样本太少",
+      "too_short": "预热之后的窗口太短"
+    },
     "reason": {
       "disabled": "它在设置中已关闭",
       "not_configured": "它已开启，但缺少地址、模型或密钥"
+    },
+    "resource_kind": {
+      "gpu_memory": "GPU 内存",
+      "handles": "句柄",
+      "memory": "内存",
+      "objects": "对象",
+      "other": "其他",
+      "threads": "线程"
     },
     "sequence_problem": {
       "duplicate_key": "对象中有重复的名称",
@@ -1615,6 +1779,24 @@
       "unreadable": "无法读取该文件",
       "unsupported_version": "不支持该格式版本",
       "wrong_type": "有值的类型错误"
+    },
+    "session_problem": {
+      "duplicate_key": "对象中有重复的名称",
+      "duplicate_name": "有标识符被使用了两次",
+      "encoding": "文本不是有效的 UTF-8",
+      "invalid_value": "有不允许的值",
+      "missing_member": "缺少必需的成员",
+      "more_problems": "问题比已报告的 20 个更多",
+      "syntax": "JSON 格式有误",
+      "time_order": "事件的时间没有按顺序排列",
+      "too_deep": "嵌套层级过深",
+      "too_large": "文件过大",
+      "too_long": "文本过长",
+      "too_many_items": "项目过多",
+      "unknown_member": "有不属于该格式的成员",
+      "unreadable": "无法读取文件",
+      "unsupported_version": "不支持该格式版本",
+      "wrong_type": "值的类型不正确"
     },
     "size_class": {
       "large": "大",

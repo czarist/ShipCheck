@@ -97,7 +97,7 @@ export const API_EXAMPLES = {
     "200": {
       "versions": {
         "version": "0.1.0.0",
-        "apiVersion": "0.8.0"
+        "apiVersion": "0.9.0"
       }
     },
     "401": {
@@ -2553,6 +2553,23 @@ export const API_EXAMPLES = {
             ]
           },
           {
+            "id": "session_stability",
+            "version": "0.1.0",
+            "state": "ready",
+            "aiReport": true,
+            "findingCodes": [
+              "session_stability.bytes_leak_suspected",
+              "session_stability.bytes_step_up",
+              "session_stability.items_leak_suspected",
+              "session_stability.items_step_up",
+              "session_stability.log_empty",
+              "session_stability.log_invalid",
+              "session_stability.logs_not_analyzed",
+              "session_stability.resource_not_judged",
+              "session_stability.series_gap"
+            ]
+          },
+          {
             "id": "ui_contrast",
             "version": "0.1.0",
             "state": "ready",
@@ -3408,6 +3425,200 @@ export const API_EXAMPLES = {
                 }
               ],
               "layoutsOmitted": 0
+            }
+          ]
+        }
+      },
+      "recordedSessionLogs": {
+        "runId": "019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f",
+        "moduleId": "session_stability",
+        "moduleVersion": "0.1.0",
+        "schema": "session_stability.summary/1",
+        "document": {
+          "logsTotal": 1,
+          "logsAnalyzed": 1,
+          "thresholds": {
+            "maxGrowthBytesPerMinute": 5242880,
+            "maxGrowthItemsPerMinute": 10
+          },
+          "logs": [
+            {
+              "path": "soak.session-stability.json",
+              "state": "ok",
+              "session": {
+                "name": "Soak test, 60 minutes",
+                "engine": null,
+                "build": null
+              },
+              "declaredResources": 3,
+              "samples": 1083,
+              "durationMs": 3600000,
+              "warmupMs": 300000,
+              "resourcesOmitted": 0,
+              "resources": [
+                {
+                  "id": "process_memory",
+                  "kind": "memory",
+                  "unit": "bytes",
+                  "samples": 361,
+                  "windowSamples": 331,
+                  "analyzedMs": 3300000,
+                  "binsFilled": 32,
+                  "gaps": 0,
+                  "longestGapMs": 10000,
+                  "maxGrowthPerMinute": 5242880,
+                  "trend": "stable",
+                  "startLevel": 880803840,
+                  "endLevel": 880803840,
+                  "peakLevel": 880803840,
+                  "ratePerMinute": 0,
+                  "tailRatePerMinute": 0,
+                  "stepSize": null,
+                  "stepMs": null,
+                  "series": [
+                    880803840,
+                    879755264,
+                    880803840,
+                    880803840,
+                    880803840,
+                    879755264,
+                    880803840,
+                    879755264,
+                    880803840,
+                    880803840,
+                    880803840,
+                    880803840,
+                    880803840,
+                    880803840,
+                    880803840,
+                    880803840,
+                    880803840,
+                    880803840,
+                    879755264,
+                    880803840,
+                    879755264,
+                    880803840,
+                    880803840,
+                    880803840,
+                    879755264,
+                    880803840,
+                    879755264,
+                    880803840,
+                    880803840,
+                    880803840,
+                    880803840,
+                    880803840
+                  ]
+                },
+                {
+                  "id": "open_handles",
+                  "kind": "handles",
+                  "unit": "count",
+                  "samples": 361,
+                  "windowSamples": 331,
+                  "analyzedMs": 3300000,
+                  "binsFilled": 32,
+                  "gaps": 0,
+                  "longestGapMs": 10000,
+                  "maxGrowthPerMinute": 10,
+                  "trend": "stable",
+                  "startLevel": 401,
+                  "endLevel": 401,
+                  "peakLevel": 401,
+                  "ratePerMinute": 0,
+                  "tailRatePerMinute": 0,
+                  "stepSize": null,
+                  "stepMs": null,
+                  "series": [
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401,
+                    401
+                  ]
+                },
+                {
+                  "id": "worker_threads",
+                  "kind": "threads",
+                  "unit": "count",
+                  "samples": 361,
+                  "windowSamples": 331,
+                  "analyzedMs": 3300000,
+                  "binsFilled": 32,
+                  "gaps": 0,
+                  "longestGapMs": 10000,
+                  "maxGrowthPerMinute": 10,
+                  "trend": "stable",
+                  "startLevel": 32,
+                  "endLevel": 32,
+                  "peakLevel": 32,
+                  "ratePerMinute": 0,
+                  "tailRatePerMinute": 0,
+                  "stepSize": null,
+                  "stepMs": null,
+                  "series": [
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32,
+                    32
+                  ]
+                }
+              ]
             }
           ]
         }

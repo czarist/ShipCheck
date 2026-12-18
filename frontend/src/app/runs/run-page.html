@@ -183,6 +183,14 @@
         />
       }
 
+      @if (sessionStabilityRow(); as row) {
+        <app-session-stability-panel
+          [runId]="runId()"
+          [row]="row"
+          (showFindings)="showModuleFindings('session_stability')"
+        />
+      }
+
       @for (moduleId of aiModules(); track moduleId) {
         <app-ai-report-panel [runId]="runId()" [moduleId]="moduleId" />
       }

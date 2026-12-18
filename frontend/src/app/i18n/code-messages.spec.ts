@@ -617,6 +617,89 @@ const LAYOUT_STRESS_CASES: readonly (readonly [string, Record<string, unknown>])
   ['layout_stress.findings_truncated', { maxFindings: 200, findingsTotal: 431 }],
   ['layout_stress.findings_truncated', { maxFindings: 200, findingsTotal: 201 }],
 ];
+/** `sessionProblem` of `session_stability.log_invalid` (docs/api.md 0.9.0): 16 values, 15 of `exportProblem` plus `time_order`. */
+const SESSION_PROBLEMS = [...EXPORT_PROBLEMS, 'time_order'] as const;
+const RESOURCE = { resourceId: 'process_memory', resourceKind: 'memory' } as const;
+const SESSION_STABILITY_CASES: readonly (readonly [string, Record<string, unknown>])[] = [
+  ...SESSION_PROBLEMS.map(
+    (sessionProblem) =>
+      [
+        'session_stability.log_invalid',
+        { sessionProblem, sessionPointer: '/resources/0' },
+      ] as const,
+  ),
+  ['session_stability.log_invalid', { sessionProblem: 'syntax', sessionPointer: '' }],
+  ['session_stability.log_empty', {}],
+  ['session_stability.logs_not_analyzed', { maxSessionLogs: 3, sessionLogsTotal: 9 }],
+  ['session_stability.logs_not_analyzed', { maxSessionLogs: 3, sessionLogsTotal: 4 }],
+  ...['too_short', 'too_few_samples', 'too_few_bins'].map(
+    (notJudgedReason) =>
+      [
+        'session_stability.resource_not_judged',
+        {
+          resourceId: 'open_handles',
+          notJudgedReason,
+          analyzedMs: 600000,
+          minAnalyzedMs: 900000,
+          windowSamples: 12,
+          minSamples: 64,
+          binsFilled: 5,
+          minBins: 24,
+        },
+      ] as const,
+  ),
+  [
+    'session_stability.series_gap',
+    {
+      resourceId: 'open_handles',
+      sampleGaps: 2,
+      longestSampleGapMs: 90000,
+      firstGapMs: 1200000,
+      maxGapMs: 60000,
+    },
+  ],
+  [
+    'session_stability.series_gap',
+    {
+      resourceId: 'open_handles',
+      sampleGaps: 1,
+      longestSampleGapMs: 60001,
+      firstGapMs: 600000,
+      maxGapMs: 60000,
+    },
+  ],
+  [
+    'session_stability.bytes_step_up',
+    { ...RESOURCE, stepBytes: 125829120, minStepBytes: 52428800, stepMs: 1800000 },
+  ],
+  [
+    'session_stability.items_step_up',
+    { ...RESOURCE, resourceKind: 'handles', stepItems: 400, minStepItems: 100, stepMs: 1800000 },
+  ],
+  [
+    'session_stability.bytes_leak_suspected',
+    {
+      ...RESOURCE,
+      trendBytesPerMinute: 15733657,
+      maxTrendBytesPerMinute: 5242880,
+      startBytes: 838860800,
+      endBytes: 1558183936,
+      analyzedMs: 3300000,
+    },
+  ],
+  [
+    'session_stability.items_leak_suspected',
+    {
+      ...RESOURCE,
+      resourceKind: 'threads',
+      trendItemsPerMinute: 40,
+      maxTrendItemsPerMinute: 10,
+      startItems: 8,
+      endItems: 2200,
+      analyzedMs: 3300000,
+    },
+  ],
+];
 const FINDING_CASES: readonly (readonly [string, Record<string, unknown>])[] = [
   ...BUILD_INTEGRITY_CASES,
   ...INPUT_SEQUENCE_CASES,
@@ -624,6 +707,7 @@ const FINDING_CASES: readonly (readonly [string, Record<string, unknown>])[] = [
   ...AUDIO_CUES_CASES,
   ...UI_CONTRAST_CASES,
   ...LAYOUT_STRESS_CASES,
+  ...SESSION_STABILITY_CASES,
   ['core.files_limit_exceeded', { maxFiles: 200000 }],
   ['core.bytes_limit_exceeded', { maxBytes: 21474836480 }],
   ...SKIP_REASONS.map((skipReason) => ['core.entry_skipped', { skipReason }] as const),
@@ -997,6 +1081,69 @@ describe.each(['en', 'pt-BR'])(
       expect(at.description).toContain('/layouts/0/elements/3/parent');
       expect(at.description).toContain(i18n.format('values.layout_problem.invalid_reference'));
       expect(at.description).not.toContain(i18n.format('layout_stress.pointer_root'));
+    });
+
+    it('never ends the sentence of an invalid session log with an empty position, and writes the problem as words', async () => {
+      await startI18n({ hint: tag });
+      const codes = TestBed.inject(CodeMessages);
+      const i18n = TestBed.inject(I18nService);
+      const whole = codes.findingText('session_stability.log_invalid', {
+        sessionProblem: 'time_order',
+        sessionPointer: '',
+      });
+      expect(whole.description).toContain(i18n.format('session_stability.pointer_root'));
+      expect(whole.description).toContain(i18n.format('values.session_problem.time_order'));
+      const at = codes.findingText('session_stability.log_invalid', {
+        sessionProblem: 'wrong_type',
+        sessionPointer: '/resources/2/unit',
+      });
+      expect(at.description).toContain('/resources/2/unit');
+      expect(at.description).not.toContain(i18n.format('session_stability.pointer_root'));
+    });
+
+    it('shows a time of Session Stability as minutes, the milliseconds of the API divided by 60000, and the sizes as they are', async () => {
+      await startI18n({ hint: tag });
+      const codes = TestBed.inject(CodeMessages);
+      const number = (value: number): string => new Intl.NumberFormat(tag).format(value);
+      const leak = codes.findingText('session_stability.bytes_leak_suspected', {
+        ...RESOURCE,
+        trendBytesPerMinute: 15733657,
+        maxTrendBytesPerMinute: 5242880,
+        startBytes: 838860800,
+        endBytes: 1558183936,
+        analyzedMs: 3300000,
+      });
+      expect(leak.description).toContain(number(55));
+      expect(leak.description).not.toContain(number(3300000));
+      expect(leak.description).toContain(number(15733657));
+      const gap = codes.findingText('session_stability.series_gap', {
+        resourceId: 'open_handles',
+        sampleGaps: 1,
+        longestSampleGapMs: 90000,
+        firstGapMs: 1250000,
+        maxGapMs: 60000,
+      });
+      expect(gap.description).toContain(number(1.5));
+      expect(gap.description).toContain(number(20.83));
+    });
+
+    it('writes one minute with the singular of the language (the limit of a gap is always one minute)', async () => {
+      await startI18n({ hint: tag });
+      const codes = TestBed.inject(CodeMessages);
+      const gap = codes.findingText('session_stability.series_gap', {
+        resourceId: 'open_handles',
+        sampleGaps: 1,
+        longestSampleGapMs: 60001,
+        firstGapMs: 600000,
+        maxGapMs: 60000,
+      });
+      const singular = { en: '1 minute ', 'pt-BR': '1 minuto ' }[tag];
+      const plural = { en: '1 minutes', 'pt-BR': '1 minutos' }[tag];
+      expect(gap.description).toContain(singular);
+      expect(gap.description).not.toContain(plural);
+      expect(gap.description).toContain(
+        '10 minutes'.replace('minutes', tag === 'en' ? 'minutes' : 'minutos'),
+      );
     });
 
     it('shows a part of Layout Stress as the permille of the API divided by 10, a percentage with one decimal, and the pixels as they are', async () => {

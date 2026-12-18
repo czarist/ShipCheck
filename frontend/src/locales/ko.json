@@ -643,6 +643,53 @@
         "title": "프레임이 없는 장면이 있음"
       }
     },
+    "session_stability": {
+      "bytes_leak_suspected": {
+        "description": "리소스 {resourceId}({resourceKind})이(가) 워밍업 이후 {analyzedMs, number}분 동안 분당 {trendBytesPerMinute, number}바이트씩 늘어 분당 {maxTrendBytesPerMinute, number}바이트의 한도를 넘었습니다: {startBytes, number}바이트에서 {endBytes, number}바이트로. 구간 안의 증가는 누수의 증거이지만 증명은 아닙니다.",
+        "remediation": "해제되지 않는 객체, 리스너, 캐시가 없는지 찾고, 수정한 뒤 세션을 다시 실행해 증가가 멈추는지 확인하세요.",
+        "title": "리소스가 계속 늘어남"
+      },
+      "bytes_step_up": {
+        "description": "리소스 {resourceId}({resourceKind})이(가) 세션 시작 약 {stepMs, number}분 시점에 {stepBytes, number}바이트 늘었고(계산에 들어가는 최소 단계는 {minStepBytes, number}바이트), 새 수준에 머물러 있습니다.",
+        "remediation": "그 시점에 게임이 불러오거나 만든 것이 무엇인지, 나중에 해제해야 하는지 확인하세요.",
+        "title": "리소스가 한 번 올라간 뒤 그대로임"
+      },
+      "items_leak_suspected": {
+        "description": "리소스 {resourceId}({resourceKind})이(가) 워밍업 이후 {analyzedMs, number}분 동안 분당 {trendItemsPerMinute, number}개씩 늘어 분당 {maxTrendItemsPerMinute, number}개의 한도를 넘었습니다: {startItems, number}개에서 {endItems, number}개로. 구간 안의 증가는 누수의 증거이지만 증명은 아닙니다.",
+        "remediation": "닫지 않은 핸들, 끝내지 않은 스레드, 해제되지 않는 객체가 없는지 찾고, 수정한 뒤 세션을 다시 실행해 증가가 멈추는지 확인하세요.",
+        "title": "리소스가 계속 늘어남"
+      },
+      "items_step_up": {
+        "description": "리소스 {resourceId}({resourceKind})이(가) 세션 시작 약 {stepMs, number}분 시점에 {stepItems, number}개 늘었고(계산에 들어가는 최소 단계는 {minStepItems, number}개), 새 수준에 머물러 있습니다.",
+        "remediation": "그 시점에 게임이 열거나 만든 것이 무엇인지, 나중에 닫거나 해제해야 하는지 확인하세요.",
+        "title": "리소스가 한 번 올라간 뒤 그대로임"
+      },
+      "log_empty": {
+        "description": "로그는 유효하지만 샘플이 하나도 없어서 어떤 리소스도 판정하지 않았습니다.",
+        "remediation": "긴 세션의 시계열을 내보낸 뒤 검사를 다시 실행하세요.",
+        "title": "로그에 판정할 것이 없음"
+      },
+      "log_invalid": {
+        "description": "로그를 사용할 수 없습니다: {sessionProblem}. 로그 안의 위치(JSON Pointer): {sessionPointer}",
+        "remediation": "로그를 수정하세요. 유효하지 않은 로그에는 어떤 규칙도 실행되지 않습니다.",
+        "title": "세션 로그를 사용할 수 없음"
+      },
+      "logs_not_analyzed": {
+        "description": "입력에 로그가 {sessionLogsTotal, number}개 있지만, 한 번의 실행은 최대 {maxSessionLogs, number}개까지만 분석합니다. 경로 순서로 앞의 것들을 판정했습니다.",
+        "remediation": "로그가 더 적은 폴더에서 검사를 다시 실행하면 나머지를 볼 수 있습니다.",
+        "title": "모든 로그를 분석하지는 않음"
+      },
+      "resource_not_judged": {
+        "description": "리소스 {resourceId}은(는) 판정하지 않았습니다: {notJudgedReason}. 분석한 구간은 {analyzedMs, number}분이며 채워진 {binsFilled, number}개 부분에 샘플 {windowSamples, number}개가 있습니다. 추세를 판정하려면 최소 {minAnalyzedMs, number}분, 샘플 {minSamples, number}개, 부분 {minBins, number}개가 필요합니다.",
+        "remediation": "더 긴 세션을 내보내거나 리소스를 더 자주 샘플링한 뒤 검사를 다시 실행하세요. 통과를 뜻하지 않습니다.",
+        "title": "리소스의 근거가 부족함"
+      },
+      "series_gap": {
+        "description": "리소스 {resourceId}에는 샘플 사이가 {maxGapMs, number}분보다 긴 구간이 {sampleGaps, number}개 있습니다. 가장 긴 구간은 {longestSampleGapMs, number}분이고, 첫 번째 구간은 세션 시작 {firstGapMs, number}분 시점입니다.",
+        "remediation": "추세가 소수의 점에만 의존하지 않도록 리소스를 일정한 간격으로 샘플링하세요.",
+        "title": "시계열에 빈 구간이 있음"
+      }
+    },
     "ui_contrast": {
       "component_contrast_low": {
         "description": "{screenId} 화면의 컴포넌트 {elementId}의 배경에 대한 대비율은 {ratioHundredths, number}:1입니다. 컴포넌트에는 최소 {requiredHundredths, number}:1이 필요합니다.",
@@ -980,6 +1027,7 @@
       "input_sequence": "컨트롤러, 키보드, 마우스 입력의 기록을 검사합니다.",
       "layout_stress": "게임 화면 내보내기 파일을 여러 해상도에서 확인해, 요소가 화면과 안전 영역 안에 있고, 잘리거나 가려지지 않으며, 터치하기에 충분히 크고, 텍스트가 상자에 들어가는지 검사합니다.",
       "performance_budget": "플레이 세션의 프레임 시간, 드로 콜, 메모리를 예산과 비교해 검사합니다.",
+      "session_stability": "긴 세션 동안 게임이 내보낸 시계열에서 메모리, 핸들, 스레드 같은 리소스가 워밍업 이후에도 계속 늘어나지 않는지 확인합니다.",
       "ui_contrast": "게임 화면 내보내기 파일에서 텍스트와 컨트롤의 대비를 색각 차이에 따른 보임까지 포함해 확인합니다."
     },
     "name": {
@@ -989,6 +1037,7 @@
       "input_sequence": "Input Sequence",
       "layout_stress": "레이아웃 스트레스",
       "performance_budget": "성능 예산",
+      "session_stability": "세션 안정성",
       "ui_contrast": "UI 대비"
     },
     "state": {
@@ -1352,6 +1401,108 @@
     },
     "when": "{when, date, medium} {when, time, short}"
   },
+  "session_stability": {
+    "bins_value": "{total, number}개 중 {filled, number}개",
+    "failed": "세션 안정성 결과를 불러올 수 없었습니다.",
+    "heading": "세션 안정성",
+    "limit_note": "한 번의 실행은 로그를 최대 {maxLogs, number}개까지 판정하고, 각 로그마다 리소스를 최대 {maxResources, number}개까지 발견 사항이 있는 것부터 설명합니다. 자세한 내용은 발견 사항 목록에 있습니다.",
+    "log": {
+      "build": "빌드",
+      "duration": "세션 길이",
+      "empty_note": "이 로그는 유효하지만 샘플이 하나도 없어서 어떤 리소스도 판정하지 않았습니다.",
+      "engine": "엔진",
+      "invalid_note": "이 로그를 사용할 수 없었습니다. 이유는 발견 사항에 있으며, 규칙은 실행되지 않았습니다.",
+      "name": "이름",
+      "not_given": "지정되지 않음",
+      "resources": "선언된 리소스",
+      "samples": "샘플",
+      "state": "상태",
+      "warmup": "워밍업(판정하지 않음)"
+    },
+    "logs": {
+      "heading": "로그별"
+    },
+    "minutes": "{value, number}분",
+    "none": "이 입력에서 세션 로그를 찾지 못했습니다.",
+    "not_analyzed": "로그 {total, number}개 중 {analyzed, number}개만 분석했습니다. 나머지는 경로 순서에 따라 제외했습니다.",
+    "not_judged": "판정 안 됨",
+    "number": "{value, number}",
+    "per_minute": "분당 {value}",
+    "pointer_root": "로그 전체",
+    "resource": {
+      "bins": "샘플이 있는 구간 부분",
+      "end": "끝의 수준",
+      "gaps": "샘플의 빈 구간",
+      "gaps_note": "샘플 사이가 1분보다 긴 구간이 {count, number}개 있습니다. 추세는 구간이 시사하는 것보다 적은 점에 근거합니다.",
+      "kind": "종류",
+      "limit": "증가 한도",
+      "longest_gap": "샘플 사이의 가장 긴 간격",
+      "no_series": "이 리소스에는 추세 시계열이 기록되지 않았습니다.",
+      "no_step": "계단 없음",
+      "not_judged_note": "판정 안 됨: 규칙이 아직 이 리소스의 수치를 계산하지 않아 추세를 그리지 않습니다. 통과를 뜻하지 않습니다.",
+      "peak": "가장 높은 수준",
+      "rate": "증가율",
+      "start": "처음의 수준",
+      "step": "계단",
+      "step_value": "{size}, 세션 시작 약 {minutes, number}분 시점",
+      "tail_rate": "구간 끝의 증가율",
+      "too_little_note": "판정 안 됨: 구간의 근거가 추세를 판정하기에 부족합니다(무엇이 부족한지는 이 모듈의 발견 사항에 있습니다). 그래서 추세를 그리지 않습니다. 통과를 뜻하지 않습니다.",
+      "trend": "추세",
+      "unit": "단위",
+      "window": "분석한 구간",
+      "window_samples": "구간 안의 샘플"
+    },
+    "resources": {
+      "heading": "리소스",
+      "omitted": "여기에 표시하지 않은 리소스가 {count, number}개 더 있습니다. 발견 사항이 있는 리소스가 먼저 나옵니다."
+    },
+    "scope_note": "세션 로그(이름이 *.session-stability.json인 파일)는 데이터로만 읽으며 실행하지 않습니다. 긴 세션 동안 게임이 내보낸 메모리, 핸들, 스레드 등의 시계열이 들어 있고, 워밍업 이후의 내용을 그대로 판정합니다. 로그는 게임이 직접 쓰므로 ShipCheck는 그 내용을 검증하지 않습니다. 구간 안의 증가는 누수의 증거이지만 증명은 아닙니다.",
+    "seconds": "{value, number}초",
+    "show_findings": "이 모듈의 발견 사항 보기",
+    "state": {
+      "empty": "샘플 없음",
+      "invalid": "유효하지 않음",
+      "ok": "유효함",
+      "unknown": "알 수 없는 상태"
+    },
+    "thresholds": {
+      "bytes": "바이트 단위 리소스의 증가 한도",
+      "heading": "적용 중인 규칙",
+      "items": "개수 단위 리소스의 증가 한도",
+      "not_judged": "판정 안 됨: 규칙이 아직 이 결과에 실행되지 않아 적용 중인 한도가 없고 통계도 계산되지 않았습니다. 통과를 뜻하지 않습니다.",
+      "note": "이 값은 기본 한도입니다. 자체 한도를 선언한 리소스는 그 카드에 한도를 표시합니다."
+    },
+    "totals": {
+      "analyzed": "분석한 로그",
+      "found": "찾은 로그",
+      "heading": "로그"
+    },
+    "trend": {
+      "growing": "증가 중",
+      "not_judged": "판정 안 됨",
+      "plateau": "늘다가 멈춤",
+      "recovered": "늘었다가 돌아옴",
+      "stable": "안정",
+      "step": "한 번 올라간 뒤 그대로"
+    },
+    "trend_chart": {
+      "caption": "분석한 구간의 각 칸에서 리소스의 수준",
+      "col_level": "수준",
+      "col_slot": "칸",
+      "col_time": "세션 안의 시간",
+      "label": "리소스 {resource}의 추세: {trend}. 선은 분석한 구간의 수준으로 그린 점 {count, number}개를 잇습니다. 아래 표에 같은 내용이 글로 있습니다.",
+      "label_step": "리소스 {resource}의 추세: {trend}. 선은 분석한 구간의 수준으로 그린 점 {count, number}개를 이으며, 세션 시작 약 {minutes, number}분 시점에 계단 표시가 있습니다. 아래 표에 같은 내용이 글로 있습니다.",
+      "legend": "선은 분석한 구간의 수준을 순서대로, 한 칸에 점 하나씩 잇습니다. 기준선 위의 가위표는 샘플이 없는 칸이며 그곳에서 선이 끊깁니다. 삼각형이 달린 세로 점선은 계단이 있을 때 그 위치를 나타냅니다.",
+      "no_samples": "샘플 없음",
+      "range": "최저 {min}, 최고 {max}.",
+      "show_values": "차트의 값 보기",
+      "step_here": "계단"
+    },
+    "unit": {
+      "bytes": "바이트",
+      "count": "개"
+    }
+  },
   "settings": {
     "ai": {
       "api_key": "API 키",
@@ -1593,9 +1744,22 @@
       "base_url": "기본 URL",
       "model": "모델"
     },
+    "not_judged_reason": {
+      "too_few_bins": "샘플이 구간의 일부에만 있습니다",
+      "too_few_samples": "구간 안의 샘플이 너무 적습니다",
+      "too_short": "워밍업 이후의 구간이 너무 짧습니다"
+    },
     "reason": {
       "disabled": "설정에서 꺼져 있습니다",
       "not_configured": "켜져 있지만 주소, 모델 또는 키가 없습니다"
+    },
+    "resource_kind": {
+      "gpu_memory": "GPU 메모리",
+      "handles": "핸들",
+      "memory": "메모리",
+      "objects": "객체",
+      "other": "기타",
+      "threads": "스레드"
     },
     "sequence_problem": {
       "duplicate_key": "객체에 같은 이름이 반복됩니다",
@@ -1615,6 +1779,24 @@
       "unreadable": "파일을 읽을 수 없습니다",
       "unsupported_version": "지원되지 않는 형식 버전입니다",
       "wrong_type": "값의 형식이 잘못되었습니다"
+    },
+    "session_problem": {
+      "duplicate_key": "객체 안에서 이름이 반복됩니다",
+      "duplicate_name": "식별자가 두 번 쓰였습니다",
+      "encoding": "텍스트가 올바른 UTF-8이 아닙니다",
+      "invalid_value": "허용되지 않는 값이 있습니다",
+      "missing_member": "필수 멤버가 없습니다",
+      "more_problems": "보고된 20개보다 문제가 더 많습니다",
+      "syntax": "JSON 형식이 올바르지 않습니다",
+      "time_order": "이벤트의 시각이 순서대로 정렬되어 있지 않습니다",
+      "too_deep": "중첩이 너무 깊습니다",
+      "too_large": "파일이 너무 큽니다",
+      "too_long": "텍스트가 너무 깁니다",
+      "too_many_items": "항목이 너무 많습니다",
+      "unknown_member": "형식에 없는 멤버가 있습니다",
+      "unreadable": "파일을 읽을 수 없었습니다",
+      "unsupported_version": "지원하지 않는 형식 버전입니다",
+      "wrong_type": "값의 형식이 올바르지 않습니다"
     },
     "size_class": {
       "large": "큰",

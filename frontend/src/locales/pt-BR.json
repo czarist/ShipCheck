@@ -643,6 +643,53 @@
         "title": "Uma cena não tem quadros"
       }
     },
+    "session_stability": {
+      "bytes_leak_suspected": {
+        "description": "O recurso {resourceId} ({resourceKind}) cresceu {trendBytesPerMinute, number} bytes por minuto ao longo de {analyzedMs, plural, one {# minuto} many {# de minutos} other {# minutos}} depois do aquecimento, acima do limite de {maxTrendBytesPerMinute, number} bytes por minuto: de {startBytes, number} para {endBytes, number} bytes. Crescimento em uma janela é indício de vazamento, não prova.",
+        "remediation": "Procure objetos, listeners ou caches que nunca são liberados, e rode a sessão de novo depois de uma correção para ver se o crescimento para.",
+        "title": "Um recurso continua crescendo"
+      },
+      "bytes_step_up": {
+        "description": "O recurso {resourceId} ({resourceKind}) subiu {stepBytes, number} bytes (o menor degrau que conta é de {minStepBytes, number} bytes) cerca de {stepMs, plural, one {# minuto} many {# de minutos} other {# minutos}} depois do início da sessão, e ficou no novo nível.",
+        "remediation": "Verifique o que o jogo carregou ou criou nesse momento e se isso deveria ser liberado depois.",
+        "title": "Um recurso subiu uma vez e ficou"
+      },
+      "items_leak_suspected": {
+        "description": "O recurso {resourceId} ({resourceKind}) cresceu {trendItemsPerMinute, number} unidades por minuto ao longo de {analyzedMs, plural, one {# minuto} many {# de minutos} other {# minutos}} depois do aquecimento, acima do limite de {maxTrendItemsPerMinute, number} unidades por minuto: de {startItems, number} para {endItems, number} unidades. Crescimento em uma janela é indício de vazamento, não prova.",
+        "remediation": "Procure handles abertos e não fechados, threads iniciadas e não encerradas ou objetos nunca liberados, e rode a sessão de novo depois de uma correção para ver se o crescimento para.",
+        "title": "Um recurso continua crescendo"
+      },
+      "items_step_up": {
+        "description": "O recurso {resourceId} ({resourceKind}) subiu {stepItems, number} unidades (o menor degrau que conta é de {minStepItems, number} unidades) cerca de {stepMs, plural, one {# minuto} many {# de minutos} other {# minutos}} depois do início da sessão, e ficou no novo nível.",
+        "remediation": "Verifique o que o jogo abriu ou criou nesse momento e se isso deveria ser fechado ou liberado depois.",
+        "title": "Um recurso subiu uma vez e ficou"
+      },
+      "log_empty": {
+        "description": "O registro é válido, mas não tem nenhuma amostra, então nenhum recurso foi julgado.",
+        "remediation": "Exporte as séries de uma sessão longa e rode a verificação de novo.",
+        "title": "O registro não tem nada para julgar"
+      },
+      "log_invalid": {
+        "description": "O registro não pode ser usado: {sessionProblem}. Posição no registro (JSON Pointer): {sessionPointer}",
+        "remediation": "Corrija o registro; nenhuma regra roda em um registro que não é válido.",
+        "title": "O registro da sessão não pode ser usado"
+      },
+      "logs_not_analyzed": {
+        "description": "A entrada tem {sessionLogsTotal, plural, one {# registro} many {# de registros} other {# registros}}, mas uma execução analisa no máximo {maxSessionLogs, number}: os primeiros, na ordem dos caminhos, foram julgados.",
+        "remediation": "Rode a verificação de novo em uma pasta com menos registros para ver o restante.",
+        "title": "Nem todos os registros foram analisados"
+      },
+      "resource_not_judged": {
+        "description": "O recurso {resourceId} não foi julgado: {notJudgedReason}. A janela analisada dura {analyzedMs, plural, one {# minuto} many {# de minutos} other {# minutos}} e tem {windowSamples, number} amostras em {binsFilled, number} partes preenchidas; uma tendência precisa de pelo menos {minAnalyzedMs, plural, one {# minuto} many {# de minutos} other {# minutos}}, {minSamples, number} amostras e {minBins, number} partes.",
+        "remediation": "Exporte uma sessão mais longa, ou amostre o recurso com mais frequência, e rode a verificação de novo. Isto não é uma aprovação.",
+        "title": "Um recurso tem evidência de menos"
+      },
+      "series_gap": {
+        "description": "O recurso {resourceId} tem {sampleGaps, plural, one {# intervalo} many {# de intervalos} other {# intervalos}} de mais de {maxGapMs, plural, one {# minuto} many {# de minutos} other {# minutos}} entre duas amostras. O maior dura {longestSampleGapMs, plural, one {# minuto} many {# de minutos} other {# minutos}}, e o primeiro começa {firstGapMs, plural, one {# minuto} many {# de minutos} other {# minutos}} depois do início da sessão.",
+        "remediation": "Amostre o recurso em intervalos regulares, para que a tendência não dependa de poucos pontos.",
+        "title": "A série tem lacunas"
+      }
+    },
     "ui_contrast": {
       "component_contrast_low": {
         "description": "O componente {elementId} na tela {screenId} tem razão de contraste de {ratioHundredths, number} para 1 em relação ao fundo; um componente precisa de pelo menos {requiredHundredths, number} para 1.",
@@ -980,6 +1027,7 @@
       "input_sequence": "Verifica gravações de entrada de controle, teclado e mouse.",
       "layout_stress": "Verifica, em exportações das telas do jogo em várias resoluções, se os elementos ficam na tela e dentro da área segura, sem corte nem cobertura, grandes o bastante para o toque e com texto que cabe.",
       "performance_budget": "Compara com um orçamento o tempo de quadro, as chamadas de desenho e a memória de sessões de jogo.",
+      "session_stability": "Verifica, em séries que o jogo exportou durante uma sessão longa, se memória, handles, threads e outros recursos não continuam crescendo depois do aquecimento.",
       "ui_contrast": "Verifica o contraste de textos e controles, também como visto com daltonismo, em exportações das telas do jogo."
     },
     "name": {
@@ -989,6 +1037,7 @@
       "input_sequence": "Input Sequence",
       "layout_stress": "Estresse de layout",
       "performance_budget": "Orçamento de desempenho",
+      "session_stability": "Estabilidade de sessão",
       "ui_contrast": "Contraste da interface"
     },
     "state": {
@@ -1352,6 +1401,108 @@
     },
     "when": "{when, date, medium} às {when, time, short}"
   },
+  "session_stability": {
+    "bins_value": "{filled, number} de {total, number}",
+    "failed": "Não foi possível carregar o resultado da estabilidade de sessão.",
+    "heading": "Estabilidade de sessão",
+    "limit_note": "Uma execução julga no máximo {maxLogs, number} registros e descreve no máximo {maxResources, number} recursos de cada um, os com achado primeiro. A lista de achados tem os detalhes.",
+    "log": {
+      "build": "Build",
+      "duration": "Duração da sessão",
+      "empty_note": "Este registro é válido, mas não tem nenhuma amostra, então nenhum recurso foi julgado.",
+      "engine": "Engine",
+      "invalid_note": "Este registro não pôde ser usado. O motivo está nos achados, e nenhuma regra rodou nele.",
+      "name": "Nome",
+      "not_given": "Não informado",
+      "resources": "Recursos declarados",
+      "samples": "Amostras",
+      "state": "Estado",
+      "warmup": "Aquecimento (nunca julgado)"
+    },
+    "logs": {
+      "heading": "Registro por registro"
+    },
+    "minutes": "{value, number} min",
+    "none": "Nenhum registro de sessão foi encontrado nesta entrada.",
+    "not_analyzed": "Apenas {analyzed, number} de {total, number} registros foram analisados; os outros, na ordem dos caminhos, ficaram de fora.",
+    "not_judged": "Não julgado",
+    "number": "{value, number}",
+    "per_minute": "{value} por minuto",
+    "pointer_root": "o registro inteiro",
+    "resource": {
+      "bins": "Partes da janela com amostras",
+      "end": "Nível no fim",
+      "gaps": "Lacunas nas amostras",
+      "gaps_note": "{count, plural, one {# lacuna} many {# de lacunas} other {# lacunas}} de mais de um minuto entre duas amostras: a tendência se apoia em menos pontos do que a janela sugere.",
+      "kind": "Tipo",
+      "limit": "Limite de crescimento",
+      "longest_gap": "Maior intervalo entre amostras",
+      "no_series": "Nenhuma série de tendência foi escrita para este recurso.",
+      "no_step": "Sem degrau",
+      "not_judged_note": "Não julgado: as regras ainda não calcularam os números deste recurso, então sua tendência não é desenhada. Isto não é uma aprovação.",
+      "peak": "Maior nível",
+      "rate": "Taxa de crescimento",
+      "start": "Nível no início",
+      "step": "Degrau",
+      "step_value": "{size}, cerca de {minutes, number} min depois do início da sessão",
+      "tail_rate": "Taxa de crescimento no fim da janela",
+      "too_little_note": "Não julgado: a janela tem evidência de menos para uma tendência (os achados deste módulo dizem qual), então nenhuma tendência é desenhada. Isto não é uma aprovação.",
+      "trend": "Tendência",
+      "unit": "Unidade",
+      "window": "Janela analisada",
+      "window_samples": "Amostras na janela"
+    },
+    "resources": {
+      "heading": "Recursos",
+      "omitted": "{count, plural, one {Mais # recurso não está listado} many {Mais # de recursos não estão listados} other {Mais # recursos não estão listados}} aqui; os recursos com achado vêm primeiro."
+    },
+    "scope_note": "Os registros de sessão (arquivos chamados *.session-stability.json) são lidos como dados e nunca executados. Eles guardam as séries de memória, handles, threads e outros recursos que o jogo exportou durante uma sessão longa, e são julgados como estão depois do aquecimento; o próprio jogo escreve o registro, então o ShipCheck não o verifica. Crescimento em uma janela é indício de vazamento, não prova.",
+    "seconds": "{value, number} s",
+    "show_findings": "Mostrar os achados deste módulo",
+    "state": {
+      "empty": "Sem amostras",
+      "invalid": "Não válido",
+      "ok": "Válido",
+      "unknown": "Estado desconhecido"
+    },
+    "thresholds": {
+      "bytes": "Limite de crescimento de um recurso em bytes",
+      "heading": "Regras em vigor",
+      "items": "Limite de crescimento de um recurso em unidades",
+      "not_judged": "Não julgado: as regras ainda não rodaram neste resultado, então nenhum limite está em vigor e nenhuma estatística foi calculada. Isto não é uma aprovação.",
+      "note": "Estes são os limites padrão. Um recurso que declara seu próprio limite o mostra no seu cartão."
+    },
+    "totals": {
+      "analyzed": "Registros analisados",
+      "found": "Registros encontrados",
+      "heading": "Registros"
+    },
+    "trend": {
+      "growing": "Crescendo",
+      "not_judged": "Não julgado",
+      "plateau": "Cresceu e parou",
+      "recovered": "Cresceu e voltou",
+      "stable": "Estável",
+      "step": "Subiu uma vez e ficou"
+    },
+    "trend_chart": {
+      "caption": "Nível do recurso em cada fatia da janela analisada",
+      "col_level": "Nível",
+      "col_slot": "Fatia",
+      "col_time": "Tempo na sessão",
+      "label": "Tendência do recurso {resource}: {trend}. A linha liga {count, plural, one {# ponto} many {# de pontos} other {# pontos}} desenhados a partir dos níveis da janela analisada. A tabela abaixo diz o mesmo em palavras.",
+      "label_step": "Tendência do recurso {resource}: {trend}. A linha liga {count, plural, one {# ponto} many {# de pontos} other {# pontos}} desenhados a partir dos níveis da janela analisada, com um degrau marcado cerca de {minutes, number} minutos depois do início da sessão. A tabela abaixo diz o mesmo em palavras.",
+      "legend": "A linha liga em ordem os níveis da janela analisada, um ponto por fatia. Uma cruz na linha de base marca uma fatia sem amostras, onde a linha se interrompe; uma linha vertical tracejada com um triângulo marca o degrau, quando há um.",
+      "no_samples": "Sem amostras",
+      "range": "Menor {min}, maior {max}.",
+      "show_values": "Mostrar os valores do gráfico",
+      "step_here": "degrau"
+    },
+    "unit": {
+      "bytes": "Bytes",
+      "count": "Unidades"
+    }
+  },
   "settings": {
     "ai": {
       "api_key": "Chave de API",
@@ -1593,9 +1744,22 @@
       "base_url": "a URL base",
       "model": "o modelo"
     },
+    "not_judged_reason": {
+      "too_few_bins": "as amostras cobrem partes de menos da janela",
+      "too_few_samples": "a janela tem amostras de menos",
+      "too_short": "a janela depois do aquecimento é curta demais"
+    },
     "reason": {
       "disabled": "ela está desativada nas configurações",
       "not_configured": "ela está ativada, mas falta o endereço, o modelo ou a chave"
+    },
+    "resource_kind": {
+      "gpu_memory": "Memória da GPU",
+      "handles": "Handles",
+      "memory": "Memória",
+      "objects": "Objetos",
+      "other": "Outro",
+      "threads": "Threads"
     },
     "sequence_problem": {
       "duplicate_key": "um nome se repete em um objeto",
@@ -1607,6 +1771,24 @@
       "more_problems": "há mais problemas do que os 20 informados",
       "syntax": "o JSON está malformado",
       "time_order": "os tempos das linhas não estão em ordem",
+      "too_deep": "o aninhamento é profundo demais",
+      "too_large": "o arquivo é grande demais",
+      "too_long": "um texto é longo demais",
+      "too_many_items": "há itens demais",
+      "unknown_member": "um membro não faz parte do formato",
+      "unreadable": "não foi possível ler o arquivo",
+      "unsupported_version": "a versão do formato não é suportada",
+      "wrong_type": "um valor tem o tipo errado"
+    },
+    "session_problem": {
+      "duplicate_key": "um nome se repete em um objeto",
+      "duplicate_name": "um identificador é usado duas vezes",
+      "encoding": "o texto não é UTF-8 válido",
+      "invalid_value": "um valor não é permitido",
+      "missing_member": "falta um membro obrigatório",
+      "more_problems": "há mais problemas do que os 20 relatados",
+      "syntax": "o JSON está malformado",
+      "time_order": "os tempos dos eventos não estão em ordem",
       "too_deep": "o aninhamento é profundo demais",
       "too_large": "o arquivo é grande demais",
       "too_long": "um texto é longo demais",

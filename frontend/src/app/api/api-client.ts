@@ -317,6 +317,7 @@ function isModuleResult(value: unknown): boolean {
   if (value['schema'] === 'audio_cues.summary/1') return isAudioCuesSummary(document);
   if (value['schema'] === 'ui_contrast.summary/1') return isUiContrastSummary(document);
   if (value['schema'] === 'layout_stress.summary/1') return isLayoutStressSummary(document);
+  if (value['schema'] === 'session_stability.summary/1') return isSessionStabilitySummary(document);
   if (value['schema'] !== 'build_integrity.summary/1') return true;
   return (
     isText(document['manifestState']) &&
@@ -660,6 +661,65 @@ function isLayoutStressSummary(document: Record<string, unknown>): boolean {
         hasInts(thresholds, ['minTargetPx', 'overlapMinPercent']))) &&
     Array.isArray(document['exports']) &&
     document['exports'].every(isLayoutStressEntry)
+  );
+}
+
+const RESOURCE_KINDS = ['memory', 'gpu_memory', 'handles', 'threads', 'objects', 'other'];
+const TRENDS = ['growing', 'step', 'recovered', 'plateau', 'stable', 'not_judged'];
+
+const isSessionResource = (resource: unknown): boolean =>
+  isRecord(resource) &&
+  isText(resource['id']) &&
+  RESOURCE_KINDS.includes(resource['kind'] as string) &&
+  (resource['unit'] === 'bytes' || resource['unit'] === 'count') &&
+  hasInts(resource, [
+    'samples',
+    'windowSamples',
+    'analyzedMs',
+    'binsFilled',
+    'gaps',
+    'longestGapMs',
+  ]) &&
+  [
+    'maxGrowthPerMinute',
+    'startLevel',
+    'endLevel',
+    'peakLevel',
+    'ratePerMinute',
+    'tailRatePerMinute',
+    'stepSize',
+    'stepMs',
+  ].every((member) => isIntOrNull(resource[member])) &&
+  (resource['trend'] === null || TRENDS.includes(resource['trend'] as string)) &&
+  (resource['series'] === null ||
+    (Array.isArray(resource['series']) &&
+      resource['series'].length === 32 &&
+      resource['series'].every(isIntOrNull)));
+
+const isSessionEntry = (entry: unknown): boolean =>
+  isRecord(entry) &&
+  isText(entry['path']) &&
+  isText(entry['state']) &&
+  (entry['session'] === null ||
+    (isRecord(entry['session']) &&
+      isTextOrNull(entry['session']['name']) &&
+      isTextOrNull(entry['session']['engine']) &&
+      isTextOrNull(entry['session']['build']))) &&
+  hasInts(entry, ['declaredResources', 'samples', 'durationMs', 'warmupMs', 'resourcesOmitted']) &&
+  Array.isArray(entry['resources']) &&
+  entry['resources'].every(isSessionResource);
+
+/** What the Session Stability panel reads: `docs/session-stability.md` 5.2, every member checked. */
+function isSessionStabilitySummary(document: Record<string, unknown>): boolean {
+  const thresholds = document['thresholds'];
+  return (
+    isInt(document['logsTotal']) &&
+    isInt(document['logsAnalyzed']) &&
+    (thresholds === null ||
+      (isRecord(thresholds) &&
+        hasInts(thresholds, ['maxGrowthBytesPerMinute', 'maxGrowthItemsPerMinute']))) &&
+    Array.isArray(document['logs']) &&
+    document['logs'].every(isSessionEntry)
   );
 }
 

@@ -1,0 +1,506 @@
+<ng-template #notJudged>
+  <span class="text-muted" data-part="not-judged">{{ 'session_stability.not_judged' | t }}</span>
+</ng-template>
+
+@if (visible()) {
+  <section
+    class="flex flex-col gap-4"
+    aria-labelledby="session-stability-title"
+    id="session-stability"
+    data-aos="fade-up"
+  >
+    <h2 id="session-stability-title" class="text-xl font-semibold">
+      {{ 'session_stability.heading' | t }}
+    </h2>
+    <p id="session-stability-scope-note" class="max-w-prose text-sm text-muted">
+      {{ 'session_stability.scope_note' | t }}
+    </p>
+
+    @let state = result();
+    @switch (state.kind) {
+      @case ('loading') {
+        <p class="flex items-center gap-2 text-muted" role="status">
+          <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+          <span>{{ 'common.loading' | t }}</span>
+        </p>
+      }
+      @case ('failed') {
+        <app-failure-alert
+          [failure]="state.failure"
+          [heading]="'session_stability.failed' | t"
+          [retryable]="true"
+          (retry)="reload()"
+        />
+      }
+      @case ('ready') {
+        @if (state.data; as summary) {
+          <div class="card flex flex-col gap-5">
+            <section class="flex flex-col gap-2" aria-labelledby="session-stability-totals-title">
+              <h3 id="session-stability-totals-title" class="text-lg font-semibold">
+                {{ 'session_stability.totals.heading' | t }}
+              </h3>
+              <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
+                <dt class="text-muted">{{ 'session_stability.totals.found' | t }}</dt>
+                <dd id="session-stability-found">
+                  {{ 'session_stability.number' | t: { value: summary.logsTotal } }}
+                </dd>
+                <dt class="text-muted">{{ 'session_stability.totals.analyzed' | t }}</dt>
+                <dd id="session-stability-analyzed">
+                  {{ 'session_stability.number' | t: { value: summary.logsAnalyzed } }}
+                </dd>
+              </dl>
+              @if (summary.logsTotal > summary.logsAnalyzed) {
+                <div class="flex items-start gap-3 border-l-4 border-l-accent pl-3" role="note">
+                  <i class="fas fa-triangle-exclamation mt-1 text-warning" aria-hidden="true"></i>
+                  <p id="session-stability-not-analyzed">
+                    {{
+                      'session_stability.not_analyzed'
+                        | t: { analyzed: summary.logsAnalyzed, total: summary.logsTotal }
+                    }}
+                  </p>
+                </div>
+              }
+            </section>
+
+            <section
+              class="flex flex-col gap-2"
+              aria-labelledby="session-stability-thresholds-title"
+            >
+              <h3 id="session-stability-thresholds-title" class="text-lg font-semibold">
+                {{ 'session_stability.thresholds.heading' | t }}
+              </h3>
+              @if (summary.thresholds; as thresholds) {
+                <dl
+                  id="session-stability-thresholds"
+                  class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]"
+                >
+                  <dt class="text-muted">{{ 'session_stability.thresholds.bytes' | t }}</dt>
+                  <dd data-part="max-growth-bytes">
+                    {{ limit('bytes', thresholds.maxGrowthBytesPerMinute) }}
+                  </dd>
+                  <dt class="text-muted">{{ 'session_stability.thresholds.items' | t }}</dt>
+                  <dd data-part="max-growth-items">
+                    {{ limit('count', thresholds.maxGrowthItemsPerMinute) }}
+                  </dd>
+                </dl>
+                <p class="max-w-prose text-sm text-muted">
+                  {{ 'session_stability.thresholds.note' | t }}
+                </p>
+              } @else {
+                <p id="session-stability-thresholds-not-judged" class="flex items-start gap-3">
+                  <i class="fas fa-circle-question mt-1 text-muted" aria-hidden="true"></i>
+                  <span>{{ 'session_stability.thresholds.not_judged' | t }}</span>
+                </p>
+              }
+            </section>
+
+            @if (summary.logs.length === 0) {
+              <p id="session-stability-none" class="text-muted">
+                {{ 'session_stability.none' | t }}
+              </p>
+            } @else {
+              <section class="flex flex-col gap-3" aria-labelledby="session-stability-list-title">
+                <h3 id="session-stability-list-title" class="text-lg font-semibold">
+                  {{ 'session_stability.logs.heading' | t }}
+                </h3>
+                <ul class="flex flex-col gap-4">
+                  @for (entry of summary.logs; track entry.path; let i = $index) {
+                    <li
+                      class="flex flex-col gap-3 rounded-md border border-line bg-bg p-3"
+                      [attr.data-log]="i"
+                      [attr.aria-labelledby]="'session-stability-log-' + i"
+                    >
+                      <div class="flex flex-wrap items-start justify-between gap-3">
+                        <h4
+                          [id]="'session-stability-log-' + i"
+                          class="min-w-0 break-all font-mono text-sm font-semibold"
+                        >
+                          <bdi>{{ neutral(entry.path) }}</bdi>
+                        </h4>
+                        <span
+                          class="inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-accent px-2.5 py-0.5 text-sm font-semibold"
+                          [attr.data-state]="entry.state"
+                        >
+                          @switch (entry.state) {
+                            @case ('ok') {
+                              <i class="fas fa-circle-check" aria-hidden="true"></i>
+                            }
+                            @case ('empty') {
+                              <i class="fas fa-circle-minus" aria-hidden="true"></i>
+                            }
+                            @case ('invalid') {
+                              <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                            }
+                            @default {
+                              <i class="fas fa-circle-question" aria-hidden="true"></i>
+                            }
+                          }
+                          <span>
+                            <span class="sr-only">{{ 'session_stability.log.state' | t }} </span>
+                            {{ labels.sessionState(entry.state) }}
+                          </span>
+                        </span>
+                      </div>
+
+                      @if (entry.state === 'invalid') {
+                        <p class="max-w-prose" role="note" data-part="invalid-note">
+                          {{ 'session_stability.log.invalid_note' | t }}
+                        </p>
+                      } @else {
+                        <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
+                          <dt class="text-muted">{{ 'session_stability.log.name' | t }}</dt>
+                          <dd>
+                            @if (entry.session?.name; as name) {
+                              <bdi class="break-words">{{ neutral(name) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{
+                                'session_stability.log.not_given' | t
+                              }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'session_stability.log.engine' | t }}</dt>
+                          <dd>
+                            @if (entry.session?.engine; as engine) {
+                              <bdi class="break-words">{{ neutral(engine) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{
+                                'session_stability.log.not_given' | t
+                              }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'session_stability.log.build' | t }}</dt>
+                          <dd>
+                            @if (entry.session?.build; as build) {
+                              <bdi class="break-words">{{ neutral(build) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{
+                                'session_stability.log.not_given' | t
+                              }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'session_stability.log.resources' | t }}</dt>
+                          <dd data-part="declared-resources">
+                            {{ 'session_stability.number' | t: { value: entry.declaredResources } }}
+                          </dd>
+                          <dt class="text-muted">{{ 'session_stability.log.samples' | t }}</dt>
+                          <dd data-part="samples">
+                            {{ 'session_stability.number' | t: { value: entry.samples } }}
+                          </dd>
+                          <dt class="text-muted">{{ 'session_stability.log.duration' | t }}</dt>
+                          <dd data-part="duration">
+                            {{
+                              'session_stability.minutes' | t: { value: minutes(entry.durationMs) }
+                            }}
+                          </dd>
+                          <dt class="text-muted">{{ 'session_stability.log.warmup' | t }}</dt>
+                          <dd data-part="warmup">
+                            {{
+                              'session_stability.minutes' | t: { value: minutes(entry.warmupMs) }
+                            }}
+                          </dd>
+                        </dl>
+
+                        @if (entry.state === 'empty') {
+                          <p class="max-w-prose" role="note" data-part="empty-note">
+                            {{ 'session_stability.log.empty_note' | t }}
+                          </p>
+                        } @else {
+                          <h5 class="font-semibold">
+                            {{ 'session_stability.resources.heading' | t }}
+                          </h5>
+                          <ul class="flex flex-col gap-4">
+                            @for (resource of entry.resources; track resource.id; let r = $index) {
+                              <li
+                                class="flex flex-col gap-3 rounded-md border border-line bg-surface p-3"
+                                [attr.data-resource]="r"
+                                [attr.aria-labelledby]="'session-stability-resource-' + i + '-' + r"
+                              >
+                                <div class="flex flex-wrap items-start justify-between gap-3">
+                                  <h6
+                                    [id]="'session-stability-resource-' + i + '-' + r"
+                                    class="min-w-0 break-all font-mono font-semibold"
+                                  >
+                                    <bdi data-part="resource-id">{{ neutral(resource.id) }}</bdi>
+                                  </h6>
+                                  @if (resource.trend; as trend) {
+                                    <span
+                                      class="inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-accent px-2.5 py-0.5 text-sm font-semibold"
+                                      [attr.data-trend]="trend"
+                                    >
+                                      @switch (trend) {
+                                        @case ('growing') {
+                                          <i class="fas fa-arrow-trend-up" aria-hidden="true"></i>
+                                        }
+                                        @case ('step') {
+                                          <i class="fas fa-stairs" aria-hidden="true"></i>
+                                        }
+                                        @case ('recovered') {
+                                          <i class="fas fa-arrow-trend-down" aria-hidden="true"></i>
+                                        }
+                                        @case ('plateau') {
+                                          <i class="fas fa-minus" aria-hidden="true"></i>
+                                        }
+                                        @case ('stable') {
+                                          <i class="fas fa-circle-check" aria-hidden="true"></i>
+                                        }
+                                        @default {
+                                          <i class="fas fa-circle-question" aria-hidden="true"></i>
+                                        }
+                                      }
+                                      <span>
+                                        <span class="sr-only"
+                                          >{{ 'session_stability.resource.trend' | t }}
+                                        </span>
+                                        {{ labels.sessionTrend(trend) }}
+                                      </span>
+                                    </span>
+                                  } @else {
+                                    <span
+                                      class="inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-accent px-2.5 py-0.5 text-sm font-semibold"
+                                      data-trend="null"
+                                    >
+                                      <i class="fas fa-circle-question" aria-hidden="true"></i>
+                                      <span>{{ 'session_stability.not_judged' | t }}</span>
+                                    </span>
+                                  }
+                                </div>
+
+                                <dl
+                                  class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]"
+                                >
+                                  <dt class="text-muted">
+                                    {{ 'session_stability.resource.kind' | t }}
+                                  </dt>
+                                  <dd data-part="kind">{{ labels.resourceKind(resource.kind) }}</dd>
+                                  <dt class="text-muted">
+                                    {{ 'session_stability.resource.unit' | t }}
+                                  </dt>
+                                  <dd data-part="unit">
+                                    @if (resource.unit === 'bytes') {
+                                      {{ 'session_stability.unit.bytes' | t }}
+                                    } @else {
+                                      {{ 'session_stability.unit.count' | t }}
+                                    }
+                                  </dd>
+                                  <dt class="text-muted">
+                                    {{ 'session_stability.resource.rate' | t }}
+                                  </dt>
+                                  <dd data-part="rate">
+                                    @if (resource.ratePerMinute !== null) {
+                                      {{ rate(resource, resource.ratePerMinute) }}
+                                    } @else {
+                                      <ng-container [ngTemplateOutlet]="notJudged" />
+                                    }
+                                  </dd>
+                                  <dt class="text-muted">
+                                    {{ 'session_stability.resource.limit' | t }}
+                                  </dt>
+                                  <dd data-part="limit">
+                                    @if (resource.maxGrowthPerMinute !== null) {
+                                      {{ rate(resource, resource.maxGrowthPerMinute) }}
+                                    } @else {
+                                      <ng-container [ngTemplateOutlet]="notJudged" />
+                                    }
+                                  </dd>
+                                  <dt class="text-muted">
+                                    {{ 'session_stability.resource.tail_rate' | t }}
+                                  </dt>
+                                  <dd data-part="tail-rate">
+                                    @if (resource.tailRatePerMinute !== null) {
+                                      {{ rate(resource, resource.tailRatePerMinute) }}
+                                    } @else {
+                                      <ng-container [ngTemplateOutlet]="notJudged" />
+                                    }
+                                  </dd>
+                                  <dt class="text-muted">
+                                    {{ 'session_stability.resource.start' | t }}
+                                  </dt>
+                                  <dd data-part="start-level">
+                                    @if (resource.startLevel !== null) {
+                                      {{ level(resource, resource.startLevel) }}
+                                    } @else {
+                                      <ng-container [ngTemplateOutlet]="notJudged" />
+                                    }
+                                  </dd>
+                                  <dt class="text-muted">
+                                    {{ 'session_stability.resource.end' | t }}
+                                  </dt>
+                                  <dd data-part="end-level">
+                                    @if (resource.endLevel !== null) {
+                                      {{ level(resource, resource.endLevel) }}
+                                    } @else {
+                                      <ng-container [ngTemplateOutlet]="notJudged" />
+                                    }
+                                  </dd>
+                                  <dt class="text-muted">
+                                    {{ 'session_stability.resource.peak' | t }}
+                                  </dt>
+                                  <dd data-part="peak-level">
+                                    @if (resource.peakLevel !== null) {
+                                      {{ level(resource, resource.peakLevel) }}
+                                    } @else {
+                                      <ng-container [ngTemplateOutlet]="notJudged" />
+                                    }
+                                  </dd>
+                                  <dt class="text-muted">
+                                    {{ 'session_stability.resource.step' | t }}
+                                  </dt>
+                                  <dd data-part="step">
+                                    @if (resource.stepSize !== null && resource.stepMs !== null) {
+                                      {{
+                                        'session_stability.resource.step_value'
+                                          | t
+                                            : {
+                                                size: level(resource, resource.stepSize),
+                                                minutes: minutes(resource.stepMs),
+                                              }
+                                      }}
+                                    } @else if (resource.trend === null) {
+                                      <ng-container [ngTemplateOutlet]="notJudged" />
+                                    } @else {
+                                      <span class="text-muted">{{
+                                        'session_stability.resource.no_step' | t
+                                      }}</span>
+                                    }
+                                  </dd>
+                                  <dt class="text-muted">
+                                    {{ 'session_stability.resource.window' | t }}
+                                  </dt>
+                                  <dd data-part="window">
+                                    {{
+                                      'session_stability.minutes'
+                                        | t: { value: minutes(resource.analyzedMs) }
+                                    }}
+                                  </dd>
+                                  <dt class="text-muted">
+                                    {{ 'session_stability.resource.window_samples' | t }}
+                                  </dt>
+                                  <dd data-part="window-samples">
+                                    {{
+                                      'session_stability.number'
+                                        | t: { value: resource.windowSamples }
+                                    }}
+                                  </dd>
+                                  <dt class="text-muted">
+                                    {{ 'session_stability.resource.bins' | t }}
+                                  </dt>
+                                  <dd data-part="bins">
+                                    {{
+                                      'session_stability.bins_value'
+                                        | t: { filled: resource.binsFilled, total: slots }
+                                    }}
+                                  </dd>
+                                  <dt class="text-muted">
+                                    {{ 'session_stability.resource.gaps' | t }}
+                                  </dt>
+                                  <dd data-part="gaps">
+                                    {{ 'session_stability.number' | t: { value: resource.gaps } }}
+                                  </dd>
+                                  <dt class="text-muted">
+                                    {{ 'session_stability.resource.longest_gap' | t }}
+                                  </dt>
+                                  <dd data-part="longest-gap">
+                                    {{
+                                      'session_stability.seconds'
+                                        | t: { value: seconds(resource.longestGapMs) }
+                                    }}
+                                  </dd>
+                                </dl>
+
+                                @if (resource.gaps > 0) {
+                                  <p
+                                    class="flex items-start gap-3 text-sm"
+                                    role="note"
+                                    data-part="gaps-note"
+                                  >
+                                    <i
+                                      class="fas fa-triangle-exclamation mt-1 text-warning"
+                                      aria-hidden="true"
+                                    ></i>
+                                    <span>{{
+                                      'session_stability.resource.gaps_note'
+                                        | t: { count: resource.gaps }
+                                    }}</span>
+                                  </p>
+                                }
+
+                                @if (resource.series; as series) {
+                                  <app-session-trend
+                                    [series]="series"
+                                    [warmupMs]="entry.warmupMs"
+                                    [analyzedMs]="resource.analyzedMs"
+                                    [stepMs]="resource.stepMs"
+                                    [unit]="resource.unit"
+                                    [alt]="
+                                      trendAlt(resource, labels.sessionTrend(resource.trend ?? ''))
+                                    "
+                                  />
+                                } @else if (resource.trend === null) {
+                                  <p
+                                    class="flex items-start gap-3 border-l-4 border-l-accent pl-3 text-sm"
+                                    role="note"
+                                    data-part="resource-not-judged"
+                                  >
+                                    <i
+                                      class="fas fa-circle-question mt-1 text-muted"
+                                      aria-hidden="true"
+                                    ></i>
+                                    <span>{{
+                                      'session_stability.resource.not_judged_note' | t
+                                    }}</span>
+                                  </p>
+                                } @else if (resource.trend === 'not_judged') {
+                                  <p
+                                    class="flex items-start gap-3 border-l-4 border-l-accent pl-3 text-sm"
+                                    role="note"
+                                    data-part="resource-too-little"
+                                  >
+                                    <i
+                                      class="fas fa-circle-question mt-1 text-muted"
+                                      aria-hidden="true"
+                                    ></i>
+                                    <span>{{
+                                      'session_stability.resource.too_little_note' | t
+                                    }}</span>
+                                  </p>
+                                } @else {
+                                  <p class="text-sm text-muted" data-part="no-series">
+                                    {{ 'session_stability.resource.no_series' | t }}
+                                  </p>
+                                }
+                              </li>
+                            }
+                          </ul>
+                          @if (entry.resourcesOmitted; as omitted) {
+                            <p class="text-sm text-muted" data-part="resources-omitted">
+                              {{ 'session_stability.resources.omitted' | t: { count: omitted } }}
+                            </p>
+                          }
+                        }
+                      }
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+
+            <p class="max-w-prose text-sm text-muted">
+              {{ 'session_stability.limit_note' | t: limits }}
+            </p>
+            <div>
+              <button
+                type="button"
+                class="btn-secondary"
+                id="session-stability-show-findings"
+                (click)="showFindings.emit()"
+              >
+                <i class="fas fa-list" aria-hidden="true"></i>
+                <span>{{ 'session_stability.show_findings' | t }}</span>
+              </button>
+            </div>
+          </div>
+        }
+      }
+    }
+  </section>
+}
