@@ -34,11 +34,10 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * B29, as a user sees it (docs/session-stability.md, section 8): a project, the sample logs written to a real folder and a
- * real zip, a run started through the API with the real pipeline and the real Session Stability module, with and without
- * {@code moduleIds}, and the findings, the run's modules and the result document read back through the API. B29 delivered the
- * format and its structure (the three codes and the file-level members of the result, the rule statistics null); the rules,
- * their findings and the statistics come with B30.
+ * B29 (kept in step with B30), as a user sees it (docs/session-stability.md, section 8): a project, the sample logs written to
+ * a real folder and a real zip, a run started through the API with the real pipeline and the real Session Stability module,
+ * with and without {@code moduleIds}, and the findings, the run's modules and the result document read back through the API.
+ * B29 delivered the format and its structure; B30 the rules, their findings and the statistics (asserted here as they are now).
  */
 @QuarkusTest
 @TestProfile(B29AcceptanceTest.WorkerOn.class)
@@ -166,7 +165,7 @@ class B29AcceptanceTest {
         JsonNode document = result(run);
         assertEquals(1, document.get("logsTotal").asInt());
         assertEquals(1, document.get("logsAnalyzed").asInt());
-        assertTrue(document.get("thresholds").isNull());
+        assertEquals(5_242_880L, document.get("thresholds").get("maxGrowthBytesPerMinute").asLong());
         JsonNode log = document.get("logs").get(0);
         assertEquals("soak.session-stability.json", log.get("path").asString());
         assertEquals("ok", log.get("state").asString());
@@ -181,8 +180,8 @@ class B29AcceptanceTest {
         assertEquals(361, memory.get("samples").asInt());
         assertEquals(331, memory.get("windowSamples").asInt());
         assertEquals(32, memory.get("binsFilled").asInt());
-        assertTrue(memory.get("trend").isNull(), "the rules are not judged before B30");
-        assertTrue(memory.get("series").isNull());
+        assertEquals("stable", memory.get("trend").asString(), "B30 judges the rules");
+        assertEquals(32, memory.get("series").size());
     }
 
     @Test
@@ -207,7 +206,7 @@ class B29AcceptanceTest {
         assertEquals(31, handles.get("binsFilled").asInt());
         assertEquals(1, handles.get("gaps").asInt());
         assertEquals(200_000L, handles.get("longestGapMs").asLong());
-        assertEquals(List.of(), codes(findings(run, "session_stability")), "the rule findings of docs/session-stability.md 8.4 come with B30");
+        assertEquals(4, findings(run, "session_stability").size(), "the four rule findings of docs/session-stability.md 8.4 (B30)");
     }
 
     @Test

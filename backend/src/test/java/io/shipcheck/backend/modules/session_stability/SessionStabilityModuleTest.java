@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import java.util.function.IntToLongFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Tag;
@@ -88,7 +89,7 @@ class SessionStabilityModuleTest {
     }
 
     @Test
-    void givenTheBrokenSample_whenAnalyzed_thenTheStructureHasNoFindingAndTheDocumentIsTheGoldenOne() throws Exception {
+    void givenTheBrokenSample_whenAnalyzed_thenTheFourFindingsOfTheDocumentAndTheDocumentAreTheGoldenOnes() throws Exception {
         Outcome outcome = run(sample(SampleSessions.broken()));
 
         ModuleTestKit.assertGolden("session-stability-broken.json", outcome);
@@ -129,13 +130,56 @@ class SessionStabilityModuleTest {
                         run(ModuleTestKit.text("a-bad.session-stability.json", "{\n  \"format\": x\n}")),
                         run(ModuleTestKit.text("e.session-stability.json", EMPTY)),
                         run(fourFiles()),
-                        run(sample(SampleSessions.broken()))));
+                        run(sample(SampleSessions.broken())),
+                        run(sample(itemsSession()))));
+    }
+
+    private static String rows(IntToLongFunction value) {
+        return IntStream.range(0, 361)
+                .mapToObj(i -> "[" + (7_200_000L + 10_000L * i) + "," + value.applyAsLong(i) + "]")
+                .collect(Collectors.joining(","));
+    }
+
+    /** A count that leaks fast and a count that steps, over the same hour as the samples. */
+    private static byte[] itemsSession() {
+        return ("{" + H + ",\"resources\":["
+                        + "{\"id\":\"open_handles\",\"kind\":\"handles\",\"unit\":\"count\",\"samples\":[" + rows(i -> 200 + 10L * i) + "]},"
+                        + "{\"id\":\"scene_objects\",\"kind\":\"objects\",\"unit\":\"count\",\"samples\":["
+                        + rows(i -> 1000 + (i >= 180 ? 500 : 0)) + "]}]}")
+                .getBytes(StandardCharsets.UTF_8);
     }
 
     @Test
-    void givenTheDescriptor_whenRead_thenItDeclaresTheThreeCodesOfTheFirstStep() {
+    void givenACountThatLeaksAndACountThatSteps_whenAnalyzed_thenTheItemsFamilyOfCodesIsUsedWithItsParams() throws Exception {
+        Outcome outcome = run(sample(itemsSession()));
+
+        assertEquals(List.of("session_stability.items_leak_suspected", "session_stability.items_step_up"), codes(outcome));
+        RunFindingSink.Stored leak = outcome.findings().get(0);
+        assertEquals(Severity.HIGH, leak.severity());
+        assertEquals("handles", leak.params().get("resourceKind"));
+        assertEquals(10L, leak.params().get("maxTrendItemsPerMinute"));
+        assertEquals(60L, leak.params().get("trendItemsPerMinute"));
+        assertEquals(3_300_000L, leak.params().get("analyzedMs"));
+        RunFindingSink.Stored step = outcome.findings().get(1);
+        assertEquals(Severity.LOW, step.severity());
+        assertEquals(500L, step.params().get("stepItems"));
+        assertEquals(100L, step.params().get("minStepItems"));
+        assertEquals("objects", step.params().get("resourceKind"));
+    }
+
+    @Test
+    void givenTheDescriptor_whenRead_thenItDeclaresTheNineCodesInTheOrderOfTheCatalogue() {
         assertEquals(
-                List.of("session_stability.log_invalid", "session_stability.log_empty", "session_stability.logs_not_analyzed"),
+                List.of(
+                        "session_stability.log_invalid",
+                        "session_stability.log_empty",
+                        "session_stability.logs_not_analyzed",
+                        "session_stability.resource_not_judged",
+                        "session_stability.series_gap",
+                        "session_stability.bytes_step_up",
+                        "session_stability.items_step_up",
+                        "session_stability.bytes_leak_suspected",
+                        "session_stability.items_leak_suspected"),
                 MODULE.descriptor().findingCodes().stream().map(code -> code.code()).toList());
         assertEquals("session_stability", MODULE.descriptor().id());
         assertEquals("0.1.0", MODULE.descriptor().version());
@@ -217,7 +261,7 @@ class SessionStabilityModuleTest {
         assertEquals("a/other.session-stability.json", logs.get(0).get("path").asString());
         assertEquals("invalid", logs.get(0).get("state").asString());
         assertEquals("ok", logs.get(1).get("state").asString());
-        assertEquals(List.of("session_stability.log_invalid"), codes(outcome));
+        assertEquals(List.of("session_stability.log_invalid", "session_stability.resource_not_judged"), codes(outcome));
         assertEquals("unreadable", outcome.findings().get(0).params().get("sessionProblem"));
         assertEquals("", outcome.findings().get(0).params().get("sessionPointer"));
     }
@@ -252,7 +296,7 @@ class SessionStabilityModuleTest {
         assertEquals(0, entry.get("warmupMs").asInt());
         assertEquals(0, entry.get("resources").size());
         assertEquals(0, entry.get("resourcesOmitted").asInt());
-        assertTrue(document(outcome).get("thresholds").isNull());
+        assertEquals(5_242_880L, document(outcome).get("thresholds").get("maxGrowthBytesPerMinute").asLong());
     }
 
     @Test
@@ -285,14 +329,18 @@ class SessionStabilityModuleTest {
     }
 
     @Test
-    void givenAFileInWhichOneResourceIsEmptyAndAnotherHasSamples_whenAnalyzed_thenItIsOkAndTheEmptyResourceIsDescribedWithZeros()
+    void givenAFileInWhichOneResourceIsEmptyAndAnotherHasSamples_whenAnalyzed_thenItIsOkAndTheEmptyResourceIsNotJudgedWithZeros()
             throws Exception {
         Outcome outcome = run(ModuleTestKit.text(
                 "a.session-stability.json",
                 "{" + H + ",\"resources\":[{\"id\":\"a\",\"kind\":\"memory\",\"unit\":\"bytes\",\"samples\":[]},"
                         + "{\"id\":\"b\",\"kind\":\"other\",\"unit\":\"count\",\"samples\":[[10,1]]}]}"));
 
-        assertEquals(List.of(), codes(outcome));
+        assertEquals(List.of("session_stability.resource_not_judged", "session_stability.resource_not_judged"), codes(outcome));
+        assertEquals(
+                List.of("a", "b"),
+                outcome.findings().stream().map(f -> String.valueOf(f.params().get("resourceId"))).sorted().toList());
+        assertEquals(0L, outcome.findings().stream().filter(f -> f.params().get("resourceId").equals("a")).findFirst().orElseThrow().params().get("analyzedMs"));
         JsonNode entry = document(outcome).get("logs").get(0);
         assertEquals("ok", entry.get("state").asString());
         JsonNode empty = entry.get("resources").get(0);
@@ -305,16 +353,20 @@ class SessionStabilityModuleTest {
     }
 
     @Test
-    void givenAnOkFile_whenAnalyzed_thenTheMembersOfTheRulesAreNullAndThresholdsAreNull() throws Exception {
+    void givenAResourceThatIsNotJudged_whenAnalyzed_thenTheStatisticsAreNullTheLimitAndTheTrendAreSetAndThresholdsHoldTheTwoLimits()
+            throws Exception {
         Outcome outcome = run(ModuleTestKit.text("a.session-stability.json", VALID));
         JsonNode resource = document(outcome).get("logs").get(0).get("resources").get(0);
 
         for (String member : List.of(
-                "maxGrowthPerMinute", "trend", "startLevel", "endLevel", "peakLevel", "ratePerMinute", "tailRatePerMinute", "stepSize",
-                "stepMs", "series")) {
+                "startLevel", "endLevel", "peakLevel", "ratePerMinute", "tailRatePerMinute", "stepSize", "stepMs", "series")) {
             assertTrue(resource.get(member).isNull(), member);
         }
-        assertTrue(document(outcome).get("thresholds").isNull());
+        assertEquals("not_judged", resource.get("trend").asString());
+        assertEquals(5_242_880L, resource.get("maxGrowthPerMinute").asLong());
+        JsonNode thresholds = document(outcome).get("thresholds");
+        assertEquals(5_242_880L, thresholds.get("maxGrowthBytesPerMinute").asLong());
+        assertEquals(10L, thresholds.get("maxGrowthItemsPerMinute").asLong());
         assertEquals("mem", resource.get("id").asString());
         assertEquals("bytes", resource.get("unit").asString());
         assertEquals(2, resource.get("samples").asInt());
@@ -337,6 +389,43 @@ class SessionStabilityModuleTest {
         assertEquals(4, entry.get("resourcesOmitted").asInt());
     }
 
+    @Test
+    void givenResourcesWithAndWithoutAFinding_whenAnalyzed_thenThoseWithAFindingAreListedFirstEachGroupInTheOrderOfTheFile() throws Exception {
+        // `calm` and `calm2` are flat and have no finding; `late` has too short a series: its finding puts it first
+        String flat = rows(i -> 5);
+        String body = "{" + H + ",\"resources\":["
+                + "{\"id\":\"calm\",\"kind\":\"threads\",\"unit\":\"count\",\"samples\":[" + flat + "]},"
+                + "{\"id\":\"late\",\"kind\":\"threads\",\"unit\":\"count\",\"samples\":[[7200000,1]]},"
+                + "{\"id\":\"calm2\",\"kind\":\"threads\",\"unit\":\"count\",\"samples\":[" + flat + "]}]}";
+
+        JsonNode resources = document(run(ModuleTestKit.text("a.session-stability.json", body))).get("logs").get(0).get("resources");
+
+        assertEquals(List.of("late", "calm", "calm2"), List.of(
+                resources.get(0).get("id").asString(), resources.get(1).get("id").asString(), resources.get(2).get("id").asString()));
+        assertEquals("not_judged", resources.get(0).get("trend").asString());
+        assertEquals("stable", resources.get(1).get("trend").asString());
+    }
+
+    @Test
+    void givenSixteenResourcesOfWhichTheLastFourHaveAFinding_whenAnalyzed_thenTheFindingsComeFirstAndTheOmittedAreFlatOnes() throws Exception {
+        String flat = rows(i -> 5);
+        StringBuilder resources = new StringBuilder();
+        for (int n = 0; n < 16; n++) {
+            String samples = n >= 12 ? "[[7200000,1]]" : "[" + flat + "]";
+            resources.append(n == 0 ? "" : ",")
+                    .append("{\"id\":\"r").append(n).append("\",\"kind\":\"threads\",\"unit\":\"count\",\"samples\":").append(samples).append("}");
+        }
+
+        JsonNode entry = document(run(ModuleTestKit.text("a.session-stability.json", "{" + H + ",\"resources\":[" + resources + "]}")))
+                .get("logs").get(0);
+
+        assertEquals("r12", entry.get("resources").get(0).get("id").asString());
+        assertEquals("r15", entry.get("resources").get(3).get("id").asString());
+        assertEquals("r0", entry.get("resources").get(4).get("id").asString());
+        assertEquals("r7", entry.get("resources").get(11).get("id").asString());
+        assertEquals(4, entry.get("resourcesOmitted").asInt());
+    }
+
     // ---- three files are judged ----------------------------------------------------------------------------------
 
     private static Map<String, byte[]> fourFiles() {
@@ -351,9 +440,13 @@ class SessionStabilityModuleTest {
     void givenFourFiles_whenAnalyzed_thenTheFirstThreeAreJudgedAndTheFourthIsCounted() throws Exception {
         Outcome outcome = run(fourFiles());
 
-        assertEquals(1, outcome.findings().size());
-        RunFindingSink.Stored finding = outcome.findings().get(0);
-        assertEquals("session_stability.logs_not_analyzed", finding.code());
+        // the three judged files have one resource that is not judged each (two samples): three findings of the rules
+        assertEquals(4, outcome.findings().size());
+        assertEquals(3, outcome.findings().stream().filter(f -> f.code().equals("session_stability.resource_not_judged")).count());
+        RunFindingSink.Stored finding = outcome.findings().stream()
+                .filter(f -> f.code().equals("session_stability.logs_not_analyzed"))
+                .findFirst()
+                .orElseThrow();
         assertEquals(Severity.MEDIUM, finding.severity());
         assertNull(finding.path());
         assertEquals(Map.of("maxSessionLogs", 3L, "sessionLogsTotal", 4L), finding.params());
@@ -363,11 +456,13 @@ class SessionStabilityModuleTest {
     }
 
     @Test
-    void givenExactlyThreeFiles_whenAnalyzed_thenThereIsNoFinding() throws Exception {
+    void givenExactlyThreeFiles_whenAnalyzed_thenThereIsNoMarkerFinding() throws Exception {
         Map<String, byte[]> input = fourFiles();
         input.remove("s4.session-stability.json");
 
-        assertEquals(List.of(), run(input).findings());
+        assertEquals(
+                List.of("session_stability.resource_not_judged", "session_stability.resource_not_judged", "session_stability.resource_not_judged"),
+                codes(run(input)));
     }
 
     // ---- a read that fails ---------------------------------------------------------------------------------------
@@ -432,7 +527,9 @@ class SessionStabilityModuleTest {
     }
 
     private static void assertFirstUnreadableAndSecondJudged(Outcome outcome) {
-        assertEquals(1, outcome.findings().size(), outcome.json());
+        assertEquals(2, outcome.findings().size(), outcome.json());
+        assertEquals("session_stability.resource_not_judged", outcome.findings().get(1).code());
+        assertEquals("b.session-stability.json", outcome.findings().get(1).path());
         RunFindingSink.Stored finding = outcome.findings().get(0);
         assertEquals("a.session-stability.json", finding.path());
         assertEquals("unreadable", finding.params().get("sessionProblem"));

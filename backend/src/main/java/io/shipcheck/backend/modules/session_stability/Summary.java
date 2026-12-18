@@ -10,11 +10,11 @@ import java.util.Map;
 
 /**
  * The result document {@code session_stability.summary/1} (docs/session-stability.md, 5.2): the state of each file, its
- * labels, the sizes of the file and, per described resource, the counts that the file alone gives (the samples, the window,
- * the filled bins and the gaps). The members that the rules SS4 to SS7 will fill (the limit in force, the trend, the levels,
- * the rates, the step and the 32-slot series) and {@code thresholds} are {@code null} for a resource of an {@code ok} file
- * until then: the document never says 0 or "stable" for a statistic that was not computed. A file with no sample ({@code
- * empty}) or that could not be read ({@code invalid}) has no resource to describe: the lists are empty and the numbers final.
+ * labels, the sizes of the file and, per described resource, the counts of the window and the statistics of the rules SS4 to
+ * SS7 (the limit in force, the trend, the levels, the rates, the step and the 32-slot series), with the two limits in force in
+ * {@code thresholds}. A statistic is {@code null} only where section 4 says so (a resource that was not judged, no step): the
+ * document never says 0 or "stable" for a statistic that was not computed. A file with no sample ({@code empty}) or that
+ * could not be read ({@code invalid}) has no resource to describe: the lists are empty and the numbers final.
  * Nesting is exactly 6 levels at the deepest (document, {@code logs}, an entry, {@code resources}, a resource, {@code series}):
  * no member may be added below {@code series}.
  */
@@ -60,8 +60,12 @@ final class Summary {
         return entry;
     }
 
-    /** A file that was read: {@code ok}, or {@code empty} when it has no sample at all. */
-    static Map<String, Object> of(String path, SessionLog log) {
+    /**
+     * A file that was read: {@code ok}, or {@code empty} when it has no sample at all ({@code analysis} is null then).
+     * The described resources are at most {@value #MAX_DESCRIBED}: first those that have a finding in this file, then the
+     * others, each group in the order of the file (5.2).
+     */
+    static Map<String, Object> of(String path, SessionLog log, Rules.Analysis analysis) {
         boolean empty = log.samplesTotal() == 0;
         Map<String, Object> entry = new LinkedHashMap<>();
         entry.put("path", path);
@@ -77,11 +81,22 @@ final class Summary {
         entry.put("warmupMs", log.warmupMs());
         List<Map<String, Object>> described = new ArrayList<>();
         if (!empty) {
-            for (Resource resource : log.resources()) {
+            List<Rules.Judgement> ordered = new ArrayList<>();
+            for (Rules.Judgement judgement : analysis.resources()) {
+                if (!judgement.findings().isEmpty()) {
+                    ordered.add(judgement);
+                }
+            }
+            for (Rules.Judgement judgement : analysis.resources()) {
+                if (judgement.findings().isEmpty()) {
+                    ordered.add(judgement);
+                }
+            }
+            for (Rules.Judgement judgement : ordered) {
                 if (described.size() >= MAX_DESCRIBED) {
                     break;
                 }
-                described.add(resource(log, resource));
+                described.add(resource(judgement));
             }
         }
         entry.put("resources", List.copyOf(described));
@@ -89,9 +104,14 @@ final class Summary {
         return entry;
     }
 
-    /** One resource: what the file alone tells, and the members of the rules as {@code null} (5.2). */
-    private static Map<String, Object> resource(SessionLog log, Resource resource) {
-        Window window = log.window(resource);
+    /**
+     * One resource (5.2): the counts of the file, the limit in force, the trend and the statistics of the rules. A statistic
+     * is {@code null} only where section 4 says so: a resource that was not judged has none, a resource without a step has
+     * no {@code stepSize} and {@code stepMs}.
+     */
+    private static Map<String, Object> resource(Rules.Judgement judgement) {
+        Resource resource = judgement.resource();
+        Window window = judgement.window();
         Map<String, Object> described = new LinkedHashMap<>();
         described.put("id", resource.id());
         described.put("kind", resource.kind().wire());
@@ -102,16 +122,16 @@ final class Summary {
         described.put("binsFilled", (long) window.binsFilled());
         described.put("gaps", (long) window.gaps());
         described.put("longestGapMs", window.longestGapMs());
-        described.put("maxGrowthPerMinute", null);
-        described.put("trend", null);
-        described.put("startLevel", null);
-        described.put("endLevel", null);
-        described.put("peakLevel", null);
-        described.put("ratePerMinute", null);
-        described.put("tailRatePerMinute", null);
-        described.put("stepSize", null);
-        described.put("stepMs", null);
-        described.put("series", null);
+        described.put("maxGrowthPerMinute", judgement.limit());
+        described.put("trend", judgement.trend().wire());
+        described.put("startLevel", judgement.startLevel());
+        described.put("endLevel", judgement.endLevel());
+        described.put("peakLevel", judgement.peakLevel());
+        described.put("ratePerMinute", judgement.ratePerMinute());
+        described.put("tailRatePerMinute", judgement.tailRatePerMinute());
+        described.put("stepSize", judgement.stepSize());
+        described.put("stepMs", judgement.stepMs());
+        described.put("series", judgement.series());
         return described;
     }
 }

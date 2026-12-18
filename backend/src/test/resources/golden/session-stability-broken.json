@@ -1,1 +1,16 @@
-[]
+[
+  { "code": "session_stability.bytes_leak_suspected", "severity": "medium",
+    "params": { "analyzedMs": 3300000, "endBytes": 1558183936, "maxTrendBytesPerMinute": 5242880, "resourceId": "process_memory",
+                "resourceKind": "memory", "startBytes": 838860800, "trendBytesPerMinute": 15733657 },
+    "path": "soak.session-stability.json", "line": null, "excerpt": null },
+  { "code": "session_stability.bytes_step_up", "severity": "low",
+    "params": { "minStepBytes": 52428800, "resourceId": "gpu_memory", "resourceKind": "gpu_memory", "stepBytes": 536870912, "stepMs": 1898437 },
+    "path": "soak.session-stability.json", "line": null, "excerpt": null },
+  { "code": "session_stability.resource_not_judged", "severity": "low",
+    "params": { "analyzedMs": 420000, "binsFilled": 32, "minAnalyzedMs": 900000, "minBins": 24, "minSamples": 64,
+                "notJudgedReason": "too_short", "resourceId": "scene_objects", "windowSamples": 43 },
+    "path": "soak.session-stability.json", "line": null, "excerpt": null },
+  { "code": "session_stability.series_gap", "severity": "low",
+    "params": { "firstGapMs": 2690000, "longestSampleGapMs": 200000, "maxGapMs": 60000, "resourceId": "open_handles", "sampleGaps": 1 },
+    "path": "soak.session-stability.json", "line": null, "excerpt": null }
+]

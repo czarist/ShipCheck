@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
  * an {@link OutOfMemoryError}. The file is built when the module reads it and is not kept by the input. It prints one line:
  * {@code RESULT codes=... problems=... state=... samples=...}.
  *
- * <p>Arguments: {@code valid}, {@code non-latin}, {@code too-large}, {@code too-many-samples}, {@code deep},
+ * <p>Arguments: {@code valid}, {@code judged}, {@code non-latin}, {@code too-large}, {@code too-many-samples}, {@code deep},
  * {@code long-name}, {@code wide}.
  */
 public final class SessionStabilityMemoryProbe {
@@ -104,12 +104,17 @@ public final class SessionStabilityMemoryProbe {
 
     /** {@code resources} resources of {@code each} widest rows, the last one of {@code lastOne} when that is above 0. */
     private static Out samples(Out out, int resources, int each, int lastOne) {
+        return samples(out, resources, each, lastOne, 1, false);
+    }
+
+    /** The same, {@code step} ms apart and, when {@code alternating}, with the value jumping between 0 and 2^53 - 1. */
+    private static Out samples(Out out, int resources, int each, int lastOne, int step, boolean alternating) {
         out.put("\"resources\":[");
         for (int r = 0; r < resources; r++) {
             int count = r == resources - 1 && lastOne > 0 ? lastOne : each;
             out.put(r == 0 ? "" : ",").put("{\"id\":\"r").put(r).put("\",\"kind\":\"handles\",\"unit\":\"count\",\"samples\":[");
             for (int i = 0; i < count; i++) {
-                out.put(i == 0 ? "" : ",").put("[").put(FIRST_TIME + i).put(",9007199254740991]");
+                out.put(i == 0 ? "" : ",").put("[").put((step > 1 ? 0 : FIRST_TIME) + (long) i * step).put(alternating && i % 2 == 0 ? ",0]" : ",9007199254740991]");
             }
             out.put("]}");
         }
@@ -123,6 +128,11 @@ public final class SessionStabilityMemoryProbe {
 
     private static byte[] valid() {
         return valid(new Out(EIGHT_MIB).put(HEAD));
+    }
+
+    /** Four resources of 50000 samples 40 ms apart (a window of 2000000 ms, so judged) that jump between 0 and 2^53 - 1. */
+    private static byte[] judged() {
+        return samples(new Out(EIGHT_MIB).put(HEAD), 4, SessionReader.MAX_RESOURCE_SAMPLES, 0, 40, true).put("}").paddedWithSpaces();
     }
 
     private static byte[] nonLatin() {
@@ -168,6 +178,7 @@ public final class SessionStabilityMemoryProbe {
         InputFiles files =
                 switch (args[0]) {
                     case "valid" -> new Recipe(EIGHT_MIB, SessionStabilityMemoryProbe::valid);
+                    case "judged" -> new Recipe(EIGHT_MIB, SessionStabilityMemoryProbe::judged);
                     case "non-latin" -> new Recipe(EIGHT_MIB, SessionStabilityMemoryProbe::nonLatin);
                     case "too-large" -> new Recipe(EIGHT_MIB, () -> new byte[EIGHT_MIB + 1]);
                     case "too-many-samples" -> new Recipe(EIGHT_MIB, SessionStabilityMemoryProbe::tooManySamples);

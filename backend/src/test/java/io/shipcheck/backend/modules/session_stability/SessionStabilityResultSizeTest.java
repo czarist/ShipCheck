@@ -85,11 +85,21 @@ class SessionStabilityResultSizeTest {
         return resource;
     }
 
+    private static Rules.Analysis analyze(SessionLog log) {
+        try {
+            return Rules.analyze(log, Thresholds.defaults(), () -> false);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<String, Object> worst(boolean widest) {
         List<Map<String, Object>> entries = new ArrayList<>();
+        SessionLog log = worstLog();
+        Rules.Analysis analysis = analyze(log);
         for (int i = 0; i < SessionStabilityModule.MAX_LOGS; i++) {
-            Map<String, Object> entry = Summary.of(longest(1024), worstLog());
+            Map<String, Object> entry = Summary.of(longest(1024), log, analysis);
             if (widest) {
                 entry.put("samples", 200_000L);
                 entry.put("durationMs", MAX_TIME);
@@ -102,7 +112,7 @@ class SessionStabilityResultSizeTest {
         Map<String, Object> thresholds = new LinkedHashMap<>();
         thresholds.put("maxGrowthBytesPerMinute", 1L << 40);
         thresholds.put("maxGrowthItemsPerMinute", 1_000_000L);
-        return Summary.document(99_999, entries, widest ? thresholds : null);
+        return Summary.document(99_999, entries, widest ? thresholds : Thresholds.defaults().toDocument());
     }
 
     private static int values(JsonNode node) {
@@ -162,6 +172,37 @@ class SessionStabilityResultSizeTest {
         assertTrue(bytes <= 54_359, bytes + " bytes against the 54359 of the format document");
         assertEquals(1917, values(tree) - 1);
         // the nesting is exactly six levels: document, logs, entry, resources, resource, series
+        assertEquals(6, depth(tree));
+    }
+
+    @Test
+    void givenTwelveResourcesThatStepFromZeroToTheLargestValue_whenJudgedAndSummarisedByTheProductionPath_thenTheWholeDocumentIsBelowTheLimits() {
+        // twelve judged resources of 16000 samples (192000 of the 200000 of a file), a step of 2^53 - 1 in the middle of each
+        List<Resource> resources = new ArrayList<>();
+        for (int r = 0; r < 12; r++) {
+            long[] times = new long[16_000];
+            long[] values = new long[16_000];
+            for (int i = 0; i < times.length; i++) {
+                times[i] = 250L * i;
+                values[i] = i < 8_000 ? 0 : MAX_VALUE;
+            }
+            resources.add(new Resource("r".repeat(37) + String.format("%03d", r), Kind.GPU_MEMORY, Unit.BYTES, 1L << 40, times, values));
+        }
+        SessionLog log = new SessionLog(longest(120), longest(120), longest(120), 0, resources);
+        Rules.Analysis analysis = analyze(log);
+        List<Map<String, Object>> entries = new ArrayList<>();
+        for (int i = 0; i < SessionStabilityModule.MAX_LOGS; i++) {
+            entries.add(Summary.of(longest(1024), log, analysis));
+        }
+
+        JsonNode tree = assertBelowTheLimits(Summary.document(99_999, entries, Thresholds.defaults().toDocument()));
+
+        JsonNode resource = tree.get("logs").get(0).get("resources").get(0);
+        assertEquals("step", resource.get("trend").asString());
+        assertEquals(MAX_VALUE, resource.get("stepSize").asLong());
+        assertEquals(MAX_VALUE, resource.get("endLevel").asLong());
+        assertEquals(0L, resource.get("ratePerMinute").asLong());
+        assertEquals(32, resource.get("series").size());
         assertEquals(6, depth(tree));
     }
 }

@@ -25,7 +25,7 @@ import org.junit.jupiter.api.io.TempDir;
 class SessionStabilityMemoryTest {
 
     private static final int HEAP_MEGABYTES = 96;
-    private static final String VALID = "RESULT codes=[] problems=[] state=ok samples=200000";
+    private static final String VALID = "RESULT codes=[session_stability.resource_not_judged] problems=[] state=ok samples=200000";
 
     @TempDir
     Path tmp;
@@ -66,6 +66,11 @@ class SessionStabilityMemoryTest {
     @Test
     void givenAnEightMebibyteFileOfTheMostSamplesAllowed_whenAnalyzedInTheSizedHeap_thenItIsReadAndJudged() throws Exception {
         assertResult("valid", VALID);
+    }
+
+    @Test
+    void givenTwoHundredThousandSamplesInAJudgedWindow_whenAnalyzedInTheSizedHeap_thenTheRulesRunAndItIsRead() throws Exception {
+        assertResult("judged", "RESULT codes=[] problems=[] state=ok samples=200000");
     }
 
     @Test

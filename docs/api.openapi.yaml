@@ -10,7 +10,7 @@ info:
     codes and `ParamExpectedType` `array`; nothing that exists changes. 0.3.0 (B7 stage 2) added the result document of a
     module (`GET /runs/{runId}/modules/{moduleId}/result`), the AI report operations, five error codes,
     `RunModule.hasResult`, `Module.aiReport` and the finding codes of the module `build_integrity`.
-    Status: approved 0.9.0 (0.9.0 is a minor, additive release, published whole by B29, which implements part of it (three of the nine codes of `session_stability` and the file-level members of its result document) and B30 the rest; 0.8.0 is a minor, additive release, published whole by B27, which implements part of it (three of the twelve codes of `layout_stress` and the file-level members of its result document) and B28 the rest (both are implemented); 0.7.0 is a minor, additive release, published whole by B25, which implemented part of it (three of the seven codes of `ui_contrast` and the file-level members of its result document) and B26 the rest (both are implemented); 0.6.0 is a minor, additive release, published whole by B20, which implemented part of it (three of the eight codes of `audio_cues` and the file-level members of its result document) and B21 the rest; 0.5.0 is a minor, additive release, published whole by B14, which implemented part of it and B15 the rest; 0.4.0 is a minor, additive release, published whole by B10, which implemented part of it,
+    Status: approved 0.9.0 (0.9.0 is a minor, additive release, published whole by B29, which implemented part of it (three of the nine codes of `session_stability` and the file-level members of its result document) and B30 the rest (both are implemented); 0.8.0 is a minor, additive release, published whole by B27, which implements part of it (three of the twelve codes of `layout_stress` and the file-level members of its result document) and B28 the rest (both are implemented); 0.7.0 is a minor, additive release, published whole by B25, which implemented part of it (three of the seven codes of `ui_contrast` and the file-level members of its result document) and B26 the rest (both are implemented); 0.6.0 is a minor, additive release, published whole by B20, which implemented part of it (three of the eight codes of `audio_cues` and the file-level members of its result document) and B21 the rest; 0.5.0 is a minor, additive release, published whole by B14, which implemented part of it and B15 the rest; 0.4.0 is a minor, additive release, published whole by B10, which implemented part of it,
     and B11 the rest (both are implemented); 0.3.0 is a minor, additive release, see above; 0.2.0 only added to 0.1.1; 0.2.1 changes no endpoint, member, code, status or limit and settles the cases of the ingestion text that 0.2.0 left open, three of them as rules; 0.2.2 changes no wire shape and states what the first implementation of the `POST` and the worker settled: see the changelog and "Settled by the first implementation" of `docs/api.md`; 0.2.3 changes no response shape and no endpoint, member, code or status, but tightens what `PATCH /settings` accepts: which base URLs and which keys are `validation.invalid_url` and `validation.invalid_characters`, and at most 20 `validation.unknown_field` violations per request; see the changelog). Owner: backend lane.
     Errors carry a stable `code` and `params`, never display text; the frontend translates them.
     404, 405 and 413 apply to every path. A 405 carries an `Allow` header listing the methods the path supports.
@@ -1442,7 +1442,7 @@ paths:
               schema: { $ref: "#/components/schemas/ModuleList" }
               examples:
                 builtIn:
-                  summary: The built-in module, Build Integrity and Input Sequence, the contract whole (the thirteen codes of Build Integrity and the ten of Input Sequence, and the AI report of both; the running backend lists exactly this since B11, and `ui_contrast` since B26; `layout_stress` is listed whole in the contract, the running backend lists its three codes of B27 and `aiReport` false until B28; `session_stability` is listed whole in the contract, the running backend lists its three codes of B29 and `aiReport` false until B30).
+                  summary: The built-in module, Build Integrity and Input Sequence, the contract whole (the thirteen codes of Build Integrity and the ten of Input Sequence, and the AI report of both; the running backend lists exactly this since B11, and `ui_contrast` since B26, `layout_stress` since B28 and `session_stability` since B30, so every module lists all its codes and `aiReport` true).
                   value:
                     items:
                       - id: audio_cues
@@ -1880,7 +1880,7 @@ paths:
                                 items: []
                             layoutsOmitted: 0
                 recordedSessionLogs:
-                  summary: One log judged, the complete sample of `docs/session-stability.md` 8.3 as B29 records it (the counts of the file; the members of the rules and `thresholds` are `null` until B30).
+                  summary: One log judged, the complete sample of `docs/session-stability.md` 8.3 as B30 records it (the counts of the file, the limits in force and the statistics of the rules; no finding).
                   value:
                     runId: 019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f
                     moduleId: session_stability
@@ -1889,7 +1889,7 @@ paths:
                     document:
                         logsTotal: 1
                         logsAnalyzed: 1
-                        thresholds: null
+                        thresholds: { maxGrowthBytesPerMinute: 5242880, maxGrowthItemsPerMinute: 10 }
                         logs:
                           - path: soak.session-stability.json
                             state: ok
@@ -1903,9 +1903,9 @@ paths:
                             warmupMs: 300000
                             resourcesOmitted: 0
                             resources:
-                              - { id: process_memory, kind: memory, unit: bytes, samples: 361, windowSamples: 331, analyzedMs: 3300000, binsFilled: 32, gaps: 0, longestGapMs: 10000, maxGrowthPerMinute: null, trend: null, startLevel: null, endLevel: null, peakLevel: null, ratePerMinute: null, tailRatePerMinute: null, stepSize: null, stepMs: null, series: null }
-                              - { id: open_handles, kind: handles, unit: count, samples: 361, windowSamples: 331, analyzedMs: 3300000, binsFilled: 32, gaps: 0, longestGapMs: 10000, maxGrowthPerMinute: null, trend: null, startLevel: null, endLevel: null, peakLevel: null, ratePerMinute: null, tailRatePerMinute: null, stepSize: null, stepMs: null, series: null }
-                              - { id: worker_threads, kind: threads, unit: count, samples: 361, windowSamples: 331, analyzedMs: 3300000, binsFilled: 32, gaps: 0, longestGapMs: 10000, maxGrowthPerMinute: null, trend: null, startLevel: null, endLevel: null, peakLevel: null, ratePerMinute: null, tailRatePerMinute: null, stepSize: null, stepMs: null, series: null }
+                              - { id: process_memory, kind: memory, unit: bytes, samples: 361, windowSamples: 331, analyzedMs: 3300000, binsFilled: 32, gaps: 0, longestGapMs: 10000, maxGrowthPerMinute: 5242880, trend: stable, startLevel: 880803840, endLevel: 880803840, peakLevel: 880803840, ratePerMinute: 0, tailRatePerMinute: 0, stepSize: null, stepMs: null, series: [880803840, 879755264, 880803840, 880803840, 880803840, 879755264, 880803840, 879755264, 880803840, 880803840, 880803840, 880803840, 880803840, 880803840, 880803840, 880803840, 880803840, 880803840, 879755264, 880803840, 879755264, 880803840, 880803840, 880803840, 879755264, 880803840, 879755264, 880803840, 880803840, 880803840, 880803840, 880803840] }
+                              - { id: open_handles, kind: handles, unit: count, samples: 361, windowSamples: 331, analyzedMs: 3300000, binsFilled: 32, gaps: 0, longestGapMs: 10000, maxGrowthPerMinute: 10, trend: stable, startLevel: 401, endLevel: 401, peakLevel: 401, ratePerMinute: 0, tailRatePerMinute: 0, stepSize: null, stepMs: null, series: [401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401, 401] }
+                              - { id: worker_threads, kind: threads, unit: count, samples: 361, windowSamples: 331, analyzedMs: 3300000, binsFilled: 32, gaps: 0, longestGapMs: 10000, maxGrowthPerMinute: 10, trend: stable, startLevel: 32, endLevel: 32, peakLevel: 32, ratePerMinute: 0, tailRatePerMinute: 0, stepSize: null, stepMs: null, series: [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32] }
                 noManifest:
                   summary: The build has no manifest.
                   value:
@@ -4219,7 +4219,7 @@ components:
     SessionStabilityTrend:
       type: string
       enum: [growing, step, recovered, plateau, stable, not_judged]
-      description: "`trend` of a resource (`docs/session-stability.md` 4.6): the first that holds, in this order. Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11). `null` in the resource until B30 implements the rules."
+      description: "`trend` of a resource (`docs/session-stability.md` 4.6): the first that holds, in this order. Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11). Always set since B30 (`not_judged` for a resource that has no evidence)."
     SessionStabilityThresholds:
       type: object
       required: [maxGrowthBytesPerMinute, maxGrowthItemsPerMinute]
@@ -4238,7 +4238,7 @@ components:
     SessionStabilityResource:
       type: object
       required: [id, kind, unit, samples, windowSamples, analyzedMs, binsFilled, gaps, longestGapMs, maxGrowthPerMinute, trend, startLevel, endLevel, peakLevel, ratePerMinute, tailRatePerMinute, stepSize, stepMs, series]
-      description: "One described resource (`docs/session-stability.md` 5.2). The counts are computed from the log alone (B29); the members of the rules, from `maxGrowthPerMinute` to `series`, are `null` until B30 and afterwards only where the format document says so (`not_judged`, no step)."
+      description: "One described resource (`docs/session-stability.md` 5.2). The counts are computed from the log alone (B29); the members of the rules, from `maxGrowthPerMinute` to `series`, are `null` only where the format document says so (`not_judged`, no step), written by B30."
       properties:
         id: { type: string, pattern: '^[a-z][a-z0-9_]{0,39}$' }
         kind: { type: string, enum: [memory, gpu_memory, handles, threads, objects, other] }
@@ -4289,7 +4289,7 @@ components:
     SessionStabilitySummary:
       type: object
       required: [logsTotal, logsAnalyzed, thresholds, logs]
-      description: "The document `session_stability.summary/1` (the schema name is not a member). Semantics: `docs/session-stability.md` 5.2. `thresholds` holds the two limits in force; it is `null` until the module implements the rules (B30)."
+      description: "The document `session_stability.summary/1` (the schema name is not a member). Semantics: `docs/session-stability.md` 5.2. `thresholds` holds the two limits in force; B30 always sets it."
       properties:
         logsTotal: { type: integer, minimum: 1 }
         logsAnalyzed: { type: integer, minimum: 1, maximum: 3 }

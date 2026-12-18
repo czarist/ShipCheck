@@ -1,7 +1,7 @@
 {
   "logsTotal": 1,
   "logsAnalyzed": 1,
-  "thresholds": null,
+  "thresholds": { "maxGrowthBytesPerMinute": 5242880, "maxGrowthItemsPerMinute": 10 },
   "logs": [
     {
       "path": "soak.session-stability.json",
@@ -13,20 +13,24 @@
       "warmupMs": 300000,
       "resources": [
         { "id": "process_memory", "kind": "memory", "unit": "bytes", "samples": 361, "windowSamples": 331, "analyzedMs": 3300000, "binsFilled": 32, "gaps": 0, "longestGapMs": 10000,
-          "maxGrowthPerMinute": null, "trend": null, "startLevel": null, "endLevel": null, "peakLevel": null,
-          "ratePerMinute": null, "tailRatePerMinute": null, "stepSize": null, "stepMs": null, "series": null },
+          "maxGrowthPerMinute": 5242880, "trend": "growing", "startLevel": 838860800, "endLevel": 1558183936, "peakLevel": 1613234176,
+          "ratePerMinute": 15733657, "tailRatePerMinute": 15963775, "stepSize": null, "stepMs": null,
+          "series": [838860800, 837812224, 838860800, 852492288, 879755264, 907018240, 934805504, 962068480, 989331456, 1017118720, 1044381696, 1071644672, 1099431936, 1126694912, 1153957888, 1173880832, 1209008128, 1228931072, 1256194048, 1283981312, 1311244288, 1338507264, 1366294528, 1393557504, 1420820480, 1448607744, 1475870720, 1503133696, 1530920960, 1558183936, 1585446912, 1613234176] },
         { "id": "gpu_memory", "kind": "gpu_memory", "unit": "bytes", "samples": 361, "windowSamples": 331, "analyzedMs": 3300000, "binsFilled": 32, "gaps": 0, "longestGapMs": 10000,
-          "maxGrowthPerMinute": null, "trend": null, "startLevel": null, "endLevel": null, "peakLevel": null,
-          "ratePerMinute": null, "tailRatePerMinute": null, "stepSize": null, "stepMs": null, "series": null },
+          "maxGrowthPerMinute": 5242880, "trend": "step", "startLevel": 1073741824, "endLevel": 1610612736, "peakLevel": 1610612736,
+          "ratePerMinute": 0, "tailRatePerMinute": 0, "stepSize": 536870912, "stepMs": 1898437,
+          "series": [1073741824, 1073741824, 1073741824, 1073741824, 1073741824, 1073741824, 1073741824, 1073741824, 1073741824, 1073741824, 1073741824, 1073741824, 1073741824, 1073741824, 1073741824, 1610612736, 1610612736, 1610612736, 1610612736, 1610612736, 1610612736, 1610612736, 1610612736, 1610612736, 1610612736, 1610612736, 1610612736, 1610612736, 1610612736, 1610612736, 1610612736, 1610612736] },
         { "id": "open_handles", "kind": "handles", "unit": "count", "samples": 342, "windowSamples": 312, "analyzedMs": 3300000, "binsFilled": 31, "gaps": 1, "longestGapMs": 200000,
-          "maxGrowthPerMinute": null, "trend": null, "startLevel": null, "endLevel": null, "peakLevel": null,
+          "maxGrowthPerMinute": 10, "trend": "plateau", "startLevel": 560, "endLevel": 1960, "peakLevel": 1960,
+          "ratePerMinute": 32, "tailRatePerMinute": 0, "stepSize": null, "stepMs": null,
+          "series": [480, 560, 640, 728, 808, 888, 976, 1056, 1136, 1224, 1304, 1384, 1472, 1552, 1632, 1712, 1800, 1880, 1960, 1960, 1960, 1960, null, 1960, 1960, 1960, 1960, 1960, 1960, 1960, 1960, 1960] },
+        { "id": "scene_objects", "kind": "objects", "unit": "count", "samples": 73, "windowSamples": 43, "analyzedMs": 420000, "binsFilled": 32, "gaps": 0, "longestGapMs": 10000,
+          "maxGrowthPerMinute": 10, "trend": "not_judged", "startLevel": null, "endLevel": null, "peakLevel": null,
           "ratePerMinute": null, "tailRatePerMinute": null, "stepSize": null, "stepMs": null, "series": null },
         { "id": "worker_threads", "kind": "threads", "unit": "count", "samples": 361, "windowSamples": 331, "analyzedMs": 3300000, "binsFilled": 32, "gaps": 0, "longestGapMs": 10000,
-          "maxGrowthPerMinute": null, "trend": null, "startLevel": null, "endLevel": null, "peakLevel": null,
-          "ratePerMinute": null, "tailRatePerMinute": null, "stepSize": null, "stepMs": null, "series": null },
-        { "id": "scene_objects", "kind": "objects", "unit": "count", "samples": 73, "windowSamples": 43, "analyzedMs": 420000, "binsFilled": 32, "gaps": 0, "longestGapMs": 10000,
-          "maxGrowthPerMinute": null, "trend": null, "startLevel": null, "endLevel": null, "peakLevel": null,
-          "ratePerMinute": null, "tailRatePerMinute": null, "stepSize": null, "stepMs": null, "series": null }
+          "maxGrowthPerMinute": 10, "trend": "stable", "startLevel": 32, "endLevel": 32, "peakLevel": 32,
+          "ratePerMinute": 0, "tailRatePerMinute": 0, "stepSize": null, "stepMs": null,
+          "series": [32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32, 32] }
       ],
       "resourcesOmitted": 0
     }
