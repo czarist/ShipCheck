@@ -76,7 +76,7 @@ class UiContrastModuleTest {
     // ---- the samples -------------------------------------------------------------------------------------
 
     @Test
-    void givenTheCompleteSample_whenAnalyzed_thenThereIsNoFindingAndTheDocumentIsTheFileLevelOne() throws Exception {
+    void givenTheCompleteSample_whenAnalyzed_thenThereIsNoFindingAndTheDocumentIsTheGoldenOne() throws Exception {
         Outcome outcome = run(sample(SampleUiExports.complete()));
 
         assertTrue(outcome.applied());
@@ -86,7 +86,7 @@ class UiContrastModuleTest {
     }
 
     @Test
-    void givenTheBrokenSample_whenAnalyzed_thenTheExportIsValidAndTheSizesAreCounted() throws Exception {
+    void givenTheBrokenSample_whenAnalyzed_thenTheSixFindingsAndTheDocumentAreTheGoldenOnes() throws Exception {
         Outcome outcome = run(sample(SampleUiExports.broken()));
 
         ModuleTestKit.assertGolden("ui-contrast-broken.json", outcome);
@@ -127,13 +127,21 @@ class UiContrastModuleTest {
                         run(ModuleTestKit.text("a-bad.ui-contrast.json", "{\n  \"format\": x\n}")),
                         run(ModuleTestKit.text("e.ui-contrast.json", EMPTY)),
                         run(fiveExports()),
-                        run(sample(SampleUiExports.broken()))));
+                        run(sample(SampleUiExports.broken())),
+                        run(ModuleTestKit.text("many.ui-contrast.json", manyFailing(5000)))));
     }
 
     @Test
-    void givenTheDescriptor_whenRead_thenItDeclaresTheThreeCodesOfTheFormat() {
+    void givenTheDescriptor_whenRead_thenItDeclaresTheSevenCodesOfTheModule() {
         assertEquals(
-                List.of("ui_contrast.export_invalid", "ui_contrast.export_empty", "ui_contrast.exports_not_analyzed"),
+                List.of(
+                        "ui_contrast.export_invalid",
+                        "ui_contrast.export_empty",
+                        "ui_contrast.exports_not_analyzed",
+                        "ui_contrast.text_contrast_low",
+                        "ui_contrast.component_contrast_low",
+                        "ui_contrast.cvd_collapse",
+                        "ui_contrast.findings_truncated"),
                 MODULE.descriptor().findingCodes().stream().map(code -> code.code()).toList());
         assertEquals("ui_contrast", MODULE.descriptor().id());
         assertEquals("0.1.0", MODULE.descriptor().version());
@@ -242,7 +250,7 @@ class UiContrastModuleTest {
         assertEquals(0, entry.get("failingText").asInt());
         assertEquals(0, entry.get("collapsing").get("protanopia").asInt());
         assertTrue(entry.get("worstRatioHundredths").isNull());
-        assertTrue(document(outcome).get("thresholds").isNull());
+        assertEquals("AA", document(outcome).get("thresholds").get("level").asString());
     }
 
     @Test
@@ -275,16 +283,68 @@ class UiContrastModuleTest {
     }
 
     @Test
-    void givenAnOkExport_whenAnalyzed_thenTheMembersOfTheRulesAreNullNotZero() throws Exception {
-        JsonNode entry = document(run(ModuleTestKit.text("a.ui-contrast.json", VALID))).get("exports").get(0);
+    void givenAnOkExport_whenAnalyzed_thenTheMembersOfTheRulesAreComputed() throws Exception {
+        Outcome outcome = run(ModuleTestKit.text("a.ui-contrast.json", VALID));
+        JsonNode entry = document(outcome).get("exports").get(0);
 
         assertEquals("ok", entry.get("state").asString());
-        for (String member : List.of(
-                "failingText", "failingComponent", "collapsing", "worstRatioHundredths", "screenList", "screensOmitted", "items", "itemsOmitted")) {
-            assertTrue(entry.get(member).isNull(), member);
-        }
+        assertEquals(0, entry.get("failingText").asInt());
+        assertEquals(0, entry.get("failingComponent").asInt());
+        assertEquals(0, entry.get("collapsing").get("deuteranopia").asInt());
+        assertEquals(2100, entry.get("worstRatioHundredths").asInt());
+        assertEquals(1, entry.get("screenList").size());
+        assertEquals(0, entry.get("screensOmitted").asInt());
+        assertEquals(1, entry.get("items").size());
+        assertEquals(0, entry.get("itemsOmitted").asInt());
         assertEquals(1, entry.get("textElements").asInt());
         assertEquals(1, entry.get("screens").asInt());
+        assertEquals(List.of(), codes(outcome));
+    }
+
+    /** 5000 failing text elements in one screen: {@code #777777} on white, 16 px (docs/ui-contrast.md 8.6). */
+    static String manyFailing(int count) {
+        StringBuilder out = new StringBuilder("{" + H + ",\"screens\":[{\"id\":\"a\",\"elements\":[");
+        for (int i = 0; i < count; i++) {
+            out.append(i == 0 ? "" : ",")
+                    .append("{\"id\":\"e")
+                    .append(i)
+                    .append("\",\"kind\":\"text\",\"fg\":\"#777777\",\"bg\":\"#ffffff\",\"sizePx\":16}");
+        }
+        return out.append("]}]}").toString();
+    }
+
+    @Test
+    void given5000FailingTextElements_whenAnalyzed_thenTwoHundredFindingsAndTheMarkerWithTheRealTotal() throws Exception {
+        Outcome outcome = run(ModuleTestKit.text("many.ui-contrast.json", manyFailing(5000)));
+
+        assertEquals(201, outcome.findings().size());
+        long low = outcome.findings().stream().filter(f -> f.code().equals("ui_contrast.text_contrast_low")).count();
+        assertEquals(200, low);
+        RunFindingSink.Stored marker = outcome.findings().stream()
+                .filter(f -> f.code().equals("ui_contrast.findings_truncated"))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(Severity.MEDIUM, marker.severity());
+        assertEquals(200L, ((Number) marker.params().get("maxFindings")).longValue());
+        assertEquals(5000L, ((Number) marker.params().get("findingsTotal")).longValue());
+        assertEquals("many.ui-contrast.json", marker.path());
+        // the first 200 of the file: equal in severity and code, so the order of the document decides
+        List<String> kept = outcome.findings().stream()
+                .filter(f -> f.code().equals("ui_contrast.text_contrast_low"))
+                .map(f -> String.valueOf(f.params().get("elementId")))
+                .sorted()
+                .toList();
+        List<String> first = new ArrayList<>();
+        for (int i = 0; i < 200; i++) {
+            first.add("e" + i);
+        }
+        first.sort(String::compareTo);
+        assertEquals(first, kept);
+        JsonNode entry = document(outcome).get("exports").get(0);
+        assertEquals(5000, entry.get("failingText").asInt());
+        assertEquals(12, entry.get("items").size());
+        assertEquals(4988, entry.get("itemsOmitted").asInt());
+        assertEquals(447, entry.get("worstRatioHundredths").asInt());
     }
 
     // ---- four exports are judged -------------------------------------------------------------------------------

@@ -1,1 +1,22 @@
-[]
+[
+  { "code": "ui_contrast.component_contrast_low", "severity": "high",
+    "params": { "elementId": "divider", "ratioHundredths": 157, "requiredHundredths": 300, "screenId": "main_menu" },
+    "path": "screens.ui-contrast.json", "line": null, "excerpt": null },
+  { "code": "ui_contrast.cvd_collapse", "severity": "medium",
+    "params": { "elementId": "danger_label", "ratioHundredths": 525, "requiredHundredths": 450, "screenId": "hud",
+                "simulatedRatioHundredths": 328, "visionMode": "protanopia" },
+    "path": "screens.ui-contrast.json", "line": null, "excerpt": null },
+  { "code": "ui_contrast.cvd_collapse", "severity": "high",
+    "params": { "elementId": "health_icon", "ratioHundredths": 302, "requiredHundredths": 300, "screenId": "hud",
+                "simulatedRatioHundredths": 181, "visionMode": "protanopia" },
+    "path": "screens.ui-contrast.json", "line": null, "excerpt": null },
+  { "code": "ui_contrast.text_contrast_low", "severity": "high",
+    "params": { "elementId": "caption_large", "ratioHundredths": 299, "requiredHundredths": 300, "screenId": "settings", "sizeClass": "large" },
+    "path": "screens.ui-contrast.json", "line": null, "excerpt": null },
+  { "code": "ui_contrast.text_contrast_low", "severity": "medium",
+    "params": { "elementId": "error_text", "ratioHundredths": 407, "requiredHundredths": 450, "screenId": "main_menu", "sizeClass": "normal" },
+    "path": "screens.ui-contrast.json", "line": null, "excerpt": null },
+  { "code": "ui_contrast.text_contrast_low", "severity": "medium",
+    "params": { "elementId": "label_hint", "ratioHundredths": 447, "requiredHundredths": 450, "screenId": "settings", "sizeClass": "normal" },
+    "path": "screens.ui-contrast.json", "line": null, "excerpt": null }
+]

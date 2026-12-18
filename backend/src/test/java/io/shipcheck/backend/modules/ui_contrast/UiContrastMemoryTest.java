@@ -65,12 +65,12 @@ class UiContrastMemoryTest {
 
     @Test
     void givenAnEightMebibyteFileOfTheMostElementsAllowed_whenAnalyzedInTheSizedHeap_thenItIsReadAndJudged() throws Exception {
-        assertResult("valid", "RESULT codes=[] problems=[] state=ok elements=5000");
+        assertResult("valid", "RESULT codes=[ui_contrast.findings_truncated, ui_contrast.text_contrast_low] problems=[] state=ok elements=5000");
     }
 
     @Test
     void givenTheSameFileWithOneNonLatinCharacter_whenAnalyzedInTheSizedHeap_thenItIsReadAndJudged() throws Exception {
-        assertResult("non-latin", "RESULT codes=[] problems=[] state=ok elements=5000");
+        assertResult("non-latin", "RESULT codes=[ui_contrast.findings_truncated, ui_contrast.text_contrast_low] problems=[] state=ok elements=5000");
     }
 
     @Test

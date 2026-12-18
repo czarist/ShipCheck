@@ -7,13 +7,17 @@ import io.shipcheck.backend.module.FindingCodeSpec;
 import io.shipcheck.backend.module.FindingDraft;
 import io.shipcheck.backend.module.InputFiles;
 import io.shipcheck.backend.module.InputKind;
+import io.shipcheck.backend.module.EnrichmentInput;
 import io.shipcheck.backend.module.InvalidFindingException;
 import io.shipcheck.backend.module.ModuleDescriptor;
 import io.shipcheck.backend.module.ModuleHealth;
 import io.shipcheck.backend.module.ParamSpec;
 import io.shipcheck.backend.module.ParamType;
+import io.shipcheck.backend.module.ReportEnricher;
+import io.shipcheck.backend.module.ReportPrompt;
 import io.shipcheck.backend.module.Severity;
 import io.shipcheck.backend.modules.ui_contrast.ExportReader.Problem;
+import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -27,17 +31,17 @@ import java.util.function.Function;
 /**
  * UI Contrast (docs/ui-contrast.md): reads the UI exports of the input of a run (files named {@code *.ui-contrast.json}, at
  * any depth, at most four judged), validates each with the strict reader and says what is wrong with an export that cannot
- * be used. U1 (B25) delivers the discovery, the parse and the model of the screens and elements: the findings
- * {@code export_invalid}, {@code export_empty} and {@code exports_not_analyzed}, and the members of the file in the result
- * document. The rules UC4 to UC6, the property {@code shipcheck.ui-contrast.level}, the colour arithmetic and the AI summary
- * come with a later task (B26).
+ * be used. It then judges every {@code text} and {@code component} element of a valid export with the WCAG contrast
+ * arithmetic on integers, looks for a pair that collapses under protanopia, deuteranopia or tritanopia, bounds the findings
+ * (rules UC4 to UC6, one property {@code shipcheck.ui-contrast.level}) and writes the findings and the result document; its
+ * AI summary is the {@link ReportEnricher} (B25 delivered the format and the structure, B26 the rules and the summary).
  *
  * <p>The module reads names, sizes and the exports through {@link InputFiles}; it executes nothing, opens no image and
  * decides by rules only, so the same input always gives the same findings. It holds no state: every run works on its own
  * context.
  */
 @Singleton
-public class UiContrastModule implements AnalyzerModule {
+public class UiContrastModule implements AnalyzerModule, ReportEnricher {
 
     public static final String ID = "ui_contrast";
     public static final String VERSION = "0.1.0";
@@ -69,7 +73,71 @@ public class UiContrastModule implements AnalyzerModule {
                             Set.of(Severity.MEDIUM),
                             List.of(
                                     ParamSpec.required("maxExports", ParamType.INTEGER),
-                                    ParamSpec.required("exportsTotal", ParamType.INTEGER)))));
+                                    ParamSpec.required("exportsTotal", ParamType.INTEGER))),
+                    new FindingCodeSpec(
+                            Rules.TEXT_LOW,
+                            Set.of(Severity.MEDIUM, Severity.HIGH),
+                            List.of(
+                                    ParamSpec.required("screenId", ParamType.STRING),
+                                    ParamSpec.required("elementId", ParamType.STRING),
+                                    ParamSpec.required("ratioHundredths", ParamType.INTEGER),
+                                    ParamSpec.required("requiredHundredths", ParamType.INTEGER),
+                                    ParamSpec.requiredEnum("sizeClass", "normal", "large"))),
+                    new FindingCodeSpec(
+                            Rules.COMPONENT_LOW,
+                            Set.of(Severity.HIGH),
+                            List.of(
+                                    ParamSpec.required("screenId", ParamType.STRING),
+                                    ParamSpec.required("elementId", ParamType.STRING),
+                                    ParamSpec.required("ratioHundredths", ParamType.INTEGER),
+                                    ParamSpec.required("requiredHundredths", ParamType.INTEGER))),
+                    new FindingCodeSpec(
+                            Rules.COLLAPSE,
+                            Set.of(Severity.MEDIUM, Severity.HIGH),
+                            List.of(
+                                    ParamSpec.required("screenId", ParamType.STRING),
+                                    ParamSpec.required("elementId", ParamType.STRING),
+                                    ParamSpec.requiredEnum("visionMode", "protanopia", "deuteranopia", "tritanopia"),
+                                    ParamSpec.required("ratioHundredths", ParamType.INTEGER),
+                                    ParamSpec.required("simulatedRatioHundredths", ParamType.INTEGER),
+                                    ParamSpec.required("requiredHundredths", ParamType.INTEGER))),
+                    new FindingCodeSpec(
+                            Rules.TRUNCATED,
+                            Set.of(Severity.MEDIUM),
+                            List.of(
+                                    ParamSpec.required("maxFindings", ParamType.INTEGER),
+                                    ParamSpec.required("findingsTotal", ParamType.INTEGER)))));
+
+    private final Thresholds thresholds;
+
+    /** The module with the default of the property ({@code AA}). */
+    public UiContrastModule() {
+        this(Thresholds.defaults());
+    }
+
+    /**
+     * @throws IllegalArgumentException for a level that is neither {@code AA} nor {@code AAA}, naming the property, so a
+     *     wrong property stops the start
+     */
+    @Inject
+    public UiContrastModule(UiContrastConfig config) {
+        this(Thresholds.of(config));
+    }
+
+    UiContrastModule(Thresholds thresholds) {
+        this.thresholds = thresholds;
+    }
+
+    /** The thresholds in force. */
+    Thresholds thresholds() {
+        return thresholds;
+    }
+
+    /** The question of the AI summary of the result (docs/ui-contrast.md, 6): facts of the stored result, no file. */
+    @Override
+    public ReportPrompt prompt(EnrichmentInput input) {
+        return ReportFacts.prompt(input);
+    }
 
     @Override
     public ModuleDescriptor descriptor() {
@@ -116,6 +184,39 @@ public class UiContrastModule implements AnalyzerModule {
                 || component.large()) {
             return ModuleHealth.unavailable("the export model does not hold a constant export as expected");
         }
+        if (!Colors.LIN_SHA256.equals(Colors.listingSha256())) {
+            return ModuleHealth.unavailable("the table of linear channel values is not the pinned one");
+        }
+        if (Colors.ratio(0xFFFFFF, 0x000000) != 2100
+                || Colors.ratio(0x777777, 0xFFFFFF) != 447
+                || Colors.ratio(0x767676, 0xFFFFFF) != 454
+                || Colors.composite(0xFFFFFF, 0xCC, 0x202020) != 0xD2D2D2) {
+            return ModuleHealth.unavailable("the contrast arithmetic does not give the expected numbers on constants");
+        }
+        return checkRules();
+    }
+
+    /** One red-on-black text of 18 px must pass at 525 and collapse for protanopia only (328): the whole rule chain on constants. */
+    private static ModuleHealth checkRules() {
+        UiExport.Element red = new UiExport.Element("t", UiExport.Kind.TEXT, 0xFF0000, 255, 0x000000, 18, 400);
+        UiExport constant = new UiExport(
+                null, null, null, List.of(new UiExport.Screen("s", List.of(red))), 1, 0, 0);
+        try {
+            Rules.Analysis analysis = Rules.analyze(constant, Thresholds.defaults(), () -> false);
+            Rules.Judged judged = analysis.judged().get(0);
+            if (analysis.findings().size() != 1
+                    || !analysis.findings().get(0).code().equals(Rules.COLLAPSE)
+                    || analysis.findings().get(0).severity() != Severity.MEDIUM
+                    || judged.ratio() != 525
+                    || !judged.passes()
+                    || judged.simulated()[0] != 328
+                    || judged.simulated()[1] != 656
+                    || !Colors.hex(Colors.toRgb(VisionMode.PROTANOPIA.simulate(0xFF0000))).equals("#6d5f00")) {
+                return ModuleHealth.unavailable("the rules do not judge a constant export as expected");
+            }
+        } catch (InterruptedException e) {
+            return ModuleHealth.unavailable("the rules were interrupted on a constant export");
+        }
         return ModuleHealth.READY;
     }
 
@@ -152,7 +253,7 @@ public class UiContrastModule implements AnalyzerModule {
             context.cancellation().throwIfCancelled();
             entries.add(judge(context, candidate.getKey(), candidate.getValue()));
         }
-        context.results().put(SUMMARY_SCHEMA, Summary.document(total, entries, null));
+        context.results().put(SUMMARY_SCHEMA, Summary.document(total, entries, thresholds.toDocument()));
     }
 
     /** One export: its findings and its entry of the result document. */
@@ -183,8 +284,13 @@ public class UiContrastModule implements AnalyzerModule {
         UiExport export = result.export();
         if (export.judged() == 0) {
             context.findings().emit(new FindingDraft(EXPORT_EMPTY, Severity.MEDIUM, Map.of(), path, null, null));
+            return Summary.of(path, export, Rules.none());
         }
-        return Summary.of(path, export);
+        Rules.Analysis analysis = Rules.analyze(export, thresholds, context.cancellation());
+        for (Rules.Finding finding : analysis.findings()) {
+            context.findings().emit(new FindingDraft(finding.code(), finding.severity(), finding.params(), path, null, null));
+        }
+        return Summary.of(path, export, analysis);
     }
 
     /**

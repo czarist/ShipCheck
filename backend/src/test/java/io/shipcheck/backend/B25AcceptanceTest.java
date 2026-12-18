@@ -36,8 +36,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * B25, as a user sees it (docs/ui-contrast.md, section 8): a project, the sample exports written to a real folder and a real
  * zip, a run started through the API with the real pipeline and the real UI Contrast module, with and without
- * {@code moduleIds}, and the findings, the run's modules and the result document read back through the API. B26 adds the
- * rules; here the samples are valid exports and give no finding.
+ * {@code moduleIds}, and the findings, the run's modules and the result document read back through the API. B26 added the
+ * rules and their acceptance test; here the structure of a run: the wrapper, the module choice, the limits.
  */
 @QuarkusTest
 @TestProfile(B25AcceptanceTest.WorkerOn.class)
@@ -154,7 +154,7 @@ class B25AcceptanceTest {
     }
 
     @Test
-    void givenTheCompleteSampleInAFolder_whenARunIsStarted_thenThereIsNoFindingAndTheResultIsTheFileLevelDocument() throws Exception {
+    void givenTheCompleteSampleInAFolder_whenARunIsStarted_thenThereIsNoFindingAndTheResultIsTheDocument() throws Exception {
         JsonNode run = run(createProject(), "folder", folder(Map.of(SampleUiExports.NAME, SampleUiExports.complete())), null);
 
         assertEquals("completed", run.get("status").asString());
@@ -164,7 +164,7 @@ class B25AcceptanceTest {
         JsonNode document = result(run);
         assertEquals(1, document.get("exportsTotal").asInt());
         assertEquals(1, document.get("exportsAnalyzed").asInt());
-        assertTrue(document.get("thresholds").isNull());
+        assertEquals("AA", document.get("thresholds").get("level").asString());
         JsonNode export = document.get("exports").get(0);
         assertEquals("screens.ui-contrast.json", export.get("path").asString());
         assertEquals("ok", export.get("state").asString());
@@ -173,8 +173,8 @@ class B25AcceptanceTest {
         assertEquals(6, export.get("textElements").asInt());
         assertEquals(2, export.get("componentElements").asInt());
         assertEquals(1, export.get("exemptElements").asInt());
-        assertTrue(export.get("failingText").isNull());
-        assertTrue(export.get("items").isNull());
+        assertEquals(0, export.get("failingText").asInt());
+        assertEquals(8, export.get("items").size());
     }
 
     @Test
@@ -190,7 +190,8 @@ class B25AcceptanceTest {
         assertEquals("Menu, HUD and settings", export.get("export").get("name").asString());
         assertEquals(3, export.get("screens").asInt());
         assertEquals(3, export.get("componentElements").asInt());
-        assertEquals(List.of(), codes(findings(run, "ui_contrast")));
+        assertEquals(6, findings(run, "ui_contrast").size(), "the six findings of docs/ui-contrast.md 8.4");
+        assertEquals("Menu-0.4/screens.ui-contrast.json", findings(run, "ui_contrast").get(0).get("location").get("path").asString());
     }
 
     @Test

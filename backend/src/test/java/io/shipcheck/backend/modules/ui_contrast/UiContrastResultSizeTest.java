@@ -19,8 +19,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The worst case of the result document (docs/ui-contrast.md 5.2), computed and not hard-coded: four entries with the
  * longest paths and labels of four-byte characters, the largest export that the reader accepts (100 screens, 5000
- * elements), serialised as the sink does. U1 writes the file-level members; the second test fills every member that the
- * rules of B26 will fill with its widest value (12 described elements with ids of 64 characters, 8 screens, the three
+ * failing elements, judged by the rules at level AAA and written by {@code Summary.of}, the production path), serialised as the sink does. The second test fills every member
+ * with its widest value (12 described elements with ids of 64 characters, 8 screens, the three
  * simulated pairs, a level of {@code AAA}), so that a later change of a cap or a member fails here and not in a run. Both
  * must stay below the three limits of the channel.
  */
@@ -43,7 +43,7 @@ class UiContrastResultSizeTest {
         for (int s = 0; s < ExportReader.MAX_SCREENS; s++) {
             List<Element> elements = new ArrayList<>();
             for (int e = 0; e < perScreen; e++) {
-                elements.add(new Element("e".repeat(60) + String.format("%04d", e), UiExport.Kind.COMPONENT, 0, 255, 0xFFFFFF, 0, 0));
+                elements.add(new Element("e".repeat(60) + String.format("%04d", e), UiExport.Kind.COMPONENT, 0xFFFFFF, 255, 0xFFFFFF, 0, 0));
             }
             screens.add(new Screen("s".repeat(60) + String.format("%04d", s), elements));
         }
@@ -88,11 +88,13 @@ class UiContrastResultSizeTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static Map<String, Object> worst(boolean widest) {
+    private static Map<String, Object> worst(boolean widest) throws InterruptedException {
         UiExport export = worstExport();
+        Thresholds level = new Thresholds(Thresholds.Level.AAA);
+        Rules.Analysis analysis = Rules.analyze(export, level, () -> false);
         List<Map<String, Object>> entries = new ArrayList<>();
         for (int i = 0; i < UiContrastModule.MAX_EXPORTS; i++) {
-            Map<String, Object> entry = Summary.of(longest(1024), export);
+            Map<String, Object> entry = Summary.of(longest(1024), export, analysis);
             if (widest) {
                 entry.put("screens", 5000L);
                 entry.put("textElements", 5000L);
@@ -121,14 +123,7 @@ class UiContrastResultSizeTest {
             }
             entries.add(entry);
         }
-        Map<String, Object> thresholds = null;
-        if (widest) {
-            thresholds = new LinkedHashMap<>();
-            thresholds.put("level", "AAA");
-            thresholds.put("textHundredths", 700L);
-            thresholds.put("largeTextHundredths", 450L);
-            thresholds.put("componentHundredths", 300L);
-        }
+        Map<String, Object> thresholds = level.toDocument();
         return Summary.document(Integer.MAX_VALUE, entries, thresholds);
     }
 
@@ -165,12 +160,14 @@ class UiContrastResultSizeTest {
     }
 
     @Test
-    void givenTheLargestExportTheReaderAccepts_whenSummarisedAsB25Does_thenItIsBelowTheThreeLimitsOfTheChannel() {
+    void givenTheLargestExportTheReaderAccepts_whenJudgedAndSummarisedByTheProductionPath_thenItIsBelowTheThreeLimitsOfTheChannel()
+            throws Exception {
         assertBelowTheLimits(worst(false));
     }
 
     @Test
-    void givenTheWorstDocumentWithEveryStatisticAtItsWidest_whenStored_thenItIsBelowTheThreeLimitsOfTheChannel() {
+    void givenTheWorstDocumentWithEveryStatisticAtItsWidest_whenStored_thenItIsBelowTheThreeLimitsOfTheChannel()
+            throws Exception {
         JsonNode tree = assertBelowTheLimits(worst(true));
 
         int bytes = tree.toString().getBytes(StandardCharsets.UTF_8).length;
