@@ -2,7 +2,8 @@
 // app://shipcheck, exactly as D2b's `external` run opens it) against the real backend of the integrated stack, through every
 // screen. Everything the run page must show comes from the plan next to the sample generator (infra/scripts/samples.py, written to
 // `samples.json` of the samples volume): the findings (code, severity, path), the Build Integrity panel, the Input Sequence panel and the
-// Performance Budget panel (X14), the Audio Cues panel (X15), the UI Contrast panel (X16) and the Layout Stress panel (X17).
+// Performance Budget panel (X14), the Audio Cues panel (X15), the UI Contrast panel (X16), the Layout Stress panel (X17) and the Session Stability
+// panel (X18).
 // The texts that are compared come from the locale files of the build the page runs; nothing is copied here.
 import { _electron, expect, test, type ConsoleMessage, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import * as fs from 'node:fs';
@@ -659,6 +660,205 @@ async function checkLayoutStress(run: PlannedRun): Promise<void> {
   }
 }
 
+// ---- Session Stability (task X18) ---------------------------------------------------------------------------------------------------
+
+const SS_SLOTS = 32;
+
+/** The size formatter of the app as the English page uses it (`formatBytes` of the frontend): 1 KB = 1024 bytes, one decimal from KB up. */
+function bytesText(bytes: number): string {
+  const units = ['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return new Intl.NumberFormat('en', {
+    style: 'unit', unit: units[unit], unitDisplay: unit === 0 ? 'long' : 'short', maximumFractionDigits: unit === 0 ? 0 : 1,
+  }).format(value);
+}
+
+/** A level or a rate of a resource in the unit of the document: bytes with the size formatter, units as a number; a negative one keeps its sign. */
+function levelText(unit: string, value: number): string {
+  const size = Math.abs(value);
+  return (value < 0 ? '-' : '') + (unit === 'bytes' ? bytesText(size) : english(size));
+}
+
+/** The page shows a time of the session in minutes with one decimal ("31.6 min", "60 min") and a gap in seconds with one decimal. */
+const minutesText = (ms: number): string => `${english(Math.round(ms / 6000) / 10)} min`;
+const secondsText = (ms: number): string => `${english(Math.round(ms / 100) / 10)} s`;
+
+/** `docs/session-stability.md` 5.2: the time of slot `k` from the origin of the file. */
+const slotTimeMs = (k: number, warmupMs: number, analyzedMs: number): number => warmupMs + Math.floor(((2 * k + 1) * analyzedMs) / 64);
+
+const counted = (n: number, one: string, other: string): string => `${english(n)} ${n === 1 ? one : other}`;
+
+/** A time of a finding is in minutes with two decimals at most and the plural of the language ("1 minute", "44.83 minutes"). */
+const findingMinutes = (ms: number): string => counted(Math.round(ms / 600) / 100, 'minute', 'minutes');
+
+/** What a finding of the module says about its params, as the English sentence writes it (the locale files hold the words, this holds the arithmetic). */
+function ssNeedles(finding: PlannedRun['findings'][number]): string[] {
+  const needles: string[] = [];
+  for (const [name, value] of Object.entries(finding.params ?? {})) {
+    if (typeof value === 'number') needles.push(name.endsWith('Ms') ? findingMinutes(value) : english(value));
+    else if (name === 'resourceId') needles.push(value);
+    else if (name === 'resourceKind') needles.push(t('en', `values.resource_kind.${value}`));
+    else if (name === 'notJudgedReason') needles.push(t('en', `values.not_judged_reason.${value}`));
+    else if (name === 'sessionProblem') needles.push(t('en', `values.session_problem.${value}`));
+    else if (name === 'sessionPointer') needles.push(value === '' ? t('en', 'session_stability.pointer_root') : value);
+  }
+  return needles;
+}
+
+/** The panel of the Session Stability module (docs/session-stability.md 5.2, 8.3, 8.4): the totals, the two limits, each log, each described resource
+ *  with its numbers, and the 32-slot trend drawn from the document with its table. */
+async function checkSessionStability(run: PlannedRun): Promise<void> {
+  const panel = page.locator('section#session-stability');
+  if (run.ss === null || run.ss === undefined) {
+    await expect(panel, 'no Session Stability panel').toHaveCount(0);
+    return;
+  }
+  const result = run.ss;
+  await expect(panel.locator('#session-stability-title')).toHaveText(t('en', 'session_stability.heading'));
+  await expect(panel.locator('#session-stability-scope-note')).toHaveText(t('en', 'session_stability.scope_note'));
+  await expectNumber(panel.locator('#session-stability-found'), result.logsTotal, 'logs found');
+  await expectNumber(panel.locator('#session-stability-analyzed'), result.logsAnalyzed, 'logs analyzed');
+  await expect(panel.locator('#session-stability-not-analyzed')).toHaveCount(result.logsTotal > result.logsAnalyzed ? 1 : 0);
+  await expect(panel.locator('#session-stability-thresholds-not-judged'), 'the rules ran: the limits are judged').toHaveCount(0);
+  const limits = panel.locator('#session-stability-thresholds');
+  await expect(limits.locator('dd'), 'the two limits in force').toHaveCount(2);
+  await expectText(limits.locator('[data-part="max-growth-bytes"]'), `${levelText('bytes', result.thresholds.maxGrowthBytesPerMinute)} per minute`, 'the limit of a byte resource');
+  await expectText(limits.locator('[data-part="max-growth-items"]'), `${levelText('count', result.thresholds.maxGrowthItemsPerMinute)} per minute`, 'the limit of a counted resource');
+  await expect(panel.locator('#session-stability-none'), 'logs listed').toHaveCount(result.logs.length === 0 ? 1 : 0);
+  const logs = panel.locator('li[data-log]');
+  await expect(logs).toHaveCount(result.logs.length);
+  for (const [position, entry] of result.logs.entries()) {
+    const box = logs.nth(position);
+    await expectText(box.locator('h4').first(), entry.path, `log ${position}`);
+    const state = box.locator('[data-state]').first();
+    await expect(state).toHaveAttribute('data-state', entry.state);
+    await expect(state).toContainText(t('en', `session_stability.state.${entry.state}`));
+    const cards = box.locator('li[data-resource]');
+    await expect(box.locator('[data-part="invalid-note"]'), `${entry.path}: the note that it could not be used`).toHaveCount(entry.state === 'invalid' ? 1 : 0);
+    if (entry.state === 'invalid') {
+      await expect(box.locator('[data-part="declared-resources"]'), `${entry.path}: no facts`).toHaveCount(0);
+      await expect(cards, `${entry.path}: no resource card`).toHaveCount(0);
+      continue;
+    }
+    const facts = box.locator(':scope > dl > dd');
+    const label = entry.session ?? { name: null, engine: null, build: null };
+    for (const [nth, value, what] of [[0, label.name, 'name'], [1, label.engine, 'engine'], [2, label.build, 'build']] as [number, string | null, string][]) {
+      await expectText(facts.nth(nth), value ?? t('en', 'session_stability.log.not_given'), `${entry.path}: ${what}`);
+    }
+    const fact = (part: string): Locator => box.locator(`:scope > dl > dd[data-part="${part}"]`);
+    await expectText(fact('declared-resources'), english(entry.declaredResources), `${entry.path}: declared resources`);
+    await expectText(fact('samples'), english(entry.samples), `${entry.path}: samples`);
+    await expectText(fact('duration'), minutesText(entry.durationMs), `${entry.path}: the length of the session`);
+    await expectText(fact('warmup'), minutesText(entry.warmupMs), `${entry.path}: the warm-up`);
+    await expect(box.locator('[data-part="empty-note"]'), `${entry.path}: the note of a log with nothing to judge`).toHaveCount(entry.state === 'empty' ? 1 : 0);
+    if (entry.state === 'empty') {
+      await expect(cards, `${entry.path}: no resource card`).toHaveCount(0);
+      continue;
+    }
+    await expect(cards, `${entry.path}: the resource cards`).toHaveCount(entry.resources.length);
+    await expect(box.locator('[data-part="resources-omitted"]'), `${entry.path}: the resources left out`).toHaveCount(entry.resourcesOmitted > 0 ? 1 : 0);
+    if (entry.resourcesOmitted > 0) {
+      await expectText(box.locator('[data-part="resources-omitted"]'), `${counted(entry.resourcesOmitted, 'more resource is', 'more resources are')} not listed here; the resources with a finding come first.`,
+        `${entry.path}: how many resources are left out`);
+    }
+    for (const [r, resource] of entry.resources.entries()) {
+      const card = cards.nth(r);
+      const part = (name: string): Locator => card.locator(`:scope > dl [data-part="${name}"]`);
+      const what = `${entry.path} ${resource.id}`;
+      await expectText(card.locator('[data-part="resource-id"]'), resource.id, `${what}: the id`);
+      const badge = card.locator('[data-trend]').first();
+      await expect(badge, `${what}: the trend`).toHaveAttribute('data-trend', resource.trend);
+      await expect(badge).toContainText(t('en', `session_stability.trend.${resource.trend}`));
+      await expectText(part('kind'), t('en', `values.resource_kind.${resource.kind}`), `${what}: the kind`);
+      await expectText(part('unit'), t('en', `session_stability.unit.${resource.unit === 'bytes' ? 'bytes' : 'count'}`), `${what}: the unit`);
+      const notJudged = t('en', 'session_stability.not_judged');
+      const numberOrNot = (value: number | null, rate: boolean): string =>
+        value === null ? notJudged : rate ? `${levelText(resource.unit, value)} per minute` : levelText(resource.unit, value);
+      await expectText(part('rate'), numberOrNot(resource.ratePerMinute, true), `${what}: the growth rate`);
+      await expectText(part('limit'), numberOrNot(resource.maxGrowthPerMinute, true), `${what}: the growth limit`);
+      await expectText(part('tail-rate'), numberOrNot(resource.tailRatePerMinute, true), `${what}: the growth rate at the end`);
+      await expectText(part('start-level'), numberOrNot(resource.startLevel, false), `${what}: the level at the start`);
+      await expectText(part('end-level'), numberOrNot(resource.endLevel, false), `${what}: the level at the end`);
+      await expectText(part('peak-level'), numberOrNot(resource.peakLevel, false), `${what}: the highest level`);
+      await expectText(part('step'), resource.stepSize !== null && resource.stepMs !== null
+        ? `${levelText(resource.unit, resource.stepSize)} about ${english(Math.round(resource.stepMs / 6000) / 10)} min into the session`
+        : t('en', 'session_stability.resource.no_step'), `${what}: the step`);
+      await expectText(part('window'), minutesText(resource.analyzedMs), `${what}: the analysed window`);
+      await expectText(part('window-samples'), english(resource.windowSamples), `${what}: the samples of the window`);
+      await expectText(part('bins'), `${english(resource.binsFilled)} of ${SS_SLOTS}`, `${what}: the parts of the window with samples`);
+      await expectText(part('gaps'), english(resource.gaps), `${what}: the gaps`);
+      await expectText(part('longest-gap'), secondsText(resource.longestGapMs), `${what}: the longest interval`);
+      const gapsNote = card.locator('[data-part="gaps-note"]');
+      await expect(gapsNote, `${what}: the note about gaps`).toHaveCount(resource.gaps > 0 ? 1 : 0);
+      if (resource.gaps > 0) await expect(gapsNote).toContainText(counted(resource.gaps, 'gap', 'gaps'));
+      const chart = card.locator('svg[data-chart="session-trend"]');
+      await expect(card.locator('[data-part="resource-not-judged"]'), `${what}: the rules ran`).toHaveCount(0);
+      await expect(card.locator('[data-part="no-series"]')).toHaveCount(0);
+      if (resource.series === null) {
+        await expect(chart, `${what}: nothing to draw`).toHaveCount(0);
+        await expect(card.locator('[data-part="resource-too-little"]'), `${what}: the note that this is not a pass`).toHaveCount(1);
+        continue;
+      }
+      await expect(card.locator('[data-part="resource-too-little"]')).toHaveCount(0);
+      await expect(chart).toHaveCount(1);
+      const series = resource.series;
+      expect(series.length, `${what}: the slots of the document`).toBe(SS_SLOTS);
+      const present = series.filter((v): v is number => v !== null);
+      await expect(chart.locator('[data-chart-part="point"]'), `${what}: a point for each slot with samples`).toHaveCount(present.length);
+      await expect(chart.locator('[data-chart-part="empty-slot"]'), `${what}: a cross for each slot without samples`).toHaveCount(SS_SLOTS - present.length);
+      let runs = 0;
+      series.forEach((v, k) => { if (v !== null && (k === 0 || series[k - 1] === null)) runs += 1; });
+      await expect(chart.locator('[data-chart-part="line"]'), `${what}: the line breaks at an empty slot`).toHaveCount(runs);
+      const label = clean(await chart.getAttribute('aria-label'));
+      expect(label, `${what}: the sentence for assistive technology`).toContain(`Trend of the resource ${resource.id}: ${t('en', `session_stability.trend.${resource.trend}`)}.`);
+      expect(label).toContain(counted(present.length, 'point', 'points'));
+      // The slot of the step: the one whose time of 5.2 is the `stepMs` of the document.
+      const stepSlot = resource.stepMs === null ? -1 : Array.from({ length: SS_SLOTS }, (_, k) => k).find((k) => slotTimeMs(k, entry.warmupMs, resource.analyzedMs) === resource.stepMs) ?? -2;
+      expect(stepSlot, `${what}: stepMs is the time of a slot`).not.toBe(-2);
+      await expect(chart.locator('[data-chart-part="step"]'), `${what}: the dashed line of the step`).toHaveCount(stepSlot >= 0 ? 1 : 0);
+      await expect(chart.locator('[data-chart-part="step-mark"]')).toHaveCount(stepSlot >= 0 ? 1 : 0);
+      if (stepSlot >= 0) {
+        await expect(chart.locator('[data-chart-part="step"]')).toHaveAttribute('data-slot', String(stepSlot));
+        expect(label).toContain(`a step marked at about ${english(Math.round(resource.stepMs! / 6000) / 10)} minutes into the session`);
+      }
+      const figure = card.locator('figure');
+      await expect(figure.locator('[data-chart-part="legend"]')).toContainText(t('en', 'session_stability.trend_chart.legend'));
+      await expect(figure.locator('[data-chart-part="range"]')).toHaveText(
+        `Lowest ${levelText(resource.unit, Math.min(...present))}, highest ${levelText(resource.unit, Math.max(...present))}.`);
+      // The table says the same in words: 32 rows, each the time of its slot (5.2) and its level or "No samples".
+      const rows = await figure.locator('details[data-part="trend-table"] tr[data-slot]').evaluateAll((trs) => trs.map((tr) => ({
+        slot: tr.getAttribute('data-slot'),
+        time: tr.querySelector('[data-part="slot-time"]')?.textContent ?? '',
+        level: tr.querySelector('[data-part="slot-level"]')?.textContent ?? '',
+        step: tr.querySelector('[data-part="slot-step"]') !== null,
+      })));
+      expect(rows.length, `${what}: one row for each slot`).toBe(SS_SLOTS);
+      for (const [k, row] of rows.entries()) {
+        expect(row.slot, `${what}: the number of the slot`).toBe(String(k));
+        expect(clean(row.time), `${what}: the time of slot ${k}`).toBe(minutesText(slotTimeMs(k, entry.warmupMs, resource.analyzedMs)));
+        const value = series[k]!;
+        const expected = value === null ? t('en', 'session_stability.trend_chart.no_samples') : levelText(resource.unit, value);
+        expect(clean(row.level).replace(` (${t('en', 'session_stability.trend_chart.step_here')})`, ''), `${what}: the level of slot ${k}`).toBe(expected);
+        expect(row.step, `${what}: the step is marked in slot ${k} only`).toBe(k === stepSlot);
+      }
+    }
+  }
+  // The texts of the findings: every time in minutes with the plural of the language, every number grouped, the labels of the enums; only when the
+  // whole list is on the page.
+  if (run.findings.length > 0 && run.findings.length <= FINDINGS_PAGE) {
+    const texts = (await page.$$eval('section[aria-labelledby="findings-title"] ul[aria-busy] > li p.break-words', (nodes) => nodes.map((n) => n.textContent ?? ''))).map(clean);
+    for (const finding of run.findings) {
+      const needles = ssNeedles(finding);
+      expect(texts.some((text) => needles.every((needle) => text.includes(needle))), `the text of ${finding.code}: ${needles.join(' | ')}`).toBe(true);
+    }
+  }
+}
+
 /** With AI off: the preview is built without a server, the confirmation is refused and no report exists afterwards. */
 async function checkAiOff(runId: string, moduleId: string, step: string): Promise<void> {
   const id = (name: string): string => `#ai-report-${name}-${moduleId}`;
@@ -748,6 +948,7 @@ for (const [position, run] of plan.entries()) {
     await checkAudio(run);
     await checkUiContrast(run);
     await checkLayoutStress(run);
+    await checkSessionStability(run);
     await snap(page, `${name}-result`);
 
     // The buttons that lead from a panel to its findings.
@@ -781,6 +982,12 @@ for (const [position, run] of plan.entries()) {
       await expect(page.locator('section[aria-labelledby="findings-title"] ul[aria-busy] > li')).toHaveCount(run.findings.length);
       await snap(page, `${name}-filtered-to-module`);
     }
+    if (run.ss != null && run.findings.length > 0 && run.sample === 'session-broken' && run.kind === 'folder') {
+      await page.locator('#session-stability-show-findings').click();
+      await expect(page.locator('#filter-module')).toHaveValue('session_stability');
+      await expect(page.locator('section[aria-labelledby="findings-title"] ul[aria-busy] > li')).toHaveCount(run.findings.length);
+      await snap(page, `${name}-filtered-to-module`);
+    }
     // AI is off by default: the AI report is previewed locally and refused, and no call is made.
     if (run.sample === 'starfall-broken' && run.kind === 'folder' && run.modules.length === 1 && run.bi !== null) {
       await checkAiOff(runId, 'build_integrity', name);
@@ -790,6 +997,7 @@ for (const [position, run] of plan.entries()) {
     if (run.sample === 'audio-broken' && run.kind === 'folder') await checkAiOff(runId, 'audio_cues', name);
     if (run.sample === 'ui-broken' && run.kind === 'folder') await checkAiOff(runId, 'ui_contrast', name);
     if (run.sample === 'layout-broken' && run.kind === 'folder') await checkAiOff(runId, 'layout_stress', name);
+    if (run.sample === 'session-broken' && run.kind === 'folder') await checkAiOff(runId, 'session_stability', name);
   });
 }
 

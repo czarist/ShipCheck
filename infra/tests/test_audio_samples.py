@@ -390,7 +390,7 @@ class TheExpectations(unittest.TestCase):
         self.assertIn('if sample.get("module", MODULE) != MODULE:', smoke)
 
     def test_turned_off_the_plan_goes_back_to_the_three_older_modules(self):
-        with mock.patch.object(samples, "AC_WIRED", False), mock.patch.object(samples, "UC_WIRED", False), mock.patch.object(samples, "LS_WIRED", False):  # the later modules name this one in their rows
+        with mock.patch.object(samples, "AC_WIRED", False), mock.patch.object(samples, "UC_WIRED", False), mock.patch.object(samples, "LS_WIRED", False), mock.patch.object(samples, "SS_WIRED", False):  # the later modules name this one in their rows
             plan = samples.e2e_plan()
         self.assertEqual([r for r in plan if r["sample"].startswith("audio-")], [])
         self.assertTrue(all("audio_cues" not in r["moduleStatus"] for r in plan))

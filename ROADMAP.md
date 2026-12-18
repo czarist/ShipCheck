@@ -60,7 +60,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] Translation review of the Audio Cues texts in es, ja, ko, zh-CN and zh-TW (F14)
 - [x] UI Contrast: format approved (B22), module with rules and AI summary (B25, B26), results screen (F15), samples, smoke and end-to-end (X16)
 - [x] Layout Stress: format approved (B23), module with rules and AI summary (B27, B28), results screen (F16), samples, smoke and end-to-end (X17)
-- New modules from `docs/modules.md` (long-session stability)
+- [x] Session Stability: format approved (B24), module with rules and AI summary (B29, B30), results screen (F17), samples, smoke and end-to-end (X18)
 
 **Internal MVP**: Phase 2 complete
 **Public MVP**: Phase 4 complete

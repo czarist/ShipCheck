@@ -176,6 +176,48 @@ export interface LsResult {
   thresholds: { level: string; minTargetPx: number; overlapMinPercent: number };
   exports: LsExport[];
 }
+export interface SsResource {
+  id: string;
+  kind: string;
+  unit: 'bytes' | 'count';
+  samples: number;
+  windowSamples: number;
+  analyzedMs: number;
+  binsFilled: number;
+  gaps: number;
+  longestGapMs: number;
+  maxGrowthPerMinute: number;
+  /** `not_judged` when the window had too little evidence; the statistics below are then `null`. */
+  trend: 'growing' | 'step' | 'recovered' | 'plateau' | 'stable' | 'not_judged';
+  startLevel: number | null;
+  endLevel: number | null;
+  peakLevel: number | null;
+  ratePerMinute: number | null;
+  tailRatePerMinute: number | null;
+  stepSize: number | null;
+  stepMs: number | null;
+  /** The 32 slots of the analysed window, `null` for a slot without samples; `null` when not judged. */
+  series: (number | null)[] | null;
+}
+export interface SsLog {
+  path: string;
+  state: 'ok' | 'empty' | 'invalid';
+  /** `null` for an invalid log. */
+  session: { name: string | null; engine: string | null; build: string | null } | null;
+  declaredResources: number;
+  samples: number;
+  durationMs: number;
+  warmupMs: number;
+  resources: SsResource[];
+  resourcesOmitted: number;
+}
+/** The `document` of the module result (docs/session-stability.md 5.2): what the page draws from. */
+export interface SsResult {
+  logsTotal: number;
+  logsAnalyzed: number;
+  thresholds: { maxGrowthBytesPerMinute: number; maxGrowthItemsPerMinute: number };
+  logs: SsLog[];
+}
 export interface PlannedRun {
   sample: string;
   kind: 'folder' | 'zip';
@@ -191,6 +233,8 @@ export interface PlannedRun {
   uc?: UcResult | null;
   /** Absent in the runs of the older modules. */
   ls?: LsResult | null;
+  /** Absent in the runs of the older modules. */
+  ss?: SsResult | null;
   moduleStatus: Record<string, string>;
 }
 export interface SampleIndex {
@@ -198,7 +242,7 @@ export interface SampleIndex {
   e2e: PlannedRun[];
 }
 
-export const MODULES = ['audio_cues', 'build_integrity', 'input_sequence', 'layout_stress', 'performance_budget', 'ui_contrast'] as const;
+export const MODULES = ['audio_cues', 'build_integrity', 'input_sequence', 'layout_stress', 'performance_budget', 'session_stability', 'ui_contrast'] as const;
 export const SEVERITIES = ['critical', 'high', 'medium', 'low', 'info'] as const;
 
 function required(name: string): string {

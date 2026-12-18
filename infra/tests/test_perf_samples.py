@@ -366,7 +366,7 @@ class GeneratedFiles(unittest.TestCase):
             self.assertFalse((Path(folder) / "folders" / "hostile-perf-too-large").exists())
             index = json.loads((Path(folder) / "samples.json").read_text(encoding="utf-8"))
             self.assertEqual(index["performanceBudget"], {"wired": True})  # the plan is the `e2e` member only, not a second copy
-            self.assertEqual([r for r in index["e2e"] if r["sample"].startswith("perf-")], json.loads(json.dumps([{**run, "bi": None, "is": None, "moduleStatus": {**run["moduleStatus"], "audio_cues": "skipped", "ui_contrast": "skipped", "layout_stress": "skipped"}} for run in samples.pb_plan()])))
+            self.assertEqual([r for r in index["e2e"] if r["sample"].startswith("perf-")], json.loads(json.dumps([{**run, "bi": None, "is": None, "moduleStatus": {**run["moduleStatus"], "audio_cues": "skipped", "ui_contrast": "skipped", "layout_stress": "skipped", "session_stability": "skipped"}} for run in samples.pb_plan()])))
 
 
 class TheExpectations(unittest.TestCase):
@@ -441,7 +441,7 @@ class TheExpectations(unittest.TestCase):
 
     def test_every_run_of_the_plan_has_the_module_rows_the_page_shows(self):
         for run in samples.e2e_plan():
-            self.assertEqual(sorted(run["moduleStatus"]), ["audio_cues", "build_integrity", "input_sequence", "layout_stress", "performance_budget", "ui_contrast"], run)
+            self.assertEqual(sorted(run["moduleStatus"]), ["audio_cues", "build_integrity", "input_sequence", "layout_stress", "performance_budget", "session_stability", "ui_contrast"], run)
             if run["sample"].startswith("perf-"):
                 self.assertEqual(run["moduleStatus"]["build_integrity"], "skipped")
                 self.assertEqual(run["moduleStatus"]["input_sequence"], "skipped")

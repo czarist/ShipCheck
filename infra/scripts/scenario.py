@@ -12,6 +12,7 @@ Standard library only; nothing here touches Docker, the network or the stack.
 """
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -22,16 +23,18 @@ import samples  # noqa: E402
 LABELS = Path(__file__).resolve().parents[1] / "e2e" / "scenarios" / "labels.json"
 PROJECT = "e2e-mcp-flow"
 SAMPLES_ROOT = "/samples"
-MODULES = ("audio_cues", "build_integrity", "input_sequence", "layout_stress", "performance_budget", "ui_contrast")  # the order of the form: by id
+MODULES = ("audio_cues", "build_integrity", "input_sequence", "layout_stress", "performance_budget", "session_stability", "ui_contrast")  # the order of the form: by id
 SEVERITIES = ("critical", "high", "medium", "low", "info")
 STATUS_ORDER = ("ok", "missing", "optional_missing", "size_mismatch", "hash_mismatch", "case_mismatch", "skipped", "unverified")
 # The samples of the scenario, and which runs of the plan are walked: the folder form of each, the runs that choose the modules, and
 # the run of the zip form with every module (none ticked), so a zip, each module alone and all of them are all seen once.
 REPRESENTATIVE = ("starfall-complete", "starfall-broken", "racer-complete", "racer-broken", "racer-structure", "perf-complete", "perf-broken", "perf-structure",
-                  "audio-complete", "audio-broken", "audio-structure", "ui-complete", "ui-broken", "ui-structure", "layout-complete", "layout-broken", "layout-structure")
+                  "audio-complete", "audio-broken", "audio-structure", "ui-complete", "ui-broken", "ui-structure", "layout-complete", "layout-broken", "layout-structure",
+                  "session-complete", "session-broken", "session-structure")
 AI_RUNS = (("starfall-broken", "folder", ("build_integrity",), "build_integrity"), ("racer-broken", "folder", ("input_sequence",), "input_sequence"),
            ("perf-broken", "folder", ("performance_budget",), "performance_budget"), ("audio-broken", "folder", ("audio_cues",), "audio_cues"),
-           ("ui-broken", "folder", ("ui_contrast",), "ui_contrast"), ("layout-broken", "folder", ("layout_stress",), "layout_stress"))
+           ("ui-broken", "folder", ("ui_contrast",), "ui_contrast"), ("layout-broken", "folder", ("layout_stress",), "layout_stress"),
+           ("session-broken", "folder", ("session_stability",), "session_stability"))
 
 
 class Locale:
@@ -323,6 +326,99 @@ def layout_lines(w, run):
                 w.add(f"          - {position}. `{item['id']}`: {kind}, box {number(item['x'])}, {number(item['y'])}, {number(item['w'])}, {number(item['h'])}; {problems}.")
 
 
+def js_round(value):
+    """`Math.round` of the page: halves go up."""
+    return math.floor(value + 0.5)
+
+
+def decimal(value):
+    """A number with at most three decimals, grouped, as the English page writes it (`{value, number}`): 31.6, 60, 1,498."""
+    return f"{value:,.3f}".rstrip("0").rstrip(".")
+
+
+def minutes(ms):
+    """A time of the session as the page writes it: minutes with one decimal ("31.6 min")."""
+    return f"{decimal(js_round(ms / 6000) / 10)} min"
+
+
+def seconds(ms):
+    return f"{decimal(js_round(ms / 100) / 10)} s"
+
+
+def size(value):
+    """A size as the page writes it (1 KB = 1024 bytes, one decimal from KB up): 5242880 reads 5 MB, 1558183936 reads 1.5 GB."""
+    units = ("byte", "KB", "MB", "GB", "TB")
+    amount, unit = float(value), 0
+    while amount >= 1024 and unit < len(units) - 1:
+        amount /= 1024
+        unit += 1
+    if unit == 0:
+        return f"{value:,} {'byte' if value == 1 else 'bytes'}"
+    return f"{math.floor(amount * 10 + 0.5) / 10:,.1f}".rstrip("0").rstrip(".") + f" {units[unit]}"
+
+
+def level(resource, value):
+    return ("-" if value < 0 else "") + (size(abs(value)) if resource["unit"] == "bytes" else f"{abs(value):,}")
+
+
+def step_slot(entry, resource):
+    """The slot (1 to 32) whose time of docs/session-stability.md 5.2 is the `stepMs` of the resource."""
+    for k in range(32):
+        if entry["warmupMs"] + ((2 * k + 1) * resource["analyzedMs"]) // 64 == resource["stepMs"]:
+            return k + 1
+    raise ValueError(f"{resource['id']}: stepMs is not the time of a slot")
+
+
+def session_lines(w, run):
+    L = w.locale
+    result = run.get("ss")
+    if result is None:
+        w.add(f"- There is no {L.get('session_stability.heading')} panel on the page.")
+        return
+    limits = result["thresholds"]
+    w.add(f"- The {w.label('session_stability.heading')} panel shows {L.get('session_stability.totals.found')} {result['logsTotal']} and "
+          f"{L.get('session_stability.totals.analyzed')} {result['logsAnalyzed']}"
+          f"{' (and a note that only some of them were analyzed)' if result['logsTotal'] > result['logsAnalyzed'] else ''}, "
+          f"and {w.label('session_stability.thresholds.heading')} with two values: {L.get('session_stability.thresholds.bytes')} {size(limits['maxGrowthBytesPerMinute'])} per minute, "
+          f"{L.get('session_stability.thresholds.items')} {limits['maxGrowthItemsPerMinute']} per minute.")
+    w.add(f"- It lists {len(result['logs'])} log(s) under {w.label('session_stability.logs.heading')}:")
+    for entry in result["logs"]:
+        state = L.get("session_stability.state." + entry["state"])
+        if entry["state"] == "invalid":
+            w.add(f"  - `{entry['path']}`: {L.get('session_stability.log.state')} \"{state}\"; the note \"{L.get('session_stability.log.invalid_note')}\" and no resource card.")
+            continue
+        label = entry["session"] or {}
+        w.add(f"  - `{entry['path']}`: \"{state}\"; {L.get('session_stability.log.name')} \"{label.get('name') or L.get('session_stability.log.not_given')}\", "
+              f"{L.get('session_stability.log.resources')} {entry['declaredResources']}, {L.get('session_stability.log.samples')} {entry['samples']:,}, "
+              f"{L.get('session_stability.log.duration')} {minutes(entry['durationMs'])}, {L.get('session_stability.log.warmup')} {minutes(entry['warmupMs'])}.")
+        if entry["state"] == "empty":
+            w.add("    - The note \"" + L.get("session_stability.log.empty_note") + "\" and no resource card (nothing to judge).")
+            continue
+        w.add(f"    - {len(entry['resources'])} resource card(s) under {w.label('session_stability.resources.heading')}"
+              f"{', and a note that ' + str(entry['resourcesOmitted']) + ' more are not listed' if entry['resourcesOmitted'] else ''}, in this order:")
+        for resource in entry["resources"]:
+            none = L.get("session_stability.not_judged")
+            rate = lambda value: f"{level(resource, value)} per minute" if value is not None else none  # noqa: E731
+            lvl = lambda value: level(resource, value) if value is not None else none  # noqa: E731
+            step = (f"{level(resource, resource['stepSize'])} about {decimal(js_round(resource['stepMs'] / 6000) / 10)} min into the session"
+                    if resource["stepSize"] is not None else L.get("session_stability.resource.no_step"))
+            w.add(f"      - `{resource['id']}`: \"{L.get('session_stability.trend.' + resource['trend'])}\"; {L.get('session_stability.resource.kind')} "
+                  f"{L.get('values.resource_kind.' + resource['kind'])}; {L.get('session_stability.resource.rate')} {rate(resource['ratePerMinute'])} beside "
+                  f"{L.get('session_stability.resource.limit')} {rate(resource['maxGrowthPerMinute'])}; {L.get('session_stability.resource.tail_rate')} {rate(resource['tailRatePerMinute'])}; "
+                  f"{L.get('session_stability.resource.start')} {lvl(resource['startLevel'])}, {L.get('session_stability.resource.end')} {lvl(resource['endLevel'])}, "
+                  f"{L.get('session_stability.resource.peak')} {lvl(resource['peakLevel'])}; {L.get('session_stability.resource.step')} {step}; "
+                  f"{L.get('session_stability.resource.window')} {minutes(resource['analyzedMs'])}, {L.get('session_stability.resource.window_samples')} {resource['windowSamples']:,}, "
+                  f"{L.get('session_stability.resource.bins')} {resource['binsFilled']} of 32, {L.get('session_stability.resource.gaps')} {resource['gaps']}, "
+                  f"{L.get('session_stability.resource.longest_gap')} {seconds(resource['longestGapMs'])}.")
+            if resource["series"] is None:
+                w.add(f"        - No chart; the note \"{L.get('session_stability.resource.too_little_note')}\"")
+                continue
+            holes = sum(1 for value in resource["series"] if value is None)
+            crosses = f" and {holes} cross(es) on the baseline for slots without samples" if holes else ""
+            marker = f"; a dashed vertical line with a triangle (the step) at slot {step_slot(entry, resource)}" if resource["stepMs"] is not None else ""
+            w.add(f"        - A trend chart of {32 - holes} point(s) joined by a line{crosses}{marker}; {w.label('session_stability.trend_chart.show_values')} opens a table of 32 slots.")
+
+
 def run_step(w, run, ai):
     L = w.locale
     ticked = [L.get("modules.name." + module) for module in run["modules"]]
@@ -346,6 +442,7 @@ def run_step(w, run, ai):
     audio_lines(w, run)
     contrast_lines(w, run)
     layout_lines(w, run)
+    session_lines(w, run)
     w.indent = ""
     if ai is not None:
         w.add(f"5. Scroll to {w.label('ai_report.heading').replace('{module}', L.get('modules.name.' + ai))} and click {w.label('ai_report.preview.button')}:")

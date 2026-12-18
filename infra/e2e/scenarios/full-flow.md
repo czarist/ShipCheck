@@ -23,7 +23,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 
 - In **New project**, type `e2e-mcp-flow` into **Project name** and click **Create project**.
 - The project page opens; its heading contains `e2e-mcp-flow`; the form **Start a run** is there.
-- Under **Modules to run** there are exactly 6 choices: Audio cues, Build Integrity, Input Sequence, Layout stress, Performance Budget, UI contrast.
+- Under **Modules to run** there are exactly 7 choices: Audio cues, Build Integrity, Input Sequence, Layout stress, Performance Budget, Session stability, UI contrast.
 - Screenshot: `browser_take_screenshot` with filename `02-project-created.png`.
 
 
@@ -38,7 +38,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Completed
      - Input Sequence: Skipped
@@ -46,6 +46,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Skipped
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The findings list shows the title "No findings" and no finding.
    - The bar of findings by severity reads: Critical 0, High 0, Medium 0, Low 0, Info 0.
    - The **Build Integrity** panel shows **Manifest**: "Manifest valid".
@@ -62,6 +63,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
    - There is no Audio cues panel on the page.
    - There is no UI contrast panel on the page.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `03-starfall-complete-folder-build-integrity.png`.
 
 ### Step 4. Run `starfall-broken` as a folder (modules: Build Integrity)
@@ -73,7 +75,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Completed
      - Input Sequence: Skipped
@@ -81,6 +83,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Skipped
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The **Findings** list has exactly 7 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `build_integrity.broken_reference` | High | `Starfall_Data/level0` [x2]
      - `build_integrity.file_case_mismatch` | High | `Starfall_Data/audio/sfx_jump.ogg`
@@ -103,6 +106,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
    - There is no Audio cues panel on the page.
    - There is no UI contrast panel on the page.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 5. Scroll to **AI report: Build Integrity** and click **Preview what will be sent**:
    - The heading "What would be sent to your AI server" appears with an Instruction that is not empty. (screenshot `04-starfall-broken-folder-build-integrity-ai-preview.png`)
    - Click **Send and write the report**: the page says "AI is not available for this report." (AI is off; nothing is sent). (screenshot `04-starfall-broken-folder-build-integrity-ai-refused.png`)
@@ -117,7 +121,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Completed
@@ -125,6 +129,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Skipped
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The findings list shows the title "No findings" and no finding.
    - The bar of findings by severity reads: Critical 0, High 0, Medium 0, Low 0, Info 0.
    - There is no Build Integrity panel on the page.
@@ -135,6 +140,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
    - There is no Audio cues panel on the page.
    - There is no UI contrast panel on the page.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `05-racer-complete-folder-input-sequence.png`.
 
 ### Step 6. Run `racer-broken` as a folder (modules: Input Sequence)
@@ -146,7 +152,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Completed
@@ -154,6 +160,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Skipped
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The **Findings** list has exactly 8 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `input_sequence.axes_dead_zone_mismatch` | Medium | `session-a.input-sequence.json`
      - `input_sequence.axes_range_mismatch` | Low | `session-a.input-sequence.json`
@@ -172,6 +179,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
    - There is no Audio cues panel on the page.
    - There is no UI contrast panel on the page.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 5. Scroll to **AI report: Input Sequence** and click **Preview what will be sent**:
    - The heading "What would be sent to your AI server" appears with an Instruction that is not empty. (screenshot `06-racer-broken-folder-input-sequence-ai-preview.png`)
    - Click **Send and write the report**: the page says "AI is not available for this report." (AI is off; nothing is sent). (screenshot `06-racer-broken-folder-input-sequence-ai-refused.png`)
@@ -186,7 +194,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Completed
@@ -194,6 +202,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Skipped
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The **Findings** list has exactly 2 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `input_sequence.sequence_empty` | Medium | `empty.input-sequence.json`
      - `input_sequence.sequence_invalid` | High | `cut.input-sequence.json`
@@ -207,6 +216,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
    - There is no Audio cues panel on the page.
    - There is no UI contrast panel on the page.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `07-racer-structure-folder-input-sequence.png`.
 
 ### Step 8. Run `starfall-broken` as a folder (modules: Input Sequence)
@@ -218,7 +228,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
@@ -226,6 +236,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Skipped
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The findings list shows the title "No findings" and no finding.
    - The bar of findings by severity reads: Critical 0, High 0, Medium 0, Low 0, Info 0.
    - There is no Build Integrity panel on the page.
@@ -234,6 +245,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
    - There is no Audio cues panel on the page.
    - There is no UI contrast panel on the page.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `08-starfall-broken-folder-input-sequence.png`.
 
 ### Step 9. Run `racer-complete` as a folder (modules: Build Integrity)
@@ -245,7 +257,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Completed
      - Input Sequence: Skipped
@@ -253,6 +265,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Skipped
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The **Findings** list has exactly 1 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `build_integrity.manifest_missing` | High | `The whole run`
    - The bar of findings by severity reads: Critical 0, High 1, Medium 0, Low 0, Info 0.
@@ -263,6 +276,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
    - There is no Audio cues panel on the page.
    - There is no UI contrast panel on the page.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `09-racer-complete-folder-build-integrity.png`.
 
 ### Step 10. Run `racer-broken` as a zip file (modules: all)
@@ -274,7 +288,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Completed
      - Input Sequence: Completed
@@ -282,6 +296,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Skipped
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The **Findings** list has exactly 9 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `build_integrity.manifest_missing` | High | `The whole run`
      - `input_sequence.axes_dead_zone_mismatch` | Medium | `session-a.input-sequence.json`
@@ -302,6 +317,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
    - There is no Audio cues panel on the page.
    - There is no UI contrast panel on the page.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `10-racer-broken-zip-all.png`.
 
 ### Step 11. Run `perf-complete` as a folder (modules: Performance Budget)
@@ -313,7 +329,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
@@ -321,6 +337,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Skipped
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The findings list shows the title "No findings" and no finding.
    - The bar of findings by severity reads: Critical 0, High 0, Medium 0, Low 0, Info 0.
    - There is no Build Integrity panel on the page.
@@ -331,6 +348,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
    - There is no Audio cues panel on the page.
    - There is no UI contrast panel on the page.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `11-perf-complete-folder-performance-budget.png`.
 
 ### Step 12. Run `perf-broken` as a folder (modules: Performance Budget)
@@ -342,7 +360,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
@@ -350,6 +368,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Skipped
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The **Findings** list has exactly 5 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `performance_budget.capture_gap` | Medium | `playtest.perf-capture.json`
      - `performance_budget.draw_calls_over` | Medium | `playtest.perf-capture.json`
@@ -365,6 +384,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
    - There is no Audio cues panel on the page.
    - There is no UI contrast panel on the page.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 5. Scroll to **AI report: Performance Budget** and click **Preview what will be sent**:
    - The heading "What would be sent to your AI server" appears with an Instruction that is not empty. (screenshot `12-perf-broken-folder-performance-budget-ai-preview.png`)
    - Click **Send and write the report**: the page says "AI is not available for this report." (AI is off; nothing is sent). (screenshot `12-perf-broken-folder-performance-budget-ai-refused.png`)
@@ -379,7 +399,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
@@ -387,6 +407,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Skipped
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The **Findings** list has exactly 4 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `performance_budget.capture_empty` | Medium | `empty.perf-capture.json`
      - `performance_budget.capture_invalid` | High | `cut.perf-capture.json`
@@ -404,6 +425,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
    - There is no Audio cues panel on the page.
    - There is no UI contrast panel on the page.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `13-perf-structure-folder-performance-budget.png`.
 
 ### Step 14. Run `audio-complete` as a folder (modules: Audio cues)
@@ -415,7 +437,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
@@ -423,6 +445,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Completed
      - UI contrast: Skipped
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The findings list shows the title "No findings" and no finding.
    - The bar of findings by severity reads: Critical 0, High 0, Medium 0, Low 0, Info 0.
    - There is no Build Integrity panel on the page.
@@ -437,6 +460,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
        - `timer_expired`: Times it played 1, With an alternative in time 1, Without an alternative in time 0; First uncovered times: None.
    - There is no UI contrast panel on the page.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `14-audio-complete-folder-audio-cues.png`.
 
 ### Step 15. Run `audio-broken` as a folder (modules: Audio cues)
@@ -448,7 +472,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
@@ -456,6 +480,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Completed
      - UI contrast: Skipped
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The **Findings** list has exactly 6 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `audio_cues.cue_direction_lost` | Medium | `session.audio-cues.json`
      - `audio_cues.cue_never_covered` | High | `session.audio-cues.json`
@@ -478,6 +503,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
        - `door_open`: Times it played 2, With an alternative in time 2, Without an alternative in time 0; First uncovered times: None.
    - There is no UI contrast panel on the page.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 5. Scroll to **AI report: Audio cues** and click **Preview what will be sent**:
    - The heading "What would be sent to your AI server" appears with an Instruction that is not empty. (screenshot `15-audio-broken-folder-audio-cues-ai-preview.png`)
    - Click **Send and write the report**: the page says "AI is not available for this report." (AI is off; nothing is sent). (screenshot `15-audio-broken-folder-audio-cues-ai-refused.png`)
@@ -492,7 +518,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
@@ -500,6 +526,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Completed
      - UI contrast: Skipped
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The **Findings** list has exactly 4 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `audio_cues.log_empty` | Medium | `empty.audio-cues.json`
      - `audio_cues.log_invalid` | High | `cut.audio-cues.json`
@@ -517,6 +544,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - `wrongtype.audio-cues.json`: State "Not valid"; no timeline and no cue card.
    - There is no UI contrast panel on the page.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `16-audio-structure-folder-audio-cues.png`.
 
 ### Step 17. Run `ui-complete` as a folder (modules: UI contrast)
@@ -528,7 +556,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
@@ -536,6 +564,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Completed
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The findings list shows the title "No findings" and no finding.
    - The bar of findings by severity reads: Critical 0, High 0, Medium 0, Low 0, Info 0.
    - There is no Build Integrity panel on the page.
@@ -556,6 +585,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
          - `score_text` on screen `hud`: Contrast ratio 3.03:1, Required ratio 3:1, "Meets the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
          - `health_icon` on screen `hud`: Contrast ratio 5.25:1, Required ratio 3:1, "Meets the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `17-ui-complete-folder-ui-contrast.png`.
 
 ### Step 18. Run `ui-broken` as a folder (modules: UI contrast)
@@ -567,7 +597,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
@@ -575,6 +605,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Completed
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The **Findings** list has exactly 6 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `ui_contrast.component_contrast_low` | High | `screens.ui-contrast.json`
      - `ui_contrast.cvd_collapse` | High | `screens.ui-contrast.json`
@@ -601,6 +632,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
          - `play_border` on screen `main_menu`: Contrast ratio 12.34:1, Required ratio 3:1, "Meets the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
          - `label_ok` on screen `settings`: Contrast ratio 4.54:1, Required ratio 4.5:1, "Meets the requirement"; "Holds" under all three simulated modes; four colour pairs (normal vision and the three modes) with a swatch each.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 5. Scroll to **AI report: UI contrast** and click **Preview what will be sent**:
    - The heading "What would be sent to your AI server" appears with an Instruction that is not empty. (screenshot `18-ui-broken-folder-ui-contrast-ai-preview.png`)
    - Click **Send and write the report**: the page says "AI is not available for this report." (AI is off; nothing is sent). (screenshot `18-ui-broken-folder-ui-contrast-ai-refused.png`)
@@ -615,7 +647,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
@@ -623,6 +655,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Completed
      - Layout stress: Skipped
+     - Session stability: Skipped
    - The **Findings** list has exactly 4 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `ui_contrast.export_empty` | Medium | `empty.ui-contrast.json`
      - `ui_contrast.export_invalid` | High | `cut.ui-contrast.json`
@@ -641,6 +674,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - `version2.ui-contrast.json`: State "Not valid"; no screen table and no element card.
      - `wrongtype.ui-contrast.json`: State "Not valid"; no screen table and no element card.
    - There is no Layout stress panel on the page.
+   - There is no Session stability panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `19-ui-structure-folder-ui-contrast.png`.
 
 ### Step 20. Run `layout-complete` as a folder (modules: Layout stress)
@@ -652,7 +686,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
@@ -660,6 +694,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Skipped
      - Layout stress: Completed
+     - Session stability: Skipped
    - The findings list shows the title "No findings" and no finding.
    - The bar of findings by severity reads: Critical 0, High 0, Medium 0, Low 0, Info 0.
    - There is no Build Integrity panel on the page.
@@ -677,6 +712,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
            - No figure and no table: "No element with a problem was described.".
          - `hud` at 1,280 by 720: Elements judged 6, Elements with a problem 0; Safe area x 64, y 36, 1,152 by 648.
            - No figure and no table: "No element with a problem was described.".
+   - There is no Session stability panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `20-layout-complete-folder-layout-stress.png`.
 
 ### Step 21. Run `layout-broken` as a folder (modules: Layout stress)
@@ -688,7 +724,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
@@ -696,6 +732,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Skipped
      - Layout stress: Completed
+     - Session stability: Skipped
    - The **Findings** list has exactly 10 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `layout_stress.element_clipped` | High | `layouts.layout-stress.json`
      - `layout_stress.element_offscreen` | High | `layouts.layout-stress.json`
@@ -733,6 +770,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
              - 1. `use_button`: Button (interactive), box 1,300, 600, 120, 56; "Entirely outside the visible area".
          - `inventory` at 1,920 by 1,080: Elements judged 4, Elements with a problem 0; Safe area "None declared".
            - No figure and no table: "No element with a problem was described.".
+   - There is no Session stability panel on the page.
 5. Scroll to **AI report: Layout stress** and click **Preview what will be sent**:
    - The heading "What would be sent to your AI server" appears with an Instruction that is not empty. (screenshot `21-layout-broken-folder-layout-stress-ai-preview.png`)
    - Click **Send and write the report**: the page says "AI is not available for this report." (AI is off; nothing is sent). (screenshot `21-layout-broken-folder-layout-stress-ai-refused.png`)
@@ -747,7 +785,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
 2. Click **Start run**. A new line appears at the top of **Runs** with that path.
 3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
 4. The page must show:
-   - The table **Analyzer modules** has 7 rows (**Module** / **Status**):
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
      - Core: Completed
      - Build Integrity: Skipped
      - Input Sequence: Skipped
@@ -755,6 +793,7 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
      - Audio cues: Skipped
      - UI contrast: Skipped
      - Layout stress: Completed
+     - Session stability: Skipped
    - The **Findings** list has exactly 4 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
      - `layout_stress.export_empty` | Medium | `empty.layout-stress.json`
      - `layout_stress.export_invalid` | High | `cut.layout-stress.json`
@@ -773,31 +812,156 @@ Screenshots are written under `infra/reports/e2e-mcp/`.
        - The note "This export is valid but every element is decoration or a container that cannot be interacted with, so nothing was checked." and no layout card (nothing to judge).
      - `version2.layout-stress.json`: State "Not valid"; the note "This export could not be used. The reason is in the findings, and no rule ran on it." and no layout card.
      - `wrongtype.layout-stress.json`: State "Not valid"; the note "This export could not be used. The reason is in the findings, and no rule ran on it." and no layout card.
+   - There is no Session stability panel on the page.
 - Screenshot: `browser_take_screenshot` with filename `22-layout-structure-folder-layout-stress.png`.
+
+### Step 23. Run `session-complete` as a folder (modules: Session stability)
+
+1. Open the project "e2e-mcp-flow" (click it in the list of **Projects**). In **Start a run**:
+   - **Kind of input**: choose "Folder".
+   - **Modules to run**: tick exactly: Session stability.
+   - **Path on this computer**: type `/samples/folders/session-complete`.
+2. Click **Start run**. A new line appears at the top of **Runs** with that path.
+3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
+4. The page must show:
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
+     - Core: Completed
+     - Build Integrity: Skipped
+     - Input Sequence: Skipped
+     - Performance Budget: Skipped
+     - Audio cues: Skipped
+     - UI contrast: Skipped
+     - Layout stress: Skipped
+     - Session stability: Completed
+   - The findings list shows the title "No findings" and no finding.
+   - The bar of findings by severity reads: Critical 0, High 0, Medium 0, Low 0, Info 0.
+   - There is no Build Integrity panel on the page.
+   - There is no Input Sequence panel on the page.
+   - There is no Performance Budget panel on the page.
+   - There is no Audio cues panel on the page.
+   - There is no UI contrast panel on the page.
+   - There is no Layout stress panel on the page.
+   - The **Session stability** panel shows Logs found 1 and Logs analyzed 1, and **Rules in force** with two values: Growth limit of a resource in bytes 5 MB per minute, Growth limit of a resource in units 10 per minute.
+   - It lists 1 log(s) under **Log by log**:
+     - `soak.session-stability.json`: "Valid"; Name "Soak test, 60 minutes", Resources declared 3, Samples 1,083, Session length 60 min, Warm-up (never judged) 5 min.
+       - 3 resource card(s) under **Resources**, in this order:
+         - `process_memory`: "Stable"; Kind Memory; Growth rate 0 bytes per minute beside Growth limit 5 MB per minute; Growth rate at the end of the window 0 bytes per minute; Level at the start 840 MB, Level at the end 840 MB, Highest level 840 MB; Step No step; Analysed window 55 min, Samples in the window 331, Parts of the window with samples 32 of 32, Gaps in the samples 0, Longest interval between samples 10 s.
+           - A trend chart of 32 point(s) joined by a line; **Show the values of the chart** opens a table of 32 slots.
+         - `open_handles`: "Stable"; Kind Handles; Growth rate 0 per minute beside Growth limit 10 per minute; Growth rate at the end of the window 0 per minute; Level at the start 401, Level at the end 401, Highest level 401; Step No step; Analysed window 55 min, Samples in the window 331, Parts of the window with samples 32 of 32, Gaps in the samples 0, Longest interval between samples 10 s.
+           - A trend chart of 32 point(s) joined by a line; **Show the values of the chart** opens a table of 32 slots.
+         - `worker_threads`: "Stable"; Kind Threads; Growth rate 0 per minute beside Growth limit 10 per minute; Growth rate at the end of the window 0 per minute; Level at the start 32, Level at the end 32, Highest level 32; Step No step; Analysed window 55 min, Samples in the window 331, Parts of the window with samples 32 of 32, Gaps in the samples 0, Longest interval between samples 10 s.
+           - A trend chart of 32 point(s) joined by a line; **Show the values of the chart** opens a table of 32 slots.
+- Screenshot: `browser_take_screenshot` with filename `23-session-complete-folder-session-stability.png`.
+
+### Step 24. Run `session-broken` as a folder (modules: Session stability)
+
+1. Open the project "e2e-mcp-flow" (click it in the list of **Projects**). In **Start a run**:
+   - **Kind of input**: choose "Folder".
+   - **Modules to run**: tick exactly: Session stability.
+   - **Path on this computer**: type `/samples/folders/session-broken`.
+2. Click **Start run**. A new line appears at the top of **Runs** with that path.
+3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
+4. The page must show:
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
+     - Core: Completed
+     - Build Integrity: Skipped
+     - Input Sequence: Skipped
+     - Performance Budget: Skipped
+     - Audio cues: Skipped
+     - UI contrast: Skipped
+     - Layout stress: Skipped
+     - Session stability: Completed
+   - The **Findings** list has exactly 4 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
+     - `session_stability.bytes_leak_suspected` | Medium | `soak.session-stability.json`
+     - `session_stability.bytes_step_up` | Low | `soak.session-stability.json`
+     - `session_stability.resource_not_judged` | Low | `soak.session-stability.json`
+     - `session_stability.series_gap` | Low | `soak.session-stability.json`
+   - The bar of findings by severity reads: Critical 0, High 0, Medium 1, Low 3, Info 0.
+   - There is no Build Integrity panel on the page.
+   - There is no Input Sequence panel on the page.
+   - There is no Performance Budget panel on the page.
+   - There is no Audio cues panel on the page.
+   - There is no UI contrast panel on the page.
+   - There is no Layout stress panel on the page.
+   - The **Session stability** panel shows Logs found 1 and Logs analyzed 1, and **Rules in force** with two values: Growth limit of a resource in bytes 5 MB per minute, Growth limit of a resource in units 10 per minute.
+   - It lists 1 log(s) under **Log by log**:
+     - `soak.session-stability.json`: "Valid"; Name "Soak test, 60 minutes", Resources declared 5, Samples 1,498, Session length 60 min, Warm-up (never judged) 5 min.
+       - 5 resource card(s) under **Resources**, in this order:
+         - `process_memory`: "Growing"; Kind Memory; Growth rate 15 MB per minute beside Growth limit 5 MB per minute; Growth rate at the end of the window 15.2 MB per minute; Level at the start 800 MB, Level at the end 1.5 GB, Highest level 1.5 GB; Step No step; Analysed window 55 min, Samples in the window 331, Parts of the window with samples 32 of 32, Gaps in the samples 0, Longest interval between samples 10 s.
+           - A trend chart of 32 point(s) joined by a line; **Show the values of the chart** opens a table of 32 slots.
+         - `gpu_memory`: "Rose once and stayed"; Kind GPU memory; Growth rate 0 bytes per minute beside Growth limit 5 MB per minute; Growth rate at the end of the window 0 bytes per minute; Level at the start 1 GB, Level at the end 1.5 GB, Highest level 1.5 GB; Step 512 MB about 31.6 min into the session; Analysed window 55 min, Samples in the window 331, Parts of the window with samples 32 of 32, Gaps in the samples 0, Longest interval between samples 10 s.
+           - A trend chart of 32 point(s) joined by a line; a dashed vertical line with a triangle (the step) at slot 16; **Show the values of the chart** opens a table of 32 slots.
+         - `open_handles`: "Grew, then stopped"; Kind Handles; Growth rate 32 per minute beside Growth limit 10 per minute; Growth rate at the end of the window 0 per minute; Level at the start 560, Level at the end 1,960, Highest level 1,960; Step No step; Analysed window 55 min, Samples in the window 312, Parts of the window with samples 31 of 32, Gaps in the samples 1, Longest interval between samples 200 s.
+           - A trend chart of 31 point(s) joined by a line and 1 cross(es) on the baseline for slots without samples; **Show the values of the chart** opens a table of 32 slots.
+         - `scene_objects`: "Not judged"; Kind Objects; Growth rate Not judged beside Growth limit 10 per minute; Growth rate at the end of the window Not judged; Level at the start Not judged, Level at the end Not judged, Highest level Not judged; Step No step; Analysed window 7 min, Samples in the window 43, Parts of the window with samples 32 of 32, Gaps in the samples 0, Longest interval between samples 10 s.
+           - No chart; the note "Not judged: the window has too little evidence for a trend (the findings of this module say which), so no trend is drawn. This is not a pass."
+         - `worker_threads`: "Stable"; Kind Threads; Growth rate 0 per minute beside Growth limit 10 per minute; Growth rate at the end of the window 0 per minute; Level at the start 32, Level at the end 32, Highest level 32; Step No step; Analysed window 55 min, Samples in the window 331, Parts of the window with samples 32 of 32, Gaps in the samples 0, Longest interval between samples 10 s.
+           - A trend chart of 32 point(s) joined by a line; **Show the values of the chart** opens a table of 32 slots.
+5. Scroll to **AI report: Session stability** and click **Preview what will be sent**:
+   - The heading "What would be sent to your AI server" appears with an Instruction that is not empty. (screenshot `24-session-broken-folder-session-stability-ai-preview.png`)
+   - Click **Send and write the report**: the page says "AI is not available for this report." (AI is off; nothing is sent). (screenshot `24-session-broken-folder-session-stability-ai-refused.png`)
+- Screenshot: `browser_take_screenshot` with filename `24-session-broken-folder-session-stability.png`.
+
+### Step 25. Run `session-structure` as a folder (modules: Session stability)
+
+1. Open the project "e2e-mcp-flow" (click it in the list of **Projects**). In **Start a run**:
+   - **Kind of input**: choose "Folder".
+   - **Modules to run**: tick exactly: Session stability.
+   - **Path on this computer**: type `/samples/folders/session-structure`.
+2. Click **Start run**. A new line appears at the top of **Runs** with that path.
+3. Click **View results** on that line. Wait until the status of the run reads "Completed" (a run takes a few seconds; never "Failed").
+4. The page must show:
+   - The table **Analyzer modules** has 8 rows (**Module** / **Status**):
+     - Core: Completed
+     - Build Integrity: Skipped
+     - Input Sequence: Skipped
+     - Performance Budget: Skipped
+     - Audio cues: Skipped
+     - UI contrast: Skipped
+     - Layout stress: Skipped
+     - Session stability: Completed
+   - The **Findings** list has exactly 3 finding(s), as `code | severity | path` (a count in brackets means that line appears that many times):
+     - `session_stability.log_empty` | Medium | `empty.session-stability.json`
+     - `session_stability.log_invalid` | High | `cut.session-stability.json`
+     - `session_stability.log_invalid` | High | `version2.session-stability.json`
+   - The bar of findings by severity reads: Critical 0, High 2, Medium 1, Low 0, Info 0.
+   - There is no Build Integrity panel on the page.
+   - There is no Input Sequence panel on the page.
+   - There is no Performance Budget panel on the page.
+   - There is no Audio cues panel on the page.
+   - There is no UI contrast panel on the page.
+   - There is no Layout stress panel on the page.
+   - The **Session stability** panel shows Logs found 3 and Logs analyzed 3, and **Rules in force** with two values: Growth limit of a resource in bytes 5 MB per minute, Growth limit of a resource in units 10 per minute.
+   - It lists 3 log(s) under **Log by log**:
+     - `cut.session-stability.json`: State "Not valid"; the note "This log could not be used. The reason is in the findings, and no rule ran on it." and no resource card.
+     - `empty.session-stability.json`: "No sample"; Name "Not given", Resources declared 1, Samples 0, Session length 0 min, Warm-up (never judged) 5 min.
+       - The note "This log is valid but has no sample at all, so no resource was judged." and no resource card (nothing to judge).
+     - `version2.session-stability.json`: State "Not valid"; the note "This log could not be used. The reason is in the findings, and no rule ran on it." and no resource card.
+- Screenshot: `browser_take_screenshot` with filename `25-session-structure-folder-session-stability.png`.
 
 
 ## C. Settings, language, cleanup
 
-### Step 23. Settings with AI off
+### Step 26. Settings with AI off
 
 - Click **Settings** in the header. The heading reads "Settings".
 - The box **Use AI assistance** is NOT ticked.
-- Under **Analyzer modules** 7 modules are listed: Core, Audio cues, Build Integrity, Input Sequence, Layout stress, Performance Budget, UI contrast.
-- Screenshot: `browser_take_screenshot` with filename `23-settings-ai-off.png`.
+- Under **Analyzer modules** 8 modules are listed: Core, Audio cues, Build Integrity, Input Sequence, Layout stress, Performance Budget, Session stability, UI contrast.
+- Screenshot: `browser_take_screenshot` with filename `26-settings-ai-off.png`.
 
-### Step 24. Language switch to Brazilian Portuguese and back
+### Step 27. Language switch to Brazilian Portuguese and back
 
 - Click **Projects**. In the selector **Language** choose "Português (Brasil)".
-- The heading now reads "Projetos" and the two links of the header read "Projetos" and "Configurações". (screenshot `24-language-projects-pt-br.png`)
-- Click "Configurações": the heading reads "Configurações". (screenshot `24-language-settings-pt-br.png`)
+- The heading now reads "Projetos" and the two links of the header read "Projetos" and "Configurações". (screenshot `27-language-projects-pt-br.png`)
+- Click "Configurações": the heading reads "Configurações". (screenshot `27-language-settings-pt-br.png`)
 - On that page, in the language selector choose "English": the heading reads "Settings" again.
-- Screenshot: `browser_take_screenshot` with filename `24-language.png`.
+- Screenshot: `browser_take_screenshot` with filename `27-language.png`.
 
-### Step 25. Delete the project
+### Step 28. Delete the project
 
 - Click **Projects**. On the card of `e2e-mcp-flow` click the button "Delete project e2e-mcp-flow".
-- A dialog titled "Delete this project?" opens. (screenshot `25-project-deleted-confirm.png`) Click **Delete** in it.
+- A dialog titled "Delete this project?" opens. (screenshot `28-project-deleted-confirm.png`) Click **Delete** in it.
 - `e2e-mcp-flow` is gone from the list of projects.
-- Screenshot: `browser_take_screenshot` with filename `25-project-deleted.png`.
+- Screenshot: `browser_take_screenshot` with filename `28-project-deleted.png`.
 
 End of the scenario. Close nothing: leave the app as it is.

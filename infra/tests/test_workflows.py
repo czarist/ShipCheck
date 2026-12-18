@@ -147,7 +147,7 @@ class WorkflowRules(unittest.TestCase):
                 # Documents that infra/tests read: the exit-code table of the desktop lane and the samples of the manifest, of the
                 # Performance Budget captures and of the Audio Cues logs (test_perf_samples.py and test_audio_samples.py compare the generated
                 # files with their section 8).
-                self.assertTrue({"docs/manifest.md", "docs/performance-budget.md", "docs/audio-cues.md", "docs/ui-contrast.md", "docs/layout-stress.md", "desktop/README.md"} <= paths, paths)
+                self.assertTrue({"docs/manifest.md", "docs/performance-budget.md", "docs/audio-cues.md", "docs/ui-contrast.md", "docs/layout-stress.md", "docs/session-stability.md", "desktop/README.md"} <= paths, paths)
         self.assertEqual(trigger_paths(infra, "push"), trigger_paths(infra, "pull_request"))
         licenses = (ROOT / ".github" / "workflows" / "licenses.yml").read_text(encoding="utf-8")
         self.assertIn("run: make -k license-check notices-check\n", licenses)
@@ -230,7 +230,7 @@ class WorkflowRules(unittest.TestCase):
             with self.subTest(event=event):
                 paths = set(trigger_paths(text, event))
                 self.assertTrue({"backend/**", "frontend/**", "desktop/**", "infra/**", "docs/input-sequence.md", "docs/manifest.md",
-                                 "docs/performance-budget.md", "docs/audio-cues.md", "docs/ui-contrast.md", "docs/layout-stress.md", ".github/workflows/e2e.yml"} <= paths, paths)
+                                 "docs/performance-budget.md", "docs/audio-cues.md", "docs/ui-contrast.md", "docs/layout-stress.md", "docs/session-stability.md", ".github/workflows/e2e.yml"} <= paths, paths)
                 self.assertTrue(COMMON_PATHS <= paths, COMMON_PATHS - paths)
         # The cache restore comes after the builds and the samples, and the clean-up is the one step that always runs last.
         steps = re.split(r"(?m)^      - name:", text)[1:]

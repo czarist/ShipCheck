@@ -321,7 +321,7 @@ class GeneratedFiles(unittest.TestCase):
             index = json.loads((Path(folder) / "samples.json").read_text(encoding="utf-8"))
             self.assertEqual(index["uiContrast"], {"wired": True})  # the plan is the `e2e` member only, not a second copy
             self.assertEqual([r for r in index["e2e"] if r["sample"].startswith("ui-")],
-                             json.loads(json.dumps([{**run, "bi": None, "is": None, "pb": None, "ac": None, "moduleStatus": {**run["moduleStatus"], "layout_stress": "skipped"}} for run in samples.uc_plan()])))
+                             json.loads(json.dumps([{**run, "bi": None, "is": None, "pb": None, "ac": None, "moduleStatus": {**run["moduleStatus"], "layout_stress": "skipped", "session_stability": "skipped"}} for run in samples.uc_plan()])))
             by = {s["name"]: s for s in index["samples"]}
             for name in UC_NAMES:
                 self.assertEqual(by[name]["module"], "ui_contrast", name)

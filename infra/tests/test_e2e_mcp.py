@@ -273,6 +273,7 @@ class Scenario(Files):
         self.assertTrue(any(run["modules"] == ["audio_cues"] for run in chosen))
         self.assertTrue(any(run["modules"] == ["ui_contrast"] for run in chosen))
         self.assertTrue(any(run["modules"] == ["layout_stress"] for run in chosen))
+        self.assertTrue(any(run["modules"] == ["session_stability"] for run in chosen))
         # X14: the scenes of each Performance Budget capture, in the order the page lists them, and the findings of the plan are in the text.
         for run in chosen:
             for capture in (run.get("pb") or {"captures": []})["captures"]:
@@ -308,7 +309,7 @@ class Scenario(Files):
             self.assertIn(title, text)
         for words in ("Preview what will be sent", "Send and write the report", "AI is not available for this report."):
             self.assertIn(words, text)
-        self.assertEqual(text.count("Preview what will be sent"), 6)  # Build Integrity, Input Sequence, Performance Budget, Audio Cues, UI Contrast and Layout Stress, AI off
+        self.assertEqual(text.count("Preview what will be sent"), 7)  # Build Integrity, Input Sequence, Performance Budget, Audio Cues, UI Contrast, Layout Stress and Session Stability, AI off
         self.assertNotIn("/api/", text)  # the tester works through the screens, never the API
 
     def test_the_scenario_points_only_at_samples_that_exist(self):

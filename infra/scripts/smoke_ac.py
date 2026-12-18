@@ -32,7 +32,7 @@ from smoke_bi import API, ODD_ANSWER, Flow, cleanup, finding_key, short
 MODULE = "audio_cues"
 PREFIX = "audio_cues."
 SCHEMA = "audio_cues.summary/1"
-OTHERS = ("build_integrity", "input_sequence", "performance_budget", "ui_contrast", "layout_stress")
+OTHERS = ("build_integrity", "input_sequence", "performance_budget", "ui_contrast", "layout_stress", "session_stability")
 # docs/audio-cues.md 3.3: the two properties in force when nothing sets them.
 THRESHOLDS = {"windowMs": 200, "maxUncoveredPermille": 0}
 # 8.3 and 8.4: the timeline of the two generated sessions (16 slices: the sounds, and the uncovered occurrences).

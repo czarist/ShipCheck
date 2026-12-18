@@ -23,6 +23,7 @@ on:
       - 'docs/audio-cues.md'
       - 'docs/ui-contrast.md'
       - 'docs/layout-stress.md'
+      - 'docs/session-stability.md'
       - 'desktop/README.md'
       - '.env.example'
   pull_request:
@@ -39,6 +40,7 @@ on:
       - 'docs/audio-cues.md'
       - 'docs/ui-contrast.md'
       - 'docs/layout-stress.md'
+      - 'docs/session-stability.md'
       - 'desktop/README.md'
       - '.env.example'
   workflow_dispatch:

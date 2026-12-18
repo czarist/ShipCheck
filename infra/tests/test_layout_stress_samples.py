@@ -398,7 +398,7 @@ class GeneratedFiles(unittest.TestCase):
             self.assertEqual(index["layoutStress"]["wired"], True)
             self.assertEqual(index["layoutStress"]["plan"], json.loads(json.dumps(samples.ls_plan())))
             self.assertEqual([r for r in index["e2e"] if r["sample"].startswith("layout-")],
-                             json.loads(json.dumps([{**run, "bi": None, "is": None, "pb": None, "ac": None, "uc": None} for run in samples.ls_plan()])))
+                             json.loads(json.dumps([{**run, "bi": None, "is": None, "pb": None, "ac": None, "uc": None, "moduleStatus": {**run["moduleStatus"], "session_stability": "skipped"}} for run in samples.ls_plan()])))
             by = {s["name"]: s for s in index["samples"]}
             for name in LS_NAMES:
                 self.assertEqual(by[name]["module"], "layout_stress", name)
@@ -503,13 +503,13 @@ class TheExpectations(unittest.TestCase):
         self.assertTrue(all("layout_stress" in r["moduleStatus"] for r in plan))
 
     def test_the_plan_ends_with_the_layout_runs_and_every_older_run_has_a_skipped_module_row(self):
-        plan = samples.e2e_plan()
+        plan = [r for r in samples.e2e_plan() if not r["sample"].startswith("session-")]  # the session runs of X18 come after these
         added = [r for r in plan if r["sample"].startswith("layout-")]
         self.assertEqual(plan[len(plan) - len(added):], added)
         for run in plan[:len(plan) - len(added)]:
             self.assertEqual(run["moduleStatus"]["layout_stress"], "skipped", run)
         self.assertTrue(all(r["bi"] is None and r["is"] is None and r["pb"] is None and r["ac"] is None and r["uc"] is None for r in added))
-        with mock.patch.object(samples, "LS_WIRED", False):
+        with mock.patch.object(samples, "LS_WIRED", False), mock.patch.object(samples, "SS_WIRED", False):
             off = samples.e2e_plan()
         self.assertEqual([r for r in off if r["sample"].startswith("layout-")], [])
         self.assertEqual(len(off), len(plan) - len(added))

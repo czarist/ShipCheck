@@ -744,6 +744,23 @@ def ss_passing():
     return lf("{" + SS_H + ',"session":{"warmupMs":0},"resources":[{"id":"mem","kind":"memory","unit":"bytes","samples":[' + rows + "]}]}")
 
 
+SS_MANY_FILE = "many-resources" + SS_SUFFIX
+SS_MANY_RESOURCES = 16  # 2.8: the declared resources of a file, at most
+SS_DESCRIBED = 12  # 5.2: the resources of a file that the result describes, at most
+SS_SLOTS = 32  # 4.2, 5.2: the slots of `series`
+
+
+def ss_many_resources_document():
+    """A valid file of 16 resources (the most 2.8 allows): `r00` to `r14` are flat counts sampled every 12 s for exactly 15 minutes (76 samples,
+    judged, no finding) and the last one, `r15`, has two samples, 1 s apart, so it is not judged (`resource_not_judged`, too_short): the result
+    describes 12 of the 16, the one with the finding first (5.2), and counts 4 as omitted."""
+    rows = ",".join(f"[{12000 * n},100]" for n in range(76))
+    flat = [f'{{"id":"r{n:02d}","kind":"handles","unit":"count","samples":[{rows}]}}' for n in range(SS_MANY_RESOURCES - 1)]
+    short = '{"id":"r15","kind":"handles","unit":"count","samples":[[0,100],[1000,100]]}'
+    return lf("{" + SS_H + ',"session":{"warmupMs":0},"resources":[' + ",".join(flat + [short]) + "]}")
+
+
+
 def ss_session(profile):
     """The bytes of one generated session of 8.2 and its facts (declared resources, samples in all); the layout paragraph, line by line."""
     resources = SS_PROFILES[profile]
@@ -1152,17 +1169,24 @@ def build_samples():
                "with the prefix on the path (a zip only).",
                {**wrapped(ss_broken_tree, SS_WRAPPER), "__MACOSX/._" + SS_FILE: lf("AppleDouble-resource-fork")},
                folder=False, module="session_stability", expected={"codes": ss_broken_codes, "prefix": SS_WRAPPER + "/"}),
-        Sample("session-structure", "SS 8.6", "Four files that are not what they should be: cut off (log_invalid, syntax, line 1), a top-level array "
-               "(wrong_type), a format version 2 (unsupported_version) and a valid one with no sample (log_empty).",
-               {"cut" + SS_SUFFIX: lf(SS_CUT), "empty" + SS_SUFFIX: lf(SS_EMPTY), "version2" + SS_SUFFIX: lf(SS_VERSION_2),
-                "wrongtype" + SS_SUFFIX: lf(SS_WRONG_TYPE)},
-               module="session_stability", expected={"codes": ss_codes("log_invalid", "log_empty", "log_invalid", "log_invalid"),
-                                                     "problems": ["syntax", None, "unsupported_version", "wrong_type"], "pointers": ["", None, "/formatVersion", ""],
-                                                     "lines": [1, None, None, None]}),
+        # Three files, not four: a run judges at most three (SS1), so a fourth candidate would only be counted in `logs_not_analyzed`.
+        Sample("session-structure", "SS 8.6", "Three files that are not what they should be: cut off (log_invalid, syntax, line 1), a format version 2 "
+               "(unsupported_version) and a valid one with no sample (log_empty).",
+               {"cut" + SS_SUFFIX: lf(SS_CUT), "empty" + SS_SUFFIX: lf(SS_EMPTY), "version2" + SS_SUFFIX: lf(SS_VERSION_2)},
+               module="session_stability", expected={"codes": ss_codes("log_invalid", "log_empty", "log_invalid"),
+                                                     "problems": ["syntax", None, "unsupported_version"], "pointers": ["", None, "/formatVersion"],
+                                                     "lines": [1, None, None]}),
+        Sample("session-wrong-type", "SS 8.6", "One file that is a top-level array, not an object (log_invalid, wrong_type).",
+               {"wrongtype" + SS_SUFFIX: lf(SS_WRONG_TYPE)}, module="session_stability",
+               expected={"codes": ss_codes("log_invalid"), "problems": ["wrong_type"], "pointers": [""]}),
         Sample("session-many", "SS 8.6", "Four valid files (a flat resource of exactly 15 minutes each): the first three are judged, one finding says the "
                "fourth was not (logs_not_analyzed).",
                {f"log-{n}{SS_SUFFIX}": ss_passing() for n in range(1, 5)}, module="session_stability",
                expected={"codes": ss_codes("logs_not_analyzed")}),
+        Sample("session-many-resources", "SS 5.2", "One valid file of 16 resources (the most a file may declare): 15 flat ones of exactly 15 minutes and a last one "
+               "of two samples that is too short to judge (resource_not_judged); the result describes 12 of them, that one first, and says 4 are left out.",
+               {SS_MANY_FILE: ss_many_resources_document()}, module="session_stability",
+               expected={"codes": ss_codes("resource_not_judged")}),
         Sample("session-not-candidates", "SS 8.6", "Valid files under names that are not candidates (letter case, no stem, another suffix, a manifest, "
                "__MACOSX, an AppleDouble file): the module is skipped.",
                {name: lf(SS_SMALLEST) for name in ("Soak.Session-Stability.JSON", SS_SUFFIX, "a" + SS_SUFFIX + ".txt", "__MACOSX/a" + SS_SUFFIX, "Saved/._a" + SS_SUFFIX)}
@@ -1751,13 +1775,14 @@ def ls_plan():
 
 
 # --- docs/session-stability.md 8.3 to 8.6: what the Session Stability samples must give (task X18) -------------------------
-# THE SWITCH. False in stage 1 of X18: the backend module (B29, B30) and the UI (F17) do not exist, so e2e_plan(), the smoke and
-# scenario.py do not ask for these runs. Stage 2 sets it to True: ss_plan() is then appended to e2e_plan() and the module rows of
-# the older runs gain `session_stability`. samples.json carries the plan either way (`sessionStability.plan`) and says whether it is
-# wired. The version of the document is a constant here (the generator has no docs/ folder); a test compares it with the document's own
-# version row.
-SS_WIRED = False
+# THE SWITCH. True since stage 2 of X18: the backend module (B29, B30) and the UI (F17) exist, so e2e_plan() appends ss_plan() and the
+# module rows of the older runs gain `session_stability`; the e2e spec, the smoke and scenario.py read the same plan, and samples.json says
+# so (`sessionStability.wired`). The version of the document is a constant here (the generator has no docs/ folder); a test compares it
+# with the document's own version row.
+SS_WIRED = True
 SS_DOC_VERSION = "0.1.2"
+SS_LIMITS = {"bytes": 5242880, "count": 10}  # 3.3: the two defaults, in the unit per minute
+SS_THRESHOLDS = {"maxGrowthBytesPerMinute": SS_LIMITS["bytes"], "maxGrowthItemsPerMinute": SS_LIMITS["count"]}
 
 
 def ss_finding(code, severity, path, **params):
@@ -1779,30 +1804,116 @@ def ss_broken_findings(prefix=""):
     ]
 
 
+def ss_resource(ident, kind, unit, samples, window, analyzed, bins, gaps, longest, series=None, trend=None, start=None, end=None, peak=None,
+                rate=None, tail=None, step=(None, None)):
+    """One described resource of a log (5.2): the counts of the window, the limit in force, and, when it was judged (`trend` given), the levels,
+    the rates, the step and the 32 slots as the document writes them; a resource that was not judged has `null` for all of them."""
+    judged = trend is not None and trend != "not_judged"
+    return {"id": ident, "kind": kind, "unit": unit, "samples": samples, "windowSamples": window, "analyzedMs": analyzed, "binsFilled": bins,
+            "gaps": gaps, "longestGapMs": longest, "maxGrowthPerMinute": SS_LIMITS["bytes" if unit == "bytes" else "count"],
+            "trend": trend or "not_judged", "startLevel": start if judged else None, "endLevel": end if judged else None,
+            "peakLevel": peak if judged else None, "ratePerMinute": rate if judged else None, "tailRatePerMinute": tail if judged else None,
+            "stepSize": step[0], "stepMs": step[1], "series": series if judged else None}
+
+
+def ss_flat(ident, kind, unit, level, samples, window, analyzed, longest, gaps=0):
+    """A resource that is `stable` at one level in every one of the 32 slots (rates 0, no step)."""
+    return ss_resource(ident, kind, unit, samples, window, analyzed, SS_SLOTS, gaps, longest, [level] * SS_SLOTS, "stable", level, level, level, 0, 0)
+
+
+def ss_entry(path, state="ok", name=None, declared=0, samples=0, duration=0, warmup=0, resources=(), omitted=0, labeled=True):
+    """One entry of the result's `logs` (5.2); an invalid log has no `session` and every number 0 (5.2 "What each implementing task writes")."""
+    return {"path": path, "state": state, "session": {"name": name, "engine": None, "build": None} if labeled else None, "declaredResources": declared,
+            "samples": samples, "durationMs": duration, "warmupMs": warmup, "resources": list(resources), "resourcesOmitted": omitted}
+
+
+def ss_result(total, analyzed, logs):
+    """The `document` of the result: the thresholds are the two defaults of 3.3."""
+    return {"logsTotal": total, "logsAnalyzed": analyzed, "thresholds": dict(SS_THRESHOLDS), "logs": list(logs)}
+
+
+SS_SESSION_NAME = "Soak test, 60 minutes"
+SS_WINDOW = dict(window=331, analyzed=3300000)  # 8.2: the samples i = 30 ... 360 of an hour sampled every 10 s, after the warm-up of 300000
+
+
+def ss_complete_result():
+    """8.3: three flat resources (the memory with seven bins of 839 MiB in 840), none with a finding, in the order of the file."""
+    memory = [(839 if k in (1, 5, 7, 18, 20, 24, 26) else 840) * SS_MIB for k in range(SS_SLOTS)]
+    return ss_result(1, 1, [ss_entry(SS_FILE, "ok", SS_SESSION_NAME, 3, 1083, 3600000, 300000, [
+        ss_resource("process_memory", "memory", "bytes", 361, **SS_WINDOW, bins=32, gaps=0, longest=10000, series=memory, trend="stable",
+                    start=840 * SS_MIB, end=840 * SS_MIB, peak=840 * SS_MIB, rate=0, tail=0),
+        ss_flat("open_handles", "handles", "count", 401, 361, longest=10000, **SS_WINDOW),
+        ss_flat("worker_threads", "threads", "count", 32, 361, longest=10000, **SS_WINDOW)])])
+
+
+# 8.4: the 32 bin medians of `process_memory`, in MiB (halves are exact), and the 32 slots of `open_handles` (bin 22 has no sample).
+SS_LEAK_MIB = (800, 799, 800, 813, 839, 865, 891.5, 917.5, 943.5, 970, 996, 1022, 1048.5, 1074.5, 1100.5, 1119.5, 1153, 1172, 1198, 1224.5,
+               1250.5, 1276.5, 1303, 1329, 1355, 1381.5, 1407.5, 1433.5, 1460, 1486, 1512, 1538.5)
+SS_HANDLES = (480, 560, 640, 728, 808, 888, 976, 1056, 1136, 1224, 1304, 1384, 1472, 1552, 1632, 1712, 1800, 1880) + (1960,) * 4 + (None,) + (1960,) * 9
+
+
+def ss_broken_result(prefix=""):
+    """8.4: five resources, the four with a finding first, in the order of the file, then the flat threads."""
+    leak = [int(v * SS_MIB) for v in SS_LEAK_MIB]
+    return ss_result(1, 1, [ss_entry(prefix + SS_FILE, "ok", SS_SESSION_NAME, 5, 1498, 3600000, 300000, [
+        ss_resource("process_memory", "memory", "bytes", 361, **SS_WINDOW, bins=32, gaps=0, longest=10000, series=leak, trend="growing",
+                    start=838860800, end=1558183936, peak=1613234176, rate=15733657, tail=15963775),
+        ss_resource("gpu_memory", "gpu_memory", "bytes", 361, **SS_WINDOW, bins=32, gaps=0, longest=10000,
+                    series=[1024 * SS_MIB] * 15 + [1536 * SS_MIB] * 17, trend="step", start=1073741824, end=1610612736, peak=1610612736, rate=0, tail=0,
+                    step=(536870912, 1898437)),
+        ss_resource("open_handles", "handles", "count", 342, window=312, analyzed=3300000, bins=31, gaps=1, longest=200000, series=list(SS_HANDLES),
+                    trend="plateau", start=560, end=1960, peak=1960, rate=32, tail=0),
+        ss_resource("scene_objects", "objects", "count", 73, window=43, analyzed=420000, bins=32, gaps=0, longest=10000),
+        ss_flat("worker_threads", "threads", "count", 32, 361, longest=10000, **SS_WINDOW)])])
+
+
+def ss_many_entry(path):
+    """One of the four files of `session-many`: a valid file, warm-up 0, one flat resource sampled every 12 s for exactly 15 minutes."""
+    return ss_entry(path, "ok", None, 1, 76, 900000, 0, [ss_flat("mem", "memory", "bytes", SS_MIB, 76, 76, 900000, 12000)])
+
+
+def ss_many_resources_result():
+    """5.2: 16 declared resources, 12 described: `r15` (the one with a finding) first, then `r00` to `r10`; 4 left out."""
+    short = ss_resource("r15", "handles", "count", 2, window=2, analyzed=1000, bins=2, gaps=0, longest=1000)
+    flat = [ss_flat(f"r{n:02d}", "handles", "count", 100, 76, 76, 900000, 12000) for n in range(SS_DESCRIBED - 1)]
+    return ss_result(1, 1, [ss_entry(SS_MANY_FILE, "ok", None, SS_MANY_RESOURCES, 15 * 76 + 2, 900000, 0, [short] + flat, SS_MANY_RESOURCES - SS_DESCRIBED)])
+
+
 def ss_plan():
-    """The runs for the Session Stability samples, in the shape of e2e_plan() (the same keys, plus `ss`, the panel, which stage 2 pins from 8.3 and
-    8.4 once the UI exists): the sample and how it is given, the modules ticked, the findings (code, severity, path, params) and the status of
-    each module row (seven modules once the backend lists this one)."""
+    """The runs for the Session Stability samples, in the shape of e2e_plan() (the same keys, plus `ss`, the `document` of the result that the page
+    draws from, 8.3 to 8.5 and 5.2): the sample and how it is given, the modules ticked, the findings (code, severity, path, params) and the
+    status of each module row (seven modules)."""
     only_ss = ["session_stability"]
     others = {"build_integrity": "skipped", "input_sequence": "skipped", "performance_budget": "skipped", "audio_cues": "skipped",
               "ui_contrast": "skipped", "layout_stress": "skipped"}  # not ticked
     rows = {**others, "session_stability": "completed"}
     invalid = lambda path, problem, pointer: ss_finding("log_invalid", "high", path, sessionProblem=problem, sessionPointer=pointer)  # noqa: E731
     structure = [invalid("cut" + SS_SUFFIX, "syntax", ""), ss_finding("log_empty", "medium", "empty" + SS_SUFFIX),
-                 invalid("version2" + SS_SUFFIX, "unsupported_version", "/formatVersion"), invalid("wrongtype" + SS_SUFFIX, "wrong_type", "")]
+                 invalid("version2" + SS_SUFFIX, "unsupported_version", "/formatVersion")]
+    # The empty log is valid and has nothing to judge (one declared resource, no sample, the warm-up in force); an invalid one has no `session`.
+    structure_result = ss_result(3, 3, [
+        ss_entry("cut" + SS_SUFFIX, "invalid", labeled=False), ss_entry("empty" + SS_SUFFIX, "empty", declared=1, warmup=300000),
+        ss_entry("version2" + SS_SUFFIX, "invalid", labeled=False)])
+    wrong_type = ss_result(1, 1, [ss_entry("wrongtype" + SS_SUFFIX, "invalid", labeled=False)])
     not_analyzed = [ss_finding("logs_not_analyzed", "medium", None, maxSessionLogs=SS_MAX_LOGS, sessionLogsTotal=4)]
+    many = ss_result(4, 3, [ss_many_entry(f"log-{n}{SS_SUFFIX}") for n in range(1, 4)])
+    many_resources = [ss_finding("resource_not_judged", "low", SS_MANY_FILE, analyzedMs=1000, binsFilled=2, minAnalyzedMs=900000, minBins=24, minSamples=64,
+                                 notJudgedReason="too_short", resourceId="r15", windowSamples=2)]
     runs = [
-        ("session-complete", "folder", [], rows),
-        ("session-complete", "zip", [], rows),
-        ("session-broken", "folder", ss_broken_findings(), rows),
-        ("session-broken", "zip", ss_broken_findings(), rows),
-        ("session-wrapped", "zip", ss_broken_findings(SS_WRAPPER + "/"), rows),
-        ("session-structure", "folder", structure, rows),
-        ("session-many", "folder", not_analyzed, rows),
-        ("session-many", "zip", not_analyzed, rows),
-        ("session-not-candidates", "folder", [], {**others, "session_stability": "skipped"}),
+        ("session-complete", "folder", [], ss_complete_result(), rows),
+        ("session-complete", "zip", [], ss_complete_result(), rows),
+        ("session-broken", "folder", ss_broken_findings(), ss_broken_result(), rows),
+        ("session-broken", "zip", ss_broken_findings(), ss_broken_result(), rows),
+        ("session-wrapped", "zip", ss_broken_findings(SS_WRAPPER + "/"), ss_broken_result(SS_WRAPPER + "/"), rows),
+        ("session-structure", "folder", structure, structure_result, rows),
+        ("session-wrong-type", "folder", [invalid("wrongtype" + SS_SUFFIX, "wrong_type", "")], wrong_type, rows),
+        ("session-many", "folder", not_analyzed, many, rows),
+        ("session-many", "zip", not_analyzed, many, rows),
+        ("session-many-resources", "folder", many_resources, ss_many_resources_result(), rows),
+        ("session-not-candidates", "folder", [], None, {**others, "session_stability": "skipped"}),
     ]
-    return [{"sample": sample, "kind": kind, "modules": only_ss, "findings": found, "ss": None, "moduleStatus": status} for sample, kind, found, status in runs]
+    return [{"sample": sample, "kind": kind, "modules": only_ss, "findings": found, "ss": panel, "moduleStatus": status}
+            for sample, kind, found, panel, status in runs]
 
 
 def e2e_plan():

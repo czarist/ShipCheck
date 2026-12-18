@@ -35,7 +35,7 @@ from smoke_bi import API, ODD_ANSWER, Flow, cleanup, finding_key, short
 MODULE = "layout_stress"
 PREFIX = "layout_stress."
 SCHEMA = "layout_stress.summary/1"
-OTHERS = ("build_integrity", "input_sequence", "performance_budget", "audio_cues", "ui_contrast")
+OTHERS = ("build_integrity", "input_sequence", "performance_budget", "audio_cues", "ui_contrast", "session_stability")
 # docs/layout-stress.md 3.3 and 4.6: the level in force when nothing sets it, the smallest target it gives and the overlap constant.
 THRESHOLDS = {"level": "AA", "minTargetPx": 24, "overlapMinPercent": 10}
 PAGE = 200  # the largest page of the findings list

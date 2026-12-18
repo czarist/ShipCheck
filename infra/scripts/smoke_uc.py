@@ -34,7 +34,7 @@ from smoke_bi import API, ODD_ANSWER, Flow, cleanup, finding_key, short
 MODULE = "ui_contrast"
 PREFIX = "ui_contrast."
 SCHEMA = "ui_contrast.summary/1"
-OTHERS = ("build_integrity", "input_sequence", "performance_budget", "audio_cues", "layout_stress")
+OTHERS = ("build_integrity", "input_sequence", "performance_budget", "audio_cues", "layout_stress", "session_stability")
 # docs/ui-contrast.md 3.3: the level in force when nothing sets it, and the three requirements it gives.
 THRESHOLDS = {"level": "AA", "textHundredths": 450, "largeTextHundredths": 300, "componentHundredths": 300}
 PAGE = 200  # the largest page of the findings list

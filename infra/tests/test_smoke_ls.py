@@ -169,7 +169,8 @@ def fake_backend(faults=frozenset(), calls=None, bodies=None):
                         {"moduleId": "input_sequence", "status": "skipped", "findings": 0, "hasResult": False},
                         {"moduleId": "performance_budget", "status": "skipped", "findings": 0, "hasResult": False},
                         {"moduleId": "audio_cues", "status": "completed" if "audio_runs" in faults else "skipped", "findings": 0, "hasResult": False},
-                        {"moduleId": "ui_contrast", "status": "completed" if "ui_runs" in faults else "skipped", "findings": 0, "hasResult": False}]
+                        {"moduleId": "ui_contrast", "status": "completed" if "ui_runs" in faults else "skipped", "findings": 0, "hasResult": False},
+                        {"moduleId": "session_stability", "status": "skipped", "findings": 0, "hasResult": False}]
                 return self.send(200, {"id": run_id, "status": "completed", "modules": rows, "summary": {"findings": len(items_of(entry, run_id, faults))}})
             if method == "GET" and rest == "/findings":
                 items = items_of(entry, run_id, faults)
