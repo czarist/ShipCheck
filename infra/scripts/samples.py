@@ -418,6 +418,121 @@ def ac_25_problems():
     return sorted(found, key=lambda f: json.dumps({"logProblem": f[0], "logPointer": f[1]}, sort_keys=True, separators=(",", ":")))
 
 
+# --- docs/ui-contrast.md section 8: the exports of the UI Contrast module (task X16) -----------------------------------------
+UC_SUFFIX = ".ui-contrast.json"
+UC_PREFIX = "ui_contrast."
+UC_FILE = "screens" + UC_SUFFIX
+UC_WRAPPER = "Menu-0.4"
+# 8.2, element by element: (id, kind, fg, bg, sizePx, weight); a member that is None is not written.
+UC_SCREENS = {
+    "complete": ("Menu and HUD", (
+        ("main_menu", (("title", "text", "#ffffff", "#202020", 32, 700), ("subtitle", "text", "#e0e0e0", "#202020", 18, None),
+                       ("play_label", "text", "#202020", "#e0e0e0", 18, 700), ("play_border", "component", "#e0e0e0", "#202020", None, None),
+                       ("version_label", "exempt", None, None, None, None))),
+        ("hud", (("health_text", "text", "#00ff00", "#000000", 20, None), ("ammo_text", "text", "#ffffffcc", "#202020", 16, None),
+                 ("score_text", "text", "#949494", "#ffffff", 24, None), ("health_icon", "component", "#ff0000", "#000000", None, None))))),
+    "broken": ("Menu, HUD and settings", (
+        ("main_menu", (("title", "text", "#ffffff", "#202020", 32, 700), ("error_text", "text", "#ff0000", "#202020", 16, None),
+                       ("play_border", "component", "#e0e0e0", "#202020", None, None), ("divider", "component", "#404040", "#202020", None, None))),
+        ("hud", (("danger_label", "text", "#ff0000", "#000000", 18, None), ("health_icon", "component", "#ff0000", "#004000", None, None))),
+        ("settings", (("label_hint", "text", "#777777", "#ffffff", 16, None), ("label_ok", "text", "#767676", "#ffffff", 16, None),
+                      ("caption_large", "text", "#959595", "#ffffff", 24, None), ("old_logo", "exempt", None, None, None, None))))),
+}
+# The size, SHA-256, screens and elements of each generated file: the sizes and hashes are those of docs/ui-contrast.md 8.2 (a test compares
+# them with the document), the counts are 8.3 and 8.4 (screens; text + component + exempt elements); checked at every run.
+UC_DOC_FILES = {
+    "complete": (917, "8d262a2648c1984dae76686b9dfb72245d7b4d2bbedc3f8bbd0673a5797aedd8", 2, 9),
+    "broken": (1020, "4882fd62f155ab0a90afa2a0355b6b76989b8d18c6ba410f45d15c7f182a7363", 3, 10),
+}
+# 8.1: the smallest useful export (the block of the document, with its closing LF).
+UC_SMALLEST = ('{ "format": "shipcheck.ui-contrast", "formatVersion": 1,\n'
+               '  "export": { "name": "Dark theme", "engine": "godot 4.4", "build": "0.2.1" },\n'
+               '  "screens": [ { "id": "main_menu", "elements": [\n'
+               '    { "id": "title", "kind": "text", "fg": "#ffffff", "bg": "#000000", "sizePx": 16 },\n'
+               '    { "id": "warning", "kind": "text", "fg": "#ff0000", "bg": "#ffffff", "sizePx": 16 } ] } ] }')
+# The five valid exports of `ui-many` have one passing element (the `title` of 8.1), so no finding but the one of the fifth export.
+UC_PASSING = ('{"format":"shipcheck.ui-contrast","formatVersion":1,"screens":[{"id":"main_menu","elements":['
+              '{"id":"title","kind":"text","fg":"#ffffff","bg":"#000000","sizePx":16}]}]}')
+# 8.6: H, T and S, and the documents built from them (one line and one LF each).
+UC_H = '"format":"shipcheck.ui-contrast","formatVersion":1'
+UC_T = '{"id":"t","kind":"text","fg":"#000000","bg":"#ffffff","sizePx":16}'
+UC_S = '"screens":[{"id":"a","elements":[' + UC_T + "]}]"
+UC_CUT = '{ "format": '
+UC_WRONG_TYPE = "[]"
+UC_VERSION_2 = '{"format":"shipcheck.ui-contrast","formatVersion":2,"screens":[[true]]}'
+UC_EMPTY = "{" + UC_H + ',"screens":[{"id":"a","elements":[]}]}'
+UC_MAX_BYTES = 8 * 1024 * 1024  # 2.8: the file size limit
+UC_MAX_SCREENS = 100  # 2.8: the screen limit
+UC_MAX_ELEMENTS = 5000  # 2.8: the element limit (the whole export)
+UC_MAX_EXPORTS = 4  # 1.1: the exports judged in one run
+
+
+def uc_export(profile):
+    """The bytes of one generated export of 8.2 and its facts (screens, elements); the layout paragraph, line by line."""
+    name, screens = UC_SCREENS[profile]
+
+    def element(entry):
+        ident, kind, fg, bg, size, weight = entry
+        parts = [f'"id": "{ident}"', f'"kind": "{kind}"']
+        parts += [f'"fg": "{fg}"'] if fg else []
+        parts += [f'"bg": "{bg}"'] if bg else []
+        parts += [f'"sizePx": {size}'] if size is not None else []
+        parts += [f'"weight": {weight}'] if weight is not None else []
+        return "{" + ", ".join(parts) + "}"
+
+    lines = ["{", '"format": "shipcheck.ui-contrast",', '"formatVersion": 1,', '"export": {"name": "' + name + '"},', '"screens": [']
+    for number, (screen, elements) in enumerate(screens):
+        lines.append('{"id": "' + screen + '", "elements": [')
+        lines += [element(e) + ("," if n < len(elements) - 1 else "") for n, e in enumerate(elements)]
+        lines.append("]}" + ("," if number < len(screens) - 1 else ""))
+    lines += ["]", "}"]
+    return ("\n".join(lines) + "\n").encode("utf-8"), len(screens), sum(len(elements) for _, elements in screens)
+
+
+def uc_exports():
+    """Profile -> bytes of the two exports, after checking size, hash and counts against the table above and section 8.3/8.4."""
+    files = {}
+    for profile, (size, digest, n_screens, n_elements) in UC_DOC_FILES.items():
+        data, screens, elements = uc_export(profile)
+        if (len(data), sha256(data), screens, elements) != (size, digest, n_screens, n_elements):
+            raise AssertionError(f"ui contrast export {profile}: {len(data)} bytes, {sha256(data)}, {screens} screens/{elements} elements; "
+                                 f"X16 pins {size}, {digest}, {n_screens}/{n_elements} (docs/ui-contrast.md 8.2 to 8.4)")
+        files[profile] = data
+    return files
+
+
+def uc_hostile_too_large():
+    """8 MiB + 1 bytes of one valid document and white space (2.8: too_large, checked from the size before anything is read)."""
+    prefix = ("{" + UC_H + "," + UC_S + "}").encode()
+    return prefix + b" " * (UC_MAX_BYTES + 1 - len(prefix) - 1) + b"\n"
+
+
+def uc_hostile_too_many_screens():
+    """101 screens, each with no element (about 3 KB): too_many_items on /screens."""
+    screens = ",".join('{"id":"s%d","elements":[]}' % n for n in range(UC_MAX_SCREENS + 1))
+    return lf("{" + UC_H + ',"screens":[' + screens + "]}")
+
+
+def uc_hostile_too_many_elements():
+    """5001 elements in one screen (about 0.35 MB): too_many_items on /screens/0/elements."""
+    elements = ",".join('{"id":"e%d","kind":"text","fg":"#000000","bg":"#ffffff","sizePx":16}' % n for n in range(UC_MAX_ELEMENTS + 1))
+    return lf("{" + UC_H + ',"screens":[{"id":"a","elements":[' + elements + "]}]}")
+
+
+def uc_25_problems_document():
+    """25 elements of `"kind":"label"` (each otherwise valid): 20 x invalid_value on the kind, then more_problems."""
+    elements = ",".join('{"id":"e%d","kind":"label","fg":"#000000","bg":"#ffffff","sizePx":16}' % n for n in range(25))
+    return lf("{" + UC_H + ',"screens":[{"id":"a","elements":[' + elements + "]}]}")
+
+
+def uc_25_problems():
+    """The 21 findings of the 25-element export as (exportProblem, exportPointer), in the order the core stores them: findings that tie on path,
+    line and code are sorted by their params as canonical JSON (RunFindingSink.CANONICAL_ORDER: names sorted, no white space, code point order),
+    so `""` comes first and `.../elements/10/kind` before `.../elements/2/kind`."""
+    found = [("invalid_value", f"/screens/0/elements/{n}/kind") for n in range(20)] + [("more_problems", "")]
+    return sorted(found, key=lambda f: json.dumps({"exportProblem": f[0], "exportPointer": f[1]}, sort_keys=True, separators=(",", ":")))
+
+
 def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -652,6 +767,50 @@ def build_samples():
                hostile=True, module="audio_cues",
                expected={"codes": ac_codes("log_invalid") * 21, "problems": [p for p, _ in ac_25_problems()],
                          "pointers": [q for _, q in ac_25_problems()]}),
+    ]
+    uc = uc_exports()
+    uc_codes = lambda *names: [UC_PREFIX + name for name in names]  # noqa: E731
+    uc_broken_codes = [f["code"] for f in uc_broken_findings()]
+    uc_broken_tree = {UC_FILE: uc["broken"]}
+    samples += [
+        Sample("ui-complete", "UC 8.3", "The complete export: every pair passes its requirement (the large score text only because it is large) and none "
+               "collapses under colour vision. No finding of ui_contrast.", {UC_FILE: uc["complete"]}, module="ui_contrast", expected={"codes": []}),
+        Sample("ui-broken", "UC 8.4", "The same menu and HUD with the faults: three texts under their ratio (447, 407, 299 large), a divider at 1.57, and "
+               "two pairs that pass in normal vision and collapse under protanopia (the 6 findings of the document).",
+               uc_broken_tree, module="ui_contrast", expected={"codes": uc_broken_codes}),
+        Sample("ui-wrapped", "UC 8.5", "The broken export packed from the folder Menu-0.4/ with a __MACOSX entry beside it: the findings of 8.4 "
+               "with the prefix on the path (a zip only).",
+               {**wrapped(uc_broken_tree, UC_WRAPPER), "__MACOSX/._" + UC_FILE: lf("AppleDouble-resource-fork")},
+               folder=False, module="ui_contrast", expected={"codes": uc_broken_codes, "prefix": UC_WRAPPER + "/"}),
+        Sample("ui-structure", "UC 8.6", "Four exports that are not what they should be: cut off (export_invalid, syntax, line 1), a top-level array "
+               "(wrong_type), a format version 2 (unsupported_version) and a valid one with no element (export_empty).",
+               {"cut" + UC_SUFFIX: lf(UC_CUT), "empty" + UC_SUFFIX: lf(UC_EMPTY), "version2" + UC_SUFFIX: lf(UC_VERSION_2),
+                "wrongtype" + UC_SUFFIX: lf(UC_WRONG_TYPE)},
+               module="ui_contrast", expected={"codes": uc_codes("export_invalid", "export_empty", "export_invalid", "export_invalid"),
+                                               "problems": ["syntax", None, "unsupported_version", "wrong_type"], "pointers": ["", None, "/formatVersion", ""],
+                                               "lines": [1, None, None, None]}),
+        Sample("ui-many", "UC 8.6", "Five valid exports (one passing element each): the first four are judged, one finding says the fifth was not "
+               "(exports_not_analyzed).",
+               {f"export-{n}{UC_SUFFIX}": lf(UC_PASSING) for n in range(1, 6)}, module="ui_contrast",
+               expected={"codes": uc_codes("exports_not_analyzed")}),
+        Sample("ui-not-candidates", "UC 8.6", "Valid exports under names that are not candidates (letter case, no stem, another suffix, a manifest, "
+               "__MACOSX, an AppleDouble file): the module is skipped.",
+               {name: lf(UC_SMALLEST) for name in ("Menus.UI-Contrast.JSON", UC_SUFFIX, "a" + UC_SUFFIX + ".txt", "__MACOSX/a" + UC_SUFFIX, "Saved/._a" + UC_SUFFIX)}
+               | {MANIFEST_NAME: lf(MINIMAL)}, module="ui_contrast", expected={"codes": [], "moduleStatus": "skipped"}),
+        # Deflated on purpose: over a size limit inside a zip is the highly compressed path that B17 fixed.
+        Sample("hostile-ui-too-large", "UC 8.6", "An export of 8 MiB + 1 bytes (the limit is 8 MiB): too_large.",
+               {"big" + UC_SUFFIX: uc_hostile_too_large()}, folder=False, deflate=True, hostile=True, module="ui_contrast",
+               expected={"codes": uc_codes("export_invalid"), "problems": ["too_large"], "pointers": [""]}),
+        Sample("hostile-ui-too-many-screens", "UC 8.6", "An export of 101 screens (the limit is 100): too_many_items.",
+               {"many-screens" + UC_SUFFIX: uc_hostile_too_many_screens()}, folder=False, deflate=True, hostile=True, module="ui_contrast",
+               expected={"codes": uc_codes("export_invalid"), "problems": ["too_many_items"], "pointers": ["/screens"]}),
+        Sample("hostile-ui-too-many-elements", "UC 8.6", "An export of 5001 elements in one screen (the limit is 5000): too_many_items.",
+               {"many-elements" + UC_SUFFIX: uc_hostile_too_many_elements()}, folder=False, deflate=True, hostile=True, module="ui_contrast",
+               expected={"codes": uc_codes("export_invalid"), "problems": ["too_many_items"], "pointers": ["/screens/0/elements"]}),
+        Sample("hostile-ui-25-problems", "UC 8.6", "An export with 25 elements of kind label: 20 problems are reported, then more_problems.",
+               {"problems" + UC_SUFFIX: uc_25_problems_document()}, hostile=True, module="ui_contrast",
+               expected={"codes": uc_codes("export_invalid") * 21, "problems": [p for p, _ in uc_25_problems()],
+                         "pointers": [q for _, q in uc_25_problems()]}),
     ]
     for sample in samples:
         if sample.folder and any(len(segment.encode()) > NAME_MAX for path in sample.tree for segment in path.split("/")):
@@ -892,6 +1051,63 @@ def ac_plan():
             for sample, kind, found, panel, status in runs]
 
 
+# --- docs/ui-contrast.md 8.3 to 8.6: what the UI Contrast samples must give (task X16) ----------------------------------------
+# THE SWITCH. False in stage 1 of X16: the backend module (B25, B26) and the UI (F15) do not exist, so e2e_plan(), the smoke and
+# scenario.py do not ask for these runs. Stage 2 sets it to True: uc_plan() is then appended to e2e_plan() and the module rows of
+# the older runs gain `ui_contrast`. samples.json carries the plan either way (`uiContrast.plan`) and says whether it is wired. The version
+# of the document is a constant here (the generator has no docs/ folder); a test compares it with the document's own version row.
+UC_WIRED = False
+UC_DOC_VERSION = "0.1.0"
+
+
+def uc_finding(code, severity, path, **params):
+    """A finding with the params the document gives (8.4, 8.6); `path` None is the run itself."""
+    return {"code": UC_PREFIX + code, "severity": severity, "path": path, "params": params}
+
+
+def uc_broken_findings(prefix=""):
+    """8.4, in the canonical order of the core: path, line, code, params (ids omitted)."""
+    path = prefix + UC_FILE
+    return [
+        uc_finding("component_contrast_low", "high", path, elementId="divider", ratioHundredths=157, requiredHundredths=300, screenId="main_menu"),
+        uc_finding("cvd_collapse", "medium", path, elementId="danger_label", ratioHundredths=525, requiredHundredths=450, screenId="hud",
+                   simulatedRatioHundredths=328, visionMode="protanopia"),
+        uc_finding("cvd_collapse", "high", path, elementId="health_icon", ratioHundredths=302, requiredHundredths=300, screenId="hud",
+                   simulatedRatioHundredths=181, visionMode="protanopia"),
+        uc_finding("text_contrast_low", "high", path, elementId="caption_large", ratioHundredths=299, requiredHundredths=300, screenId="settings",
+                   sizeClass="large"),
+        uc_finding("text_contrast_low", "medium", path, elementId="error_text", ratioHundredths=407, requiredHundredths=450, screenId="main_menu",
+                   sizeClass="normal"),
+        uc_finding("text_contrast_low", "medium", path, elementId="label_hint", ratioHundredths=447, requiredHundredths=450, screenId="settings",
+                   sizeClass="normal"),
+    ]
+
+
+def uc_plan():
+    """The runs for the UI Contrast samples, in the shape of e2e_plan() (the same keys, plus `uc`, the panel, which stage 2 pins from 8.3 and 8.4
+    once the UI exists): the sample and how it is given, the modules ticked, the findings (code, severity, path, params) and the status of each
+    module row (five modules once the backend lists this one)."""
+    only_uc = ["ui_contrast"]
+    others = {"build_integrity": "skipped", "input_sequence": "skipped", "performance_budget": "skipped", "audio_cues": "skipped"}  # not ticked
+    rows = {**others, "ui_contrast": "completed"}
+    invalid = lambda path, problem, pointer: uc_finding("export_invalid", "high", path, exportProblem=problem, exportPointer=pointer)  # noqa: E731
+    structure = [invalid("cut" + UC_SUFFIX, "syntax", ""), uc_finding("export_empty", "medium", "empty" + UC_SUFFIX),
+                 invalid("version2" + UC_SUFFIX, "unsupported_version", "/formatVersion"), invalid("wrongtype" + UC_SUFFIX, "wrong_type", "")]
+    not_analyzed = [uc_finding("exports_not_analyzed", "medium", None, exportsTotal=5, maxExports=UC_MAX_EXPORTS)]
+    runs = [
+        ("ui-complete", "folder", [], rows),
+        ("ui-complete", "zip", [], rows),
+        ("ui-broken", "folder", uc_broken_findings(), rows),
+        ("ui-broken", "zip", uc_broken_findings(), rows),
+        ("ui-wrapped", "zip", uc_broken_findings(UC_WRAPPER + "/"), rows),
+        ("ui-structure", "folder", structure, rows),
+        ("ui-many", "folder", not_analyzed, rows),
+        ("ui-many", "zip", not_analyzed, rows),
+        ("ui-not-candidates", "folder", [], {**others, "ui_contrast": "skipped"}),
+    ]
+    return [{"sample": sample, "kind": kind, "modules": only_uc, "findings": found, "uc": None, "moduleStatus": status} for sample, kind, found, status in runs]
+
+
 def e2e_plan():
     """The runs of `make e2e`, in order: the sample and how it is given, the modules ticked in the new-run form (none ticked: all of
     them), and everything the run page must show: the findings (code, severity, path; `None` is the run itself), the Build Integrity
@@ -938,6 +1154,10 @@ def e2e_plan():
         for run in plan:
             run["moduleStatus"] = {**run["moduleStatus"], "audio_cues": "skipped"}
         plan += [{**run, "bi": None, "is": None, "pb": None} for run in ac_plan()]
+    if UC_WIRED:  # X16 stage 2: a fifth module row everywhere, and the new runs have the keys of the other modules empty
+        for run in plan:
+            run["moduleStatus"] = {**run["moduleStatus"], "ui_contrast": "skipped"}
+        plan += [{**run, "bi": None, "is": None, "pb": None, "ac": None} for run in uc_plan()]
     return plan
 
 
@@ -997,7 +1217,9 @@ def index_of(samples, zip_hashes):
             "performanceBudgetDocument": f"docs/performance-budget.md {PB_DOC_VERSION}",
             "performanceBudget": {"wired": PB_WIRED},
             "audioCuesDocument": f"docs/audio-cues.md {AC_DOC_VERSION}",
-            "audioCues": {"wired": AC_WIRED}}
+            "audioCues": {"wired": AC_WIRED},
+            "uiContrastDocument": f"docs/ui-contrast.md {UC_DOC_VERSION}",
+            "uiContrast": {"wired": UC_WIRED, "plan": uc_plan()}}
 
 
 def render_index(samples, zip_hashes):
