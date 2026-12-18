@@ -7,6 +7,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 ### Added
 
 - B22: `docs/ui-contrast.md` 0.1.0, a draft for the owner's approval: the UI export format (`*.ui-contrast.json`, exported UI data with declared element kinds, resolved sRGB colours, text size and weight), the exact WCAG 2.x contrast arithmetic on integers, the colour-vision collapse rule (Machado 2009, severity 1.0), the seven finding codes, the result document with simulated colours, the optional AI summary and the generated samples of a UI Contrast module (module 6 of `docs/modules.md`). No code and no contract change until the owner approves it (the next REST minor is proposed).
+- B23: `docs/layout-stress.md` 0.1.0, a draft for the owner's approval: the layout export format (`*.layout-stress.json`, exported element boxes per resolution with viewport, safe area, parent, clip, z-order, declared interactivity and the engine's text-overflow flag), the exact integer geometry, the eight rules and twelve finding codes (outside the viewport or safe area, clipped by parent, overlap and covering of interactive elements, too-small hit targets, text overflow), the result document, the optional AI summary and the generated samples of a Layout Stress module (module 7 of `docs/modules.md`). No code and no contract change until the owner approves it (the next REST minor is proposed).
 
 ## [0.5.0.1] - 2026-12-18
 
