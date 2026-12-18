@@ -315,6 +315,7 @@ function isModuleResult(value: unknown): boolean {
   if (value['schema'] === 'performance_budget.summary/1')
     return isPerformanceBudgetSummary(document);
   if (value['schema'] === 'audio_cues.summary/1') return isAudioCuesSummary(document);
+  if (value['schema'] === 'ui_contrast.summary/1') return isUiContrastSummary(document);
   if (value['schema'] !== 'build_integrity.summary/1') return true;
   return (
     isText(document['manifestState']) &&
@@ -542,6 +543,72 @@ function isAudioCuesSummary(document: Record<string, unknown>): boolean {
     hasInts(document['thresholds'], ['windowMs', 'maxUncoveredPermille']) &&
     Array.isArray(document['logs']) &&
     document['logs'].every(isAudioEntry)
+  );
+}
+
+/** A colour the module wrote (`#rrggbb`): the only strings the screen paints with, so each is checked. */
+const isColor = (value: unknown): boolean => isText(value) && /^#[0-9a-f]{6}$/.test(value);
+const VISION_MODES = ['protanopia', 'deuteranopia', 'tritanopia'] as const;
+
+const isSimulatedPair = (pair: unknown): boolean =>
+  isRecord(pair) &&
+  isColor(pair['fg']) &&
+  isColor(pair['bg']) &&
+  isInt(pair['ratioHundredths']) &&
+  typeof pair['collapses'] === 'boolean';
+
+const isSimulated = (simulated: unknown): boolean =>
+  isRecord(simulated) && VISION_MODES.every((mode) => isSimulatedPair(simulated[mode]));
+
+const isUiContrastItem = (item: unknown): boolean =>
+  isRecord(item) &&
+  isText(item['screenId']) &&
+  isText(item['id']) &&
+  (item['kind'] === 'text' || item['kind'] === 'component') &&
+  isTextOrNull(item['sizeClass']) &&
+  isColor(item['fg']) &&
+  isColor(item['bg']) &&
+  isInt(item['ratioHundredths']) &&
+  isInt(item['requiredHundredths']) &&
+  typeof item['passes'] === 'boolean' &&
+  isSimulated(item['simulated']);
+
+const isUiContrastScreen = (screen: unknown): boolean =>
+  isRecord(screen) && isText(screen['id']) && hasInts(screen, ['judged', 'failing', 'collapsing']);
+
+const isUiContrastEntry = (entry: unknown): boolean =>
+  isRecord(entry) &&
+  isText(entry['path']) &&
+  isText(entry['state']) &&
+  (entry['export'] === null ||
+    (isRecord(entry['export']) &&
+      isTextOrNull(entry['export']['name']) &&
+      isTextOrNull(entry['export']['engine']) &&
+      isTextOrNull(entry['export']['build']))) &&
+  hasInts(entry, ['screens', 'textElements', 'componentElements', 'exemptElements']) &&
+  isIntOrNull(entry['failingText']) &&
+  isIntOrNull(entry['failingComponent']) &&
+  hasInts(entry['collapsing'], VISION_MODES) &&
+  isIntOrNull(entry['worstRatioHundredths']) &&
+  isIntOrNull(entry['screensOmitted']) &&
+  isIntOrNull(entry['itemsOmitted']) &&
+  (entry['screenList'] === null ||
+    (Array.isArray(entry['screenList']) && entry['screenList'].every(isUiContrastScreen))) &&
+  (entry['items'] === null ||
+    (Array.isArray(entry['items']) && entry['items'].every(isUiContrastItem)));
+
+/** What the UI Contrast panel reads: `docs/ui-contrast.md` 5.2, every member checked. */
+function isUiContrastSummary(document: Record<string, unknown>): boolean {
+  const thresholds = document['thresholds'];
+  return (
+    isInt(document['exportsTotal']) &&
+    isInt(document['exportsAnalyzed']) &&
+    (thresholds === null ||
+      (isRecord(thresholds) &&
+        isText(thresholds['level']) &&
+        hasInts(thresholds, ['textHundredths', 'largeTextHundredths', 'componentHundredths']))) &&
+    Array.isArray(document['exports']) &&
+    document['exports'].every(isUiContrastEntry)
   );
 }
 

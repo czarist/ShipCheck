@@ -580,6 +580,43 @@
         "remediation": "Jogue a cena durante a sessão, ou remova-a da lista de cenas da captura.",
         "title": "Uma cena não tem quadros"
       }
+    },
+    "ui_contrast": {
+      "component_contrast_low": {
+        "description": "O componente {elementId} na tela {screenId} tem razão de contraste de {ratioHundredths, number} para 1 em relação ao fundo; um componente precisa de pelo menos {requiredHundredths, number} para 1.",
+        "remediation": "Aumente o contraste da borda, do ícone ou do controle em relação ao que está atrás.",
+        "title": "O contraste do componente é baixo demais"
+      },
+      "cvd_collapse": {
+        "description": "O elemento {elementId} na tela {screenId} atende ao requisito na visão normal ({ratioHundredths, number} para 1), mas na simulação de {visionMode} sua razão é {simulatedRatioHundredths, number} para 1, abaixo dos {requiredHundredths, number} para 1 de que precisa.",
+        "remediation": "Não dependa só do matiz: mude a luminosidade de uma das cores ou acrescente uma forma, um rótulo ou um padrão.",
+        "title": "O contraste se perde para um tipo de visão de cores"
+      },
+      "export_empty": {
+        "description": "A exportação é válida mas não tem elemento de texto ou de componente para julgar, então nenhum contraste foi verificado.",
+        "remediation": "Exporte os textos e os componentes que o jogador precisa ler ou ver e exporte de novo.",
+        "title": "A exportação não tem nada para julgar"
+      },
+      "export_invalid": {
+        "description": "A exportação não pode ser usada: {exportProblem}. Posição na exportação (JSON Pointer): {exportPointer}",
+        "remediation": "Corrija a exportação; nenhuma regra roda em uma exportação que não é válida.",
+        "title": "A exportação da interface não pode ser usada"
+      },
+      "exports_not_analyzed": {
+        "description": "A entrada tem {exportsTotal, plural, one {# exportação} many {# de exportações} other {# exportações}}, mas uma execução analisa no máximo {maxExports, number}: as primeiras, na ordem dos caminhos, foram julgadas.",
+        "remediation": "Rode a verificação de novo em uma pasta com menos exportações para ver o resto.",
+        "title": "Nem todas as exportações foram analisadas"
+      },
+      "findings_truncated": {
+        "description": "A exportação tem {findingsTotal, plural, one {# achado} many {# de achados} other {# achados}} sobre elementos, mas só os primeiros {maxFindings, number} foram mantidos.",
+        "remediation": "Corrija estes primeiro e rode a verificação de novo para ver o resto; as contagens do resultado ainda incluem todos os elementos.",
+        "title": "Alguns achados desta exportação não estão listados"
+      },
+      "text_contrast_low": {
+        "description": "O texto {elementId} na tela {screenId} tem razão de contraste de {ratioHundredths, number} para 1; para texto de tamanho {sizeClass} o requisito é {requiredHundredths, number} para 1.",
+        "remediation": "Aumente o contraste entre o texto e o fundo (mude uma das duas cores) até atender ao requisito.",
+        "title": "O contraste do texto é baixo demais"
+      }
     }
   },
   "input_sequence": {
@@ -779,14 +816,16 @@
       "audio_cues": "Verifica se os sons que importam para jogar também têm uma alternativa visual, em registros de sessões de jogo.",
       "build_integrity": "Compara a build com o seu manifesto.",
       "input_sequence": "Verifica gravações de entrada de controle, teclado e mouse.",
-      "performance_budget": "Compara com um orçamento o tempo de quadro, as chamadas de desenho e a memória de sessões de jogo."
+      "performance_budget": "Compara com um orçamento o tempo de quadro, as chamadas de desenho e a memória de sessões de jogo.",
+      "ui_contrast": "Verifica o contraste de textos e controles, também como visto com daltonismo, em exportações das telas do jogo."
     },
     "name": {
       "audio_cues": "Sinais sonoros",
       "build_integrity": "Integridade do build",
       "core": "Núcleo",
       "input_sequence": "Input Sequence",
-      "performance_budget": "Orçamento de desempenho"
+      "performance_budget": "Orçamento de desempenho",
+      "ui_contrast": "Contraste da interface"
     },
     "state": {
       "ready": "Pronto",
@@ -1186,6 +1225,90 @@
     "retry": "Tentar novamente",
     "starting": "Iniciando o mecanismo local..."
   },
+  "ui_contrast": {
+    "export": {
+      "build": "Build",
+      "collapsing": "Elementos que colapsam ({mode})",
+      "component_elements": "Elementos de componente",
+      "empty_note": "Esta exportação é válida mas não tem elemento de texto ou de componente para julgar, então nada foi verificado.",
+      "engine": "Engine",
+      "exempt_elements": "Elementos isentos (contados, nunca julgados)",
+      "failing_component": "Componentes abaixo do requisito",
+      "failing_text": "Elementos de texto abaixo do requisito",
+      "invalid_note": "Esta exportação não pôde ser usada. O motivo está nos achados, e nenhuma regra rodou nela.",
+      "name": "Nome",
+      "not_given": "Não informado",
+      "not_judged": "Não julgado: as regras ainda não calcularam os números desta exportação, então suas telas e seus elementos não são descritos. Isto não é uma aprovação.",
+      "screens": "Telas",
+      "state": "Estado",
+      "text_elements": "Elementos de texto",
+      "worst": "Menor razão de contraste",
+      "worst_none": "Nenhuma: nenhum elemento foi julgado"
+    },
+    "exports": {
+      "heading": "Exportação por exportação"
+    },
+    "failed": "Não foi possível carregar o resultado do contraste da interface.",
+    "heading": "Contraste da interface",
+    "item": {
+      "collapses": "Colapsa: abaixo do requisito na simulação",
+      "colours": "Primeiro plano {fg}, fundo {bg}",
+      "fail": "Abaixo do requisito",
+      "holds": "Se mantém",
+      "kind": "Tipo",
+      "kind_component": "Componente (borda, ícone ou controle)",
+      "kind_text": "Texto",
+      "pass": "Atende ao requisito",
+      "ratio": "Razão de contraste",
+      "required": "Razão exigida",
+      "result": "Resultado",
+      "size_class": "Tamanho do texto",
+      "title": "Elemento {id} na tela {screen}",
+      "vision_normal": "Visão normal"
+    },
+    "items": {
+      "heading": "Elementos julgados",
+      "none": "Nenhum elemento foi descrito.",
+      "omitted": "{count, plural, one {# elemento a mais não está listado} many {# de elementos a mais não estão listados} other {# elementos a mais não estão listados}} aqui; os elementos com problema vêm primeiro."
+    },
+    "limit_note": "Uma execução julga no máximo {maxExports, number} exportações e lista no máximo {maxScreens, number} telas e {maxItems, number} elementos de cada uma, os com problema primeiro. A lista de achados tem os detalhes.",
+    "none": "Nenhuma exportação da interface foi encontrada nesta entrada.",
+    "not_analyzed": "Apenas {analyzed, number} de {total, number} exportações foram analisadas; as outras, na ordem dos caminhos, ficaram de fora.",
+    "not_judged": "Não julgado",
+    "number": "{value, number}",
+    "pointer_root": "a exportação inteira",
+    "ratio": "{ratio, number}:1",
+    "scope_note": "As exportações da interface (arquivos chamados *.ui-contrast.json) são lidas como dados e nunca executadas, e nenhuma captura de tela é examinada. As cores e a simulação de visão de cores vêm do cálculo do ShipCheck sobre o que o jogo exportou; o próprio jogo escreve a exportação, então o ShipCheck não a verifica.",
+    "screens": {
+      "collapsing": "Colapsando",
+      "failing": "Reprovados",
+      "heading": "Telas",
+      "id": "Tela",
+      "judged": "Julgados",
+      "omitted": "{count, plural, one {# tela a mais não está listada} many {# de telas a mais não estão listadas} other {# telas a mais não estão listadas}} aqui."
+    },
+    "show_findings": "Mostrar os achados deste módulo",
+    "state": {
+      "empty": "Nenhum elemento para julgar",
+      "invalid": "Não válida",
+      "ok": "Válida",
+      "unknown": "Estado desconhecido"
+    },
+    "thresholds": {
+      "component": "Componentes (borda, ícone, controle)",
+      "heading": "Regras em vigor",
+      "large_text": "Texto grande",
+      "level": "Nível",
+      "not_judged": "Não julgado: as regras ainda não rodaram neste resultado, então nenhum requisito está em vigor e nenhuma estatística foi calculada. Isto não é uma aprovação.",
+      "note": "Estas razões mínimas valem para todo elemento das exportações, conforme o tipo e o tamanho do elemento.",
+      "text": "Texto"
+    },
+    "totals": {
+      "analyzed": "Exportações analisadas",
+      "found": "Exportações encontradas",
+      "heading": "Exportações"
+    }
+  },
   "values": {
     "actual_kind": {
       "file": "um arquivo",
@@ -1224,6 +1347,23 @@
       "integer": "um número inteiro",
       "object": "um objeto",
       "string": "texto"
+    },
+    "export_problem": {
+      "duplicate_key": "um nome se repete em um objeto",
+      "duplicate_name": "um identificador é usado duas vezes",
+      "encoding": "o texto não é UTF-8 válido",
+      "invalid_value": "um valor não é permitido",
+      "missing_member": "falta um membro obrigatório",
+      "more_problems": "há mais problemas do que os 20 relatados",
+      "syntax": "o JSON está malformado",
+      "too_deep": "o aninhamento é profundo demais",
+      "too_large": "o arquivo é grande demais",
+      "too_long": "um texto é longo demais",
+      "too_many_items": "há itens demais",
+      "unknown_member": "um membro não faz parte do formato",
+      "unreadable": "não foi possível ler o arquivo",
+      "unsupported_version": "a versão do formato não é suportada",
+      "wrong_type": "um valor tem o tipo errado"
     },
     "limited_by": {
       "bytes": "limite de bytes ({maxHashedBytes, number} bytes)",
@@ -1294,6 +1434,10 @@
       "unsupported_version": "a versão do formato não é suportada",
       "wrong_type": "um valor tem o tipo errado"
     },
+    "size_class": {
+      "large": "grande",
+      "normal": "normal"
+    },
     "skip_reason": {
       "absolute_path": "o caminho é absoluto em vez de relativo à entrada",
       "duplicate_name": "outra entrada tem o mesmo nome",
@@ -1308,6 +1452,11 @@
       "too_large": "é grande demais",
       "unreadable": "não pôde ser lida",
       "unsupported_compression": "usa um método de compressão não compatível"
+    },
+    "vision_mode": {
+      "deuteranopia": "deuteranopia (sem percepção do verde)",
+      "protanopia": "protanopia (sem percepção do vermelho)",
+      "tritanopia": "tritanopia (sem percepção do azul)"
     }
   },
   "violations": {

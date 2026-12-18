@@ -580,6 +580,43 @@
         "remediation": "Play the scene during the session, or remove it from the list of scenes of the capture.",
         "title": "A scene has no frames"
       }
+    },
+    "ui_contrast": {
+      "component_contrast_low": {
+        "description": "The component {elementId} on screen {screenId} has a contrast ratio of {ratioHundredths, number} to 1 against its background; a component needs at least {requiredHundredths, number} to 1.",
+        "remediation": "Raise the contrast of the border, icon or control against what is behind it.",
+        "title": "Component contrast is too low"
+      },
+      "cvd_collapse": {
+        "description": "The element {elementId} on screen {screenId} meets the requirement in normal vision ({ratioHundredths, number} to 1), but as simulated for {visionMode} its ratio is {simulatedRatioHundredths, number} to 1, below the {requiredHundredths, number} to 1 it needs.",
+        "remediation": "Do not rely on hue alone: change the lightness of one of the colours, or add a shape, a label or a pattern.",
+        "title": "Contrast is lost for a type of colour vision"
+      },
+      "export_empty": {
+        "description": "The export is valid but has no text or component element to judge, so no contrast was checked.",
+        "remediation": "Export the text and the components that the player has to read or see, and export again.",
+        "title": "The export has nothing to judge"
+      },
+      "export_invalid": {
+        "description": "The export cannot be used: {exportProblem}. Position in the export (JSON Pointer): {exportPointer}",
+        "remediation": "Fix the export; no rule runs on an export that is not valid.",
+        "title": "UI export cannot be used"
+      },
+      "exports_not_analyzed": {
+        "description": "The input has {exportsTotal, plural, one {# export} other {# exports}}, but a run analyzes at most {maxExports, number}: the first ones, in the order of their paths, were judged.",
+        "remediation": "Run the check again on a folder with fewer exports to see the rest.",
+        "title": "Not all exports were analyzed"
+      },
+      "findings_truncated": {
+        "description": "The export has {findingsTotal, plural, one {# finding} other {# findings}} about elements, but only the first {maxFindings, number} are kept.",
+        "remediation": "Fix these first and run the check again to see the rest; the counts of the result still include every element.",
+        "title": "Some findings of this export are not listed"
+      },
+      "text_contrast_low": {
+        "description": "The text {elementId} on screen {screenId} has a contrast ratio of {ratioHundredths, number} to 1; for text of {sizeClass} size the requirement is {requiredHundredths, number} to 1.",
+        "remediation": "Raise the contrast between the text and its background (change one of the two colours) until it meets the requirement.",
+        "title": "Text contrast is too low"
+      }
     }
   },
   "input_sequence": {
@@ -779,14 +816,16 @@
       "audio_cues": "Checks that sounds that matter to play also have a visual alternative, in logs of play sessions.",
       "build_integrity": "Compares the build with its manifest.",
       "input_sequence": "Checks recordings of controller, keyboard and mouse input.",
-      "performance_budget": "Checks frame time, draw calls and memory of play sessions against a budget."
+      "performance_budget": "Checks frame time, draw calls and memory of play sessions against a budget.",
+      "ui_contrast": "Checks the contrast of text and controls, also as seen with colour blindness, in exports of the screens of the game."
     },
     "name": {
       "audio_cues": "Audio cues",
       "build_integrity": "Build Integrity",
       "core": "Core",
       "input_sequence": "Input Sequence",
-      "performance_budget": "Performance Budget"
+      "performance_budget": "Performance Budget",
+      "ui_contrast": "UI contrast"
     },
     "state": {
       "ready": "Ready",
@@ -1186,6 +1225,90 @@
     "retry": "Try again",
     "starting": "Starting the local engine..."
   },
+  "ui_contrast": {
+    "export": {
+      "build": "Build",
+      "collapsing": "Elements that collapse ({mode})",
+      "component_elements": "Component elements",
+      "empty_note": "This export is valid but has no text or component element to judge, so nothing was checked.",
+      "engine": "Engine",
+      "exempt_elements": "Exempt elements (counted, never judged)",
+      "failing_component": "Components below the requirement",
+      "failing_text": "Text elements below the requirement",
+      "invalid_note": "This export could not be used. The reason is in the findings, and no rule ran on it.",
+      "name": "Name",
+      "not_given": "Not given",
+      "not_judged": "Not judged: the rules have not computed the numbers of this export yet, so its screens and elements are not described. This is not a pass.",
+      "screens": "Screens",
+      "state": "State",
+      "text_elements": "Text elements",
+      "worst": "Lowest contrast ratio",
+      "worst_none": "None: no element was judged"
+    },
+    "exports": {
+      "heading": "Export by export"
+    },
+    "failed": "The UI contrast result could not be loaded.",
+    "heading": "UI contrast",
+    "item": {
+      "collapses": "Collapses: below the requirement as simulated",
+      "colours": "Foreground {fg}, background {bg}",
+      "fail": "Below the requirement",
+      "holds": "Holds",
+      "kind": "Kind",
+      "kind_component": "Component (border, icon or control)",
+      "kind_text": "Text",
+      "pass": "Meets the requirement",
+      "ratio": "Contrast ratio",
+      "required": "Required ratio",
+      "result": "Result",
+      "size_class": "Text size",
+      "title": "Element {id} on screen {screen}",
+      "vision_normal": "Normal vision"
+    },
+    "items": {
+      "heading": "Elements judged",
+      "none": "No element was described.",
+      "omitted": "{count, plural, one {# more element is} other {# more elements are}} not listed here; the elements with a problem come first."
+    },
+    "limit_note": "A run judges at most {maxExports, number} exports and lists at most {maxScreens, number} screens and {maxItems, number} elements of each, the ones with a problem first. The findings list has the details.",
+    "none": "No UI export was found in this input.",
+    "not_analyzed": "Only {analyzed, number} of {total, number} exports were analyzed; the others, in the order of their paths, were left out.",
+    "not_judged": "Not judged",
+    "number": "{value, number}",
+    "pointer_root": "the whole export",
+    "ratio": "{ratio, number}:1",
+    "scope_note": "UI exports (files named *.ui-contrast.json) are read as data and never run, and no screenshot is looked at. The colours and the colour-vision simulation come from the calculation of ShipCheck on what the game exported; the game writes the export itself, so ShipCheck does not verify it.",
+    "screens": {
+      "collapsing": "Collapsing",
+      "failing": "Failing",
+      "heading": "Screens",
+      "id": "Screen",
+      "judged": "Judged",
+      "omitted": "{count, plural, one {# more screen is} other {# more screens are}} not listed here."
+    },
+    "show_findings": "Show the findings of this module",
+    "state": {
+      "empty": "No element to judge",
+      "invalid": "Not valid",
+      "ok": "Valid",
+      "unknown": "Unknown state"
+    },
+    "thresholds": {
+      "component": "Components (border, icon, control)",
+      "heading": "Rules in force",
+      "large_text": "Large text",
+      "level": "Level",
+      "not_judged": "Not judged: the rules have not run on this result yet, so no requirement is in force and no statistic was computed. This is not a pass.",
+      "note": "These minimum ratios apply to every element of the exports, by the kind and the size of the element.",
+      "text": "Text"
+    },
+    "totals": {
+      "analyzed": "Exports analyzed",
+      "found": "Exports found",
+      "heading": "Exports"
+    }
+  },
   "values": {
     "actual_kind": {
       "file": "a file",
@@ -1224,6 +1347,23 @@
       "integer": "a whole number",
       "object": "an object",
       "string": "text"
+    },
+    "export_problem": {
+      "duplicate_key": "a name is repeated in an object",
+      "duplicate_name": "an id is used twice",
+      "encoding": "the text is not valid UTF-8",
+      "invalid_value": "a value is not allowed",
+      "missing_member": "a required member is missing",
+      "more_problems": "there are more problems than the 20 reported",
+      "syntax": "the JSON is malformed",
+      "too_deep": "the nesting is too deep",
+      "too_large": "the file is too large",
+      "too_long": "a text is too long",
+      "too_many_items": "there are too many items",
+      "unknown_member": "a member is not part of the format",
+      "unreadable": "the file could not be read",
+      "unsupported_version": "the format version is not supported",
+      "wrong_type": "a value has the wrong type"
     },
     "limited_by": {
       "bytes": "byte limit ({maxHashedBytes, number} bytes)",
@@ -1294,6 +1434,10 @@
       "unsupported_version": "the format version is not supported",
       "wrong_type": "a value has the wrong type"
     },
+    "size_class": {
+      "large": "large",
+      "normal": "normal"
+    },
     "skip_reason": {
       "absolute_path": "its path is absolute instead of relative to the input",
       "duplicate_name": "another entry has the same name",
@@ -1308,6 +1452,11 @@
       "too_large": "it is too large",
       "unreadable": "it could not be read",
       "unsupported_compression": "it uses a compression method that is not supported"
+    },
+    "vision_mode": {
+      "deuteranopia": "deuteranopia (green-blind)",
+      "protanopia": "protanopia (red-blind)",
+      "tritanopia": "tritanopia (blue-blind)"
     }
   },
   "violations": {

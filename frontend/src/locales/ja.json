@@ -580,6 +580,43 @@
         "remediation": "セッション中にそのシーンをプレイするか、キャプチャのシーン一覧から削除してください。",
         "title": "フレームのないシーンがあります"
       }
+    },
+    "ui_contrast": {
+      "component_contrast_low": {
+        "description": "画面 {screenId} のコンポーネント {elementId} の背景に対するコントラスト比は {ratioHundredths, number} 対 1 です。コンポーネントには少なくとも {requiredHundredths, number} 対 1 が必要です。",
+        "remediation": "枠線、アイコン、コントロールと、その背後にあるものとのコントラストを上げてください。",
+        "title": "コンポーネントのコントラストが低すぎます"
+      },
+      "cvd_collapse": {
+        "description": "画面 {screenId} の要素 {elementId} は通常の色覚では基準を満たしています（{ratioHundredths, number} 対 1）が、{visionMode}のシミュレーションでは比が {simulatedRatioHundredths, number} 対 1 となり、必要な {requiredHundredths, number} 対 1 を下回ります。",
+        "remediation": "色相だけに頼らず、どちらかの色の明度を変えるか、形、ラベル、パターンを加えてください。",
+        "title": "特定の色覚でコントラストが失われます"
+      },
+      "export_empty": {
+        "description": "エクスポートは有効ですが、判定するテキスト要素もコンポーネント要素もないため、コントラストは確認されませんでした。",
+        "remediation": "プレイヤーが読む、または見る必要があるテキストとコンポーネントをエクスポートし直してください。",
+        "title": "エクスポートに判定するものがありません"
+      },
+      "export_invalid": {
+        "description": "エクスポートを使用できません: {exportProblem}。エクスポート内の位置（JSON Pointer）: {exportPointer}",
+        "remediation": "エクスポートを修正してください。無効なエクスポートにはルールが実行されません。",
+        "title": "UI エクスポートを使用できません"
+      },
+      "exports_not_analyzed": {
+        "description": "入力には {exportsTotal, number} 件のエクスポートがありますが、1 回の実行で分析するのは最大 {maxExports, number} 件です。パスの順で先頭のものが判定されました。",
+        "remediation": "残りを確認するには、エクスポートの数が少ないフォルダーでもう一度チェックを実行してください。",
+        "title": "すべてのエクスポートは分析されませんでした"
+      },
+      "findings_truncated": {
+        "description": "エクスポートには要素に関する検出結果が {findingsTotal, number} 件ありますが、保持されるのは先頭の {maxFindings, number} 件のみです。",
+        "remediation": "まずこれらを修正し、もう一度チェックを実行して残りを確認してください。結果の件数には、すべての要素が含まれています。",
+        "title": "このエクスポートの一部の検出結果は表示されません"
+      },
+      "text_contrast_low": {
+        "description": "画面 {screenId} のテキスト {elementId} のコントラスト比は {ratioHundredths, number} 対 1 です。{sizeClass}サイズのテキストに必要な比は {requiredHundredths, number} 対 1 です。",
+        "remediation": "基準を満たすまで、テキストと背景のコントラストを上げてください（2 つの色のどちらかを変更します）。",
+        "title": "テキストのコントラストが低すぎます"
+      }
     }
   },
   "input_sequence": {
@@ -779,14 +816,16 @@
       "audio_cues": "プレイに重要な音に視覚的な代替もあるかを、プレイセッションのログで確認します。",
       "build_integrity": "ビルドをそのマニフェストと照合します。",
       "input_sequence": "コントローラー、キーボード、マウスの入力の記録をチェックします。",
-      "performance_budget": "プレイセッションのフレーム時間、描画コール、メモリをバジェットと照らして確認します。"
+      "performance_budget": "プレイセッションのフレーム時間、描画コール、メモリをバジェットと照らして確認します。",
+      "ui_contrast": "ゲーム画面のエクスポートで、文字やコントロールのコントラストを、色覚の違いによる見え方も含めて確認します。"
     },
     "name": {
       "audio_cues": "音の合図",
       "build_integrity": "ビルド整合性",
       "core": "コア",
       "input_sequence": "Input Sequence",
-      "performance_budget": "パフォーマンスバジェット"
+      "performance_budget": "パフォーマンスバジェット",
+      "ui_contrast": "UIのコントラスト"
     },
     "state": {
       "ready": "利用可能",
@@ -1186,6 +1225,90 @@
     "retry": "再試行",
     "starting": "ローカルエンジンを起動しています..."
   },
+  "ui_contrast": {
+    "export": {
+      "build": "ビルド",
+      "collapsing": "低下する要素（{mode}）",
+      "component_elements": "コンポーネント要素",
+      "empty_note": "このエクスポートは有効ですが、判定するテキスト要素もコンポーネント要素もないため、何も確認されませんでした。",
+      "engine": "エンジン",
+      "exempt_elements": "対象外の要素（数えるだけで判定しない）",
+      "failing_component": "基準を下回るコンポーネント",
+      "failing_text": "基準を下回るテキスト要素",
+      "invalid_note": "このエクスポートは使用できませんでした。理由は検出結果にあり、ルールは実行されていません。",
+      "name": "名前",
+      "not_given": "未指定",
+      "not_judged": "未判定: ルールがこのエクスポートの数値をまだ計算していないため、画面と要素は表示されません。合格という意味ではありません。",
+      "screens": "画面",
+      "state": "状態",
+      "text_elements": "テキスト要素",
+      "worst": "最も低いコントラスト比",
+      "worst_none": "なし: 判定された要素がありません"
+    },
+    "exports": {
+      "heading": "エクスポートごと"
+    },
+    "failed": "UI コントラストの結果を読み込めませんでした。",
+    "heading": "UIのコントラスト",
+    "item": {
+      "collapses": "低下する: シミュレーションで基準を下回ります",
+      "colours": "前景 {fg}、背景 {bg}",
+      "fail": "基準を下回る",
+      "holds": "維持される",
+      "kind": "種類",
+      "kind_component": "コンポーネント（枠線、アイコン、コントロール）",
+      "kind_text": "テキスト",
+      "pass": "基準を満たす",
+      "ratio": "コントラスト比",
+      "required": "必要な比",
+      "result": "結果",
+      "size_class": "文字サイズ",
+      "title": "画面 {screen} の要素 {id}",
+      "vision_normal": "通常の色覚"
+    },
+    "items": {
+      "heading": "判定された要素",
+      "none": "表示できる要素はありません。",
+      "omitted": "ほかに {count, number} 個の要素はここに表示されていません。問題のある要素が先に並びます。"
+    },
+    "limit_note": "1 回の実行で判定するエクスポートは最大 {maxExports, number} 件で、それぞれ画面は最大 {maxScreens, number} 件、要素は最大 {maxItems, number} 件を、問題のあるものから順に表示します。詳細は検出結果の一覧にあります。",
+    "none": "この入力には UI エクスポートが見つかりませんでした。",
+    "not_analyzed": "{total, number} 件のうち {analyzed, number} 件のエクスポートのみ分析されました。残りはパスの順で除外されました。",
+    "not_judged": "未判定",
+    "number": "{value, number}",
+    "pointer_root": "エクスポート全体",
+    "ratio": "{ratio, number}:1",
+    "scope_note": "UI エクスポート（*.ui-contrast.json という名前のファイル）はデータとして読み取るだけで実行されず、スクリーンショットも見ません。色と色覚シミュレーションは、ゲームがエクスポートした内容から ShipCheck が計算したものです。エクスポートはゲーム自身が書くため、ShipCheck は内容を検証しません。",
+    "screens": {
+      "collapsing": "低下",
+      "failing": "不合格",
+      "heading": "画面",
+      "id": "画面",
+      "judged": "判定",
+      "omitted": "ほかに {count, number} 個の画面はここに表示されていません。"
+    },
+    "show_findings": "このモジュールの検出結果を表示",
+    "state": {
+      "empty": "判定する要素なし",
+      "invalid": "無効",
+      "ok": "有効",
+      "unknown": "不明な状態"
+    },
+    "thresholds": {
+      "component": "コンポーネント（枠線、アイコン、コントロール）",
+      "heading": "適用中のルール",
+      "large_text": "大きい文字",
+      "level": "レベル",
+      "not_judged": "未判定: この結果にはまだルールが実行されていないため、適用中の基準はなく、統計も計算されていません。合格という意味ではありません。",
+      "note": "これらの最小比は、要素の種類とサイズに応じて、エクスポートのすべての要素に適用されます。",
+      "text": "テキスト"
+    },
+    "totals": {
+      "analyzed": "分析したエクスポート",
+      "found": "見つかったエクスポート",
+      "heading": "エクスポート"
+    }
+  },
   "values": {
     "actual_kind": {
       "file": "ファイル",
@@ -1224,6 +1347,23 @@
       "integer": "整数",
       "object": "オブジェクト",
       "string": "テキスト"
+    },
+    "export_problem": {
+      "duplicate_key": "オブジェクト内で名前が重複しています",
+      "duplicate_name": "ID が重複しています",
+      "encoding": "テキストが有効な UTF-8 ではありません",
+      "invalid_value": "許可されていない値があります",
+      "missing_member": "必須のメンバーがありません",
+      "more_problems": "報告された 20 件より多くの問題があります",
+      "syntax": "JSON の形式が正しくありません",
+      "too_deep": "入れ子が深すぎます",
+      "too_large": "ファイルが大きすぎます",
+      "too_long": "テキストが長すぎます",
+      "too_many_items": "項目が多すぎます",
+      "unknown_member": "形式に含まれないメンバーがあります",
+      "unreadable": "ファイルを読み取れませんでした",
+      "unsupported_version": "この形式のバージョンには対応していません",
+      "wrong_type": "値の型が正しくありません"
     },
     "limited_by": {
       "bytes": "バイト数の上限({maxHashedBytes, number} バイト)",
@@ -1294,6 +1434,10 @@
       "unsupported_version": "フォーマットのバージョンがサポートされていません",
       "wrong_type": "値の型が正しくありません"
     },
+    "size_class": {
+      "large": "大きい",
+      "normal": "通常"
+    },
     "skip_reason": {
       "absolute_path": "パスが入力からの相対パスではなく絶対パスである",
       "duplicate_name": "同じ名前の別のエントリがある",
@@ -1308,6 +1452,11 @@
       "too_large": "大きすぎる",
       "unreadable": "読み取れなかった",
       "unsupported_compression": "サポートされていない圧縮方式を使っている"
+    },
+    "vision_mode": {
+      "deuteranopia": "2型2色覚（deuteranopia）",
+      "protanopia": "1型2色覚（protanopia）",
+      "tritanopia": "3型2色覚（tritanopia）"
     }
   },
   "violations": {

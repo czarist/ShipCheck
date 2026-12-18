@@ -29,6 +29,7 @@
       "extra": ["unknown"]
     },
     { "schema": "AudioCuesState", "prefix": "audio_cues.state", "extra": ["unknown"] },
+    { "schema": "UiContrastState", "prefix": "ui_contrast.state", "extra": ["unknown"] },
     { "schema": "AiReportStatus", "prefix": "ai_report.status", "extra": ["unknown"] },
     {
       "schema": "AiReportFailureStatus",

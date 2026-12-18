@@ -196,6 +196,17 @@ export class CodeMessages {
     // And for a log of the Audio Cues module (docs/api.md 0.6.0).
     if (code === 'audio_cues.log_invalid' && params['logPointer'] === '')
       return { ...params, logPointer: this.i18n.t('audio_cues.pointer_root') };
+    // And for an export of the UI Contrast module (docs/api.md 0.7.0).
+    if (code === 'ui_contrast.export_invalid' && params['exportPointer'] === '')
+      return { ...params, exportPointer: this.i18n.t('ui_contrast.pointer_root') };
+    // A ratio of UI Contrast is an integer in hundredths (docs/api.md 0.7.0): the message shows it divided by 100
+    // (447 reads 4.47), under the same argument name, so the text is the one the contract declares.
+    if (code.startsWith('ui_contrast.')) {
+      const shown: Record<string, unknown> = { ...params };
+      for (const [name, value] of Object.entries(params))
+        if (name.endsWith('Hundredths') && typeof value === 'number') shown[name] = value / 100;
+      return shown as Params;
+    }
     return params;
   }
 

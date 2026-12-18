@@ -510,11 +510,78 @@ const AUDIO_CUES_CASES: readonly (readonly [string, Record<string, unknown>])[] 
   ],
   ['audio_cues.cue_not_exercised', { cueId: 'boss_roar' }],
 ];
+/** `exportProblem` of `ui_contrast.export_invalid` (docs/api.md 0.7.0): its own 15 values. */
+const EXPORT_PROBLEMS = [
+  'syntax',
+  'encoding',
+  'too_large',
+  'too_deep',
+  'too_many_items',
+  'too_long',
+  'duplicate_key',
+  'unknown_member',
+  'missing_member',
+  'wrong_type',
+  'invalid_value',
+  'duplicate_name',
+  'unsupported_version',
+  'unreadable',
+  'more_problems',
+] as const;
+const UI_CONTRAST_CASES: readonly (readonly [string, Record<string, unknown>])[] = [
+  ...EXPORT_PROBLEMS.map(
+    (exportProblem) =>
+      ['ui_contrast.export_invalid', { exportProblem, exportPointer: '/screens/0/id' }] as const,
+  ),
+  ['ui_contrast.export_invalid', { exportProblem: 'syntax', exportPointer: '' }],
+  ['ui_contrast.export_empty', {}],
+  ['ui_contrast.exports_not_analyzed', { maxExports: 4, exportsTotal: 9 }],
+  ['ui_contrast.exports_not_analyzed', { maxExports: 4, exportsTotal: 5 }],
+  ...(['normal', 'large'] as const).map(
+    (sizeClass) =>
+      [
+        'ui_contrast.text_contrast_low',
+        {
+          screenId: 'main_menu',
+          elementId: 'error_text',
+          ratioHundredths: 407,
+          requiredHundredths: sizeClass === 'normal' ? 450 : 300,
+          sizeClass,
+        },
+      ] as const,
+  ),
+  [
+    'ui_contrast.component_contrast_low',
+    {
+      screenId: 'main_menu',
+      elementId: 'play_border',
+      ratioHundredths: 157,
+      requiredHundredths: 300,
+    },
+  ],
+  ...(['protanopia', 'deuteranopia', 'tritanopia'] as const).map(
+    (visionMode) =>
+      [
+        'ui_contrast.cvd_collapse',
+        {
+          screenId: 'hud',
+          elementId: 'danger_label',
+          visionMode,
+          ratioHundredths: 525,
+          simulatedRatioHundredths: 328,
+          requiredHundredths: 450,
+        },
+      ] as const,
+  ),
+  ['ui_contrast.findings_truncated', { maxFindings: 200, findingsTotal: 431 }],
+  ['ui_contrast.findings_truncated', { maxFindings: 200, findingsTotal: 201 }],
+];
 const FINDING_CASES: readonly (readonly [string, Record<string, unknown>])[] = [
   ...BUILD_INTEGRITY_CASES,
   ...INPUT_SEQUENCE_CASES,
   ...PERFORMANCE_BUDGET_CASES,
   ...AUDIO_CUES_CASES,
+  ...UI_CONTRAST_CASES,
   ['core.files_limit_exceeded', { maxFiles: 200000 }],
   ['core.bytes_limit_exceeded', { maxBytes: 21474836480 }],
   ...SKIP_REASONS.map((skipReason) => ['core.entry_skipped', { skipReason }] as const),
@@ -822,6 +889,53 @@ describe.each(['en', 'pt-BR'])(
       });
       expect(at.description).toContain('/audioEvents/12/0');
       expect(at.description).not.toContain(i18n.format('audio_cues.pointer_root'));
+    });
+
+    it('never ends the sentence of an invalid UI export with an empty position, and writes the problem as words', async () => {
+      await startI18n({ hint: tag });
+      const codes = TestBed.inject(CodeMessages);
+      const i18n = TestBed.inject(I18nService);
+      const whole = codes.findingText('ui_contrast.export_invalid', {
+        exportProblem: 'unreadable',
+        exportPointer: '',
+      });
+      expect(whole.description).toContain(i18n.format('ui_contrast.pointer_root'));
+      expect(whole.description).toContain(i18n.format('values.export_problem.unreadable'));
+      const at = codes.findingText('ui_contrast.export_invalid', {
+        exportProblem: 'wrong_type',
+        exportPointer: '/screens/2/elements/0',
+      });
+      expect(at.description).toContain('/screens/2/elements/0');
+      expect(at.description).not.toContain(i18n.format('ui_contrast.pointer_root'));
+    });
+
+    it('shows a ratio of UI Contrast as the integer of the API divided by 100, never the hundredths, with the label of the size class and the vision mode', async () => {
+      await startI18n({ hint: tag });
+      const codes = TestBed.inject(CodeMessages);
+      const i18n = TestBed.inject(I18nService);
+      const low = codes.findingText('ui_contrast.text_contrast_low', {
+        screenId: 'menu',
+        elementId: 'title',
+        ratioHundredths: 407,
+        requiredHundredths: 450,
+        sizeClass: 'normal',
+      });
+      const number = (value: number): string => new Intl.NumberFormat(tag).format(value);
+      expect(low.description).toContain(number(4.07));
+      expect(low.description).toContain(number(4.5));
+      expect(low.description).not.toContain('407');
+      expect(low.description).toContain(i18n.format('values.size_class.normal'));
+      const cvd = codes.findingText('ui_contrast.cvd_collapse', {
+        screenId: 'hud',
+        elementId: 'danger_label',
+        visionMode: 'protanopia',
+        ratioHundredths: 525,
+        simulatedRatioHundredths: 328,
+        requiredHundredths: 450,
+      });
+      expect(cvd.description).toContain(number(5.25));
+      expect(cvd.description).toContain(number(3.28));
+      expect(cvd.description).toContain(i18n.format('values.vision_mode.protanopia'));
     });
 
     it('writes the first occurrence and its time in a finding of an essential cue, and isolates the cue id', async () => {

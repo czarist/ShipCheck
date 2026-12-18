@@ -29,6 +29,7 @@ import { CodeMessages, type FindingText } from '../i18n/code-messages';
 import { EnumLabels } from '../i18n/enum-labels';
 import { TranslatePipe } from '../i18n/translate.pipe';
 import { AudioCuesPanel } from '../audio-cues/audio-cues-panel';
+import { UiContrastPanel } from '../ui-contrast/ui-contrast-panel';
 import { AiReportPanel } from '../ai-report/ai-report-panel';
 import { BuildIntegrityPanel } from '../integrity/build-integrity-panel';
 import { InputSequencePanel } from '../input-sequence/input-sequence-panel';
@@ -71,6 +72,7 @@ const isActive = (run: Run): boolean => run.status === 'queued' || run.status ==
     BuildIntegrityPanel,
     BytesPipe,
     InputSequencePanel,
+    UiContrastPanel,
     PerformanceBudgetPanel,
     FailureAlert,
     Pager,
@@ -146,6 +148,16 @@ export class RunPage {
     return (
       state.data.modules.find(
         (row) => row.moduleId === 'audio_cues' && row.status === 'completed' && row.hasResult,
+      ) ?? null
+    );
+  });
+  /** The row of the module `ui_contrast` when it has a result to show. */
+  protected readonly uiContrastRow = computed(() => {
+    const state = this.run();
+    if (state.kind !== 'ready') return null;
+    return (
+      state.data.modules.find(
+        (row) => row.moduleId === 'ui_contrast' && row.status === 'completed' && row.hasResult,
       ) ?? null
     );
   });

@@ -97,7 +97,7 @@ export const API_EXAMPLES = {
     "200": {
       "versions": {
         "version": "0.1.0.0",
-        "apiVersion": "0.6.0"
+        "apiVersion": "0.7.0"
       }
     },
     "401": {
@@ -2531,6 +2531,21 @@ export const API_EXAMPLES = {
               "performance_budget.memory_over",
               "performance_budget.scene_not_captured"
             ]
+          },
+          {
+            "id": "ui_contrast",
+            "version": "0.1.0",
+            "state": "ready",
+            "aiReport": true,
+            "findingCodes": [
+              "ui_contrast.component_contrast_low",
+              "ui_contrast.cvd_collapse",
+              "ui_contrast.export_empty",
+              "ui_contrast.export_invalid",
+              "ui_contrast.exports_not_analyzed",
+              "ui_contrast.findings_truncated",
+              "ui_contrast.text_contrast_low"
+            ]
           }
         ]
       }
@@ -3039,6 +3054,162 @@ export const API_EXAMPLES = {
                 }
               ],
               "cuesOmitted": 0
+            }
+          ]
+        }
+      },
+      "recordedUiExports": {
+        "runId": "019b2a64-7c1e-7d3a-8f52-3c4b5a6d7e8f",
+        "moduleId": "ui_contrast",
+        "moduleVersion": "0.1.0",
+        "schema": "ui_contrast.summary/1",
+        "document": {
+          "exportsTotal": 1,
+          "exportsAnalyzed": 1,
+          "thresholds": {
+            "level": "AA",
+            "textHundredths": 450,
+            "largeTextHundredths": 300,
+            "componentHundredths": 300
+          },
+          "exports": [
+            {
+              "path": "screens.ui-contrast.json",
+              "state": "ok",
+              "export": {
+                "name": "Menu, HUD and settings",
+                "engine": null,
+                "build": null
+              },
+              "screens": 3,
+              "textElements": 6,
+              "componentElements": 3,
+              "exemptElements": 1,
+              "failingText": 3,
+              "failingComponent": 1,
+              "collapsing": {
+                "protanopia": 2,
+                "deuteranopia": 0,
+                "tritanopia": 0
+              },
+              "worstRatioHundredths": 157,
+              "screenList": [
+                {
+                  "id": "main_menu",
+                  "judged": 4,
+                  "failing": 2,
+                  "collapsing": 0
+                },
+                {
+                  "id": "hud",
+                  "judged": 2,
+                  "failing": 0,
+                  "collapsing": 2
+                },
+                {
+                  "id": "settings",
+                  "judged": 3,
+                  "failing": 2,
+                  "collapsing": 0
+                }
+              ],
+              "screensOmitted": 0,
+              "items": [
+                {
+                  "screenId": "main_menu",
+                  "id": "error_text",
+                  "kind": "text",
+                  "sizeClass": "normal",
+                  "fg": "#ff0000",
+                  "bg": "#202020",
+                  "ratioHundredths": 407,
+                  "requiredHundredths": 450,
+                  "passes": false,
+                  "simulated": {
+                    "protanopia": {
+                      "fg": "#6d5f00",
+                      "bg": "#202020",
+                      "ratioHundredths": 254,
+                      "collapses": false
+                    },
+                    "deuteranopia": {
+                      "fg": "#a39000",
+                      "bg": "#202020",
+                      "ratioHundredths": 509,
+                      "collapses": false
+                    },
+                    "tritanopia": {
+                      "fg": "#ff000f",
+                      "bg": "#202020",
+                      "ratioHundredths": 408,
+                      "collapses": false
+                    }
+                  }
+                },
+                {
+                  "screenId": "hud",
+                  "id": "danger_label",
+                  "kind": "text",
+                  "sizeClass": "normal",
+                  "fg": "#ff0000",
+                  "bg": "#000000",
+                  "ratioHundredths": 525,
+                  "requiredHundredths": 450,
+                  "passes": true,
+                  "simulated": {
+                    "protanopia": {
+                      "fg": "#6d5f00",
+                      "bg": "#000000",
+                      "ratioHundredths": 328,
+                      "collapses": true
+                    },
+                    "deuteranopia": {
+                      "fg": "#a39000",
+                      "bg": "#000000",
+                      "ratioHundredths": 656,
+                      "collapses": false
+                    },
+                    "tritanopia": {
+                      "fg": "#ff000f",
+                      "bg": "#000000",
+                      "ratioHundredths": 525,
+                      "collapses": false
+                    }
+                  }
+                },
+                {
+                  "screenId": "main_menu",
+                  "id": "play_border",
+                  "kind": "component",
+                  "sizeClass": null,
+                  "fg": "#e0e0e0",
+                  "bg": "#202020",
+                  "ratioHundredths": 1234,
+                  "requiredHundredths": 300,
+                  "passes": true,
+                  "simulated": {
+                    "protanopia": {
+                      "fg": "#e0e0e0",
+                      "bg": "#202020",
+                      "ratioHundredths": 1234,
+                      "collapses": false
+                    },
+                    "deuteranopia": {
+                      "fg": "#e0e0e0",
+                      "bg": "#202020",
+                      "ratioHundredths": 1234,
+                      "collapses": false
+                    },
+                    "tritanopia": {
+                      "fg": "#e0e0e0",
+                      "bg": "#202020",
+                      "ratioHundredths": 1234,
+                      "collapses": false
+                    }
+                  }
+                }
+              ],
+              "itemsOmitted": 6
             }
           ]
         }

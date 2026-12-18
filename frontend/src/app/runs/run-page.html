@@ -167,6 +167,14 @@
         />
       }
 
+      @if (uiContrastRow(); as row) {
+        <app-ui-contrast-panel
+          [runId]="runId()"
+          [row]="row"
+          (showFindings)="showModuleFindings('ui_contrast')"
+        />
+      }
+
       @for (moduleId of aiModules(); track moduleId) {
         <app-ai-report-panel [runId]="runId()" [moduleId]="moduleId" />
       }

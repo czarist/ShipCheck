@@ -559,6 +559,7 @@ describe('MockApi findings, artifacts and modules', () => {
       'core',
       'input_sequence',
       'performance_budget',
+      'ui_contrast',
     ]);
     expect(exampleFindings('page').length).toBeGreaterThan(0);
     expect(() => exampleFindings('nope')).toThrow('The contract has no example');
@@ -606,7 +607,7 @@ describe('MockApi and the examples of API 0.3.0', () => {
   it('serves the version example with the contract version of the generated client', () => {
     const version = get(new MockApi(), '/version').data;
     expect(version).toEqual(API_EXAMPLES.getVersion['200'].versions);
-    expect(API_CONTRACT_VERSION).toBe('0.6.0');
+    expect(API_CONTRACT_VERSION).toBe('0.7.0');
   });
 });
 
@@ -1258,6 +1259,12 @@ describe('MockApi moduleIds and the Input Sequence module (API 0.4.0)', () => {
         findings: 0,
         hasResult: false,
       }),
+      expect.objectContaining({
+        moduleId: 'ui_contrast',
+        status: 'skipped',
+        findings: 0,
+        hasResult: false,
+      }),
     ]);
     expect(get(api, `/runs/${started.id}/findings`).data.total).toBe(0);
     expect(get(api, path(started.id, 'build_integrity', 'result')).status).toBe(404);
@@ -1276,7 +1283,7 @@ describe('MockApi moduleIds and the Input Sequence module (API 0.4.0)', () => {
       (get(api, `/runs/${empty.id}`).data.modules as { moduleId: string; status: string }[]).filter(
         (row) => row.status === 'skipped',
       ),
-    ).toHaveLength(4);
+    ).toHaveLength(5);
   });
 
   it('names the instruction of the module in the AI report and its preview', () => {

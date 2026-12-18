@@ -40,6 +40,11 @@ export type AudioCuesSummary = Schemas['AudioCuesSummary'];
 export type AudioCuesEntry = Schemas['AudioCuesEntry'];
 export type AudioCuesCue = Schemas['AudioCuesCue'];
 export type AudioCuesThresholds = Schemas['AudioCuesThresholds'];
+export type UiContrastSummary = Schemas['UiContrastSummary'];
+export type UiContrastEntry = Schemas['UiContrastEntry'];
+export type UiContrastItem = Schemas['UiContrastItem'];
+export type UiContrastScreen = Schemas['UiContrastScreen'];
+export type UiContrastThresholds = Schemas['UiContrastThresholds'];
 export type AiReportPreview = Schemas['AiReportPreview'];
 export type AiReport = Schemas['AiReport'];
 

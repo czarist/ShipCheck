@@ -110,6 +110,8 @@ export class EnumLabels {
         return this.i18n.t('modules.name.performance_budget');
       case 'audio_cues':
         return this.i18n.t('modules.name.audio_cues');
+      case 'ui_contrast':
+        return this.i18n.t('modules.name.ui_contrast');
       default:
         return id;
     }
@@ -126,6 +128,8 @@ export class EnumLabels {
         return this.i18n.t('modules.description.performance_budget');
       case 'audio_cues':
         return this.i18n.t('modules.description.audio_cues');
+      case 'ui_contrast':
+        return this.i18n.t('modules.description.ui_contrast');
       default:
         return null;
     }
@@ -337,6 +341,46 @@ export class EnumLabels {
         return this.i18n.t('audio_cues.state.invalid');
       default:
         return this.i18n.t('audio_cues.state.unknown');
+    }
+  }
+
+  /** `state` of an export in the UI Contrast result. */
+  exportState(value: string): string {
+    switch (value) {
+      case 'ok':
+        return this.i18n.t('ui_contrast.state.ok');
+      case 'empty':
+        return this.i18n.t('ui_contrast.state.empty');
+      case 'invalid':
+        return this.i18n.t('ui_contrast.state.invalid');
+      default:
+        return this.i18n.t('ui_contrast.state.unknown');
+    }
+  }
+
+  /** A colour-vision mode of the UI Contrast result; another value is shown as it is. */
+  visionMode(value: string): string {
+    switch (value) {
+      case 'protanopia':
+        return this.i18n.t('values.vision_mode.protanopia');
+      case 'deuteranopia':
+        return this.i18n.t('values.vision_mode.deuteranopia');
+      case 'tritanopia':
+        return this.i18n.t('values.vision_mode.tritanopia');
+      default:
+        return value;
+    }
+  }
+
+  /** The size class of a text element (`normal`, `large`); another value is shown as it is. */
+  sizeClass(value: string): string {
+    switch (value) {
+      case 'normal':
+        return this.i18n.t('values.size_class.normal');
+      case 'large':
+        return this.i18n.t('values.size_class.large');
+      default:
+        return value;
     }
   }
 }

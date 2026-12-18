@@ -580,6 +580,43 @@
         "remediation": "請在工作階段中遊玩該場景，或將其從擷取檔的場景清單中移除。",
         "title": "有場景沒有影格"
       }
+    },
+    "ui_contrast": {
+      "component_contrast_low": {
+        "description": "介面 {screenId} 上的元件 {elementId} 與其背景的對比度為 {ratioHundredths, number} 比 1；元件至少需要 {requiredHundredths, number} 比 1。",
+        "remediation": "請提高邊框、圖示或控制項與其後方內容之間的對比度。",
+        "title": "元件對比度過低"
+      },
+      "cvd_collapse": {
+        "description": "介面 {screenId} 上的元素 {elementId} 在正常色覺下符合要求（{ratioHundredths, number} 比 1），但在{visionMode}的模擬下，其對比度為 {simulatedRatioHundredths, number} 比 1，低於所需的 {requiredHundredths, number} 比 1。",
+        "remediation": "不要只依賴色相：請改變其中一種顏色的明度，或增加形狀、標籤或圖樣。",
+        "title": "對某種色覺類型，對比度流失"
+      },
+      "export_empty": {
+        "description": "匯出檔有效，但沒有可判定的文字元素或元件元素，因此沒有檢查任何對比度。",
+        "remediation": "請把玩家需要閱讀或看到的文字和元件匯出，然後重新匯出。",
+        "title": "匯出檔中沒有可判定的內容"
+      },
+      "export_invalid": {
+        "description": "匯出檔無法使用：{exportProblem}。匯出檔中的位置（JSON Pointer）：{exportPointer}",
+        "remediation": "請修正匯出檔；無效的匯出檔不會執行任何規則。",
+        "title": "介面匯出檔無法使用"
+      },
+      "exports_not_analyzed": {
+        "description": "輸入中有 {exportsTotal, number} 個匯出檔，但一次執行最多分析 {maxExports, number} 個：依路徑順序判定了前面的匯出檔。",
+        "remediation": "請用匯出檔較少的資料夾再次執行檢查，以查看其餘匯出檔。",
+        "title": "並非所有匯出檔都已分析"
+      },
+      "findings_truncated": {
+        "description": "匯出檔中有 {findingsTotal, number} 個關於元素的發現，但只保留前 {maxFindings, number} 個。",
+        "remediation": "請先修正這些問題，然後再次執行檢查以查看其餘內容；結果中的計數仍包含每個元素。",
+        "title": "此匯出檔的部分發現未列出"
+      },
+      "text_contrast_low": {
+        "description": "介面 {screenId} 上的文字 {elementId} 的對比度為 {ratioHundredths, number} 比 1；{sizeClass}字級文字的要求是 {requiredHundredths, number} 比 1。",
+        "remediation": "請提高文字與背景之間的對比度（更改兩種顏色中的一種），直到符合要求。",
+        "title": "文字對比度過低"
+      }
     }
   },
   "input_sequence": {
@@ -779,14 +816,16 @@
       "audio_cues": "在遊玩工作階段的記錄檔中檢查對遊玩重要的聲音是否也有視覺替代。",
       "build_integrity": "將建置與其資訊清單進行比對。",
       "input_sequence": "檢查控制器、鍵盤與滑鼠輸入的錄製。",
-      "performance_budget": "對照預算檢查遊玩工作階段的影格時間、繪製呼叫與記憶體。"
+      "performance_budget": "對照預算檢查遊玩工作階段的影格時間、繪製呼叫與記憶體。",
+      "ui_contrast": "在遊戲介面的匯出檔中檢查文字與控制項的對比度，也包括色覺異常時的呈現。"
     },
     "name": {
       "audio_cues": "音訊提示",
       "build_integrity": "建置完整性",
       "core": "核心",
       "input_sequence": "Input Sequence",
-      "performance_budget": "效能預算"
+      "performance_budget": "效能預算",
+      "ui_contrast": "介面對比度"
     },
     "state": {
       "ready": "就緒",
@@ -1186,6 +1225,90 @@
     "retry": "重試",
     "starting": "正在啟動本機引擎..."
   },
+  "ui_contrast": {
+    "export": {
+      "build": "建置",
+      "collapsing": "對比度失效的元素（{mode}）",
+      "component_elements": "元件元素",
+      "empty_note": "此匯出檔有效，但沒有可判定的文字元素或元件元素，因此沒有檢查任何內容。",
+      "engine": "引擎",
+      "exempt_elements": "豁免元素（只計數，不判定）",
+      "failing_component": "低於要求的元件",
+      "failing_text": "低於要求的文字元素",
+      "invalid_note": "此匯出檔無法使用。原因見發現，且沒有對它執行任何規則。",
+      "name": "名稱",
+      "not_given": "未提供",
+      "not_judged": "未判定：規則尚未計算此匯出檔的數值，因此不描述它的介面和元素。這不代表通過。",
+      "screens": "介面",
+      "state": "狀態",
+      "text_elements": "文字元素",
+      "worst": "最低對比度",
+      "worst_none": "無：沒有判定任何元素"
+    },
+    "exports": {
+      "heading": "逐個匯出檔"
+    },
+    "failed": "無法載入介面對比度結果。",
+    "heading": "介面對比度",
+    "item": {
+      "collapses": "失效：模擬後低於要求",
+      "colours": "前景 {fg}，背景 {bg}",
+      "fail": "低於要求",
+      "holds": "維持",
+      "kind": "類型",
+      "kind_component": "元件（邊框、圖示或控制項）",
+      "kind_text": "文字",
+      "pass": "符合要求",
+      "ratio": "對比度",
+      "required": "要求的對比度",
+      "result": "結果",
+      "size_class": "文字大小",
+      "title": "介面 {screen} 上的元素 {id}",
+      "vision_normal": "正常色覺"
+    },
+    "items": {
+      "heading": "已判定的元素",
+      "none": "沒有可描述的元素。",
+      "omitted": "另有 {count, number} 個元素未在此列出；有問題的元素排在前面。"
+    },
+    "limit_note": "一次執行最多判定 {maxExports, number} 個匯出檔，每個檔案最多列出 {maxScreens, number} 個介面和 {maxItems, number} 個元素，有問題的排在前面。詳細資訊見發現清單。",
+    "none": "在此輸入中找不到介面匯出檔。",
+    "not_analyzed": "{total, number} 個匯出檔中只分析了 {analyzed, number} 個；其餘的依路徑順序被排除。",
+    "not_judged": "未判定",
+    "number": "{value, number}",
+    "pointer_root": "整個匯出檔",
+    "ratio": "{ratio, number}:1",
+    "scope_note": "介面匯出檔（名為 *.ui-contrast.json 的檔案）只當作資料讀取，從不執行，也不檢視任何螢幕截圖。顏色和色覺模擬來自 ShipCheck 對遊戲匯出內容的計算；匯出檔由遊戲自己寫入，因此 ShipCheck 不會驗證它。",
+    "screens": {
+      "collapsing": "失效",
+      "failing": "未達標",
+      "heading": "介面",
+      "id": "介面",
+      "judged": "已判定",
+      "omitted": "另有 {count, number} 個介面未在此列出。"
+    },
+    "show_findings": "顯示此模組的發現",
+    "state": {
+      "empty": "沒有可判定的元素",
+      "invalid": "無效",
+      "ok": "有效",
+      "unknown": "未知狀態"
+    },
+    "thresholds": {
+      "component": "元件（邊框、圖示、控制項）",
+      "heading": "生效的規則",
+      "large_text": "大號文字",
+      "level": "等級",
+      "not_judged": "未判定：規則尚未對此結果執行，因此沒有生效的要求，也沒有計算任何統計。這不代表通過。",
+      "note": "這些最低對比度依元素的類型和大小，適用於匯出檔中的每個元素。",
+      "text": "文字"
+    },
+    "totals": {
+      "analyzed": "已分析的匯出檔",
+      "found": "找到的匯出檔",
+      "heading": "匯出檔"
+    }
+  },
   "values": {
     "actual_kind": {
       "file": "檔案",
@@ -1224,6 +1347,23 @@
       "integer": "整數",
       "object": "物件",
       "string": "文字"
+    },
+    "export_problem": {
+      "duplicate_key": "物件中有重複的名稱",
+      "duplicate_name": "有識別碼被使用了兩次",
+      "encoding": "文字不是有效的 UTF-8",
+      "invalid_value": "有不允許的值",
+      "missing_member": "缺少必要的成員",
+      "more_problems": "問題比已回報的 20 個更多",
+      "syntax": "JSON 格式有誤",
+      "too_deep": "巢狀層級過深",
+      "too_large": "檔案過大",
+      "too_long": "文字過長",
+      "too_many_items": "項目過多",
+      "unknown_member": "有不屬於該格式的成員",
+      "unreadable": "無法讀取檔案",
+      "unsupported_version": "不支援該格式版本",
+      "wrong_type": "值的類型不正確"
     },
     "limited_by": {
       "bytes": "位元組上限（{maxHashedBytes, number} 位元組）",
@@ -1294,6 +1434,10 @@
       "unsupported_version": "不支援此格式版本",
       "wrong_type": "值的類型錯誤"
     },
+    "size_class": {
+      "large": "大",
+      "normal": "一般"
+    },
     "skip_reason": {
       "absolute_path": "其路徑是絕對路徑，而不是相對於輸入的路徑",
       "duplicate_name": "另一個項目有相同的名稱",
@@ -1308,6 +1452,11 @@
       "too_large": "它過大",
       "unreadable": "無法讀取它",
       "unsupported_compression": "它使用了不支援的壓縮方法"
+    },
+    "vision_mode": {
+      "deuteranopia": "綠色盲（deuteranopia）",
+      "protanopia": "紅色盲（protanopia）",
+      "tritanopia": "藍色盲（tritanopia）"
     }
   },
   "violations": {

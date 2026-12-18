@@ -1,0 +1,500 @@
+<ng-template #notJudged>
+  <span class="text-muted" data-part="not-judged">{{ 'ui_contrast.not_judged' | t }}</span>
+</ng-template>
+
+@if (visible()) {
+  <section
+    class="flex flex-col gap-4"
+    aria-labelledby="ui-contrast-title"
+    id="ui-contrast"
+    data-aos="fade-up"
+  >
+    <h2 id="ui-contrast-title" class="text-xl font-semibold">
+      {{ 'ui_contrast.heading' | t }}
+    </h2>
+    <p id="ui-contrast-scope-note" class="max-w-prose text-sm text-muted">
+      {{ 'ui_contrast.scope_note' | t }}
+    </p>
+
+    @let state = result();
+    @switch (state.kind) {
+      @case ('loading') {
+        <p class="flex items-center gap-2 text-muted" role="status">
+          <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+          <span>{{ 'common.loading' | t }}</span>
+        </p>
+      }
+      @case ('failed') {
+        <app-failure-alert
+          [failure]="state.failure"
+          [heading]="'ui_contrast.failed' | t"
+          [retryable]="true"
+          (retry)="reload()"
+        />
+      }
+      @case ('ready') {
+        @if (state.data; as summary) {
+          <div class="card flex flex-col gap-5">
+            <section class="flex flex-col gap-2" aria-labelledby="ui-contrast-totals-title">
+              <h3 id="ui-contrast-totals-title" class="text-lg font-semibold">
+                {{ 'ui_contrast.totals.heading' | t }}
+              </h3>
+              <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
+                <dt class="text-muted">{{ 'ui_contrast.totals.found' | t }}</dt>
+                <dd id="ui-contrast-found">
+                  {{ 'ui_contrast.number' | t: { value: summary.exportsTotal } }}
+                </dd>
+                <dt class="text-muted">{{ 'ui_contrast.totals.analyzed' | t }}</dt>
+                <dd id="ui-contrast-analyzed">
+                  {{ 'ui_contrast.number' | t: { value: summary.exportsAnalyzed } }}
+                </dd>
+              </dl>
+              @if (summary.exportsTotal > summary.exportsAnalyzed) {
+                <div class="flex items-start gap-3 border-l-4 border-l-accent pl-3" role="note">
+                  <i class="fas fa-triangle-exclamation mt-1 text-warning" aria-hidden="true"></i>
+                  <p id="ui-contrast-not-analyzed">
+                    {{
+                      'ui_contrast.not_analyzed'
+                        | t: { analyzed: summary.exportsAnalyzed, total: summary.exportsTotal }
+                    }}
+                  </p>
+                </div>
+              }
+            </section>
+
+            <section class="flex flex-col gap-2" aria-labelledby="ui-contrast-thresholds-title">
+              <h3 id="ui-contrast-thresholds-title" class="text-lg font-semibold">
+                {{ 'ui_contrast.thresholds.heading' | t }}
+              </h3>
+              @if (summary.thresholds; as thresholds) {
+                <dl
+                  id="ui-contrast-thresholds"
+                  class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]"
+                >
+                  <dt class="text-muted">{{ 'ui_contrast.thresholds.level' | t }}</dt>
+                  <dd data-part="level">{{ thresholds.level }}</dd>
+                  <dt class="text-muted">{{ 'ui_contrast.thresholds.text' | t }}</dt>
+                  <dd data-part="required-text">
+                    {{ 'ui_contrast.ratio' | t: { ratio: ratio(thresholds.textHundredths) } }}
+                  </dd>
+                  <dt class="text-muted">{{ 'ui_contrast.thresholds.large_text' | t }}</dt>
+                  <dd data-part="required-large">
+                    {{ 'ui_contrast.ratio' | t: { ratio: ratio(thresholds.largeTextHundredths) } }}
+                  </dd>
+                  <dt class="text-muted">{{ 'ui_contrast.thresholds.component' | t }}</dt>
+                  <dd data-part="required-component">
+                    {{ 'ui_contrast.ratio' | t: { ratio: ratio(thresholds.componentHundredths) } }}
+                  </dd>
+                </dl>
+                <p class="max-w-prose text-sm text-muted">
+                  {{ 'ui_contrast.thresholds.note' | t }}
+                </p>
+              } @else {
+                <p id="ui-contrast-thresholds-not-judged" class="flex items-start gap-3">
+                  <i class="fas fa-circle-question mt-1 text-muted" aria-hidden="true"></i>
+                  <span>{{ 'ui_contrast.thresholds.not_judged' | t }}</span>
+                </p>
+              }
+            </section>
+
+            @if (summary.exports.length === 0) {
+              <p id="ui-contrast-none" class="text-muted">{{ 'ui_contrast.none' | t }}</p>
+            } @else {
+              <section class="flex flex-col gap-3" aria-labelledby="ui-contrast-list-title">
+                <h3 id="ui-contrast-list-title" class="text-lg font-semibold">
+                  {{ 'ui_contrast.exports.heading' | t }}
+                </h3>
+                <ul class="flex flex-col gap-4">
+                  @for (entry of summary.exports; track entry.path; let i = $index) {
+                    <li
+                      class="flex flex-col gap-3 rounded-md border border-line bg-bg p-3"
+                      [attr.data-export]="i"
+                      [attr.aria-labelledby]="'ui-contrast-export-' + i"
+                    >
+                      <div class="flex flex-wrap items-start justify-between gap-3">
+                        <h4
+                          [id]="'ui-contrast-export-' + i"
+                          class="min-w-0 break-all font-mono text-sm font-semibold"
+                        >
+                          <bdi>{{ neutral(entry.path) }}</bdi>
+                        </h4>
+                        <span
+                          class="inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-accent px-2.5 py-0.5 text-sm font-semibold"
+                          [attr.data-state]="entry.state"
+                        >
+                          @switch (entry.state) {
+                            @case ('ok') {
+                              <i class="fas fa-circle-check" aria-hidden="true"></i>
+                            }
+                            @case ('empty') {
+                              <i class="fas fa-circle-minus" aria-hidden="true"></i>
+                            }
+                            @case ('invalid') {
+                              <i class="fas fa-triangle-exclamation" aria-hidden="true"></i>
+                            }
+                            @default {
+                              <i class="fas fa-circle-question" aria-hidden="true"></i>
+                            }
+                          }
+                          <span>
+                            <span class="sr-only">{{ 'ui_contrast.export.state' | t }} </span>
+                            {{ labels.exportState(entry.state) }}
+                          </span>
+                        </span>
+                      </div>
+
+                      @if (entry.state === 'invalid') {
+                        <p class="max-w-prose" role="note">
+                          {{ 'ui_contrast.export.invalid_note' | t }}
+                        </p>
+                      } @else {
+                        <dl class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]">
+                          <dt class="text-muted">{{ 'ui_contrast.export.name' | t }}</dt>
+                          <dd>
+                            @if (entry.export?.name; as name) {
+                              <bdi class="break-words">{{ neutral(name) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{
+                                'ui_contrast.export.not_given' | t
+                              }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'ui_contrast.export.engine' | t }}</dt>
+                          <dd>
+                            @if (entry.export?.engine; as engine) {
+                              <bdi class="break-words">{{ neutral(engine) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{
+                                'ui_contrast.export.not_given' | t
+                              }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'ui_contrast.export.build' | t }}</dt>
+                          <dd>
+                            @if (entry.export?.build; as build) {
+                              <bdi class="break-words">{{ neutral(build) }}</bdi>
+                            } @else {
+                              <span class="text-muted">{{
+                                'ui_contrast.export.not_given' | t
+                              }}</span>
+                            }
+                          </dd>
+                          <dt class="text-muted">{{ 'ui_contrast.export.screens' | t }}</dt>
+                          <dd data-part="screens">
+                            {{ 'ui_contrast.number' | t: { value: entry.screens } }}
+                          </dd>
+                          <dt class="text-muted">{{ 'ui_contrast.export.text_elements' | t }}</dt>
+                          <dd data-part="text-elements">
+                            {{ 'ui_contrast.number' | t: { value: entry.textElements } }}
+                          </dd>
+                          <dt class="text-muted">
+                            {{ 'ui_contrast.export.component_elements' | t }}
+                          </dt>
+                          <dd data-part="component-elements">
+                            {{ 'ui_contrast.number' | t: { value: entry.componentElements } }}
+                          </dd>
+                          <dt class="text-muted">{{ 'ui_contrast.export.exempt_elements' | t }}</dt>
+                          <dd data-part="exempt-elements">
+                            {{ 'ui_contrast.number' | t: { value: entry.exemptElements } }}
+                          </dd>
+                          <dt class="text-muted">{{ 'ui_contrast.export.failing_text' | t }}</dt>
+                          <dd data-part="failing-text">
+                            @if (entry.failingText !== null) {
+                              {{ 'ui_contrast.number' | t: { value: entry.failingText } }}
+                            } @else {
+                              <ng-container [ngTemplateOutlet]="notJudged" />
+                            }
+                          </dd>
+                          <dt class="text-muted">
+                            {{ 'ui_contrast.export.failing_component' | t }}
+                          </dt>
+                          <dd data-part="failing-component">
+                            @if (entry.failingComponent !== null) {
+                              {{ 'ui_contrast.number' | t: { value: entry.failingComponent } }}
+                            } @else {
+                              <ng-container [ngTemplateOutlet]="notJudged" />
+                            }
+                          </dd>
+                          @for (mode of modes; track mode) {
+                            <dt class="text-muted">
+                              {{
+                                'ui_contrast.export.collapsing'
+                                  | t: { mode: labels.visionMode(mode) }
+                              }}
+                            </dt>
+                            <dd [attr.data-part]="'collapsing-' + mode">
+                              @if (entry.collapsing; as collapsing) {
+                                {{ 'ui_contrast.number' | t: { value: collapsing[mode] } }}
+                              } @else {
+                                <ng-container [ngTemplateOutlet]="notJudged" />
+                              }
+                            </dd>
+                          }
+                          <dt class="text-muted">{{ 'ui_contrast.export.worst' | t }}</dt>
+                          <dd data-part="worst-ratio">
+                            @if (entry.worstRatioHundredths !== null) {
+                              {{
+                                'ui_contrast.ratio'
+                                  | t: { ratio: ratio(entry.worstRatioHundredths) }
+                              }}
+                            } @else if (entry.state === 'ok') {
+                              <ng-container [ngTemplateOutlet]="notJudged" />
+                            } @else {
+                              <span class="text-muted">{{
+                                'ui_contrast.export.worst_none' | t
+                              }}</span>
+                            }
+                          </dd>
+                        </dl>
+
+                        @if (entry.state === 'empty') {
+                          <p class="max-w-prose" role="note">
+                            {{ 'ui_contrast.export.empty_note' | t }}
+                          </p>
+                        } @else if (!judged(entry)) {
+                          <p
+                            class="flex items-start gap-3 border-l-4 border-l-accent pl-3"
+                            role="note"
+                            data-part="export-not-judged"
+                          >
+                            <i
+                              class="fas fa-circle-question mt-1 text-muted"
+                              aria-hidden="true"
+                            ></i>
+                            <span>{{ 'ui_contrast.export.not_judged' | t }}</span>
+                          </p>
+                        } @else {
+                          @if (entry.screenList; as screenList) {
+                            <section
+                              class="flex flex-col gap-2"
+                              [attr.aria-labelledby]="'ui-contrast-screens-' + i"
+                              data-section="screens"
+                            >
+                              <h5 [id]="'ui-contrast-screens-' + i" class="font-semibold">
+                                {{ 'ui_contrast.screens.heading' | t }}
+                              </h5>
+                              <div class="overflow-x-auto">
+                                <table class="w-full text-left text-sm">
+                                  <thead>
+                                    <tr class="border-b border-line">
+                                      <th scope="col" class="py-1 pr-4">
+                                        {{ 'ui_contrast.screens.id' | t }}
+                                      </th>
+                                      <th scope="col" class="py-1 pr-4">
+                                        {{ 'ui_contrast.screens.judged' | t }}
+                                      </th>
+                                      <th scope="col" class="py-1 pr-4">
+                                        {{ 'ui_contrast.screens.failing' | t }}
+                                      </th>
+                                      <th scope="col" class="py-1">
+                                        {{ 'ui_contrast.screens.collapsing' | t }}
+                                      </th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    @for (screen of screenList; track screen.id; let s = $index) {
+                                      <tr class="border-b border-line" [attr.data-screen]="s">
+                                        <th scope="row" class="py-1 pr-4 font-mono font-normal">
+                                          <bdi>{{ neutral(screen.id) }}</bdi>
+                                        </th>
+                                        <td class="py-1 pr-4">
+                                          {{ 'ui_contrast.number' | t: { value: screen.judged } }}
+                                        </td>
+                                        <td class="py-1 pr-4">
+                                          {{ 'ui_contrast.number' | t: { value: screen.failing } }}
+                                        </td>
+                                        <td class="py-1">
+                                          {{
+                                            'ui_contrast.number' | t: { value: screen.collapsing }
+                                          }}
+                                        </td>
+                                      </tr>
+                                    }
+                                  </tbody>
+                                </table>
+                              </div>
+                              @if (entry.screensOmitted; as omitted) {
+                                <p class="text-sm text-muted" data-part="screens-omitted">
+                                  {{ 'ui_contrast.screens.omitted' | t: { count: omitted } }}
+                                </p>
+                              }
+                            </section>
+                          }
+
+                          <h5 class="font-semibold">{{ 'ui_contrast.items.heading' | t }}</h5>
+                          @if (entry.items; as items) {
+                            @if (items.length === 0) {
+                              <p class="text-muted" data-part="items-none">
+                                {{ 'ui_contrast.items.none' | t }}
+                              </p>
+                            }
+                            <ul class="flex flex-col gap-4">
+                              @for (item of items; track $index; let c = $index) {
+                                <li
+                                  class="flex flex-col gap-3 rounded-md border border-line bg-surface p-3"
+                                  [attr.data-item]="c"
+                                  [attr.aria-labelledby]="'ui-contrast-item-' + i + '-' + c"
+                                >
+                                  <h6
+                                    [id]="'ui-contrast-item-' + i + '-' + c"
+                                    class="font-semibold"
+                                  >
+                                    {{
+                                      'ui_contrast.item.title'
+                                        | t
+                                          : { id: isolate(item.id), screen: isolate(item.screenId) }
+                                    }}
+                                  </h6>
+                                  <dl
+                                    class="grid gap-x-6 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)]"
+                                  >
+                                    <dt class="text-muted">{{ 'ui_contrast.item.kind' | t }}</dt>
+                                    <dd data-part="item-kind">
+                                      @if (item.kind === 'text') {
+                                        {{ 'ui_contrast.item.kind_text' | t }}
+                                      } @else {
+                                        {{ 'ui_contrast.item.kind_component' | t }}
+                                      }
+                                    </dd>
+                                    @if (item.sizeClass; as sizeClass) {
+                                      <dt class="text-muted">
+                                        {{ 'ui_contrast.item.size_class' | t }}
+                                      </dt>
+                                      <dd data-part="item-size-class">
+                                        {{ labels.sizeClass(sizeClass) }}
+                                      </dd>
+                                    }
+                                    <dt class="text-muted">{{ 'ui_contrast.item.ratio' | t }}</dt>
+                                    <dd data-part="item-ratio">
+                                      {{
+                                        'ui_contrast.ratio'
+                                          | t: { ratio: ratio(item.ratioHundredths) }
+                                      }}
+                                    </dd>
+                                    <dt class="text-muted">
+                                      {{ 'ui_contrast.item.required' | t }}
+                                    </dt>
+                                    <dd data-part="item-required">
+                                      {{
+                                        'ui_contrast.ratio'
+                                          | t: { ratio: ratio(item.requiredHundredths) }
+                                      }}
+                                    </dd>
+                                    <dt class="text-muted">{{ 'ui_contrast.item.result' | t }}</dt>
+                                    <dd data-part="item-result" [attr.data-passes]="item.passes">
+                                      @if (item.passes) {
+                                        <i class="fas fa-circle-check mr-1" aria-hidden="true"></i>
+                                        {{ 'ui_contrast.item.pass' | t }}
+                                      } @else {
+                                        <i class="fas fa-circle-xmark mr-1" aria-hidden="true"></i>
+                                        {{ 'ui_contrast.item.fail' | t }}
+                                      }
+                                    </dd>
+                                  </dl>
+
+                                  <ul
+                                    class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4"
+                                    data-part="item-colours"
+                                  >
+                                    <li class="flex flex-col gap-1" data-vision="normal">
+                                      <span class="font-semibold">
+                                        {{ 'ui_contrast.item.vision_normal' | t }}
+                                      </span>
+                                      <app-colour-swatch
+                                        [fg]="item.fg"
+                                        [bg]="item.bg"
+                                        [kind]="item.kind"
+                                      />
+                                      <span class="font-mono text-sm" dir="ltr">
+                                        {{
+                                          'ui_contrast.item.colours'
+                                            | t: { fg: item.fg, bg: item.bg }
+                                        }}
+                                      </span>
+                                      <span class="text-sm">
+                                        {{
+                                          'ui_contrast.ratio'
+                                            | t: { ratio: ratio(item.ratioHundredths) }
+                                        }}
+                                      </span>
+                                    </li>
+                                    @for (mode of modes; track mode) {
+                                      @let pair = item.simulated[mode];
+                                      <li class="flex flex-col gap-1" [attr.data-vision]="mode">
+                                        <span class="font-semibold">
+                                          {{ labels.visionMode(mode) }}
+                                        </span>
+                                        <app-colour-swatch
+                                          [fg]="pair.fg"
+                                          [bg]="pair.bg"
+                                          [kind]="item.kind"
+                                        />
+                                        <span class="font-mono text-sm" dir="ltr">
+                                          {{
+                                            'ui_contrast.item.colours'
+                                              | t: { fg: pair.fg, bg: pair.bg }
+                                          }}
+                                        </span>
+                                        <span class="text-sm">
+                                          {{
+                                            'ui_contrast.ratio'
+                                              | t: { ratio: ratio(pair.ratioHundredths) }
+                                          }}
+                                        </span>
+                                        <span
+                                          class="flex items-center gap-1 text-sm"
+                                          [attr.data-collapses]="pair.collapses"
+                                        >
+                                          @if (pair.collapses) {
+                                            <i
+                                              class="fas fa-triangle-exclamation text-warning"
+                                              aria-hidden="true"
+                                            ></i>
+                                            {{ 'ui_contrast.item.collapses' | t }}
+                                          } @else {
+                                            <i class="fas fa-circle-check" aria-hidden="true"></i>
+                                            {{ 'ui_contrast.item.holds' | t }}
+                                          }
+                                        </span>
+                                      </li>
+                                    }
+                                  </ul>
+                                </li>
+                              }
+                            </ul>
+                            @if (entry.itemsOmitted; as omitted) {
+                              <p class="text-sm text-muted" data-part="items-omitted">
+                                {{ 'ui_contrast.items.omitted' | t: { count: omitted } }}
+                              </p>
+                            }
+                          } @else {
+                            <ng-container [ngTemplateOutlet]="notJudged" />
+                          }
+                        }
+                      }
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+
+            <p class="max-w-prose text-sm text-muted">
+              {{ 'ui_contrast.limit_note' | t: limits }}
+            </p>
+            <div>
+              <button
+                type="button"
+                class="btn-secondary"
+                id="ui-contrast-show-findings"
+                (click)="showFindings.emit()"
+              >
+                <i class="fas fa-list" aria-hidden="true"></i>
+                <span>{{ 'ui_contrast.show_findings' | t }}</span>
+              </button>
+            </div>
+          </div>
+        }
+      }
+    }
+  </section>
+}

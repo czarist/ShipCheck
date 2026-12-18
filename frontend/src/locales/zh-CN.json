@@ -580,6 +580,43 @@
         "remediation": "请在会话中游玩该场景，或将其从捕获文件的场景列表中移除。",
         "title": "有场景没有帧"
       }
+    },
+    "ui_contrast": {
+      "component_contrast_low": {
+        "description": "界面 {screenId} 上的组件 {elementId} 与其背景的对比度为 {ratioHundredths, number} 比 1；组件至少需要 {requiredHundredths, number} 比 1。",
+        "remediation": "请提高边框、图标或控件与其背后内容之间的对比度。",
+        "title": "组件对比度过低"
+      },
+      "cvd_collapse": {
+        "description": "界面 {screenId} 上的元素 {elementId} 在正常色觉下满足要求（{ratioHundredths, number} 比 1），但在{visionMode}的模拟下，其对比度为 {simulatedRatioHundredths, number} 比 1，低于所需的 {requiredHundredths, number} 比 1。",
+        "remediation": "不要只依赖色相：请改变其中一种颜色的明度，或增加形状、标签或图案。",
+        "title": "对某种色觉类型，对比度丢失"
+      },
+      "export_empty": {
+        "description": "导出文件有效，但没有可判定的文本元素或组件元素，因此没有检查任何对比度。",
+        "remediation": "请把玩家需要阅读或看到的文本和组件导出，然后重新导出。",
+        "title": "导出文件中没有可判定的内容"
+      },
+      "export_invalid": {
+        "description": "导出文件无法使用：{exportProblem}。导出文件中的位置（JSON Pointer）：{exportPointer}",
+        "remediation": "请修复导出文件；无效的导出文件不会运行任何规则。",
+        "title": "界面导出文件无法使用"
+      },
+      "exports_not_analyzed": {
+        "description": "输入中有 {exportsTotal, number} 个导出文件，但一次运行最多分析 {maxExports, number} 个：按路径顺序判定了前面的导出文件。",
+        "remediation": "请用导出文件更少的文件夹再次运行检查，以查看其余导出文件。",
+        "title": "并非所有导出文件都已分析"
+      },
+      "findings_truncated": {
+        "description": "导出文件中有 {findingsTotal, number} 个关于元素的发现项，但只保留前 {maxFindings, number} 个。",
+        "remediation": "请先修复这些问题，然后再次运行检查以查看其余内容；结果中的计数仍包含每个元素。",
+        "title": "此导出文件的部分发现项未列出"
+      },
+      "text_contrast_low": {
+        "description": "界面 {screenId} 上的文本 {elementId} 的对比度为 {ratioHundredths, number} 比 1；{sizeClass}字号文本的要求是 {requiredHundredths, number} 比 1。",
+        "remediation": "请提高文本与背景之间的对比度（更改两种颜色中的一种），直到满足要求。",
+        "title": "文本对比度过低"
+      }
     }
   },
   "input_sequence": {
@@ -779,14 +816,16 @@
       "audio_cues": "在游玩会话日志中检查对游玩重要的声音是否也有视觉替代。",
       "build_integrity": "将构建与其清单进行比较。",
       "input_sequence": "检查控制器、键盘和鼠标输入的录制文件。",
-      "performance_budget": "对照预算检查游玩会话的帧时间、绘制调用和内存。"
+      "performance_budget": "对照预算检查游玩会话的帧时间、绘制调用和内存。",
+      "ui_contrast": "在游戏界面的导出文件中检查文字和控件的对比度，也包括色觉异常时的效果。"
     },
     "name": {
       "audio_cues": "音频提示",
       "build_integrity": "构建完整性",
       "core": "核心",
       "input_sequence": "Input Sequence",
-      "performance_budget": "性能预算"
+      "performance_budget": "性能预算",
+      "ui_contrast": "界面对比度"
     },
     "state": {
       "ready": "就绪",
@@ -1186,6 +1225,90 @@
     "retry": "重试",
     "starting": "正在启动本地引擎..."
   },
+  "ui_contrast": {
+    "export": {
+      "build": "构建",
+      "collapsing": "对比度失效的元素（{mode}）",
+      "component_elements": "组件元素",
+      "empty_note": "此导出文件有效，但没有可判定的文本元素或组件元素，因此没有检查任何内容。",
+      "engine": "引擎",
+      "exempt_elements": "豁免元素（只计数，不判定）",
+      "failing_component": "低于要求的组件",
+      "failing_text": "低于要求的文本元素",
+      "invalid_note": "此导出文件无法使用。原因见发现项，且没有对它运行任何规则。",
+      "name": "名称",
+      "not_given": "未提供",
+      "not_judged": "未判定：规则尚未计算此导出文件的数值，因此不描述它的界面和元素。这并不表示通过。",
+      "screens": "界面",
+      "state": "状态",
+      "text_elements": "文本元素",
+      "worst": "最低对比度",
+      "worst_none": "无：没有判定任何元素"
+    },
+    "exports": {
+      "heading": "逐个导出文件"
+    },
+    "failed": "无法加载界面对比度结果。",
+    "heading": "界面对比度",
+    "item": {
+      "collapses": "失效：模拟后低于要求",
+      "colours": "前景 {fg}，背景 {bg}",
+      "fail": "低于要求",
+      "holds": "保持",
+      "kind": "类型",
+      "kind_component": "组件（边框、图标或控件）",
+      "kind_text": "文本",
+      "pass": "满足要求",
+      "ratio": "对比度",
+      "required": "要求的对比度",
+      "result": "结果",
+      "size_class": "文字大小",
+      "title": "界面 {screen} 上的元素 {id}",
+      "vision_normal": "正常色觉"
+    },
+    "items": {
+      "heading": "已判定的元素",
+      "none": "没有可描述的元素。",
+      "omitted": "另有 {count, number} 个元素未在此列出；有问题的元素排在前面。"
+    },
+    "limit_note": "一次运行最多判定 {maxExports, number} 个导出文件，每个文件最多列出 {maxScreens, number} 个界面和 {maxItems, number} 个元素，有问题的排在前面。详细信息见发现项列表。",
+    "none": "在此输入中没有找到界面导出文件。",
+    "not_analyzed": "{total, number} 个导出文件中只分析了 {analyzed, number} 个；其余的按路径顺序被排除。",
+    "not_judged": "未判定",
+    "number": "{value, number}",
+    "pointer_root": "整个导出文件",
+    "ratio": "{ratio, number}:1",
+    "scope_note": "界面导出文件（名为 *.ui-contrast.json 的文件）只作为数据读取，从不运行，也不查看任何截图。颜色和色觉模拟来自 ShipCheck 对游戏导出内容的计算；导出文件由游戏自己写入，因此 ShipCheck 不会验证它。",
+    "screens": {
+      "collapsing": "失效",
+      "failing": "未达标",
+      "heading": "界面",
+      "id": "界面",
+      "judged": "已判定",
+      "omitted": "另有 {count, number} 个界面未在此列出。"
+    },
+    "show_findings": "显示此模块的发现项",
+    "state": {
+      "empty": "没有可判定的元素",
+      "invalid": "无效",
+      "ok": "有效",
+      "unknown": "未知状态"
+    },
+    "thresholds": {
+      "component": "组件（边框、图标、控件）",
+      "heading": "生效的规则",
+      "large_text": "大号文字",
+      "level": "级别",
+      "not_judged": "未判定：规则尚未对此结果运行，因此没有生效的要求，也没有计算任何统计。这并不表示通过。",
+      "note": "这些最低对比度按元素的类型和大小，适用于导出文件中的每个元素。",
+      "text": "文本"
+    },
+    "totals": {
+      "analyzed": "已分析的导出文件",
+      "found": "找到的导出文件",
+      "heading": "导出文件"
+    }
+  },
   "values": {
     "actual_kind": {
       "file": "文件",
@@ -1224,6 +1347,23 @@
       "integer": "整数",
       "object": "对象",
       "string": "文本"
+    },
+    "export_problem": {
+      "duplicate_key": "对象中有重复的名称",
+      "duplicate_name": "有标识符被使用了两次",
+      "encoding": "文本不是有效的 UTF-8",
+      "invalid_value": "有不允许的值",
+      "missing_member": "缺少必需的成员",
+      "more_problems": "问题比已报告的 20 个更多",
+      "syntax": "JSON 格式有误",
+      "too_deep": "嵌套层级过深",
+      "too_large": "文件过大",
+      "too_long": "文本过长",
+      "too_many_items": "项目过多",
+      "unknown_member": "有不属于该格式的成员",
+      "unreadable": "无法读取文件",
+      "unsupported_version": "不支持该格式版本",
+      "wrong_type": "值的类型不正确"
     },
     "limited_by": {
       "bytes": "字节上限（{maxHashedBytes, number} 字节）",
@@ -1294,6 +1434,10 @@
       "unsupported_version": "不支持该格式版本",
       "wrong_type": "有值的类型错误"
     },
+    "size_class": {
+      "large": "大",
+      "normal": "常规"
+    },
     "skip_reason": {
       "absolute_path": "其路径是绝对路径，而不是相对于输入的路径",
       "duplicate_name": "另一个条目具有相同的名称",
@@ -1308,6 +1452,11 @@
       "too_large": "它过大",
       "unreadable": "无法读取它",
       "unsupported_compression": "它使用了不受支持的压缩方法"
+    },
+    "vision_mode": {
+      "deuteranopia": "绿色盲（deuteranopia）",
+      "protanopia": "红色盲（protanopia）",
+      "tritanopia": "蓝色盲（tritanopia）"
     }
   },
   "violations": {

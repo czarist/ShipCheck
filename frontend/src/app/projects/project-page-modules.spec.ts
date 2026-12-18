@@ -53,6 +53,7 @@ describe('ProjectPage module choice (F4, REST 0.4.0 moduleIds)', () => {
       'run-module-build_integrity',
       'run-module-input_sequence',
       'run-module-performance_budget',
+      'run-module-ui_contrast',
     ]);
     for (const input of all<HTMLInputElement>(group, 'input[type="checkbox"]')) {
       expect(input.checked).toBe(false);

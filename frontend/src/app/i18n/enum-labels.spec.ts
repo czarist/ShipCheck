@@ -182,3 +182,36 @@ describe.each([
     expect(l.logState('half')).toBe(catalogue.audio_cues.state.unknown);
   });
 });
+
+describe.each([
+  ['en', en],
+  ['pt-BR', ptBR],
+] as const)('EnumLabels of UI Contrast in %s', (tag, catalogue) => {
+  const labels = async (): Promise<EnumLabels> => {
+    await startI18n({ hint: tag });
+    return TestBed.inject(EnumLabels);
+  };
+
+  it('labels the module, what it checks and the state of an export from the locale file', async () => {
+    const l = await labels();
+    expect(l.moduleName('ui_contrast')).toBe(catalogue.modules.name.ui_contrast);
+    expect(l.moduleDescription('ui_contrast')).toBe(catalogue.modules.description.ui_contrast);
+    for (const value of ['ok', 'empty', 'invalid'] as const)
+      expect(l.exportState(value)).toBe(catalogue.ui_contrast.state[value]);
+  });
+
+  it('writes a state this build does not know as a generic "unknown" text', async () => {
+    const l = await labels();
+    expect(l.exportState('half')).toBe(catalogue.ui_contrast.state.unknown);
+  });
+
+  it('labels the vision modes and the size classes, and shows any other value as it is', async () => {
+    const l = await labels();
+    for (const value of ['protanopia', 'deuteranopia', 'tritanopia'] as const)
+      expect(l.visionMode(value)).toBe(catalogue.values.vision_mode[value]);
+    for (const value of ['normal', 'large'] as const)
+      expect(l.sizeClass(value)).toBe(catalogue.values.size_class[value]);
+    expect(l.visionMode('achromatopsia')).toBe('achromatopsia');
+    expect(l.sizeClass('huge')).toBe('huge');
+  });
+});

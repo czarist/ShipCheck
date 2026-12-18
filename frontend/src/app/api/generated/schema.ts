@@ -401,7 +401,7 @@ export interface components {
             version: string;
             /**
              * @description Equals `info.version` of this document.
-             * @example 0.6.0
+             * @example 0.7.0
              */
             apiVersion: string;
         };
@@ -841,6 +841,19 @@ export interface components {
                 maxUncoveredPermille?: components["schemas"]["FindingParamMaxUncoveredPermille"];
                 firstOccurrenceIndex?: components["schemas"]["FindingParamFirstOccurrenceIndex"];
                 firstOccurrenceMs?: components["schemas"]["FindingParamFirstOccurrenceMs"];
+                exportProblem?: components["schemas"]["FindingParamExportProblem"];
+                exportPointer?: components["schemas"]["FindingParamExportPointer"];
+                maxExports?: components["schemas"]["FindingParamMaxExports"];
+                exportsTotal?: components["schemas"]["FindingParamExportsTotal"];
+                screenId?: components["schemas"]["FindingParamScreenId"];
+                elementId?: components["schemas"]["FindingParamElementId"];
+                ratioHundredths?: components["schemas"]["FindingParamRatioHundredths"];
+                requiredHundredths?: components["schemas"]["FindingParamRequiredHundredths"];
+                simulatedRatioHundredths?: components["schemas"]["FindingParamSimulatedRatioHundredths"];
+                visionMode?: components["schemas"]["FindingParamVisionMode"];
+                sizeClass?: components["schemas"]["FindingParamSizeClass"];
+                maxFindings?: components["schemas"]["FindingParamMaxFindings"];
+                findingsTotal?: components["schemas"]["FindingParamFindingsTotal"];
             } & {
                 [key: string]: unknown;
             };
@@ -864,7 +877,7 @@ export interface components {
          *     catalogue table of `docs/api.md`. The param naming rules are in the description of this document.
          * @enum {string}
          */
-        FindingCode: "core.files_limit_exceeded" | "core.bytes_limit_exceeded" | "core.entry_skipped" | "core.input_empty" | "core.run_failed" | "core.module_failed" | "core.findings_truncated" | "build_integrity.manifest_missing" | "build_integrity.manifest_ambiguous" | "build_integrity.manifest_invalid" | "build_integrity.file_missing" | "build_integrity.file_size_mismatch" | "build_integrity.file_hash_mismatch" | "build_integrity.file_case_mismatch" | "build_integrity.file_skipped" | "build_integrity.unexpected_file" | "build_integrity.broken_reference" | "build_integrity.hash_not_checked" | "build_integrity.hashing_limited" | "build_integrity.skip_list_truncated" | "input_sequence.sequence_invalid" | "input_sequence.sequence_empty" | "input_sequence.sequences_not_analyzed" | "input_sequence.dead_zone_large" | "input_sequence.dead_zone_small" | "input_sequence.axes_dead_zone_mismatch" | "input_sequence.axis_asymmetric" | "input_sequence.axes_range_mismatch" | "input_sequence.response_slow" | "input_sequence.input_ignored" | "performance_budget.capture_invalid" | "performance_budget.capture_empty" | "performance_budget.captures_not_analyzed" | "performance_budget.frames_without_scene" | "performance_budget.low_fps_sustained" | "performance_budget.frame_spikes" | "performance_budget.draw_calls_over" | "performance_budget.memory_over" | "performance_budget.memory_growth" | "performance_budget.capture_gap" | "performance_budget.scene_not_captured" | "audio_cues.log_invalid" | "audio_cues.log_empty" | "audio_cues.logs_not_analyzed" | "audio_cues.cue_without_alternative" | "audio_cues.cue_never_covered" | "audio_cues.cue_sometimes_missed" | "audio_cues.cue_direction_lost" | "audio_cues.cue_not_exercised";
+        FindingCode: "core.files_limit_exceeded" | "core.bytes_limit_exceeded" | "core.entry_skipped" | "core.input_empty" | "core.run_failed" | "core.module_failed" | "core.findings_truncated" | "build_integrity.manifest_missing" | "build_integrity.manifest_ambiguous" | "build_integrity.manifest_invalid" | "build_integrity.file_missing" | "build_integrity.file_size_mismatch" | "build_integrity.file_hash_mismatch" | "build_integrity.file_case_mismatch" | "build_integrity.file_skipped" | "build_integrity.unexpected_file" | "build_integrity.broken_reference" | "build_integrity.hash_not_checked" | "build_integrity.hashing_limited" | "build_integrity.skip_list_truncated" | "input_sequence.sequence_invalid" | "input_sequence.sequence_empty" | "input_sequence.sequences_not_analyzed" | "input_sequence.dead_zone_large" | "input_sequence.dead_zone_small" | "input_sequence.axes_dead_zone_mismatch" | "input_sequence.axis_asymmetric" | "input_sequence.axes_range_mismatch" | "input_sequence.response_slow" | "input_sequence.input_ignored" | "performance_budget.capture_invalid" | "performance_budget.capture_empty" | "performance_budget.captures_not_analyzed" | "performance_budget.frames_without_scene" | "performance_budget.low_fps_sustained" | "performance_budget.frame_spikes" | "performance_budget.draw_calls_over" | "performance_budget.memory_over" | "performance_budget.memory_growth" | "performance_budget.capture_gap" | "performance_budget.scene_not_captured" | "audio_cues.log_invalid" | "audio_cues.log_empty" | "audio_cues.logs_not_analyzed" | "audio_cues.cue_without_alternative" | "audio_cues.cue_never_covered" | "audio_cues.cue_sometimes_missed" | "audio_cues.cue_direction_lost" | "audio_cues.cue_not_exercised" | "ui_contrast.export_invalid" | "ui_contrast.export_empty" | "ui_contrast.exports_not_analyzed" | "ui_contrast.text_contrast_low" | "ui_contrast.component_contrast_low" | "ui_contrast.cvd_collapse" | "ui_contrast.findings_truncated";
         /**
          * @description `params.maxFiles` of `core.files_limit_exceeded`: the limit on the number of entries of an input (files and skipped entries; directories are not counted) that stopped the ingestion.
          * @example 200000
@@ -1244,8 +1257,106 @@ export interface components {
             schema: "audio_cues.summary/1";
             document: components["schemas"]["AudioCuesSummary"];
         };
+        /**
+         * @description `state` of an export in `UiContrastSummary`: `ok` (read, valid, at least one judged element), `empty` (valid, no judged element), `invalid` (a finding explains it). Response-only enum, labelled by the frontend (`docs/i18n.md`, I18N-11).
+         * @enum {string}
+         */
+        UiContrastState: "ok" | "empty" | "invalid";
+        /** @description The level in force (the property `shipcheck.ui-contrast.level`) and the three requirements it gives, as integers (`docs/ui-contrast.md` 3.3). */
+        UiContrastThresholds: {
+            /** @enum {string} */
+            level: "AA" | "AAA";
+            /** @enum {integer} */
+            textHundredths: 450 | 700;
+            /** @enum {integer} */
+            largeTextHundredths: 300 | 450;
+            /** @constant */
+            componentHundredths: 300;
+        };
+        /** @description The labels of the export (`docs/ui-contrast.md` 2.3): untrusted text, at most 120 code points each. */
+        UiContrastExportLabels: {
+            name: string | null;
+            engine: string | null;
+            build: string | null;
+        };
+        /** @description How many elements collapse under each vision mode (`docs/ui-contrast.md` 4.5). */
+        UiContrastCollapsing: {
+            protanopia: number;
+            deuteranopia: number;
+            tritanopia: number;
+        };
+        /** @description One element as simulated for one vision mode: the two colours, for the UI to paint side by side, the ratio on them and whether the pair collapses (`false` for an element that did not pass in normal vision). */
+        UiContrastSimulatedPair: {
+            fg: string;
+            bg: string;
+            ratioHundredths: number;
+            collapses: boolean;
+        };
+        UiContrastSimulated: {
+            protanopia: components["schemas"]["UiContrastSimulatedPair"];
+            deuteranopia: components["schemas"]["UiContrastSimulatedPair"];
+            tritanopia: components["schemas"]["UiContrastSimulatedPair"];
+        };
+        /** @description One judged element (`docs/ui-contrast.md` 5.2). `fg` is the composited foreground and `bg` the background, as `#rrggbb` produced by the module; `sizeClass` is `null` for a component. */
+        UiContrastItem: {
+            screenId: string;
+            id: string;
+            /** @enum {string} */
+            kind: "text" | "component";
+            /** @enum {string|null} */
+            sizeClass: "normal" | "large" | null;
+            fg: string;
+            bg: string;
+            ratioHundredths: number;
+            requiredHundredths: number;
+            passes: boolean;
+            simulated: components["schemas"]["UiContrastSimulated"];
+        };
+        /** @description One screen of the list of screens (`docs/ui-contrast.md` 5.2): judged elements, failing elements and elements that collapse under at least one mode. */
+        UiContrastScreen: {
+            id: string;
+            judged: number;
+            failing: number;
+            collapsing: number;
+        };
+        /** @description One export judged. For `invalid` the labels are `null` and the numbers 0 and the lists empty; for `empty` there is no judged element, so the counts of the rules are 0 and the lists empty; for `ok` the members of the rules are computed (`docs/ui-contrast.md` 5.2). `path` and the labels are untrusted text. */
+        UiContrastEntry: {
+            path: string;
+            state: components["schemas"]["UiContrastState"];
+            export: components["schemas"]["UiContrastExportLabels"] | null;
+            screens: number;
+            textElements: number;
+            componentElements: number;
+            exemptElements: number;
+            failingText: number | null;
+            failingComponent: number | null;
+            collapsing: components["schemas"]["UiContrastCollapsing"] | null;
+            worstRatioHundredths: number | null;
+            screenList: components["schemas"]["UiContrastScreen"][] | null;
+            screensOmitted: number | null;
+            items: components["schemas"]["UiContrastItem"][] | null;
+            itemsOmitted: number | null;
+        };
+        /** @description The document `ui_contrast.summary/1` (the schema name is not a member). Semantics: `docs/ui-contrast.md` 5.2. `thresholds` holds the level in force and its requirements; it is always present. */
+        UiContrastSummary: {
+            exportsTotal: number;
+            exportsAnalyzed: number;
+            thresholds: components["schemas"]["UiContrastThresholds"] | null;
+            exports: components["schemas"]["UiContrastEntry"][];
+        };
+        UiContrastResult: {
+            runId: components["schemas"]["Id"];
+            moduleId: components["schemas"]["ModuleId"];
+            moduleVersion: components["schemas"]["SemVer"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            schema: "ui_contrast.summary/1";
+            document: components["schemas"]["UiContrastSummary"];
+        };
         /** @description The result document of a module, with the schema that names it. One named schema per known document; a client that does not know a `schema` shows nothing for the result. */
-        ModuleResult: components["schemas"]["BuildIntegrityResult"] | components["schemas"]["InputSequenceResult"] | components["schemas"]["PerformanceBudgetResult"] | components["schemas"]["AudioCuesResult"];
+        ModuleResult: components["schemas"]["BuildIntegrityResult"] | components["schemas"]["InputSequenceResult"] | components["schemas"]["PerformanceBudgetResult"] | components["schemas"]["AudioCuesResult"] | components["schemas"]["UiContrastResult"];
         AiReportFact: {
             label: string;
             value: string;
@@ -1696,6 +1807,71 @@ export interface components {
          * @example 40000
          */
         FindingParamFirstOccurrenceMs: number;
+        /**
+         * @description `params.exportProblem` of `ui_contrast.export_invalid`: why the export is not valid (`docs/ui-contrast.md`, 2.9). The values are those of `logProblem` without `invalid_reference` and `time_order`, which this format has no use for, declared apart because a param name has one meaning. `more_problems` says that the export has more problems than the 20 reported; `unreadable` says that the file was skipped by the ingestion or could not be read. Response-only enum.
+         * @enum {string}
+         */
+        FindingParamExportProblem: "syntax" | "encoding" | "too_large" | "too_deep" | "too_many_items" | "too_long" | "duplicate_key" | "unknown_member" | "missing_member" | "wrong_type" | "invalid_value" | "duplicate_name" | "unsupported_version" | "unreadable" | "more_problems";
+        /**
+         * @description `params.exportPointer` of `ui_contrast.export_invalid`: an RFC 6901 pointer to the wrong member of the export, or to the member that should exist; `""` for the whole document. An invented member name is cut.
+         * @example /screens/0/elements/3/fg
+         */
+        FindingParamExportPointer: string;
+        /**
+         * @description `params.maxExports` of `ui_contrast.exports_not_analyzed`: how many exports a run judges (4).
+         * @example 4
+         */
+        FindingParamMaxExports: number;
+        /**
+         * @description `params.exportsTotal` of `ui_contrast.exports_not_analyzed`: how many exports the input has, more than `maxExports`.
+         * @example 5
+         */
+        FindingParamExportsTotal: number;
+        /**
+         * @description `params.screenId` of the rule findings of `ui_contrast`: the id of the screen in the export. Data, shown as it is.
+         * @example settings
+         */
+        FindingParamScreenId: string;
+        /**
+         * @description `params.elementId` of the rule findings of `ui_contrast`: the id of the element in its screen. Data, shown as it is.
+         * @example label_hint
+         */
+        FindingParamElementId: string;
+        /**
+         * @description `params.ratioHundredths` of the rule findings of `ui_contrast`: the WCAG contrast ratio of the element in normal vision (the composited colours), times 100, rounded down (447 is 4.47 to 1).
+         * @example 447
+         */
+        FindingParamRatioHundredths: number;
+        /**
+         * @description `params.requiredHundredths` of the rule findings of `ui_contrast`: the requirement of the element at the level in force, times 100: one of 300 (3:1), 450 (4.5:1) or 700 (7:1).
+         * @example 450
+         */
+        FindingParamRequiredHundredths: number;
+        /**
+         * @description `params.simulatedRatioHundredths` of `ui_contrast.cvd_collapse`: the WCAG contrast ratio of the element as simulated for `visionMode`, times 100, rounded down.
+         * @example 328
+         */
+        FindingParamSimulatedRatioHundredths: number;
+        /**
+         * @description `params.visionMode` of `ui_contrast.cvd_collapse`: the colour-vision deficiency whose simulation collapses the pair. Response-only enum.
+         * @enum {string}
+         */
+        FindingParamVisionMode: "protanopia" | "deuteranopia" | "tritanopia";
+        /**
+         * @description `params.sizeClass` of `ui_contrast.text_contrast_low`: the size class of the text element (`docs/ui-contrast.md` 2.8). Response-only enum.
+         * @enum {string}
+         */
+        FindingParamSizeClass: "normal" | "large";
+        /**
+         * @description `params.maxFindings` of `ui_contrast.findings_truncated`: how many element findings are kept per export (200).
+         * @example 200
+         */
+        FindingParamMaxFindings: number;
+        /**
+         * @description `params.findingsTotal` of `ui_contrast.findings_truncated`: how many element findings the export would have had.
+         * @example 5000
+         */
+        FindingParamFindingsTotal: number;
     };
     responses: {
         /** @description An invalid query parameter (`validation.failed`, every violation at once, `field` is `/query/<name>`). */
