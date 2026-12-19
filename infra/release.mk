@@ -7,6 +7,9 @@
 #   make release-windows `make -C desktop package-windows`: only the NSIS installer in desktop/release/ (X7, the
 #                        on-demand .github/workflows/windows-smoke.yml; the release itself uses release-build)
 #   make release-notes   desktop/release/RELEASE_NOTES.md: the CHANGELOG.md section of that version (the Release text)
+#   make release-exporters  X21: `make -C exporters package` (E7; assumed to write exporters/dist/shipcheck-godot-<version>.zip),
+#                        then the zip is copied into desktop/release/ and its line is added to SHA256SUMS.txt
+#                        (infra/scripts/release-exporters.sh). Run after release-build. GitHub release asset only.
 #
 # The workflow never creates the tag and the Release is a draft: the owner publishes it.
 
@@ -14,7 +17,9 @@ RELEASE_TAG ?=
 export RELEASE_TAG
 RELEASE_NOTES := desktop/release/RELEASE_NOTES.md
 
-.PHONY: release-check release-build release-windows release-notes
+EXPORTERS_DIST ?= exporters/dist
+
+.PHONY: release-check release-build release-windows release-notes release-exporters
 
 release-check:
 	@$(TOOLS) /repo/infra/scripts/release.py check
@@ -24,6 +29,10 @@ release-windows:
 
 release-build:
 	@$(MAKE) --no-print-directory -C desktop package package-test
+
+release-exporters:
+	@$(MAKE) --no-print-directory -C exporters package SHIPCHECK_VERSION=$(VER)
+	@sh infra/scripts/release-exporters.sh $(VER) $(EXPORTERS_DIST)
 
 release-notes:
 	@mkdir -p desktop/release

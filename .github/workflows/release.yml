@@ -12,6 +12,7 @@
 #            creates the draft Release. It uses no secret but the job's GITHUB_TOKEN.
 # A tag also starts every other workflow (path filters do not apply to tags): this one does not wait for them, so
 # publish the draft only when Backend, Frontend, Desktop, Infra, Licenses, Security and Stack are green on the tag.
+# Task X21: the Godot exporter zip (shipcheck-godot-<version>.zip) is attached beside the installers, with its line in SHA256SUMS.txt.
 # Linux and Windows installers only, unsigned, no auto-update (docs/desktop.md section 14).
 name: Release
 
@@ -62,6 +63,11 @@ jobs:
         run: make cache-buildkit-seed
       - name: Installers, checksums and the checks of the packages
         run: make release-build
+      # X21: the engine exporter assets (docs/exporters.md section 8) travel with the installers: the Godot zip is
+      # built in Docker by `make -C exporters package`, copied to desktop/release/ and its line is added to SHA256SUMS.txt.
+      # GitHub release assets only: no Asset Library, no registry.
+      - name: Exporter assets and their checksums
+        run: make release-exporters
       - name: Dump the BuildKit Maven mount, also after a failed run, so a re-run resumes from what was downloaded
         if: always() && steps.bk.outputs.cache-hit != 'true'
         run: make cache-buildkit-save
@@ -83,6 +89,7 @@ jobs:
             desktop/release/*.AppImage
             desktop/release/*.deb
             desktop/release/*-setup.exe
+            desktop/release/shipcheck-godot-*.zip
             desktop/release/SHA256SUMS.txt
             desktop/release/RELEASE_NOTES.md
           if-no-files-found: error
@@ -146,4 +153,5 @@ jobs:
             release-files/*.AppImage
             release-files/*.deb
             release-files/*-setup.exe
+            release-files/shipcheck-godot-*.zip
             release-files/SHA256SUMS.txt

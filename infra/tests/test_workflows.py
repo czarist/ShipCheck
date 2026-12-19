@@ -5,7 +5,11 @@ job, actions pinned by commit SHA, CI that only calls `make` targets, no secrets
 The workflows use a small, regular YAML subset, so plain text matching is enough.
 Run with `make test-infra`.
 """
+import hashlib
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -308,7 +312,7 @@ class WorkflowRules(unittest.TestCase):
             self.assertRegex(line, r"uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)+$")
         runs = re.findall(r"^\s*(?:- )?run: (.*)$", text, re.M)
         self.assertEqual(runs, ["make info", "make release-check", "make cache-buildkit-seed", "make release-build",
-                                "make cache-buildkit-save", "make release-notes", SMOKE_RUN])
+                                "make release-exporters", "make cache-buildkit-save", "make release-notes", SMOKE_RUN])
         for line in re.findall(r"^\s*(?:- )?run: .*$", text, re.M):
             if "smoke-windows.ps1" in line:
                 self.assertRegex(line, SMOKE_RUN_LINE)  # the one exception, narrowly
@@ -337,9 +341,68 @@ class WorkflowRules(unittest.TestCase):
         for pattern in ("*.AppImage", "*.deb", "*-setup.exe", "SHA256SUMS.txt"):
             self.assertEqual(len(re.findall(rf"(?m)^            .*{re.escape(pattern)}$", text)), 2, pattern)  # uploaded and released
         self.assertIn("body_path: release-files/RELEASE_NOTES.md", text)
+        self.assertEqual(len(re.findall(r"(?m)^            .*shipcheck-godot-\*\.zip$", text)), 2)  # X21: uploaded and released
         make = (ROOT / "infra" / "release.mk").read_text(encoding="utf-8")
         self.assertIn("$(MAKE) --no-print-directory -C desktop package package-test", make)
         self.assertNotIn("docker ", text)
+
+    def test_the_release_attaches_the_godot_exporter_asset_after_the_installers_and_publishes_nowhere_else(self):
+        text = RELEASE.read_text(encoding="utf-8")
+        build = jobs(text)["build"]
+        runs = re.findall(r"^\s*run: (.*)$", build, re.M)
+        self.assertLess(runs.index("make release-build"), runs.index("make release-exporters"))  # the sums file exists first
+        self.assertLess(runs.index("make release-exporters"), runs.index("make release-notes"))
+        self.assertEqual(runs.count("make release-exporters"), 1)
+        publish = jobs(text)["publish"]
+        self.assertIn("release-files/shipcheck-godot-*.zip", publish)
+        self.assertIn("draft: true", publish)  # the owner publishes
+        self.assertIn("fail_on_unmatched_files: true", publish)  # a missing zip fails the draft
+        code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+        self.assertNotRegex(code, r"(?i)asset.?library|openupm|assetstore|fab\.com|npm publish|registry")
+        make = (ROOT / "infra" / "release.mk").read_text(encoding="utf-8")
+        self.assertIn("$(MAKE) --no-print-directory -C exporters package SHIPCHECK_VERSION=$(VER)", make)
+        self.assertIn("sh infra/scripts/release-exporters.sh $(VER) $(EXPORTERS_DIST)", make)
+        self.assertIn(".PHONY: release-check release-build release-windows release-notes release-exporters", make)
+        script = (ROOT / "infra" / "scripts" / "release-exporters.sh").read_text(encoding="utf-8")
+        self.assertNotIn("\r", script)
+        for forbidden in ("curl", "wget", "docker", "gh ", "git "):
+            self.assertNotIn(forbidden, script)
+        self.assertIn("shipcheck-godot-$version.zip", script)
+
+    def test_the_exporter_release_script_adds_one_sorted_checksum_line_and_replaces_a_repeat(self):
+        sh = shutil.which("sh")
+        if not sh or not shutil.which("sha256sum"):
+            self.skipTest("needs sh and sha256sum (the runner has both)")
+        script = ROOT / "infra" / "scripts" / "release-exporters.sh"
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            (work / "desktop" / "release").mkdir(parents=True)
+            (work / "exporters" / "dist").mkdir(parents=True)
+            sums = work / "desktop" / "release" / "SHA256SUMS.txt"
+            sums.write_text(f"{'a' * 64}  ShipCheck-1.0.0.0.AppImage\n{'b' * 64}  ShipCheck-1.0.0.0-win-x64-setup.exe\n",
+                            encoding="utf-8")
+
+            def run(version):
+                return subprocess.run([sh, str(script), version], cwd=work, capture_output=True, text=True)
+
+            missing = run("1.0.0.0")
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("is missing", missing.stderr)
+            asset = work / "exporters" / "dist" / "shipcheck-godot-1.0.0.0.zip"
+            asset.write_bytes(b"zip one")
+            for _ in range(2):  # the second run changes nothing: idempotent
+                done = run("1.0.0.0")
+                self.assertEqual(done.returncode, 0, done.stderr)
+            asset.write_bytes(b"zip two")
+            self.assertEqual(run("1.0.0.0").returncode, 0)
+            lines = sums.read_text(encoding="utf-8").splitlines()
+            digest = hashlib.sha256(b"zip two").hexdigest()
+            self.assertEqual(lines, [f"{'b' * 64}  ShipCheck-1.0.0.0-win-x64-setup.exe",  # '-' sorts before '.', as in the packaging step
+                                     f"{'a' * 64}  ShipCheck-1.0.0.0.AppImage",
+                                     f"{digest}  shipcheck-godot-1.0.0.0.zip"])
+            self.assertEqual((work / "desktop" / "release" / "shipcheck-godot-1.0.0.0.zip").read_bytes(), b"zip two")
+            sums.unlink()
+            self.assertNotEqual(run("1.0.0.0").returncode, 0)  # no sums file: release-build did not run
 
     def test_the_windows_smoke_workflow_is_on_demand_read_only_and_builds_only_the_installer(self):
         text = SMOKE.read_text(encoding="utf-8")

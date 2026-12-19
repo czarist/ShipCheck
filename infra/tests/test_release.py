@@ -104,12 +104,20 @@ class Notes(unittest.TestCase):
     def test_the_text_is_the_section_without_its_heading_or_the_next_one(self):
         code, out, err = run("notes")
         self.assertEqual((code, err), (0, ""))
-        self.assertEqual(out, "### Added\n- A feature.\n\n### Fixed\n- A bug.\n\n" + release.PUBLISH_NOTE + "\n")
+        self.assertEqual(out, "### Added\n- A feature.\n\n### Fixed\n- A bug.\n\n" + release.exporter_note("0.2.0.0")
+                         + "\n\n" + release.PUBLISH_NOTE + "\n")
         self.assertIn("only after every workflow", out)
+
+    def test_the_text_lists_the_godot_exporter_zip_of_that_version_and_not_unity(self):
+        out = run("notes")[1]
+        self.assertIn("`shipcheck-godot-0.2.0.0.zip`", out)
+        self.assertEqual(out.count("shipcheck-godot-"), 1)
+        self.assertNotIn("unity", out.lower())
 
     def test_the_last_section_and_crlf_files_work(self):
         code, out, _ = run("notes", tag="v0.1.0.0", version="0.1.0.0", changelog=CHANGELOG.replace("\n", "\r\n"))
-        self.assertEqual((code, out), (0, "### Added\n- Initial planning.\n\n" + release.PUBLISH_NOTE + "\n"))
+        self.assertEqual((code, out), (0, "### Added\n- Initial planning.\n\n" + release.exporter_note("0.1.0.0")
+                                    + "\n\n" + release.PUBLISH_NOTE + "\n"))
 
     def test_a_missing_section_is_a_failure_and_prints_nothing(self):
         code, out, err = run("notes", tag="v9.9.9.9")
@@ -142,9 +150,9 @@ class Wiring(unittest.TestCase):
     def test_the_targets_are_plugged_in_and_phony(self):
         self.assertIn("include infra/release.mk\n", self.root)
         phony = re.search(r"(?ms)^\.PHONY:(.*?)\n\n", self.root).group(1).replace("\\\n", " ").split()
-        for target in ("release-check", "release-build", "release-windows", "release-notes"):
+        for target in ("release-check", "release-build", "release-windows", "release-notes", "release-exporters"):
             self.assertIn(target, phony)
-            self.assertIn(".PHONY: release-check release-build release-windows release-notes", self.mk)
+            self.assertIn(".PHONY: release-check release-build release-windows release-notes release-exporters", self.mk)
 
     def test_the_checks_run_in_the_tools_container_and_the_build_is_the_desktop_lane_target(self):
         self.assertEqual(self.recipe("release-check"), "\t@$(TOOLS) /repo/infra/scripts/release.py check\n")

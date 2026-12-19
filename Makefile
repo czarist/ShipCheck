@@ -35,7 +35,7 @@ WORKFLOWS := $(wildcard .github/workflows/*.yml .github/workflows/*.yaml)
 .PHONY: help info config lint-workflows check-compose check-stack check-infra test-infra \
         test test-all ci-test $(addprefix test-,$(LANES)) version check-version up down smoke \
         preflight port-check-backend port-check-frontend up-run up-failed \
-        smoke-checks smoke-build-integrity smoke-performance-budget smoke-audio-cues smoke-ui-contrast smoke-layout-stress smoke-session-stability smoke-ports smoke-logs e2e e2e-image samples-export env check-stack-external release-check release-build release-windows release-notes \
+        smoke-checks smoke-build-integrity smoke-performance-budget smoke-audio-cues smoke-ui-contrast smoke-layout-stress smoke-session-stability smoke-ports smoke-logs e2e e2e-image samples-export env check-stack-external release-check release-build release-windows release-notes release-exporters \
         test-infra-python test-infra-probe test-infra-stack test-infra-security license-check notices notices-check
 
 help:
@@ -44,7 +44,7 @@ help:
 	@echo Electron external run: frontend-build desktop-image, then make up smoke smoke-external EXTERNAL=1
 	@echo Sample builds and Input Sequence recordings: samples samples-verify samples-clean, generated into the Docker volume samples and never committed. samples-export DEST=folder copies them to the host
 	@echo End to end: e2e, the real Electron app drives every screen against the real backend. make env samples frontend-build desktop-image, then make up EXTERNAL=1, then make e2e. E2E_SLOWMO=0 skips the pauses of the video
-	@echo Release: release-check release-build release-notes - what .github/workflows/release.yml runs for a v-tag, never run it to publish
+	@echo Release: release-check release-build release-exporters release-notes - what .github/workflows/release.yml runs for a v-tag, never run it to publish
 	@echo Licenses: license-check notices notices-check inventory
 	@echo Security scanners: security security-selftest - LANES=frontend narrows the run, SECURITY_FAIL_ON=high|medium|low|critical sets the threshold
 	@echo CI cache: cache-maven-restore cache-maven-save - the backend Maven volume as infra/reports/m2-cache/m2.tar, for actions/cache

@@ -66,12 +66,18 @@ def check(env, root):
     return f"release: tag v{version} equals VERSION and CHANGELOG.md has its section ({len(body.splitlines())} lines)"
 
 
+def exporter_note(version):
+    """X21: one plain line naming the Godot exporter asset (Unity joins with E9)."""
+    return (f"Godot exporter plugin: `shipcheck-godot-{version}.zip` (unzip into a Godot project; "
+            "checksum in `SHA256SUMS.txt`).")
+
+
 def notes(env, root):
     version = version_of(env.get("RELEASE_TAG", ""))
     body = section(read(root / "CHANGELOG.md"), version)
     if not body:
         raise Problem(f"CHANGELOG.md has no section for {version}, or it is empty")
-    return body + "\n\n" + PUBLISH_NOTE + "\n"
+    return body + "\n\n" + exporter_note(version) + "\n\n" + PUBLISH_NOTE + "\n"
 
 
 def main(argv, env, out, err, root=Path("/repo")):
