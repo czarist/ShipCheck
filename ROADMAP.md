@@ -64,5 +64,8 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] Translation review of the UI Contrast, Layout Stress and Session Stability texts in es, ja, ko, zh-CN and zh-TW (F18)
 - [x] Release 0.6.0.0: every candidate module of `docs/modules.md` is built
 
+## Phase 6 – Engine exporters
+- [ ] Exporters that write the input files of every module from the engine: design approved (B31), then the plugins, their tests and samples
+
 **Internal MVP**: Phase 2 complete
 **Public MVP**: Phase 4 complete

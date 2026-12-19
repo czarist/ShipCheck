@@ -142,6 +142,7 @@ Change to an approved contract: the implementer **stops** and tells the coordina
 | B22 | backend | UI Contrast: `docs/ui-contrast.md` 0.1.0 draft (input format, WCAG contrast and color-vision rules, findings, result document, AI summary, limits, samples, decisions for the owner), shown to the owner before any code; module 6 of `docs/modules.md` | Phase 5 |
 | B23 | backend | Layout Stress: `docs/layout-stress.md` 0.1.0 draft (layout export format with element boxes per resolution, visibility, overflow and overlap rules, findings, result document, AI summary, limits, samples, decisions for the owner), shown to the owner before any code; module 7 of `docs/modules.md` | Phase 5 |
 | B24 | backend | Session Stability: `docs/session-stability.md` 0.1.0 draft (long-session resource series format, growth and trend rules, findings, result document, AI summary, limits, samples, decisions for the owner; what it adds to the memory rules of Performance Budget), shown to the owner before any code; module 8 of `docs/modules.md` | Phase 5 |
+| B31 | backend | Engine exporters: `docs/exporters.md` 0.1.0 draft (engine plugins that write the input files of every module from a game project or a play session: which engines and versions, what each exporter writes and how it maps to the approved formats, editor and runtime parts, where the code lives and which lane owns it, licences, how it is tested in Docker, versioning against the formats, distribution, security, decisions for the owner), shown to the owner before any code; phase 6 of `ROADMAP.md` | Phase 6 |
 | F11 | frontend | Performance Budget UI (P4): client regenerated for REST 0.5.0; per-scene cards, the low-FPS heatmap from `lowFps.spans`, the frame-time timeline from `strip`, the budget beside each number, findings with first frame and time, the AI summary with its preview; texts of the new codes and params in every shipped locale | Phase 5 |
 | F12 | frontend | The `project-page.spec.ts` test "sends the path without the quotes ... keeps asking until it ends" no longer flakes under load (it asserts a transient announcer message that the 5 ms poll can replace first); root cause fixed without weakening what it proves | Phase 5 |
 | F13 | frontend | Audio Cues UI (A4): client regenerated for REST 0.6.0; per-cue cards with the counts, the timeline with the uncovered times highlighted, the window and direction beside each cue, findings with first occurrence and time, the AI summary with its preview; texts of the new codes and params in every shipped locale, module name translations reviewed per language | Phase 5 |
@@ -192,6 +193,7 @@ Within a cell, tasks run sequentially in the order written. Cells in the same wa
 | 15 | B27, B28 | F16 (after B27) | — | X17 (stage 1 now; stage 2 after B28 and F16) |
 | 16 | B29, B30 | F17 (after B29) | — | X18 (stage 1 now; stage 2 after B30 and F17) |
 | 17 | — | F18 | — | — |
+| 18 | B31 (draft only, shown to the owner before any code) | — | — | — |
 
 Dependencies not visible in the table:
 

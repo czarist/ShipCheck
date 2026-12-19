@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- B31: `docs/exporters.md` 0.1.0, a draft for the owner's approval: engine exporters that write the seven input files (build manifest, UI contrast, layout stress, performance capture, input sequence, audio cues, session stability) from the engine; Godot 4 first and Unity second (a Core tested in Docker, the engine seam unproved without a licence), Unreal not planned; the field-by-field mapping to each format with what the developer must declare; the layered architecture and bounded runtime capture; a proposed `exporters` lane (prefix E); testing against the golden samples and a round trip through the real backend; versioning, distribution, security and decisions EX-1 to EX-16. No code and no contract change until the owner approves it.
+
 ### Changed
 
 - Docs: the READMEs, `docs/SPEC.md`, `docs/modules.md`, `SECURITY.md` and `ROADMAP.md` follow the 0.6.0.0 state (seven UI languages, every candidate module built, the Stack, E2E and Security workflows running on GitHub, the samples and smoke of every module).
