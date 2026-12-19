@@ -2,9 +2,9 @@
 
 | | |
 | --- | --- |
-| Version | **0.1.0** |
-| Status | **draft for the owner's approval** (B31). Nothing below is implemented. No code, no lane, no contract and no other document changes until the owner answers section 10. |
-| Owner | backend lane (B31) while this is a draft. After approval the proposed lane "exporters" (section 5) owns it; the seven input formats stay owned by the backend lane. |
+| Version | **0.1.1** |
+| Status | **approved** 2026-12-19 (`DECISIONS.md` #51 to #54). |
+| Owner | the exporters lane (section 5); the seven input formats stay owned by the backend lane. |
 | Consumers | the proposed exporters lane (E tasks, section 11), infra (the lane's Makefile entry, workflow, release assets, the round-trip smoke) |
 | Reads, never changes | `docs/manifest.md` 0.1.5, `docs/input-sequence.md`, `docs/performance-budget.md`, `docs/audio-cues.md`, `docs/ui-contrast.md`, `docs/layout-stress.md`, `docs/session-stability.md` (each: format section 2 or 3, limits, section 8 samples; five of them, `performance-budget.md`, `audio-cues.md`, `ui-contrast.md`, `layout-stress.md` and `session-stability.md`, also have a section 8.7 "Producing ..." guidance; `manifest.md` and `input-sequence.md` end at 8.6 and have none) |
 | Related | `docs/modules.md`, `docs/module-interface.md` ("Engine adapters"), `docs/testing.md`, `SECURITY.md`, `DECISIONS.md` #6, #10, #11, #13, #21, #24, #49, `AGENTS.md` ("Rules for all agents", "Testing doctrine") |
@@ -16,6 +16,7 @@
 | Version | Date | Change |
 | --- | --- | --- |
 | 0.1.0 | 2026-12-19 | First draft (B31): scope, engines, the mapping of each of the seven formats, architecture, lane, tests, versioning, distribution, security, decisions EX-1 to EX-16 and the tasks. |
+| 0.1.1 | 2026-12-19 | approved 2026-12-19, DECISIONS.md #51-#54; ownership moves to the exporters lane. E1 settles EX-6 as (b): no GDScript coverage tool is adopted (the one found, a GUT-based MIT addon, would add a test framework and is not proved on Godot 4.8), so the gate on Godot `core/` is the test runner's own line counter (`exporters/README.md`, "Coverage"). |
 
 ## 1. Goal and scope
 
@@ -71,7 +72,7 @@ For each input: what the engine fills, what the exporter computes or copies, wha
 - **Strings.** Ids are mapped by the developer's table to the format's id grammar (`^[a-z][a-z0-9_]{0,31}$` and the others); the exporter **refuses** an id that does not match and never rewrites a name silently, because two names that collapse to one id would merge two things. Free-text labels have control characters removed and are cut **to the length of their own member**: `name`, `engine`, `build`, `hardware`, `profile` to 120 code points (1 to 120 in the formats, so a label that is empty after cleaning is **omitted**, see below); `build.version` of the manifest to 64 code points (1 to 64). `build.platform` is not a free label: it has a grammar (`^[a-z0-9][a-z0-9_.-]{0,39}$`) and a value that does not match is omitted, not cut. A label is allowed to be altered where an id is not. **An optional label that is empty is never written as an empty string** (every label member is 1 or more code points, and an empty one is `invalid_value`, `docs/performance-budget.md` 2.3): the member is left out.
 - **No wall-clock time, no path, no user name in a file.** The clock inside a file is the session's monotonic clock; labels never default to a machine or user name (section 9). Wall-clock time may appear only in a **file name** (section 4.3), never in the content.
 - **The limits of each format are guarded before a file is committed** (the tables of each section 2.8, 3.7, 2.7): the exporter counts as it writes, and a file that would break a limit is never written whole. The runtime exporters **roll over** to a new file before the cap; the editor-time exporters **fail with a clear message** (or split into several files where the format allows several, as `layout-stress`: up to four per run). Nothing is silently cut. The backend refuses a file over its limit with `too_many_items` or `too_large`; an exporter that produces one is a bug of the exporter.
-- **Strict profile.** UTF-8 without a byte order mark, LF line ends, no duplicate member names, no `NaN`, no exponent, no leading zeros, no member that the format does not list. The only free members are `x-`; an exporter may write **one** top-level `"x-exporter": "shipcheck-godot 0.1.0"` (a short string, counted by the limits, accepted at the top level of every format, **to be confirmed against each format's own `x-` rule** when the writer is written: `docs/layout-stress.md` 2.2 limits `x-` to three objects, the top level among them).
+- **Strict profile.** UTF-8 without a byte order mark, LF line ends, no duplicate member names, no `NaN`, no exponent, no leading zeros, no member that the format does not list. The only free members are `x-`; an exporter may write **one** top-level `"x-exporter": "shipcheck-godot 0.1.0"` (a short string, counted by the limits, accepted at the top level of every format: confirmed at E1, all seven accept a top-level `x-` member; `docs/layout-stress.md` 2.2 refuses it only inside `export`, `viewport`, `safeArea` and `clip`).
 - **What the exporter says it did.** Besides the files, an exporter prints a summary through the engine's own log and returns it to the caller: counts per file, and every element omitted or assumed, each with a **stable code** and parameters (EX-8). No extra file is written (a summary file next to the outputs could itself be mistaken for an input).
 
 ### 3.1 Build manifest (`docs/manifest.md`)

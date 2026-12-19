@@ -1,0 +1,87 @@
+{
+  "export": {
+    "name": "Menu, HUD and settings"
+  },
+  "screens": [
+    {
+      "id": "main_menu",
+      "elements": [
+        {
+          "id": "title",
+          "kind": "text",
+          "fg": "#ffffff",
+          "bg": "#202020",
+          "sizePx": 32,
+          "weight": 700
+        },
+        {
+          "id": "error_text",
+          "kind": "text",
+          "fg": "#ff0000",
+          "bg": "#202020",
+          "sizePx": 16
+        },
+        {
+          "id": "play_border",
+          "kind": "component",
+          "fg": "#e0e0e0",
+          "bg": "#202020"
+        },
+        {
+          "id": "divider",
+          "kind": "component",
+          "fg": "#404040",
+          "bg": "#202020"
+        }
+      ]
+    },
+    {
+      "id": "hud",
+      "elements": [
+        {
+          "id": "danger_label",
+          "kind": "text",
+          "fg": "#ff0000",
+          "bg": "#000000",
+          "sizePx": 18
+        },
+        {
+          "id": "health_icon",
+          "kind": "component",
+          "fg": "#ff0000",
+          "bg": "#004000"
+        }
+      ]
+    },
+    {
+      "id": "settings",
+      "elements": [
+        {
+          "id": "label_hint",
+          "kind": "text",
+          "fg": "#777777",
+          "bg": "#ffffff",
+          "sizePx": 16
+        },
+        {
+          "id": "label_ok",
+          "kind": "text",
+          "fg": "#767676",
+          "bg": "#ffffff",
+          "sizePx": 16
+        },
+        {
+          "id": "caption_large",
+          "kind": "text",
+          "fg": "#959595",
+          "bg": "#ffffff",
+          "sizePx": 24
+        },
+        {
+          "id": "old_logo",
+          "kind": "exempt"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "format": "session_stability",
+  "about": "Models the validator must refuse, each with the problems it reports ([problem, pointer]), and a few it must accept (expect []). docs/session-stability.md 2.",
+  "bases": {
+    "base": {
+      "session": {"name": "s", "build": "0.1", "warmupMs": 60000},
+      "resources": [
+        {"id": "mem", "kind": "memory", "unit": "bytes", "maxGrowthPerMinute": 1048576, "samples": [[0, 100], [1000, 120], [2000, 130]]},
+        {"id": "handles", "kind": "handles", "unit": "count", "samples": [[0, 5], [1000, 5]]}]
+    }
+  },
+  "cases": [
+    {"name": "the base is valid", "expect": []},
+    {"name": "no session", "ops": [["remove", "/session"]], "expect": []},
+    {"name": "an empty session", "ops": [["set", "/session", {}]], "expect": []},
+    {"name": "no sample", "ops": [["set", "/resources/1/samples", []]], "expect": []},
+    {"name": "other in bytes and in count", "ops": [["set", "/resources/0/kind", "other"], ["set", "/resources/1/kind", "other"]], "expect": []},
+    {"name": "the bounds", "ops": [["set", "/session/warmupMs", 3600000], ["set", "/resources/0/maxGrowthPerMinute", 1099511627776], ["set", "/resources/0/samples/2", [1099511627775, 9007199254740991]]], "expect": []},
+    {"name": "16 resources", "ops": [["fill", "/resources", 16, {"id": "r", "kind": "threads", "unit": "count", "samples": []}, [["id", "suffix"]]]], "expect": []},
+    {"name": "50000 samples", "ops": [["fill", "/resources/1/samples", 50000, [0, 1], [[0, 1]]]], "expect": []},
+    {"name": "not an object", "model": null, "expect": [["wrong_type", ""]]},
+    {"name": "another format", "ops": [["set", "/format", "shipcheck.audio-cues"]], "expect": [["invalid_value", "/format"]]},
+    {"name": "version 2", "ops": [["set", "/formatVersion", 2]], "expect": [["unsupported_version", "/formatVersion"]]},
+    {"name": "resources missing", "ops": [["remove", "/resources"]], "expect": [["missing_member", "/resources"]]},
+    {"name": "an unknown member", "ops": [["set", "/series", []]], "expect": [["unknown_member", "/series"]]},
+    {"name": "a session not an object", "ops": [["set", "/session", []]], "expect": [["wrong_type", "/session"]]},
+    {"name": "an unknown session member", "ops": [["set", "/session/platform", "x"]], "expect": [["unknown_member", "/session/platform"]]},
+    {"name": "a session name empty", "ops": [["set", "/session/name", ""]], "expect": [["invalid_value", "/session/name"]]},
+    {"name": "a session build not a string", "ops": [["set", "/session/build", 1]], "expect": [["wrong_type", "/session/build"]]},
+    {"name": "a warmup past the bound", "ops": [["set", "/session/warmupMs", 3600001]], "expect": [["invalid_value", "/session/warmupMs"]]},
+    {"name": "a negative warmup", "ops": [["set", "/session/warmupMs", -1]], "expect": [["invalid_value", "/session/warmupMs"]]},
+    {"name": "resources empty", "ops": [["set", "/resources", []]], "expect": [["invalid_value", "/resources"]]},
+    {"name": "17 resources", "ops": [["fill", "/resources", 17, {"id": "r", "kind": "threads", "unit": "count", "samples": []}, [["id", "suffix"]]]], "expect": [["too_many_items", "/resources"]]},
+    {"name": "a resource not an object", "ops": [["set", "/resources/1", "handles"]], "expect": [["wrong_type", "/resources/1"]]},
+    {"name": "a resource without unit", "ops": [["remove", "/resources/1/unit"]], "expect": [["missing_member", "/resources/1/unit"]]},
+    {"name": "a resource without samples", "ops": [["remove", "/resources/1/samples"]], "expect": [["missing_member", "/resources/1/samples"]]},
+    {"name": "an unknown resource member", "ops": [["set", "/resources/1/label", "x"]], "expect": [["unknown_member", "/resources/1/label"]]},
+    {"name": "a resource id grammar", "ops": [["set", "/resources/1/id", "1handles"]], "expect": [["invalid_value", "/resources/1/id"]]},
+    {"name": "a resource id twice", "ops": [["set", "/resources/1/id", "mem"]], "expect": [["duplicate_name", "/resources/1/id"]]},
+    {"name": "a kind", "ops": [["set", "/resources/1/kind", "files"]], "expect": [["invalid_value", "/resources/1/kind"]]},
+    {"name": "a unit", "ops": [["set", "/resources/1/unit", "kilobytes"]], "expect": [["invalid_value", "/resources/1/unit"]]},
+    {"name": "memory in count", "ops": [["set", "/resources/0/unit", "count"]], "expect": [["invalid_value", "/resources/0/unit"]]},
+    {"name": "handles in bytes", "ops": [["set", "/resources/1/unit", "bytes"]], "expect": [["invalid_value", "/resources/1/unit"]]},
+    {"name": "a growth of 0", "ops": [["set", "/resources/0/maxGrowthPerMinute", 0]], "expect": [["invalid_value", "/resources/0/maxGrowthPerMinute"]]},
+    {"name": "a growth past the bound", "ops": [["set", "/resources/0/maxGrowthPerMinute", 1099511627777]], "expect": [["invalid_value", "/resources/0/maxGrowthPerMinute"]]},
+    {"name": "samples not an array", "ops": [["set", "/resources/1/samples", {}]], "expect": [["wrong_type", "/resources/1/samples"]]},
+    {"name": "50001 samples", "ops": [["fill", "/resources/1/samples", 50001, [0, 1], [[0, 1]]]], "expect": [["too_many_items", "/resources/1/samples"]]},
+    {"name": "200001 samples in the file", "ops": [["fill", "/resources", 5, {"id": "r", "kind": "objects", "unit": "count", "samples": []}, [["id", "suffix"]]], ["fill", "/resources/0/samples", 50000, [0, 1], [[0, 1]]], ["fill", "/resources/1/samples", 50000, [0, 1], [[0, 1]]], ["fill", "/resources/2/samples", 50000, [0, 1], [[0, 1]]], ["fill", "/resources/3/samples", 50000, [0, 1], [[0, 1]]], ["fill", "/resources/4/samples", 1, [0, 1]]], "expect": [["too_many_items", "/resources"]]},
+    {"name": "a sample of three", "ops": [["set", "/resources/1/samples/0", [0, 5, 1]]], "expect": [["invalid_value", "/resources/1/samples/0"]]},
+    {"name": "a sample not an array", "ops": [["set", "/resources/1/samples/0", 5]], "expect": [["wrong_type", "/resources/1/samples/0"]]},
+    {"name": "a value as a float", "ops": [["set", "/resources/1/samples/0/1", 5.5]], "expect": [["wrong_type", "/resources/1/samples/0/1"]]},
+    {"name": "a time repeated", "ops": [["set", "/resources/0/samples/1/0", 0]], "expect": [["time_order", "/resources/0/samples/1/0"]]},
+    {"name": "a time backwards", "ops": [["set", "/resources/0/samples/2/0", 500]], "expect": [["time_order", "/resources/0/samples/2/0"]]},
+    {"name": "a time past 2^40 - 1", "ops": [["set", "/resources/0/samples/2/0", 1099511627776]], "expect": [["invalid_value", "/resources/0/samples/2/0"]]},
+    {"name": "a negative value", "ops": [["set", "/resources/0/samples/2/1", -1]], "expect": [["invalid_value", "/resources/0/samples/2/1"]]},
+    {"name": "more than 20 problems", "ops": [["fill", "/resources/1/samples", 25, [0, -1], [[0, 1]]]], "expect": {"count": 21, "first": ["invalid_value", "/resources/1/samples/0/1"], "last": ["more_problems", ""]}}
+  ]
+}

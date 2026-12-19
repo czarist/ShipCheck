@@ -1,0 +1,50 @@
+{
+"format": "shipcheck.audio-cues",
+"formatVersion": 1,
+"log": {"name": "Dungeon run"},
+"cues": [
+{"id": "enemy_footstep_near", "role": "gameplay", "alternatives": ["radar_ping"], "directional": true},
+{"id": "objective_complete", "role": "gameplay", "alternatives": ["objective_banner", "caption_objective"]},
+{"id": "door_open", "role": "gameplay", "alternatives": ["door_anim"], "windowMs": 500},
+{"id": "timer_expired", "role": "gameplay", "alternatives": ["timer_flash"]},
+{"id": "ambient_wind", "role": "flavor", "alternatives": []},
+{"id": "low_health_beep", "role": "gameplay", "alternatives": []},
+{"id": "boss_roar", "role": "gameplay", "alternatives": ["boss_banner"]}
+],
+"visuals": ["radar_ping", "objective_banner", "caption_objective", "door_anim", "timer_flash", "boss_banner"],
+"audioEvents": [
+[5000000,4,0],
+[15000000,0,3],
+[17000000,5,0],
+[20000000,1,0],
+[22500000,4,0],
+[25000000,0,7],
+[27000000,5,0],
+[30000000,2,0],
+[35000000,0,1],
+[37000000,4,0],
+[38000000,5,0],
+[40000000,2,0],
+[45000000,0,5],
+[48000000,5,0],
+[50000000,1,0],
+[53000000,0,6],
+[55000000,4,0],
+[57000000,0,2],
+[60000000,3,0],
+[63000000,1,0]
+],
+"visualEvents": [
+[15050000,0,3],
+[17000000,0,2],
+[20100000,1,0],
+[25050000,0,1],
+[29700000,3,0],
+[35050000,0,0],
+[40500000,3,0],
+[45300000,0,5],
+[50300000,2,0],
+[53100000,0,5],
+[56850000,0,1]
+]
+}

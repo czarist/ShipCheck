@@ -1,0 +1,8 @@
+; The Godot project of the lane's own tests (exporters/godot): the plugin under addons/shipcheck and the
+; tests under tests. Not a game and not shipped; the release asset is the addons/shipcheck folder (E7).
+
+config_version=5
+
+[application]
+
+config/name="ShipCheck exporters (tests)"

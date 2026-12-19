@@ -1,0 +1,20 @@
+{
+"format": "shipcheck.ui-contrast",
+"formatVersion": 1,
+"export": {"name": "Menu and HUD"},
+"screens": [
+{"id": "main_menu", "elements": [
+{"id": "title", "kind": "text", "fg": "#ffffff", "bg": "#202020", "sizePx": 32, "weight": 700},
+{"id": "subtitle", "kind": "text", "fg": "#e0e0e0", "bg": "#202020", "sizePx": 18},
+{"id": "play_label", "kind": "text", "fg": "#202020", "bg": "#e0e0e0", "sizePx": 18, "weight": 700},
+{"id": "play_border", "kind": "component", "fg": "#e0e0e0", "bg": "#202020"},
+{"id": "version_label", "kind": "exempt"}
+]},
+{"id": "hud", "elements": [
+{"id": "health_text", "kind": "text", "fg": "#00ff00", "bg": "#000000", "sizePx": 20},
+{"id": "ammo_text", "kind": "text", "fg": "#ffffffcc", "bg": "#202020", "sizePx": 16},
+{"id": "score_text", "kind": "text", "fg": "#949494", "bg": "#ffffff", "sizePx": 24},
+{"id": "health_icon", "kind": "component", "fg": "#ff0000", "bg": "#000000"}
+]}
+]
+}

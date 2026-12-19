@@ -1,0 +1,61 @@
+# Exporters lane (E1): the Godot unit tests and the coverage counter in Docker, Compose project
+# `shipcheck` (exporters/Makefile passes -p shipcheck). No network, no published port, read-only root
+# file system; the repository parts the tests read are mounted read-only and the tests copy the Godot
+# project into /tmp before they run, so nothing in the working tree is written (except by `version`).
+
+x-godot: &godot
+  build:
+    context: ./godot
+    dockerfile: Dockerfile
+  image: shipcheck-exporters-godot:4.8-stable
+  network_mode: none
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /tmp:mode=1777
+    - /home/godot:mode=1777
+  restart: "no"
+
+services:
+  exporters-godot:
+    <<: *godot
+    entrypoint: ["/bin/sh", "/repo/exporters/godot/tools/run-tests.sh"]
+    volumes:
+      - type: bind
+        source: ../docs
+        target: /repo/docs
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./conformance
+        target: /repo/exporters/conformance
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./godot
+        target: /repo/exporters/godot
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # `make -C exporters version`: writes SHIPCHECK_VERSION into the plugin's version script, nothing else.
+  exporters-version:
+    <<: *godot
+    user: "0:0"
+    entrypoint: ["/bin/sh", "/opt/shipcheck/set-version.sh"]
+    volumes:
+      - type: bind
+        source: ./godot/tools/set-version.sh
+        target: /opt/shipcheck/set-version.sh
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./godot/addons/shipcheck/core/version.gd
+        target: /out/version.gd
+        bind:
+          create_host_path: false

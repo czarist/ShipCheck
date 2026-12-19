@@ -1,0 +1,21 @@
+{
+  "about": "Engine-free conformance vectors of the exporters (docs/exporters.md 4.4). Each vector is a model (the format's members as plain JSON data, every number an integer; the input sequence `v` as an integer count of millionths) and the document a writer must produce from it. The six module formats are compared byte for byte, and the expected bytes are pinned to the size and SHA-256 printed in section 8.2 of their format document; the manifest is compared as parsed content with the block of docs/manifest.md 8.2. `invalid` lists the files of the cases a validator must refuse.",
+  "vectors": [
+    {"format": "input_sequence", "document": "docs/input-sequence.md", "model": "input-sequence/complete.model.json", "expected": "input-sequence/complete.expected.json", "compare": "bytes", "pin": {"table": "session1.input-sequence.json"}},
+    {"format": "input_sequence", "document": "docs/input-sequence.md", "model": "input-sequence/a.model.json", "expected": "input-sequence/a.expected.json", "compare": "bytes", "pin": {"table": "session-a.input-sequence.json"}},
+    {"format": "input_sequence", "document": "docs/input-sequence.md", "model": "input-sequence/b.model.json", "expected": "input-sequence/b.expected.json", "compare": "bytes", "pin": {"table": "session-b.input-sequence.json"}},
+    {"format": "performance_budget", "document": "docs/performance-budget.md", "model": "performance-budget/complete.model.json", "expected": "performance-budget/complete.expected.json", "compare": "bytes", "pin": {"profile": "complete"}},
+    {"format": "performance_budget", "document": "docs/performance-budget.md", "model": "performance-budget/broken.model.json", "expected": "performance-budget/broken.expected.json", "compare": "bytes", "pin": {"profile": "broken"}},
+    {"format": "audio_cues", "document": "docs/audio-cues.md", "model": "audio-cues/complete.model.json", "expected": "audio-cues/complete.expected.json", "compare": "bytes", "pin": {"profile": "complete"}},
+    {"format": "audio_cues", "document": "docs/audio-cues.md", "model": "audio-cues/broken.model.json", "expected": "audio-cues/broken.expected.json", "compare": "bytes", "pin": {"profile": "broken"}},
+    {"format": "ui_contrast", "document": "docs/ui-contrast.md", "model": "ui-contrast/complete.model.json", "expected": "ui-contrast/complete.expected.json", "compare": "bytes", "pin": {"profile": "complete"}},
+    {"format": "ui_contrast", "document": "docs/ui-contrast.md", "model": "ui-contrast/broken.model.json", "expected": "ui-contrast/broken.expected.json", "compare": "bytes", "pin": {"profile": "broken"}},
+    {"format": "layout_stress", "document": "docs/layout-stress.md", "model": "layout-stress/complete.model.json", "expected": "layout-stress/complete.expected.json", "compare": "bytes", "pin": {"profile": "complete"}},
+    {"format": "layout_stress", "document": "docs/layout-stress.md", "model": "layout-stress/broken.model.json", "expected": "layout-stress/broken.expected.json", "compare": "bytes", "pin": {"profile": "broken"}},
+    {"format": "session_stability", "document": "docs/session-stability.md", "model": "session-stability/complete.model.json", "expected": "session-stability/complete.expected.json", "compare": "bytes", "pin": {"profile": "complete"}},
+    {"format": "session_stability", "document": "docs/session-stability.md", "model": "session-stability/broken.model.json", "expected": "session-stability/broken.expected.json", "compare": "bytes", "pin": {"profile": "broken"}},
+    {"format": "manifest", "document": "docs/manifest.md", "model": "manifest/starfall.model.json", "expected": "manifest/starfall.expected.json", "compare": "parsed", "block": "### 8.2 The manifest"}
+  ],
+  "buildFiles": {"document": "docs/manifest.md", "section": "### 8.1 The files", "about": "The build files of docs/manifest.md 8.1 (each the content shown, then LF): the streaming SHA-256 of the core must give the size and hash printed there."},
+  "invalid": ["manifest/invalid.json", "input-sequence/invalid.json", "performance-budget/invalid.json", "audio-cues/invalid.json", "ui-contrast/invalid.json", "layout-stress/invalid.json", "session-stability/invalid.json"]
+}

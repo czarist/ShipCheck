@@ -1,0 +1,253 @@
+{
+  "export": {
+    "name": "Inventory and HUD"
+  },
+  "layouts": [
+    {
+      "screen": "inventory",
+      "viewport": {
+        "width": 1920,
+        "height": 1080
+      },
+      "elements": [
+        {
+          "id": "backdrop",
+          "kind": "decor",
+          "interactive": false,
+          "x": -40,
+          "y": -40,
+          "w": 2000,
+          "h": 1160
+        },
+        {
+          "id": "panel",
+          "kind": "container",
+          "interactive": false,
+          "x": 360,
+          "y": 140,
+          "w": 1200,
+          "h": 800,
+          "clip": {
+            "x": 360,
+            "y": 140,
+            "w": 1200,
+            "h": 800
+          }
+        },
+        {
+          "id": "title",
+          "kind": "text",
+          "interactive": false,
+          "x": 380,
+          "y": 150,
+          "w": 400,
+          "h": 48,
+          "parent": "panel"
+        },
+        {
+          "id": "item_icon",
+          "kind": "image",
+          "interactive": false,
+          "x": 400,
+          "y": 220,
+          "w": 96,
+          "h": 96,
+          "parent": "panel"
+        },
+        {
+          "id": "close_button",
+          "kind": "button",
+          "interactive": true,
+          "x": 1500,
+          "y": 150,
+          "w": 48,
+          "h": 48,
+          "z": 1,
+          "parent": "panel"
+        },
+        {
+          "id": "use_button",
+          "kind": "button",
+          "interactive": true,
+          "x": 1360,
+          "y": 860,
+          "w": 180,
+          "h": 56,
+          "z": 1,
+          "parent": "panel"
+        }
+      ]
+    },
+    {
+      "screen": "inventory",
+      "viewport": {
+        "width": 3440,
+        "height": 1440
+      },
+      "safeArea": {
+        "x": 120,
+        "y": 0,
+        "w": 3200,
+        "h": 1440
+      },
+      "elements": [
+        {
+          "id": "backdrop",
+          "kind": "decor",
+          "interactive": false,
+          "x": -40,
+          "y": -40,
+          "w": 3520,
+          "h": 1520
+        },
+        {
+          "id": "panel",
+          "kind": "container",
+          "interactive": false,
+          "x": 1120,
+          "y": 320,
+          "w": 1200,
+          "h": 800,
+          "clip": {
+            "x": 1120,
+            "y": 320,
+            "w": 1200,
+            "h": 800
+          }
+        },
+        {
+          "id": "title",
+          "kind": "text",
+          "interactive": false,
+          "x": 1140,
+          "y": 330,
+          "w": 400,
+          "h": 48,
+          "parent": "panel"
+        },
+        {
+          "id": "item_icon",
+          "kind": "image",
+          "interactive": false,
+          "x": 1160,
+          "y": 400,
+          "w": 96,
+          "h": 96,
+          "parent": "panel"
+        },
+        {
+          "id": "close_button",
+          "kind": "button",
+          "interactive": true,
+          "x": 2260,
+          "y": 330,
+          "w": 48,
+          "h": 48,
+          "z": 1,
+          "parent": "panel"
+        },
+        {
+          "id": "use_button",
+          "kind": "button",
+          "interactive": true,
+          "x": 2120,
+          "y": 1040,
+          "w": 180,
+          "h": 56,
+          "z": 1,
+          "parent": "panel"
+        }
+      ]
+    },
+    {
+      "screen": "hud",
+      "viewport": {
+        "width": 1280,
+        "height": 720
+      },
+      "safeArea": {
+        "x": 64,
+        "y": 36,
+        "w": 1152,
+        "h": 648
+      },
+      "elements": [
+        {
+          "id": "health_text",
+          "kind": "text",
+          "interactive": false,
+          "x": 64,
+          "y": 36,
+          "w": 200,
+          "h": 32,
+          "textOverflow": false
+        },
+        {
+          "id": "minimap",
+          "kind": "image",
+          "interactive": false,
+          "x": 1000,
+          "y": 36,
+          "w": 216,
+          "h": 216
+        },
+        {
+          "id": "pause_button",
+          "kind": "button",
+          "interactive": true,
+          "x": 1128,
+          "y": 600,
+          "w": 80,
+          "h": 48,
+          "z": 1
+        },
+        {
+          "id": "quest_list",
+          "kind": "container",
+          "interactive": false,
+          "x": 64,
+          "y": 120,
+          "w": 320,
+          "h": 240,
+          "clip": {
+            "x": 64,
+            "y": 120,
+            "w": 320,
+            "h": 240
+          },
+          "scrolls": true
+        },
+        {
+          "id": "quest_1",
+          "kind": "text",
+          "interactive": false,
+          "x": 64,
+          "y": 120,
+          "w": 320,
+          "h": 32,
+          "parent": "quest_list"
+        },
+        {
+          "id": "quest_2",
+          "kind": "text",
+          "interactive": false,
+          "x": 64,
+          "y": 160,
+          "w": 320,
+          "h": 32,
+          "parent": "quest_list"
+        },
+        {
+          "id": "quest_9",
+          "kind": "text",
+          "interactive": false,
+          "x": 64,
+          "y": 400,
+          "w": 320,
+          "h": 32,
+          "parent": "quest_list"
+        }
+      ]
+    }
+  ]
+}

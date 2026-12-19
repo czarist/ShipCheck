@@ -1,0 +1,16 @@
+{
+  "format": "shipcheck.manifest",
+  "formatVersion": 1,
+  "build": { "name": "Starfall", "version": "0.3.1", "platform": "windows-x64" },
+  "unexpected": { "report": true, "ignore": ["Starfall_Data/Logs"] },
+  "files": [
+    { "path": "Starfall.exe", "size": 23, "sha256": "2469bb32f0449b38429805909e7273b2399e07f27c398118b0f48098b3fae55a", "group": "executable", "critical": true },
+    { "path": "Starfall_Data/level0", "size": 85, "sha256": "fa53bfe3646e3e5331ed560de957462bbcec421d1d8e517cea605927923f2a92", "group": "data",
+      "references": ["Starfall_Data/textures/hero.png", "Starfall_Data/audio/theme.ogg", "Starfall_Data/audio/sfx_jump.ogg", "Starfall_Data/shaders/lit.shader"] },
+    { "path": "Starfall_Data/textures/hero.png", "size": 19, "sha256": "996ffda7de17b52c9f705d97ab4e004da05eadb93ccba3aee0dad88b73a674aa", "group": "graphics" },
+    { "path": "Starfall_Data/audio/theme.ogg", "size": 16, "sha256": "c187df78f9803ba5d7cd8133fc350d314be83310023cf8399bc68501ffffa489", "group": "audio" },
+    { "path": "Starfall_Data/audio/sfx_jump.ogg", "size": 9, "sha256": "779b0dd460595497265355fcdce3019c8e53f2ca2a263e5253361c652eff39a8", "group": "audio" },
+    { "path": "Starfall_Data/shaders/lit.shader", "size": 11, "sha256": "67d572fff8688ccf444dcbd8fc94a657265cbcab7b2c35bf892a424783013822", "group": "shaders" },
+    { "path": "Starfall_Data/credits.txt", "size": 19, "sha256": "f8eb9e1523c17fef0ed3aabeb7e65932a4dad64996bbcce1becc9f4966f2a604", "group": "data", "required": false }
+  ]
+}

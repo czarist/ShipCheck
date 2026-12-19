@@ -1,0 +1,198 @@
+extends "res://tests/case.gd"
+## The shared pieces of the core: the problem list, the checks, the text of the writers, the JSON model
+## reader, the hashes, the format table and the English messages.
+
+const Problems = preload("res://addons/shipcheck/core/problems.gd")
+const Check = preload("res://addons/shipcheck/core/check.gd")
+const Text = preload("res://addons/shipcheck/core/text.gd")
+const Model = preload("res://addons/shipcheck/core/model.gd")
+const Hash = preload("res://addons/shipcheck/core/hash.gd")
+const Formats = preload("res://addons/shipcheck/core/formats.gd")
+const Messages = preload("res://addons/shipcheck/core/messages.gd")
+
+
+func test_problems_stop_at_20_then_one_more_problems() -> void:
+	var report := Problems.new()
+	check(report.ok(), "a new list is empty")
+	for i in 30:
+		report.add("invalid_value", "/a/" + str(i))
+	equal(report.items.size(), 21, "20 problems and the marker")
+	equal(report.items[19]["pointer"], "/a/19", "the 20th problem")
+	equal(report.items[20], {"code": Problems.CODE, "problem": "more_problems", "pointer": ""}, "the marker")
+	check(report.full, "the list is full")
+	check(not report.ok(), "a list with problems is not ok")
+
+
+func test_a_pointer_is_cut_to_128_and_escaped() -> void:
+	var report := Problems.new()
+	report.add("invalid_value", "/" + "x".repeat(200))
+	equal(report.items[0]["pointer"].length(), 128, "the pointer length")
+	equal(Problems.at("/a", "b/c~d"), "/a/b~1c~0d", "RFC 6901 escaping")
+	equal(Problems.at("", 3), "/3", "an index")
+
+
+func test_object_reports_unknown_and_missing_members() -> void:
+	var report := Problems.new()
+	check(not Check.object(report, {"a": 1, "z": 2, 5: 3}, "/o", ["a", "b"], ["a", "b"]), "refused")
+	equal(pairs(report.items), [["unknown_member", "/o/z"], ["unknown_member", "/o/5"], ["missing_member", "/o/b"]], "the problems")
+	report = Problems.new()
+	check(not Check.object(report, [], "/o", [], []), "an array is not an object")
+	equal(pairs(report.items), [["wrong_type", "/o"]], "wrong type")
+	check(Check.object(Problems.new(), {"a": 1}, "", ["a"], ["a"]), "a good object")
+	check(Check.present({"a": 1}, ["a"]), "present")
+	check(not Check.present({"a": 1}, ["a", "b"]), "absent")
+
+
+func test_array_integer_boolean_token_choice() -> void:
+	var report := Problems.new()
+	check(not Check.array(report, "x", "/a", 0, 1), "a string is not an array")
+	check(not Check.array(report, [], "/b", 1, 2), "too few")
+	check(not Check.array(report, [1, 2, 3], "/c", 0, 2), "too many")
+	check(Check.array(report, [1], "/d", 1, 1), "exact")
+	check(not Check.integer(report, 1.0, "/e", 0, 9), "a float is not an int")
+	check(not Check.integer(report, "1", "/f", 0, 9), "a string is not an int")
+	check(not Check.integer(report, 10, "/g", 0, 9), "over the range")
+	check(not Check.integer(report, -1, "/h", 0, 9), "under the range")
+	check(Check.integer(report, Check.MAX_SAFE, "/i", 0, Check.MAX_SAFE), "2^53 - 1")
+	check(not Check.boolean(report, 0, "/j"), "0 is not a boolean")
+	check(Check.boolean(report, false, "/k"), "false is a boolean")
+	check(not Check.token(report, 1, "/l", "^a$"), "a token is a string")
+	check(not Check.token(report, "b", "/m", "^a$"), "a token matches")
+	check(not Check.choice(report, 1, "/n", ["a"]), "a choice is a string")
+	check(not Check.choice(report, "b", "/o", ["a"]), "a choice is listed")
+	check(Check.choice(report, "a", "/p", ["a"]), "listed")
+	equal(pairs(report.items), [
+		["wrong_type", "/a"], ["invalid_value", "/b"], ["too_many_items", "/c"], ["wrong_type", "/e"],
+		["wrong_type", "/f"], ["invalid_value", "/g"], ["invalid_value", "/h"], ["wrong_type", "/j"],
+		["wrong_type", "/l"], ["invalid_value", "/m"], ["wrong_type", "/n"], ["invalid_value", "/o"]], "the problems")
+	check(Check.regex("^a$") == Check.regex("^a$"), "a pattern is compiled once")
+
+
+func test_labels_and_their_cleaning() -> void:
+	var report := Problems.new()
+	check(Check.label(report, "Starfall é 星", "/a", 120), "a label with any printable text")
+	check(not Check.label(report, 1, "/b", 120), "a label is a string")
+	check(not Check.label(report, "", "/c", 120), "an empty label")
+	check(not Check.label(report, "abc", "/d", 2), "too long")
+	check(not Check.label(report, "a\tb", "/e", 120), "a tab")
+	check(not Check.label(report, "a" + char(0x85) + "b", "/f", 120), "a C1 control")
+	check(not Check.label(report, "a" + char(0x7f), "/g", 120), "DEL")
+	equal(pairs(report.items), [["wrong_type", "/b"], ["invalid_value", "/c"], ["invalid_value", "/d"], ["invalid_value", "/e"], ["invalid_value", "/f"], ["invalid_value", "/g"]], "the problems")
+	check(not Check.printable_code(0xd800), "a high surrogate")
+	check(not Check.printable_code(0xdfff), "a low surrogate")
+	check(Check.printable_code(0xe000), "after the surrogates")
+	check(Check.printable_code(0xa0), "after C1")
+	check(Check.printable_code(0x1f600), "an emoji")
+	equal(Check.clean_label("a\tb\nc" + char(0x9f) + "d"), "abcd", "controls removed")
+	equal(Check.clean_label("x".repeat(130)).length(), 120, "cut to 120")
+	equal(Check.clean_label("abcdef", 3), "abc", "cut to most")
+	equal(Check.clean_label("\n\t"), "", "nothing left")
+
+
+func test_rows_headers_lists_and_uniques() -> void:
+	var report := Problems.new()
+	check(not Check.row(report, {}, "/r", 2), "a row is an array")
+	check(not Check.row(report, [1], "/s", 2), "a row has its count")
+	check(not Check.row(report, [1, 1.5], "/t", 2), "a row of ints")
+	check(Check.row(report, [1, 2], "/u", 2), "a good row")
+	Check.header(report, {"format": 1, "formatVersion": 1.0, "x-exporter": ""}, "f")
+	Check.labels(report, "x", "/l", ["name"])
+	Check.labels(report, {"name": ""}, "/m", ["name"])
+	var seen := {}
+	Check.unique(report, seen, "a", "/v/0")
+	Check.unique(report, seen, "a", "/v/1")
+	Check.unique(report, seen, "a", "/v/2", "duplicate_path")
+	equal(pairs(report.items), [
+		["wrong_type", "/r"], ["invalid_value", "/s"], ["wrong_type", "/t/1"], ["wrong_type", "/format"],
+		["wrong_type", "/formatVersion"], ["invalid_value", "/x-exporter"], ["wrong_type", "/l"],
+		["invalid_value", "/m/name"], ["duplicate_name", "/v/1"], ["duplicate_path", "/v/2"]], "the problems")
+	report = Problems.new()
+	Check.header(report, {"format": "f", "formatVersion": 1, "x-exporter": "shipcheck-godot 1.0.0.0"}, "f")
+	check(report.ok(), "a good header")
+
+
+func test_millionths_are_the_shortest_decimal() -> void:
+	var cases := [[0, "0"], [1000000, "1"], [-1000000, "-1"], [5000, "0.005"], [-123456, "-0.123456"],
+		[1, "0.000001"], [-1, "-0.000001"], [2500000, "2.5"], [-1100000, "-1.1"], [999999, "0.999999"]]
+	for c in cases:
+		equal(Text.millionths(c[0]), c[1], str(c[0]))
+
+
+func test_the_text_pieces() -> void:
+	equal(Text.quote("a\"b\\c"), "\"a\\\"b\\\\c\"", "quote escapes \" and \\")
+	equal(Text.quote("é星"), "\"é星\"", "quote keeps UTF-8")
+	equal(Text.scalar("s"), "\"s\"", "a string")
+	equal(Text.scalar(true), "true", "true")
+	equal(Text.scalar(false), "false", "false")
+	equal(Text.scalar(-9007199254740991), "-9007199254740991", "an int")
+	equal(Text.boolean(false), "false", "boolean")
+	equal(Text.compact({"b": 2, "a": 1, "c": 3}, ["a", "b", "x"]), "{\"a\": 1, \"b\": 2}", "compact in order")
+	equal(Text.spaced({"a": 1, "l": []}, ["a", "l"], {"l": "[]"}), "{ \"a\": 1, \"l\": [] }", "spaced with raw")
+	equal(Text.compact({}, ["a"]), "{}", "empty compact")
+	equal(Text.strings([]), "[]", "no string")
+	equal(Text.strings(["a", "b"]), "[\"a\", \"b\"]", "strings")
+	equal(Text.row([1, -2, 3]), "[1,-2,3]", "row")
+	equal(Text.spaced_rows([[0, 1], [2, 3]]), "[[0, 1], [2, 3]]", "spaced rows")
+	equal(Text.spaced_rows([]), "[]", "no rows")
+	equal(Text.block(PackedStringArray()), "", "empty block")
+	equal(Text.block(PackedStringArray(["a", "b"])), "a,\nb\n", "block")
+	var data := Text.bytes("é")
+	equal(data.size(), 2, "UTF-8, no byte order mark")
+	equal(data[0], 0xc3, "first byte")
+
+
+func test_the_json_model_reader() -> void:
+	var read := Model.from_json("{\"a\": [1, 2.5, -3, 9007199254740991, 9007199254740992, 1e300], \"b\": {\"c\": true, \"d\": null, \"e\": \"x\"}}")
+	check(read["ok"], "parsed")
+	var value: Dictionary = read["value"]
+	equal(typeof(value["a"][0]), TYPE_INT, "1 is an int")
+	equal(typeof(value["a"][1]), TYPE_FLOAT, "2.5 stays a float")
+	equal(value["a"][2], -3, "-3")
+	equal(value["a"][3], 9007199254740991, "2^53 - 1 is an int")
+	equal(typeof(value["a"][4]), TYPE_FLOAT, "2^53 stays a float")
+	equal(typeof(value["a"][5]), TYPE_FLOAT, "1e300 stays a float")
+	equal(value["b"], {"c": true, "d": null, "e": "x"}, "the other types")
+	var bad := Model.from_json("{\n\"a\": }")
+	check(not bad["ok"], "not JSON")
+	equal(bad["value"], null, "no value")
+	equal(typeof(bad["line"]), TYPE_INT, "the line the engine reports (Godot 4.8 counts it from 0)")
+
+
+func test_the_hashes() -> void:
+	equal(Hash.bytes_sha256(PackedByteArray()), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "empty")
+	equal(Hash.bytes_sha256("abc".to_utf8_buffer()), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "abc")
+	var folder := scratch("hash")
+	var path := folder.path_join("f.bin")
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_buffer("abc".to_utf8_buffer())
+	file.close()
+	equal(Hash.file_sha256(path, 1), {"ok": true, "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "size": 3}, "a file by one byte")
+	equal(Hash.file_sha256(path), Hash.file_sha256(path, 2), "chunk sizes agree")
+	FileAccess.open(folder.path_join("empty"), FileAccess.WRITE).close()
+	equal(Hash.file_sha256(folder.path_join("empty"))["sha256"], "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "an empty file")
+	equal(Hash.file_sha256(folder.path_join("none")), {"ok": false, "sha256": "", "size": -1}, "a missing file")
+
+
+func test_the_format_table() -> void:
+	equal(Formats.ids().size(), 7, "seven formats")
+	for id in Formats.ids():
+		check(Formats.script(id) != null, id + " has a script")
+	equal(Formats.script("pdf"), null, "an unknown id")
+	equal(Formats.suffix("input_sequence"), ".input-sequence.json", "a suffix")
+	equal(Formats.suffix("performance_budget"), ".perf-capture.json", "the capture suffix")
+	equal(Formats.suffix("manifest"), "", "the manifest has a fixed name")
+	equal(Formats.suffix("pdf"), "", "an unknown id")
+
+
+func test_every_code_has_an_english_text() -> void:
+	var used := ["exporter.model_invalid", "exporter.format_unknown", "exporter.file_too_large", "exporter.name_invalid",
+		"exporter.destination_refused", "exporter.destination_missing", "exporter.names_exhausted",
+		"exporter.file_exists", "exporter.write_failed"]
+	equal(Messages.codes().size(), used.size(), "the number of codes")
+	for code in used:
+		check(Messages.codes().has(code), code + " has a text")
+	for code in Messages.codes():
+		check(code.begins_with("exporter."), code + " is an exporter code")
+	equal(Messages.text({"code": "exporter.file_exists", "name": "a.json"}), "exporter.file_exists: \"a.json\" already exists; it is never overwritten.", "a text")
+	equal(Messages.text({"code": "exporter.model_invalid", "problem": "invalid_value", "pointer": "/a"}), "exporter.model_invalid: The data is not valid: invalid_value at \"/a\".", "a model problem")
+	equal(Messages.text({}), ": Unknown problem.", "no code")
