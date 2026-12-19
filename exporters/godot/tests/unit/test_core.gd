@@ -206,6 +206,12 @@ const PARAMS := {
 	"exporter.input_action_missing": ["action", "device", "control"],
 	"exporter.cue_role_missing": ["cue"], "exporter.cue_event_dropped": ["reason", "count"],
 	"exporter.direction_mismatch": ["cue", "count"], "exporter.rollover_forced": ["reason", "count"],
+	"exporter.mark_invalid": ["path", "key"], "exporter.id_too_long": ["path", "length", "limit"], "exporter.id_invalid": ["path"],
+	"exporter.element_unmarked": ["element", "class", "count"], "exporter.element_assumed": ["class", "kind", "count"],
+	"exporter.background_unknown": ["element", "reason", "count"], "exporter.element_unresolved": ["element", "reason", "count"],
+	"exporter.layout_unstable": ["screen", "element", "count"], "exporter.limit_elements": ["screen", "count", "limit"],
+	"exporter.limit_interactive": ["screen", "count", "limit"], "exporter.limit_exports": ["count", "limit"],
+	"exporter.strict_failed": ["count"], "exporter.resource_unreadable": ["path"],
 }
 
 

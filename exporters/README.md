@@ -1,6 +1,6 @@
 # ShipCheck exporters
 
-Engine exporters that write the seven ShipCheck input files from inside the engine (`docs/exporters.md`, approved, 0.1.3). This folder is the **exporters lane** (`AGENTS.md`, `DECISIONS.md` #51 to #54). Task E1 is the base: the engine-free Godot core and its tests. Task E2 adds the Godot runtime capture and the performance capture. Task E3 adds the build manifest exporter (the walk and hashing core, the export hook for packs, a command for the other builds). Task E4 adds the session stability and input sequence captures, and task E5 the audio cue log capture. The UI formats and Unity come in later E tasks. Nothing here is installed in a game yet.
+Engine exporters that write the seven ShipCheck input files from inside the engine (`docs/exporters.md`, approved; this folder follows its current version). This folder is the **exporters lane** (`AGENTS.md`, `DECISIONS.md` #51 to #54). Task E1 is the base: the engine-free Godot core and its tests. Task E2 adds the Godot runtime capture and the performance capture. Task E3 adds the build manifest exporter (the walk and hashing core, the export hook for packs, a command for the other builds). Task E4 adds the session stability and input sequence captures, task E5 the audio cue log capture, and task E6 the UI contrast and layout stress exporters. Unity comes in later E tasks. Nothing here is installed in a game yet.
 
 ## Layout
 
@@ -18,6 +18,8 @@ exporters/
     project.godot                  the test project (not shipped)
     addons/shipcheck/core/         the engine-free core: the shipped GDScript
     addons/shipcheck/core/capture/ the runtime capture core (E2 to E5): guard, rollover, spool, session, the captures, the direction helper
+    addons/shipcheck/core/ui/      the UI exports core (E6): colours, backgrounds, marks and the class table, the contrast and layout builders
+    addons/shipcheck/editor/       the editor plugin, the manifest hook and command (E3), the UI exports seam, run and command (E6): glue, outside the gate
     addons/shipcheck/runtime/      the `ShipCheck` autoload node (E2): engine glue over core/capture, outside the gate
     tests/                         runner, unit tests, coverage counter, helpers (not shipped)
     tools/                         run-tests.sh, set-version.sh
@@ -35,7 +37,7 @@ Everything runs in Docker (Compose project `shipcheck`, no network, read-only mo
 | `make -C exporters version SHIPCHECK_VERSION=0.6.0.0` | Writes the version into `godot/addons/shipcheck/core/version.gd`. It refuses a value that is not `MAJOR.MINOR.PATCH.BUILD`. The root `make version` passes the variable. |
 | `make -C exporters licenses` | Prints the shipped dependency inventory in the `DECISIONS.md` #24 format: only the header `# shipcheck-inventory v1`, because the lane ships no third-party code. It runs no container. |
 
-The root `Makefile` does not call this lane until X19 adds it to `LANES`.
+The root `Makefile` runs this lane (`make test-exporters`, `make version`, the licence check; X19), and `.github/workflows/exporters.yml` runs it on GitHub.
 
 The runner exits with 0 when every test passes, 1 when a test fails, 2 when the runner itself broke and 3 when the coverage gate failed. To run one file only: `docker compose -p shipcheck -f exporters/docker-compose.exporters.yml run --rm -T exporters-godot unit --filter test_sink.gd`.
 
@@ -142,6 +144,89 @@ New problem codes: `exporter.cue_role_missing`, `exporter.cue_event_dropped`, `e
 
 Tests: the two section 8.2 sessions are played through `cue` and `visual` with a synthetic clock and equal the vectors byte for byte, with the size and SHA-256 that the document prints; bursts at quiet moments give files of 18 bursts each (cap of 20) where every file is valid alone and every sound has its visual in the same file; the gap edge (exactly one window does not cut, one microsecond more does); forced cuts with their reason; a child process proves the memory bound (650000 bursts, 1080000 rows in 6 files cut at quiet moments, peak growth 6372 KiB against a bound of 16 MiB; a second child with no quiet moment gets 5 forced cuts and files of exactly 100000 sounds); the direction helper at every sector edge and at the wrap; the node's helpers on real `Camera2D`, `Camera3D`, `Node2D` and `Node3D` in the tree. Measured cost: 2.22 microseconds a call with the spool writes.
 
+## The UI exports: UI contrast and layout stress (E6)
+
+The last two Godot formats come from a laid-out scene, not from a running game (`docs/ui-contrast.md`, `docs/layout-stress.md`, `docs/exporters.md` 3.2 and 3.3). Nothing is read from pixels: no screenshot, no image is decoded. The developer names the scenes, the themes and the resolutions; the exporter lays each scene out headless, reads what Godot reports, and writes the files.
+
+| File | Role |
+| --- | --- |
+| `core/ui/colour.gd` | Colours as four ints from 0 to 255: the engine's floats packed once (a half rounds up), a tint multiplied in integers, the format's compositing formula, `#rrggbb` or `#rrggbbaa` in lower case. |
+| `core/ui/background.gd` | The colour behind an element from the backgrounds of the node and its ancestors: translucent flat layers flattened over the first opaque one, `unknown` for an image or a script that draws, a declared backdrop as the last layer. |
+| `core/ui/classify.gd` | The marks, their checks, the id rule and the class tables of EX-7. |
+| `core/ui/contrast.gd`, `layout.gd` | One screen of each export from the node records. |
+| `core/ui/export.gd` | The config check, one file per theme, the split at the caps of the format, `strict`, the write through the E1 validator, writer and sink. |
+| `core/ui/ledger.gd` | The counted notes of a run. |
+| `editor/ui_snapshot.gd` | The seam: reads one scene into node records. Glue, outside the gate. |
+| `editor/ui_run.gd`, `ui_settings.gd`, `write_ui.gd`, `plugin.gd` | The run (a coroutine), the settings, the command and the tool menu entry. Glue, outside the gate. |
+
+**Command** (for the developer's CI; it runs the scenes' scripts as the game does):
+
+```text
+godot --headless --path <project> --script res://addons/shipcheck/editor/write_ui.gd -- [--ui-out=<folder>] [--formats=ui_contrast,layout_stress] [--strict]
+```
+
+Exit 0 every file written, 1 refused (nothing of that format is written, the reason is on stderr), 2 a wrong argument. The editor tool menu entry "ShipCheck: export UI contrast and layout stress" runs the same code from the editor; there the scripts of scenes that are not `@tool` do not run, so a text that a script sets is missing from the export. Use the command for such a game.
+
+**Settings** (`ProjectSettings`, section `[shipcheck]`, `ui/...`; engine-native, not a ShipCheck format):
+
+| Key | Meaning |
+| --- | --- |
+| `screens` | Array of `{id, scene, backdrop?}`: the screen states (`id` in the format's id grammar, `scene` a `res://` scene, `backdrop` the declared `#rrggbb` behind its root). Required. |
+| `themes` | Array of `{id, name?, theme?}`: UI contrast writes one file per theme (at most four), `theme` a `res://` Theme assigned to the scene root. Default: one, the project's. |
+| `reference_resolution` | `Vector2i` or `[w, h]`: where the scene is laid out for UI contrast. Default 1920 x 1080. |
+| `resolutions` | Array of `Vector2i`, `[w, h]` or `{width, height, safe_area?}`: the layout stress matrix, one layout per screen and entry. Required for layout stress, no default. |
+| `safe_area` | `{left, top, right, bottom}` in pixels, for every entry without its own: written as the rectangle it leaves. Declared, never taken from the platform. None means no safe area. |
+| `frames` | 1 to 60, default 2: the frames to wait for the layout to settle. |
+| `backdrop` | `#rrggbb`: the colour behind a screen's root when it declares none. |
+| `strict` | bool, default false: any omission or unstable layout refuses the whole export. |
+| `stem`, `name`, `build` | File name stem (default `ui`) and the labels. `engine` is `godot <major>.<minor> <status>`. |
+| `output_folder` | A folder below the project, default `shipcheck-out`; `--ui-out` overrides it. |
+
+**Marks** (metadata `shipcheck_<name>` on the node, or the group `shipcheck_decor` or `shipcheck_skip`). A wrong mark refuses the export (`exporter.mark_invalid`), it is never corrected.
+
+| Mark | Value | Meaning |
+| --- | --- | --- |
+| `contrast` | `text`, `component`, `exempt` | The kind of the element in UI contrast. |
+| `layout` | `button`, `text`, `image`, `container`, `decor` | The kind in layout stress. |
+| `interactive` | bool | Whether the player can click or select it (layout stress). `true` on a `decor` is refused. |
+| `scrolls` | bool | The clip scrolls (needs a clipping node). A `ScrollContainer` that clips scrolls without it. |
+| `fg`, `bg` | `#rrggbb[aa]`, `#rrggbb` | The colour the element is drawn in, and the opaque colour behind it, when the engine cannot say. |
+| `weight` | 1 to 1000 | The font weight, when the engine's is not the one shown. |
+| `id` | the format's id grammar | The element id, for a node whose path is too long or has other characters. |
+| `skip`, `decor` | bool | Leave the node and its subtree out; it is background (`exempt` in contrast, `decor` in layout stress). |
+
+**The class table (EX-7 (b)).** A mark wins. Without one the most specific listed class of the node decides, and the run says it assumed it (`exporter.element_assumed`, one line per class and kind). A text control with no text, a mark that needs an `interactive` the table cannot give, and any class not listed are left out and counted (`exporter.element_unmarked`).
+
+| Class | UI contrast | Layout stress |
+| --- | --- | --- |
+| `Label` (with text) | `text` | `text` |
+| `LinkButton` (with text) | `text` | `button` |
+| `LineEdit` (with text) | `text` | left out |
+| `Button` and its subclasses (with text) | `text`, `exempt` when disabled | `button`, interactive unless disabled |
+| `TextureButton` | left out | `button`, interactive unless disabled |
+| `RichTextLabel` | left out | `text` |
+| `TextureRect`, `NinePatchRect` | left out | `image` |
+| `ScrollContainer` | structure | `container`, scrolls |
+| Any other container, `Panel` | structure | structure, but a node that clips is a `container` so a clip is never lost |
+| `ColorRect` | structure | left out |
+| A plain `Control` | structure | structure (or the clipping `container`) |
+| Any other class | left out | left out |
+
+Structure means nothing to judge and nothing to say: it is not an element and not an omission (a panel still serves as a background layer). A node that is hidden, fully transparent, empty or under a `skip` is left out and only counted in the summary.
+
+**What it reads from Godot 4.8** (all checked headless in the pinned image):
+
+- The box is `get_global_transform_with_canvas() * Rect2(Vector2.ZERO, size)`, the bounding box of the four corners (`get_global_rect()` ignores rotation), rounded outward with a tolerance of 0.001 pixel; `clip` is the node's own box when `clip_contents` or `clip_children` is on; `z` is `z_index` summed up the tree.
+- The text colour is the theme colour of the node's current state (`BaseButton.get_draw_mode()` and focus pick the name), times `modulate` of the node and its ancestors and its own `self_modulate`; `sizePx` is the theme font size in pixels times the node's scale; the weight is `Font.get_font_weight()` (the default theme font says 600).
+- The colour behind is the fill of the node's own stylebox or `ColorRect.color`, then of each Control ancestor (`panel` of a Panel, PanelContainer or ScrollContainer, `normal` of a Label or LineEdit, the state's stylebox of a Button; a flat Button draws none in its normal state). An image, a stylebox that is not flat, a class the seam does not know or a script that defines `_draw` gives `unknown`, and the element is left out and counted (`exporter.background_unknown`), never guessed. Siblings drawn behind an element are not seen: declare `bg`.
+- `textOverflow` is the engine's own report: `Label.get_line_count()` above `get_visible_line_count()` (lines were cut), or, for one line that is clipped or ellipsized, the engine's own `Font.get_multiline_string_size` of the shown text against the box. Written `true` or `false` for a Label, left out for a text the seam has no report for. The format limits `true` to `text`, so the clipped text of a `Button` cannot be reported.
+
+**Limits and refusals.** 1000 elements and 256 interactive per layout, 5000 elements per contrast file, 120 layouts and 10000 elements per layout file: the screens or layouts are split in order into files at those caps and more than four files per run is refused (`exporter.limit_exports`); a single layout or screen over its cap is refused (`exporter.limit_elements`, `exporter.limit_interactive`). An id over 64 characters or outside the grammar is refused (`exporter.id_too_long`, `exporter.id_invalid`), a scene or theme that does not load too (`exporter.resource_unreadable`). A layout that moved between the last two frames is counted (`exporter.layout_unstable`) and written; `strict` refuses it. Files are named `<stem>-<theme>-<nnn>.ui-contrast.json` and `<stem>-<nnn>.layout-stress.json`, never overwritten. The files hold no path, time or machine name.
+
+New problem codes: `exporter.mark_invalid`, `exporter.id_too_long`, `exporter.id_invalid`, `exporter.element_unmarked`, `exporter.element_assumed`, `exporter.background_unknown`, `exporter.element_unresolved`, `exporter.layout_unstable`, `exporter.limit_elements`, `exporter.limit_interactive`, `exporter.limit_exports`, `exporter.strict_failed`, `exporter.resource_unreadable`.
+
+Tests: `test_ui_core.gd` drives the core with synthetic node records (every refusal, the rounding, the flattening, the split and the caps); `test_e6_acceptance.gd` writes a fixture scene set (labels, buttons, panels, a ScrollContainer, a clipped child, a button past the screen edge, overlapping and rotated buttons, a 20 pixel target, ellipsized and wrapped overflowing labels, a translucent text, a disabled button, a node under `skip`, a label over a script that draws, two themes) and runs the command on it in a fresh process at 1280x720, 1920x1080 and 800x600, checks the files with the E1 validators and for the expected boxes, colours and flags, runs it twice for the same bytes, checks `strict`, the wrong marks and ids and the arguments, starts the editor headless with the plugin enabled, and rebuilds the section 8.2 samples of both formats from node records through the exporters byte for byte.
+
 ## The build manifest (E3)
 
 The manifest exporter reads an exported build folder, hashes what it lists and writes `shipcheck.manifest.json` into that folder (`docs/manifest.md`, `docs/exporters.md` 3.1). It never runs, changes or deletes anything of the build, and it never overwrites a manifest (`exporter.file_exists`: clean the folder of the old one).
@@ -241,7 +326,7 @@ Some limits are too large or too exact to write in JSON, so `tests/unit/test_for
 
   A script with no method is left out.
 
-The latest local run (E5) measured 99.05% of lines (2406 of 2429), 100% of methods (234 of 234) and 93.75% of classes (30 of 32); the E4 run measured 99.10% of lines (2197 of 2217), 100% of methods and 93.33% of classes (28 of 30); the E3 run measured 99.40% of lines (1664 of 1674), 100% of methods and 96.15% of classes (25 of 26); two lines of `builder.gd` did not run. The lines never run need a failing disk: two in `sink.gd` (the size-mismatch branch of `commit` and the branch of `_length` for a temporary file that cannot be read back), two in `spool.gd` and four in `perf_capture.gd` (E2), all failure branches of the disk (a buffer that cannot be written, the spool of the next file that cannot be opened at a rollover). The two classes not counted are `sink.gd` (7 of 9 methods fully executed) and `stability_capture.gd` (11 of 14); `audio_capture.gd` is counted, its disk failures are tested.
+The latest local run (E6) measured 99.22% of lines (2914 of 2937), 100% of methods (287 of 287) and 94.87% of classes (37 of 39); the E5 run measured 99.05% of lines (2406 of 2429), 100% of methods and 93.75% of classes (30 of 32); the E4 run measured 99.10% of lines (2197 of 2217), 100% of methods and 93.33% of classes (28 of 30); the E3 run measured 99.40% of lines (1664 of 1674), 100% of methods and 96.15% of classes (25 of 26); two lines of `builder.gd` did not run. The lines never run need a failing disk: two in `sink.gd` (the size-mismatch branch of `commit` and the branch of `_length` for a temporary file that cannot be read back), two in `spool.gd` and four in `perf_capture.gd` (E2), all failure branches of the disk (a buffer that cannot be written, the spool of the next file that cannot be opened at a rollover). The two classes not counted are `sink.gd` (7 of 9 methods fully executed) and `stability_capture.gd` (11 of 14); `audio_capture.gd` is counted, its disk failures are tested.
 
 Measured: `addons/shipcheck/core/**`, which is the shipped engine-free code. Not measured: `tests/**` and `tools/**`. The editor and runtime glue that later E tasks add is outside the gate (EX-6). It will be covered by the fixture project and the round trip, with the number reported.
 
@@ -255,10 +340,11 @@ Measured: `addons/shipcheck/core/**`, which is the shipped engine-free code. Not
 
 ## What is not proved here
 
-- **No scene reader and no Unity Core yet; the editor plugin is only the manifest hook.** The runtime node has not run inside a game with a window, a real renderer or a real scene switch: a headless child process and a fake `current_scene` prove the plumbing. Real draw-call numbers, real frame times, a real release export (the guard is proved with the debug-build flag as an argument; `OS.is_debug_build()` is true in the test binary) and Windows are not proved. The performance, stability, input and audio captures are built on the runtime core. E4 is proved only with synthetic events, `Input.parse_input_event` in a headless child and a synthetic clock: no real gamepad, no real renderer (GPU memory is 0 headless and refused), no real window focus or paused game, and `window_input` ordering is proved headless only. The manifest hook is proved only for a pack export; a platform export (an executable) needs export templates, which the image does not have, so whether the executable is final when the hook runs is not proved (use the command). The plugin has not been used from the editor window (only headless). Windows paths and a build folder on another file system are not proved. A build of exactly 100000 files is tested through the lowered limit (`max_files`), not with 100000 real files.
+- **The UI exports (E6) are proved only headless.** A `SubViewport` lays the scenes out with the engine's default font metrics; a real window, a real renderer, other fonts and the editor menu entry in a real editor window are not proved (the plugin is only loaded headless). Siblings drawn behind an element are not seen (declare `bg`); `CanvasLayer` order, `top_level`, hover and focus states, `visible_characters` and rich-text colours are not read; text overflow of a `Button` or a `RichTextLabel` is not reported; no locale matrix (text per language needs separate screens); content-scale stretch is not emulated; the platform safe area is deliberately not used.
+- **No Unity Core yet.** The runtime node has not run inside a game with a window, a real renderer or a real scene switch: a headless child process and a fake `current_scene` prove the plumbing. Real draw-call numbers, real frame times, a real release export (the guard is proved with the debug-build flag as an argument; `OS.is_debug_build()` is true in the test binary) and Windows are not proved. The performance, stability, input and audio captures are built on the runtime core. E4 is proved only with synthetic events, `Input.parse_input_event` in a headless child and a synthetic clock: no real gamepad, no real renderer (GPU memory is 0 headless and refused), no real window focus or paused game, and `window_input` ordering is proved headless only. The manifest hook is proved only for a pack export; a platform export (an executable) needs export templates, which the image does not have, so whether the executable is final when the hook runs is not proved (use the command). The plugin has not been used from the editor window (only headless). Windows paths and a build folder on another file system are not proved. A build of exactly 100000 files is tested through the lowered limit (`max_files`), not with 100000 real files.
 - **Input events of a secondary window are not recorded.** The recording subscribes only to `window_input` of the root window, so an event that Godot delivers to another `Window` (a popup or a separate window of the game) is not recorded.
 - **A key with only `keycode` set maps to code 0.** An `InputEventKey` with `physical_keycode` 0 (only `keycode` set) is recorded as the code 0 and is ignored unless the game maps code 0. The mapping uses the physical key only.
 - **The audio log is proved only with synthetic calls.** `cue` and `visual` are proved with a synthetic clock and a headless node; no real `AudioStreamPlayer` was played, so whether the game calls them at the moment the sound is heard is the developer's, and no automatic hook exists (Godot 4.8 has no signal for the start of a sound). The direction helpers are proved on real `Camera2D`, `Camera3D`, `Node2D` and `Node3D` in the tree, headless: not with a moving listener, a `Camera2D` that ignores rotation (its view does not turn although `global_transform` does: pass the facing to `direction_2d`), a skewed or non-uniform scaled listener transform, or a game that has its own listener (`AudioListener2D` or `3D`, which may sit elsewhere than the camera). The quiet gap uses the backend's default window (200 ms) as the setting `shipcheck/audio/window_ms` says: if the backend's property `shipcheck.audio-cues.window-ms` is raised, raise the setting too, or a cut may fall inside a window. A log whose events never have a quiet moment is cut at the cap and may show a false finding at the seam (`exporter.rollover_forced` says so).
 - **No real backend round trip.** The vectors prove the bytes and the limits of each format document. A round trip through the real backend is X20/X21.
 - **The network scan reads names only.** `tests/unit/test_security.gd` scans the shipped source for network and process APIs, URLs and secret-like assignments. It proves nothing about the engine itself.
-- **CI does not run this lane yet.** That is X19. The image runs as uid 1000 with read-only mounts and copies the project to `/tmp`, so a runner whose checkout belongs to uid 1001 should work, but this has not been checked on GitHub.
+- **The GitHub run has not been checked for this task.** `.github/workflows/exporters.yml` (X19) runs this lane on GitHub, but its result for E6 is not known here. The image runs as uid 1000 with read-only mounts and copies the project to `/tmp`, so a runner whose checkout belongs to uid 1001 should work, but this has not been checked on GitHub.
