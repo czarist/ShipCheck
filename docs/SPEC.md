@@ -56,7 +56,7 @@ Optional AI API integration via RestClient.
 ## 6. Stack
 Versions: JDK 27.0.1.1; everything else the latest stable release when introduced (`DECISIONS.md` #6).
 
-- Frontend: Angular (latest stable), Tailwind CSS, Font Awesome Free (`fas fa-*`), AOS animations, i18n `en` + `pt-BR`
+- Frontend: Angular (latest stable), Tailwind CSS, Font Awesome Free (`fas fa-*`), AOS animations, i18n in seven languages (`en`, `es`, `ja`, `ko`, `pt-BR`, `zh-CN`, `zh-TW`)
 - Desktop: Electron + electron-builder (latest stable); Linux (AppImage, deb) and Windows (NSIS)
 - Backend: Quarkus (latest stable) on JDK 27.0.1.1, built with Maven
 - DB: PostgreSQL everywhere — Docker in development, embedded (bundled binaries) in the packaged app

@@ -61,6 +61,8 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] UI Contrast: format approved (B22), module with rules and AI summary (B25, B26), results screen (F15), samples, smoke and end-to-end (X16)
 - [x] Layout Stress: format approved (B23), module with rules and AI summary (B27, B28), results screen (F16), samples, smoke and end-to-end (X17)
 - [x] Session Stability: format approved (B24), module with rules and AI summary (B29, B30), results screen (F17), samples, smoke and end-to-end (X18)
+- [x] Translation review of the UI Contrast, Layout Stress and Session Stability texts in es, ja, ko, zh-CN and zh-TW (F18)
+- [x] Release 0.6.0.0: every candidate module of `docs/modules.md` is built
 
 **Internal MVP**: Phase 2 complete
 **Public MVP**: Phase 4 complete

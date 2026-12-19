@@ -121,7 +121,7 @@
 | レイヤー | 技術 |
 |---|---|
 | デスクトップシェル | Electron、electron-builder でパッケージ化 (Windows NSIS、Linux AppImage と deb) |
-| インターフェース | Angular、Tailwind CSS、Font Awesome Free (`fas fa-*`)、AOS アニメーション、i18n `en` + `pt-BR` |
+| インターフェース | Angular、Tailwind CSS、Font Awesome Free (`fas fa-*`)、AOS アニメーション、7 言語の i18n (`en`、`es`、`ja`、`ko`、`pt-BR`、`zh-CN`、`zh-TW`) |
 | バックエンド | JDK 27.0.1.1 上の Quarkus (REST、JDBC、RestClient)、Maven でビルド |
 | インストーラー内の Java ランタイム | jlink で縮小した JRE 27 + Quarkus JVM モード |
 | データベース | PostgreSQL: 開発時は Docker、インストール済みアプリでは組み込みバイナリ |
@@ -135,22 +135,22 @@
 
 Windows (NSIS) と Linux (AppImage、deb) のインストーラーは、Docker 内で `make -C desktop package` によってビルドされ、`v<version>` タグからはリリースワークフローによってドラフトリリースとしてビルドされます。SHA-256 チェックサム付きで [リリースページ](https://github.com/czarist/ShipCheck/releases) に公開されます (最初に公開されたリリース: 0.2.0.1)。無料で、署名はされていないため、Windows では SmartScreen の警告が表示されることがあります。自動更新はないので、新しいバージョンは手動でダウンロードしてください。
 
-### ソースから実行する (計画中)
+### ソースから実行する (開発用、Docker 内)
 
 必要なもの: Docker、Docker Compose、git、GNU make 4.2 以降。それ以外はマシンに何もインストールしません。
 
 ```sh
 make env     # once: a local .env with a generated session token (never printed)
 make up      # database, backend and frontend dev server in Docker (FRONTEND=0: backend only)
-make samples   # generate the sample builds and input recordings (once, before `make smoke`; `make samples-export DEST=<folder>` copies them to the host)
-make smoke   # HTTP, Build Integrity flow (sample builds), published-port and log checks of the running environment
+make samples   # すべてのモジュールのサンプルを生成 (`make smoke` の前に 1 回; `make samples-export DEST=<folder>` でホストにコピー)
+make smoke   # 実行中の環境の HTTP、各モジュールのサンプルでのフロー、公開ポートとログの確認
 make test    # fast tests of every part
 make smoke-external EXTERNAL=1   # the real Electron app against the stack (after `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # every screen of the real app against the real backend and a throwaway database, with screenshots and a video (after `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; then `make down EXTERNAL=1 E2E_DB=1`)
 make down    # removes the database, backend and dev-server containers (not while `make test-backend` runs)
 ```
 
-統合環境 (`make env`、`make up`、`make smoke`、`make down`) はタスク X2 であり、それに対するヘッドレスの Electron 実行 (`make smoke-external`) とともに `infra/README.md` に説明があります。そのワークフローの GitHub での初回実行はまだ行われていません。
+統合環境 (`make env`、`make up`、`make smoke`、`make down`) はタスク X2 であり、それに対するヘッドレスの Electron 実行 (`make smoke-external`) とともに `infra/README.md` に説明があります。Stack と E2E のワークフローが、`dev` と `main` への push のたびに GitHub で実行します。
 
 ## AI の設定
 

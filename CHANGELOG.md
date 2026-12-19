@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- Docs: the READMEs, `docs/SPEC.md`, `docs/modules.md`, `SECURITY.md` and `ROADMAP.md` follow the 0.6.0.0 state (seven UI languages, every candidate module built, the Stack, E2E and Security workflows running on GitHub, the samples and smoke of every module).
+
 ## [0.6.0.0] - 2026-12-18
 
 ### Added

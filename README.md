@@ -121,7 +121,7 @@ Versions are pinned when each part is introduced: JDK 27.0.1.1, and the latest s
 | Layer | Technology |
 |---|---|
 | Desktop shell | Electron, packaged with electron-builder (Windows NSIS; Linux AppImage and deb) |
-| Interface | Angular, Tailwind CSS, Font Awesome Free (`fas fa-*`), AOS animations, i18n `en` + `pt-BR` |
+| Interface | Angular, Tailwind CSS, Font Awesome Free (`fas fa-*`), AOS animations, i18n in seven languages (`en`, `es`, `ja`, `ko`, `pt-BR`, `zh-CN`, `zh-TW`) |
 | Backend | Quarkus on JDK 27.0.1.1 (REST, JDBC, RestClient), built with Maven |
 | Java runtime in the installer | jlink'd JRE 27 + Quarkus JVM mode |
 | Database | PostgreSQL: Docker in development, embedded binaries in the installed app |
@@ -135,22 +135,22 @@ Versions are pinned when each part is introduced: JDK 27.0.1.1, and the latest s
 
 Installers for Windows (NSIS) and Linux (AppImage, deb) are built in Docker by `make -C desktop package` and, from a `v<version>` tag, by the release workflow as a draft release; they are published on the [releases page](https://github.com/czarist/ShipCheck/releases) with SHA-256 checksums (first published release: 0.2.0.1). They are free and unsigned, so Windows may show a SmartScreen warning; there is no auto-update, download new versions by hand.
 
-### Run from source (planned)
+### Run from source (development, in Docker)
 
 Requirements: Docker, Docker Compose, git and GNU make 4.2 or newer. Nothing else is installed on your machine.
 
 ```sh
 make env     # once: a local .env with a generated session token (never printed)
 make up      # database, backend and frontend dev server in Docker (FRONTEND=0: backend only)
-make samples   # generate the sample builds and input recordings (once, before `make smoke`; `make samples-export DEST=<folder>` copies them to the host)
-make smoke   # HTTP, Build Integrity flow (sample builds), published-port and log checks of the running environment
+make samples   # generate the samples of every module (once, before `make smoke`; `make samples-export DEST=<folder>` copies them to the host)
+make smoke   # HTTP, the flow of every module on its samples, published-port and log checks of the running environment
 make test    # fast tests of every part
 make smoke-external EXTERNAL=1   # the real Electron app against the stack (after `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # every screen of the real app against the real backend and a throwaway database, with screenshots and a video (after `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; then `make down EXTERNAL=1 E2E_DB=1`)
 make down    # removes the database, backend and dev-server containers (not while `make test-backend` runs)
 ```
 
-The integrated environment (`make env`, `make up`, `make smoke`, `make down`) is task X2 and is described in `infra/README.md`, together with the headless Electron run against it (`make smoke-external`); the first run of its GitHub workflow is still to come.
+The integrated environment (`make env`, `make up`, `make smoke`, `make down`) is task X2 and is described in `infra/README.md`, together with the headless Electron run against it (`make smoke-external`); the Stack and E2E workflows run it on GitHub on every push to `dev` and `main`.
 
 ## AI setup
 

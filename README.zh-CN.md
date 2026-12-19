@@ -121,7 +121,7 @@
 | 层 | 技术 |
 |---|---|
 | 桌面外壳 | Electron，使用 electron-builder 打包（Windows NSIS；Linux AppImage 和 deb） |
-| 界面 | Angular、Tailwind CSS、Font Awesome Free（`fas fa-*`）、AOS 动画、i18n `en` + `pt-BR` |
+| 界面 | Angular、Tailwind CSS、Font Awesome Free（`fas fa-*`）、AOS 动画、七种语言的 i18n（`en`、`es`、`ja`、`ko`、`pt-BR`、`zh-CN`、`zh-TW`） |
 | 后端 | 基于 JDK 27.0.1.1 的 Quarkus（REST、JDBC、RestClient），使用 Maven 构建 |
 | 安装包中的 Java 运行时 | 经 jlink 精简的 JRE 27 + Quarkus JVM 模式 |
 | 数据库 | PostgreSQL：开发时用 Docker，安装后的应用使用内嵌二进制文件 |
@@ -135,22 +135,22 @@
 
 Windows（NSIS）和 Linux（AppImage、deb）的安装包由 `make -C desktop package` 在 Docker 中构建；从 `v<version>` 标签起，由发布工作流作为草稿发布生成；它们连同 SHA-256 校验和发布在 [releases 页面](https://github.com/czarist/ShipCheck/releases)（首个已发布版本：0.2.0.1）。它们免费且未签名，因此 Windows 可能会显示 SmartScreen 警告；没有自动更新，请手动下载新版本。
 
-### 从源码运行（计划中）
+### 从源码运行（开发环境，在 Docker 中）
 
 要求：Docker、Docker Compose、git 以及 GNU make 4.2 或更高版本。你的机器上不会安装其他任何东西。
 
 ```sh
 make env     # 仅一次：生成本地 .env，其中包含生成的会话令牌（从不打印）
 make up      # 在 Docker 中启动数据库、后端和前端开发服务器（FRONTEND=0：仅后端）
-make samples   # 生成示例构建和输入录制（一次即可，在 `make smoke` 之前；`make samples-export DEST=<folder>` 会将它们复制到主机）
-make smoke   # 对运行中的环境进行 HTTP、Build Integrity 流程（示例构建）、已发布端口和日志检查
+make samples   # 生成所有模块的示例（一次即可，在 `make smoke` 之前；`make samples-export DEST=<folder>` 会将它们复制到主机）
+make smoke   # 对运行中的环境进行 HTTP、每个模块在其示例上的流程、已发布端口和日志检查
 make test    # 各部分的快速测试
 make smoke-external EXTERNAL=1   # 针对该环境运行真实的 Electron 应用（在 `make up EXTERNAL=1`、`make frontend-build`、`make desktop-image` 之后）
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # 针对真实后端和一次性数据库，遍历真实应用的每个界面，附带截图和视频（在 `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1` 之后；然后 `make down EXTERNAL=1 E2E_DB=1`）
 make down    # 删除数据库、后端和开发服务器容器（`make test-backend` 运行期间不要执行）
 ```
 
-集成环境（`make env`、`make up`、`make smoke`、`make down`）是任务 X2，在 `infra/README.md` 中有说明，其中还包括针对它的无头 Electron 运行（`make smoke-external`）；其 GitHub 工作流的首次运行尚未发生。
+集成环境（`make env`、`make up`、`make smoke`、`make down`）是任务 X2，在 `infra/README.md` 中有说明，其中还包括针对它的无头 Electron 运行（`make smoke-external`）；Stack 和 E2E 工作流会在每次推送到 `dev` 和 `main` 时在 GitHub 上运行它。
 
 ## 配置 AI
 

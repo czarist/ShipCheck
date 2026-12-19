@@ -121,7 +121,7 @@
 | 계층 | 기술 |
 |---|---|
 | 데스크톱 셸 | Electron, electron-builder로 패키징 (Windows NSIS, Linux AppImage 및 deb) |
-| 인터페이스 | Angular, Tailwind CSS, Font Awesome Free (`fas fa-*`), AOS 애니메이션, i18n `en` + `pt-BR` |
+| 인터페이스 | Angular, Tailwind CSS, Font Awesome Free (`fas fa-*`), AOS 애니메이션, 7개 언어 i18n(`en`, `es`, `ja`, `ko`, `pt-BR`, `zh-CN`, `zh-TW`) |
 | 백엔드 | JDK 27.0.1.1 기반 Quarkus (REST, JDBC, RestClient), Maven으로 빌드 |
 | 설치 프로그램 내 Java 런타임 | jlink로 줄인 JRE 27 + Quarkus JVM 모드 |
 | 데이터베이스 | PostgreSQL: 개발에서는 Docker, 설치된 앱에서는 내장 바이너리 |
@@ -135,22 +135,22 @@
 
 Windows(NSIS) 및 Linux(AppImage, deb)용 설치 프로그램은 `make -C desktop package`로 Docker에서 빌드되며, `v<version>` 태그가 생성되면 릴리스 워크플로가 초안 릴리스로 빌드합니다. 설치 프로그램은 SHA-256 체크섬과 함께 [릴리스 페이지](https://github.com/czarist/ShipCheck/releases)에 게시됩니다(첫 게시 릴리스: 0.2.0.1). 무료이며 서명되지 않았으므로 Windows에서 SmartScreen 경고가 표시될 수 있습니다. 자동 업데이트는 없으므로 새 버전은 직접 내려받으세요.
 
-### 소스에서 실행 (예정)
+### 소스에서 실행 (개발용, Docker 안에서)
 
 요구 사항: Docker, Docker Compose, git, GNU make 4.2 이상. 그 외에는 컴퓨터에 아무것도 설치하지 않습니다.
 
 ```sh
 make env     # 최초 1회: 생성된 세션 토큰이 들어 있는 로컬 .env (출력되지 않음)
 make up      # Docker에서 데이터베이스, 백엔드, 프론트엔드 개발 서버 실행 (FRONTEND=0: 백엔드만)
-make samples   # 샘플 빌드와 입력 녹화 생성 (`make smoke` 전에 1회; `make samples-export DEST=<folder>`는 호스트로 복사)
-make smoke   # 실행 중인 환경의 HTTP, Build Integrity 흐름(샘플 빌드), 게시된 포트 및 로그 점검
+make samples   # 모든 모듈의 샘플 생성 (`make smoke` 전에 1회; `make samples-export DEST=<folder>`는 호스트로 복사)
+make smoke   # 실행 중인 환경의 HTTP, 각 모듈의 샘플 흐름, 게시된 포트 및 로그 점검
 make test    # 모든 구성 요소의 빠른 테스트
 make smoke-external EXTERNAL=1   # 스택을 대상으로 한 실제 Electron 앱 (`make up EXTERNAL=1`, `make frontend-build`, `make desktop-image` 이후)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # 실제 앱의 모든 화면을 실제 백엔드와 일회용 데이터베이스로 점검, 스크린샷 및 동영상 포함 (`make up FRONTEND=0 EXTERNAL=1 E2E_DB=1` 이후; 그다음 `make down EXTERNAL=1 E2E_DB=1`)
 make down    # 데이터베이스, 백엔드, 개발 서버 컨테이너 제거 (`make test-backend` 실행 중에는 사용하지 않음)
 ```
 
-통합 환경(`make env`, `make up`, `make smoke`, `make down`)은 작업 X2이며, 이에 대한 헤드리스 Electron 실행(`make smoke-external`)과 함께 `infra/README.md`에 설명되어 있습니다. 해당 GitHub 워크플로의 첫 실행은 아직 이루어지지 않았습니다.
+통합 환경(`make env`, `make up`, `make smoke`, `make down`)은 작업 X2이며, 이에 대한 헤드리스 Electron 실행(`make smoke-external`)과 함께 `infra/README.md`에 설명되어 있습니다. Stack 및 E2E 워크플로가 `dev`와 `main`에 push할 때마다 GitHub에서 실행합니다.
 
 ## AI 설정
 

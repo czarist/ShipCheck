@@ -121,7 +121,7 @@
 | 層級 | 技術 |
 |---|---|
 | 桌面外殼 | Electron，以 electron-builder 打包（Windows NSIS；Linux AppImage 與 deb） |
-| 介面 | Angular、Tailwind CSS、Font Awesome Free（`fas fa-*`）、AOS 動畫、i18n `en` + `pt-BR` |
+| 介面 | Angular、Tailwind CSS、Font Awesome Free（`fas fa-*`）、AOS 動畫、七種語言的 i18n（`en`、`es`、`ja`、`ko`、`pt-BR`、`zh-CN`、`zh-TW`） |
 | 後端 | 基於 JDK 27.0.1.1 的 Quarkus（REST、JDBC、RestClient），以 Maven 建置 |
 | 安裝程式中的 Java 執行環境 | 以 jlink 精簡的 JRE 27 + Quarkus JVM 模式 |
 | 資料庫 | PostgreSQL：開發時使用 Docker，安裝後的應用程式使用內嵌的二進位檔 |
@@ -135,22 +135,22 @@
 
 Windows（NSIS）與 Linux（AppImage、deb）的安裝程式由 `make -C desktop package` 在 Docker 中建置，並在建立 `v<version>` 標籤時由 release workflow 以草稿 release 的形式建置；它們連同 SHA-256 檢查碼發布於 [releases 頁面](https://github.com/czarist/ShipCheck/releases)（第一個發行版本：0.2.0.1）。它們免費且未經簽署，因此 Windows 可能會顯示 SmartScreen 警告；沒有自動更新，請手動下載新版本。
 
-### 從原始碼執行（規劃中）
+### 從原始碼執行（開發環境，在 Docker 中）
 
 需求：Docker、Docker Compose、git，以及 GNU make 4.2 或更新版本。你的電腦上不會安裝其他任何東西。
 
 ```sh
 make env     # once: a local .env with a generated session token (never printed)
 make up      # database, backend and frontend dev server in Docker (FRONTEND=0: backend only)
-make samples   # generate the sample builds and input recordings (once, before `make smoke`; `make samples-export DEST=<folder>` copies them to the host)
-make smoke   # HTTP, Build Integrity flow (sample builds), published-port and log checks of the running environment
+make samples   # 產生所有模組的範例（在 `make smoke` 之前執行一次；`make samples-export DEST=<folder>` 會複製到主機）
+make smoke   # 對執行中的環境檢查 HTTP、每個模組在其範例上的流程、已發布的連接埠與記錄
 make test    # fast tests of every part
 make smoke-external EXTERNAL=1   # the real Electron app against the stack (after `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # every screen of the real app against the real backend and a throwaway database, with screenshots and a video (after `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; then `make down EXTERNAL=1 E2E_DB=1`)
 make down    # removes the database, backend and dev-server containers (not while `make test-backend` runs)
 ```
 
-整合環境（`make env`、`make up`、`make smoke`、`make down`）是任務 X2，說明於 `infra/README.md`，其中也包含針對它執行的無頭 Electron 執行（`make smoke-external`）；其 GitHub workflow 的首次執行尚未進行。
+整合環境（`make env`、`make up`、`make smoke`、`make down`）是任務 X2，說明於 `infra/README.md`，其中也包含針對它執行的無頭 Electron 執行（`make smoke-external`）；Stack 與 E2E workflow 會在每次推送到 `dev` 與 `main` 時於 GitHub 上執行它。
 
 ## AI 設定
 

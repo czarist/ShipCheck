@@ -121,7 +121,7 @@ As versões são fixadas quando cada parte entra: JDK 27.0.1.1 e a última vers�
 | Camada | Tecnologia |
 |---|---|
 | Shell desktop | Electron, empacotado com electron-builder (Windows NSIS; Linux AppImage e deb) |
-| Interface | Angular, Tailwind CSS, Font Awesome Free (`fas fa-*`), animações AOS, i18n `en` + `pt-BR` |
+| Interface | Angular, Tailwind CSS, Font Awesome Free (`fas fa-*`), animações AOS, i18n em sete idiomas (`en`, `es`, `ja`, `ko`, `pt-BR`, `zh-CN`, `zh-TW`) |
 | Backend | Quarkus no JDK 27.0.1.1 (REST, JDBC, RestClient), build com Maven |
 | Java no instalador | JRE reduzido com jlink (27) + Quarkus em modo JVM |
 | Banco de dados | PostgreSQL: Docker no desenvolvimento, binários embutidos no app instalado |
@@ -135,22 +135,22 @@ As versões são fixadas quando cada parte entra: JDK 27.0.1.1 e a última vers�
 
 Os instaladores para Windows (NSIS) e Linux (AppImage, deb) são gerados no Docker por `make -C desktop package` e, a partir de uma tag `v<versão>`, pelo workflow de release como um rascunho de release; eles são publicados na [página de releases](https://github.com/czarist/ShipCheck/releases), com checksums SHA-256 (primeira release publicada: 0.2.0.1). São gratuitos e sem assinatura digital, então o Windows pode mostrar um aviso do SmartScreen; não há atualização automática, baixe as novas versões manualmente.
 
-### Rodar pelo código-fonte (planejado)
+### Rodar pelo código-fonte (desenvolvimento, no Docker)
 
 Requisitos: Docker, Docker Compose, git e GNU make 4.2 ou superior. Nada mais é instalado na sua máquina.
 
 ```sh
 make env     # uma vez: um .env local com um token de sessão gerado (nunca impresso)
 make up      # banco, backend e servidor de desenvolvimento do frontend no Docker (FRONTEND=0: só o backend)
-make samples   # gera as builds e as gravações de entrada de exemplo (uma vez, antes de `make smoke`; `make samples-export DEST=<pasta>` copia tudo para o host)
-make smoke   # verificações de HTTP, fluxo do Build Integrity (builds de exemplo), portas publicadas e logs do ambiente em execução
+make samples   # gera os exemplos de todos os módulos (uma vez, antes de `make smoke`; `make samples-export DEST=<pasta>` copia tudo para o host)
+make smoke   # verificações de HTTP, fluxo de cada módulo nos seus exemplos, portas publicadas e logs do ambiente em execução
 make test    # testes rápidos de todas as partes
 make smoke-external EXTERNAL=1   # o app Electron real contra o ambiente (depois de `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # todas as telas do app real contra o backend real e um banco descartável, com capturas de tela e vídeo (depois de `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; depois `make down EXTERNAL=1 E2E_DB=1`)
 make down    # remove os contêineres do banco, do backend e do servidor de desenvolvimento (não durante `make test-backend`)
 ```
 
-O ambiente integrado (`make env`, `make up`, `make smoke`, `make down`) é a tarefa X2 e está descrito em `infra/README.md`, junto com a execução do Electron sem tela contra ele (`make smoke-external`); a primeira execução do seu workflow no GitHub ainda não aconteceu.
+O ambiente integrado (`make env`, `make up`, `make smoke`, `make down`) é a tarefa X2 e está descrito em `infra/README.md`, junto com a execução do Electron sem tela contra ele (`make smoke-external`); os workflows Stack e E2E o executam no GitHub a cada push em `dev` e `main`.
 
 ## Configurar a IA
 
