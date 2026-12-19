@@ -59,3 +59,8 @@ services:
         target: /out/version.gd
         bind:
           create_host_path: false
+      - type: bind
+        source: ./godot/addons/shipcheck/plugin.cfg
+        target: /out/plugin.cfg
+        bind:
+          create_host_path: false

@@ -197,6 +197,10 @@ const PARAMS := {
 	"exporter.frame_dropped": ["reason", "count"], "exporter.marker_dropped": ["reason", "count"],
 	"exporter.segment_empty": ["count"], "exporter.segments_exhausted": ["max", "count"],
 	"exporter.spool_failed": ["step", "error", "count"], "exporter.spool_discarded": ["name", "count"],
+	"exporter.build_folder_missing": ["folder"], "exporter.path_invalid": ["path"], "exporter.limit_files": ["limit"],
+	"exporter.file_unreadable": ["path"], "exporter.reference_missing": ["file", "target", "count"],
+	"exporter.pattern_unmatched": ["pattern", "count"], "exporter.link_skipped": ["path", "count"],
+	"exporter.platform_omitted": ["platform", "count"], "exporter.hook_output_unsupported": ["path"],
 }
 
 

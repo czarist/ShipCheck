@@ -24,4 +24,7 @@ extends RefCounted
 
 const VERSION := "$version"
 EOF
-echo "exporters: version $version written to addons/shipcheck/core/version.gd"
+# The plugin's own version line (plugin.cfg, mounted at /out/plugin.cfg), rewritten in place the same way.
+sed "s/^version=.*/version=\"$version\"/" /out/plugin.cfg > /tmp/plugin.cfg
+cat /tmp/plugin.cfg > /out/plugin.cfg
+echo "exporters: version $version written to addons/shipcheck/core/version.gd and addons/shipcheck/plugin.cfg"

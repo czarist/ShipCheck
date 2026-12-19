@@ -25,6 +25,15 @@ const TEXTS := {
 	"exporter.segments_exhausted": "{max} files were written, the most set for this capture: the capture stopped writing.",
 	"exporter.spool_failed": "The spool file failed at the step \"{step}\"; the capture stopped.",
 	"exporter.spool_discarded": "The spool file \"{name}\" left by an earlier run was deleted.",
+	"exporter.build_folder_missing": "The build folder \"{folder}\" does not exist.",
+	"exporter.path_invalid": "The build holds a file whose path cannot be listed in a manifest: \"{path}\" (a control character, a backslash, or over 1024 code points); nothing was written.",
+	"exporter.limit_files": "The manifest would list more than {limit} files, the most the format allows: name what to list with the setting \"list\" (the critical and required files); nothing was written.",
+	"exporter.file_unreadable": "\"{path}\" could not be read, so it could not be hashed; nothing was written.",
+	"exporter.reference_missing": "\"{file}\" declares the reference \"{target}\", which is not in the build folder ({count} such references); nothing was written.",
+	"exporter.pattern_unmatched": "{count} pattern(s) in the settings matched no file of the build, the first is \"{pattern}\".",
+	"exporter.link_skipped": "{count} link(s) in the build folder were not followed and are not listed, the first is \"{path}\".",
+	"exporter.platform_omitted": "The platform \"{platform}\" is not a valid build.platform, so the member was left out.",
+	"exporter.hook_output_unsupported": "The export wrote \"{path}\", which is not a pack (.pck or .zip): the manifest is not written on export for it, run the manifest command after the export.",
 }
 
 

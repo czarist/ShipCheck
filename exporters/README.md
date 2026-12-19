@@ -1,6 +1,6 @@
 # ShipCheck exporters
 
-Engine exporters that write the seven ShipCheck input files from inside the engine (`docs/exporters.md`, approved, 0.1.2). This folder is the **exporters lane** (`AGENTS.md`, `DECISIONS.md` #51 to #54). Task E1 is the base: the engine-free Godot core and its tests. Task E2 adds the Godot runtime capture and the performance capture. The editor plugin, the capture of the other formats and Unity come in later E tasks. Nothing here is installed in a game yet.
+Engine exporters that write the seven ShipCheck input files from inside the engine (`docs/exporters.md`, approved, 0.1.3). This folder is the **exporters lane** (`AGENTS.md`, `DECISIONS.md` #51 to #54). Task E1 is the base: the engine-free Godot core and its tests. Task E2 adds the Godot runtime capture and the performance capture. Task E3 adds the build manifest exporter (the walk and hashing core, the export hook for packs, a command for the other builds). The capture of the other formats and Unity come in later E tasks. Nothing here is installed in a game yet.
 
 ## Layout
 
@@ -97,6 +97,48 @@ Settings (`ProjectSettings`, engine-native, not a ShipCheck format): `shipcheck/
 
 **Measured on Godot 4.8 headless** (this machine, in the pinned image; a bound, not a promise for a real game): one `frame` call costs about 3 microseconds including the spool writes (11 with the line counter on). A synthetic session of 1.2 million frames wrote 6 files (about 170000 frames, 6 MiB each) and ignored the rest; the session ran in a fresh process and its memory peak rose by about 9.5 MiB (the test bound is 16 MiB; holding every row would add about 38 MB of cells alone), from the finishing of one file. `frame` allocates nothing; a flush of the buffer allocates one 128 KiB copy and a file is built in one array of at most 6 MiB.
 
+## The build manifest (E3)
+
+The manifest exporter reads an exported build folder, hashes what it lists and writes `shipcheck.manifest.json` into that folder (`docs/manifest.md`, `docs/exporters.md` 3.1). It never runs, changes or deletes anything of the build, and it never overwrites a manifest (`exporter.file_exists`: clean the folder of the old one).
+
+| File | Role |
+| --- | --- |
+| `core/build/builder.gd` | `build(config)` gives the model and the problems, `write(config)` also writes through the E1 validator, writer and sink, with `x-exporter` set. Engine-free. |
+| `core/build/walk.gd` | The walk: names sorted in each folder, hidden files included, links not followed, an iterative stack. It holds at most the limit plus one path; a file that is only counted (ignored, outside the list) is not kept. |
+| `core/build/pattern.gd` | The path patterns of the settings (`*`, `?`, a segment `**`; a pattern also covers what is below a folder it matches). The manifest holds exact paths only. |
+| `core/build/platform.gd`, `notes.gd` | `build.platform` from the export features (`windows-x64`, `linux-x64`, ...; no match, no member), and the counted notes. |
+| `editor/manifest_hook.gd`, `plugin.gd`, `plugin.cfg` | The export hook (`EditorExportPlugin`), registered by the plugin. Glue, outside the gate. |
+| `editor/write_manifest.gd` | The command, for a CI step after the export. Glue, outside the gate. |
+| `editor/manifest_settings.gd`, `manifest_run.gd` | Settings into the builder's config; the messages on the log. |
+
+**What it lists.** Every file below the build folder, with `size` and the SHA-256 (streamed in chunks of 1 MiB, never loaded whole), in the ordinal order of the paths, with the format's defaults left out (`required` true, `critical` false, group `default`). Not listed: the manifest at the root, files that `ignore` covers, and, when `list` names a subset, the files outside it. `unexpected` is written only when `unexpected_report` is on or `ignore` is not empty; `build.name` and `build.version` come from the settings or the project (`application/config/name`, `application/config/version`), cleaned and cut, and a label that ends up empty is left out. The file holds no absolute path and no time.
+
+**What it refuses (nothing is written, one code with its parameters).** `exporter.config_invalid` (the first wrong setting), `exporter.build_folder_missing`, `exporter.path_invalid` (a path the manifest cannot hold: never renamed), `exporter.file_unreadable`, `exporter.reference_missing` (a declared reference that is not in the build folder or the manifest's own path, checked before any hashing; the first one and the number of them), `exporter.limit_files` (more than 100000 files to list and no `list` that brings it under), and the E1 validator's own `exporter.model_invalid` (at most 20 problems). What it says and still writes: `exporter.pattern_unmatched`, `exporter.link_skipped`, `exporter.platform_omitted`.
+
+**Settings** (`ProjectSettings`, in the `[shipcheck]` section of `project.godot`, `manifest/...`):
+
+| Key | Meaning |
+| --- | --- |
+| `write_on_export` | bool, false. The export hook writes the manifest after a pack export. |
+| `build_name`, `build_version`, `build_platform` | Labels; empty means the project's name and version and the platform of the export. |
+| `rules` | Array of `{match, group, critical, required}`. In order, the last rule that matches a file sets each member. |
+| `list` | Array of patterns. Lists only the files they match; `unexpected_report` must stay off. The way to describe a build of more than 100000 files. |
+| `ignore` | Array of exact paths or folders: not listed, never reported as unexpected. |
+| `unexpected_report` | bool, false (`docs/manifest.md` 3.4). |
+| `references` | Array of `{match, paths}`: the files each match needs, as exact paths. |
+
+**The hook never fails the export.** A refused manifest only prints its code on the log and the export still succeeds. A CI that needs a hard failure must use the command (exit 1 on a refusal).
+
+**Command** (for an executable build, and for CI):
+
+```text
+godot --headless --path <project> --script res://addons/shipcheck/editor/write_manifest.gd -- --manifest-folder=<build folder>
+```
+
+Exit code 0 written, 1 refused (the reason is on stderr), 2 a wrong argument.
+
+**The hook, what was checked.** In the pinned Godot 4.8, headless, without export templates: `--export-pack` runs the plugin, `_export_begin` gives the output path and `_export_end` runs after the pack is complete (its SHA-256 read there equals `sha256sum` of the final file; a test does this with a real export and checks the manifest). The hook therefore writes the manifest only after a `.pck` or `.zip` export. A platform export (an executable) stops without export templates here, so it is **not proved** that the executable is final at `_export_end`, and a platform may change it afterwards: for that use the command.
+
 ## Conformance vectors
 
 `conformance/` is the same for every engine (`docs/exporters.md` 4.4). The vectors were made like this:
@@ -154,7 +196,7 @@ Some limits are too large or too exact to write in JSON, so `tests/unit/test_for
 
   A script with no method is left out.
 
-The latest local run (E2) measured 99.40% of lines (1333 of 1341), 100% of methods (136 of 136) and 95.24% of classes (20 of 21). The lines never run need a failing disk: two in `sink.gd` (the size-mismatch branch of `commit` and the branch of `_length` for a temporary file that cannot be read back), two in `spool.gd` and four in `perf_capture.gd`, all failure branches of the disk (a buffer that cannot be written, the spool of the next file that cannot be opened at a rollover). The one class not counted is `sink.gd`, 7 of 9 methods fully executed.
+The latest local run (E3) measured 99.40% of lines (1664 of 1674), 100% of methods (164 of 164) and 96.15% of classes (25 of 26); two lines of `builder.gd` did not run. The lines never run need a failing disk: two in `sink.gd` (the size-mismatch branch of `commit` and the branch of `_length` for a temporary file that cannot be read back), two in `spool.gd` and four in `perf_capture.gd` (E2), all failure branches of the disk (a buffer that cannot be written, the spool of the next file that cannot be opened at a rollover). The one class not counted is `sink.gd`, 7 of 9 methods fully executed.
 
 Measured: `addons/shipcheck/core/**`, which is the shipped engine-free code. Not measured: `tests/**` and `tools/**`. The editor and runtime glue that later E tasks add is outside the gate (EX-6). It will be covered by the fixture project and the round trip, with the number reported.
 
@@ -168,7 +210,7 @@ Measured: `addons/shipcheck/core/**`, which is the shipped engine-free code. Not
 
 ## What is not proved here
 
-- **No editor plugin, no scene reader and no Unity Core yet.** The runtime node has not run inside a game with a window, a real renderer or a real scene switch: a headless child process and a fake `current_scene` prove the plumbing. Real draw-call numbers, real frame times, a real release export (the guard is proved with the debug-build flag as an argument; `OS.is_debug_build()` is true in the test binary) and Windows are not proved. Only the performance capture is built on the runtime core; the other runtime formats (E4, E5) are not. It also does not check that the manifest's `references` exist in the build (that belongs to the scene reader, E3).
+- **No scene reader and no Unity Core yet; the editor plugin is only the manifest hook.** The runtime node has not run inside a game with a window, a real renderer or a real scene switch: a headless child process and a fake `current_scene` prove the plumbing. Real draw-call numbers, real frame times, a real release export (the guard is proved with the debug-build flag as an argument; `OS.is_debug_build()` is true in the test binary) and Windows are not proved. Only the performance capture is built on the runtime core; the other runtime formats (E4, E5) are not. The manifest hook is proved only for a pack export; a platform export (an executable) needs export templates, which the image does not have, so whether the executable is final when the hook runs is not proved (use the command). The plugin has not been used from the editor window (only headless). Windows paths and a build folder on another file system are not proved. A build of exactly 100000 files is tested through the lowered limit (`max_files`), not with 100000 real files.
 - **No real backend round trip.** The vectors prove the bytes and the limits of each format document. A round trip through the real backend is X20/X21.
 - **The network scan reads names only.** `tests/unit/test_security.gd` scans the shipped source for network and process APIs, URLs and secret-like assignments. It proves nothing about the engine itself.
 - **CI does not run this lane yet.** That is X19. The image runs as uid 1000 with read-only mounts and copies the project to `/tmp`, so a runner whose checkout belongs to uid 1001 should work, but this has not been checked on GitHub.
