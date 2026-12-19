@@ -1,0 +1,66 @@
+# Exporters lane (task X19). CI only calls `make` targets: the logic lives in the Makefile
+# and in exporters/Makefile (DECISIONS.md #21, #51), so a local run and CI do the same thing.
+# The lane reads the seven format documents (the conformance vectors are pinned to the sizes and
+# SHA-256 they print) and docs/exporters.md, so each of them is a trigger.
+# Path filters are not evaluated for tag pushes: a tag runs every workflow.
+# Keep the push and pull_request path lists identical (checked by `make test-infra`).
+name: Exporters
+
+on:
+  push:
+    branches: [main, dev]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+.[0-9]+']
+    paths:
+      - 'exporters/**'
+      - 'docs/exporters.md'
+      - 'docs/manifest.md'
+      - 'docs/input-sequence.md'
+      - 'docs/performance-budget.md'
+      - 'docs/audio-cues.md'
+      - 'docs/ui-contrast.md'
+      - 'docs/layout-stress.md'
+      - 'docs/session-stability.md'
+      - 'VERSION'
+      - 'Makefile'
+      - 'docker-compose*.yml'
+      - '.env.example'
+      - '.github/workflows/exporters.yml'
+  pull_request:
+    paths:
+      - 'exporters/**'
+      - 'docs/exporters.md'
+      - 'docs/manifest.md'
+      - 'docs/input-sequence.md'
+      - 'docs/performance-budget.md'
+      - 'docs/audio-cues.md'
+      - 'docs/ui-contrast.md'
+      - 'docs/layout-stress.md'
+      - 'docs/session-stability.md'
+      - 'VERSION'
+      - 'Makefile'
+      - 'docker-compose*.yml'
+      - '.env.example'
+      - '.github/workflows/exporters.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: make test-exporters
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tool versions
+        run: make info
+      - name: Exporters tests in Docker (Godot headless)
+        run: make test-exporters

@@ -20,7 +20,7 @@ WORKFLOWS = sorted(path for path in (ROOT / ".github" / "workflows").glob("*.y*m
 SMOKE_RUN = ("powershell -NoProfile -ExecutionPolicy Bypass -File desktop\\scripts\\smoke-windows.ps1"
              " -ReleaseDir release-files -WorkDir $env:RUNNER_TEMP -KeepWorkDir")
 SMOKE_RUN_LINE = re.compile(r"^        run: " + re.escape(SMOKE_RUN) + r"$")
-LANES = {"backend": "test-backend", "frontend": "test-frontend", "desktop": "test-desktop"}
+LANES = {"backend": "test-backend", "frontend": "test-frontend", "desktop": "test-desktop", "exporters": "test-exporters"}
 COMMON_PATHS = {"VERSION", "Makefile", "docker-compose*.yml", ".env.example"}
 # Folders, contracts (AGENTS.md "Contracts") and shared inputs each lane's tests depend on.
 LANE_INPUTS = {
@@ -37,6 +37,12 @@ LANE_INPUTS = {
     "desktop": {
         "desktop/**", "frontend/**",
         "docs/desktop.md", "docs/api.md", "docs/api.openapi.yaml", "docs/i18n.md", "logos/**",
+    },
+    # X19: the conformance vectors are pinned to the sizes and hashes the seven format documents print.
+    "exporters": {
+        "exporters/**", "docs/exporters.md",
+        "docs/manifest.md", "docs/input-sequence.md", "docs/performance-budget.md", "docs/audio-cues.md",
+        "docs/ui-contrast.md", "docs/layout-stress.md", "docs/session-stability.md",
     },
 }
 TAG_PATTERN = "v[0-9]+.[0-9]+.[0-9]+.[0-9]+"
@@ -67,7 +73,7 @@ def jobs(text):
 class WorkflowRules(unittest.TestCase):
     def test_workflows_exist_for_every_lane_and_for_infra(self):
         names = {path.stem for path in WORKFLOWS}
-        self.assertTrue({"backend", "frontend", "desktop", "infra", "licenses", "security", "stack", "e2e"} <= names, names)
+        self.assertTrue({"backend", "frontend", "desktop", "exporters", "infra", "licenses", "security", "stack", "e2e"} <= names, names)
 
     def test_each_workflow(self):
         for path in WORKFLOWS:
@@ -115,6 +121,11 @@ class WorkflowRules(unittest.TestCase):
                 self.assertTrue(COMMON_PATHS <= paths, COMMON_PATHS - paths)
                 self.assertIn(f"run: make {target}\n", text)
 
+    def test_exporters_lane_is_in_the_root_makefile(self):
+        # X19, DECISIONS.md #51: the one lane added to LANES after #21, so test, version and the licence check include it.
+        make = (ROOT / "Makefile").read_text(encoding="utf-8")
+        self.assertRegex(make, r"(?m)^LANES := backend frontend desktop exporters$")
+
     def test_each_lane_runs_when_a_contract_or_input_it_consumes_changes(self):
         for lane, required in LANE_INPUTS.items():
             text = (ROOT / ".github" / "workflows" / f"{lane}.yml").read_text(encoding="utf-8")
@@ -154,6 +165,7 @@ class WorkflowRules(unittest.TestCase):
         paths = set(trigger_paths(licenses, "push"))
         self.assertTrue({"THIRD_PARTY_NOTICES.md", "DECISIONS.md", "infra/**"} <= paths)
         self.assertTrue({"frontend/package-lock.json", "desktop/package-lock.json", "backend/**/pom.xml"} <= paths)
+        self.assertIn("exporters/Makefile", paths)  # X19: the lane publishes an empty inventory through its Makefile
 
     def test_security_workflow_runs_the_scanners_on_the_whole_history_and_every_week(self):
         text = (ROOT / ".github" / "workflows" / "security.yml").read_text(encoding="utf-8")
@@ -165,7 +177,7 @@ class WorkflowRules(unittest.TestCase):
         for event in ("push", "pull_request"):
             with self.subTest(event=event):
                 paths = set(trigger_paths(text, event))
-                self.assertTrue({"backend/**", "frontend/**", "desktop/**", "infra/**", ".github/**"} <= paths, paths)
+                self.assertTrue({"backend/**", "frontend/**", "desktop/**", "exporters/**", "infra/**", ".github/**"} <= paths, paths)
                 self.assertTrue(COMMON_PATHS <= paths, COMMON_PATHS - paths)
         self.assertIn("timeout-minutes: 60\n", text)  # the cold build of the backend image and of the two tool images
 

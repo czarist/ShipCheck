@@ -6,7 +6,7 @@
 # Git Bash would rewrite container paths in arguments; harmless elsewhere.
 export MSYS_NO_PATHCONV := 1
 
-LANES := backend frontend desktop
+LANES := backend frontend desktop exporters
 ENV_FILE := $(if $(wildcard .env),.env,.env.example)
 # -p wins over COMPOSE_PROJECT_NAME (environment or .env), so `make down`
 # can never be redirected onto another project.
@@ -49,7 +49,7 @@ help:
 	@echo Security scanners: security security-selftest - LANES=frontend narrows the run, SECURITY_FAIL_ON=high|medium|low|critical sets the threshold
 	@echo CI cache: cache-maven-restore cache-maven-save - the backend Maven volume as infra/reports/m2-cache/m2.tar, for actions/cache
 	@echo CI cache of docker build: cache-buildkit-seed cache-buildkit-save - the BuildKit Maven mount of backend/Dockerfile as infra/reports/m2-buildkit-cache/m2.tar
-	@echo Lane targets: test-backend test-frontend test-desktop delegate to the lane Makefile
+	@echo Lane targets: test-backend test-frontend test-desktop test-exporters delegate to the lane Makefile
 
 # Versions of the host tools; CI prints them first so a runner change is visible in the log.
 info:
