@@ -62,6 +62,9 @@ func _run(args: PackedStringArray) -> int:
 		if not (name.begins_with("test_") and name.ends_with(".gd")):
 			continue
 		var script: GDScript = load(UNIT.path_join(name))
+		if script == null:
+			failed.append(name + ": the test file does not load")
+			continue
 		for method in script.get_script_method_list():
 			var test: String = method["name"]
 			if not test.begins_with("test_") or (filter != "" and not (name + ":" + test).contains(filter)):

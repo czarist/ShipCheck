@@ -184,15 +184,61 @@ func test_the_format_table() -> void:
 	equal(Formats.suffix("pdf"), "", "an unknown id")
 
 
+## The parameters each code is given (a problem Dictionary or a counted note), the contract of its text.
+const PARAMS := {
+	"exporter.model_invalid": ["problem", "pointer"], "exporter.format_unknown": ["format"],
+	"exporter.file_too_large": ["size", "limit"], "exporter.name_invalid": ["stem", "suffix"],
+	"exporter.destination_refused": ["destination"], "exporter.destination_missing": ["folder"],
+	"exporter.names_exhausted": ["first", "last"], "exporter.file_exists": ["name"],
+	"exporter.write_failed": ["name", "step", "error"], "exporter.capture_not_requested": [],
+	"exporter.capture_release_blocked": [], "exporter.capture_already_running": [],
+	"exporter.config_invalid": ["key"], "exporter.switch_invalid": ["argument"],
+	"exporter.scene_id_invalid": ["scene"], "exporter.scene_unmapped": ["scene", "count"],
+	"exporter.frame_dropped": ["reason", "count"], "exporter.marker_dropped": ["reason", "count"],
+	"exporter.segment_empty": ["count"], "exporter.segments_exhausted": ["max", "count"],
+	"exporter.spool_failed": ["step", "error", "count"], "exporter.spool_discarded": ["name", "count"],
+}
+
+
+func _gd_files(folder: String, found: Array) -> void:
+	for name in DirAccess.get_files_at(folder):
+		if name.ends_with(".gd"):
+			found.append(folder.path_join(name))
+	for name in DirAccess.get_directories_at(folder):
+		_gd_files(folder.path_join(name), found)
+
+
 func test_every_code_has_an_english_text() -> void:
-	var used := ["exporter.model_invalid", "exporter.format_unknown", "exporter.file_too_large", "exporter.name_invalid",
-		"exporter.destination_refused", "exporter.destination_missing", "exporter.names_exhausted",
-		"exporter.file_exists", "exporter.write_failed"]
-	equal(Messages.codes().size(), used.size(), "the number of codes")
-	for code in used:
-		check(Messages.codes().has(code), code + " has a text")
+	var files := []
+	_gd_files("res://addons/shipcheck", files)
+	var used := {}
+	var literal := RegEx.create_from_string("\"(exporter\\.[a-z_]+)\"")
+	var inline := RegEx.create_from_string("\\{\"code\": \"(exporter\\.[a-z_]+)\"([^}]*)\\}")
+	var inline_keys := RegEx.create_from_string(", \"([a-z_]+)\":")
+	var note_name := RegEx.create_from_string("note\\(\"exporter\\.[a-z_]+\", \"([a-z_]+)\"")
+	for path in files:
+		if path.ends_with("/messages.gd"):
+			continue
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			for block in inline.search_all(line):
+				for key in inline_keys.search_all(block.get_string(2)):
+					check(PARAMS.get(block.get_string(1), []).has(key.get_string(1)), "%s: %s is given %s, which its text does not know" % [path, block.get_string(1), key.get_string(1)])
+			for found in literal.search_all(line):
+				var code := found.get_string(1)
+				used[code] = true
+				check(Messages.codes().has(code), "%s uses %s, which has no text" % [path, code])
+				var allowed: Array = PARAMS.get(code, [])
+				for key in note_name.search_all(line):
+					check(allowed.has(key.get_string(1)), "%s: the note %s names %s" % [path, code, key.get_string(1)])
 	for code in Messages.codes():
 		check(code.begins_with("exporter."), code + " is an exporter code")
+		check(used.has(code), code + " is defined and never used in the source")
+		check(PARAMS.has(code), code + " has no parameter list in this test")
+		var text: String = Messages.TEXTS[code]
+		check(text.strip_edges() != "", code + " has an empty text")
+		for holder in RegEx.create_from_string("\\{([a-z_]+)\\}").search_all(text):
+			check(PARAMS.get(code, []).has(holder.get_string(1)), "%s: {%s} is not a parameter" % [code, holder.get_string(1)])
+	equal(Messages.codes().size(), PARAMS.size(), "the parameter list covers every code and no other")
 	equal(Messages.text({"code": "exporter.file_exists", "name": "a.json"}), "exporter.file_exists: \"a.json\" already exists; it is never overwritten.", "a text")
 	equal(Messages.text({"code": "exporter.model_invalid", "problem": "invalid_value", "pointer": "/a"}), "exporter.model_invalid: The data is not valid: invalid_value at \"/a\".", "a model problem")
 	equal(Messages.text({}), ": Unknown problem.", "no code")

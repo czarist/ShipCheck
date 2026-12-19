@@ -48,3 +48,15 @@ static func scratch(name: String) -> String:
 		OS.execute("rm", ["-rf", path])
 	DirAccess.make_dir_recursive_absolute(path)
 	return path
+
+
+## Runs a script in a fresh Godot process on a pristine copy of the project (never the instrumented core):
+## {"code", "output"}. `args` go after `--`.
+static func child(script: String, args: Array, name: String = "child-project") -> Dictionary:
+	var project := scratch(name)
+	OS.execute("cp", ["-R", REPO.path_join("exporters/godot/."), project])
+	var output := []
+	var arguments := ["--headless", "--path", project, "--script", script, "--"]
+	arguments.append_array(args)
+	var code := OS.execute(OS.get_executable_path(), arguments, output, true)
+	return {"code": code, "output": "\n".join(output)}

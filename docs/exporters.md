@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| Version | **0.1.1** |
+| Version | **0.1.2** |
 | Status | **approved** 2026-12-19 (`DECISIONS.md` #51 to #54). |
 | Owner | the exporters lane (section 5); the seven input formats stay owned by the backend lane. |
 | Consumers | the proposed exporters lane (E tasks, section 11), infra (the lane's Makefile entry, workflow, release assets, the round-trip smoke) |
@@ -17,6 +17,7 @@
 | --- | --- | --- |
 | 0.1.0 | 2026-12-19 | First draft (B31): scope, engines, the mapping of each of the seven formats, architecture, lane, tests, versioning, distribution, security, decisions EX-1 to EX-16 and the tasks. |
 | 0.1.1 | 2026-12-19 | approved 2026-12-19, DECISIONS.md #51-#54; ownership moves to the exporters lane. E1 settles EX-6 as (b): no GDScript coverage tool is adopted (the one found, a GUT-based MIT addon, would add a test framework and is not proved on Godot 4.8), so the gate on Godot `core/` is the test runner's own line counter (`exporters/README.md`, "Coverage"). |
+| 0.1.2 | 2026-12-19 | E2 settles, for Godot 4.8 (checked headless in the pinned image): `OS.get_cmdline_user_args()` carries the switch; `Performance.get_monitor` has `MEMORY_STATIC` and `RENDER_TOTAL_DRAW_CALLS_IN_FRAME` and answers in the headless run (draw calls 0, a dummy renderer: the capture leaves `drawCalls` out under the headless display server, so a zero is never taken for a measurement); the rule for what a killed process leaves (4.3): at the next start the spool files of ours in the capture folder (`*.shipcheck-spool`, a valid stem and kind) are deleted and said (`exporter.spool_discarded`), one capture runs per folder at a time; frames that come before the first scene marker are written, as `docs/performance-budget.md` 2.4 allows (unscoped; the backend reports them as `frames_without_scene`); only a file of two or more scenes with no marker at all, which 2.4 refuses (`missing_member`, `invalid_value`), is not written: its frames are counted (`exporter.frame_dropped`, reason `no_scene`). The frame time is `round(delta / Engine.time_scale * 1000000)`, so a slowed game is measured as the machine ran it. A wrong `--shipcheck-*` argument starts nothing (`exporter.switch_invalid`). A capture with no frame writes no file (`exporter.segment_empty`). |
 
 ## 1. Goal and scope
 
@@ -206,7 +207,7 @@ The first three layers have **no engine dependency**, which is what makes them t
 
 ### 4.3 The runtime capture
 
-- **Start and stop.** Four ways, all opt-in: a call from game code (`ShipCheck.start_session`), a **command-line switch** read at start (Godot `OS.get_cmdline_user_args()`; a Unity player's command line, **to be checked**) for a harness or CI run, a developer-chosen hotkey (off by default), and the editor's own play button through a setting. Stop is a call, a quit notification or the editor stopping play; a quit always **finalises** the files (best effort: if the process is killed the spool files remain and the next start offers to finish them or deletes them by a documented rule).
+- **Start and stop.** Four ways, all opt-in: a call from game code (`ShipCheck.start_session`), a **command-line switch** read at start (Godot `OS.get_cmdline_user_args()`; a Unity player's command line, **to be checked**) for a harness or CI run, a developer-chosen hotkey (off by default), and the editor's own play button through a setting. Stop is a call, a quit notification or the editor stopping play; a quit always **finalises** the files (best effort: if the process is killed the spool files remain and the next start deletes them, say `exporter.spool_discarded`, by the rule of 0.1.2).
 - **Bounded memory.** The capture never holds a session in memory. Rows go into a **fixed-size buffer** (a few thousand rows, preallocated primitive arrays) and are written to a **spool file** per array when it fills; at the end, or at a rollover, the spools are joined into the one JSON document (the formats put the arrays in one object, in a fixed order). The memory held is the buffer plus the counters, whatever the session length, and a test proves it with a synthetic session far over the caps (6.1).
 - **Per-frame cost.** The sampler appends integers and reads the counters; it allocates nothing in the steady state (preallocated buffers, no string building per frame). The cost per frame is **measured** (6.1) and stated in the README; a capture that costs the game its budget is useless for performance work.
 - **Rollover.** At the thresholds of section 3 the segment is finalised and the next starts, with the header and the "current state" rows each format needs to stand alone. The number of segments is **bounded by the number the backend judges** (six for captures, recordings and logs, three for session series, `docs/performance-budget.md` 1.1 and the others): after that the capture stops writing and says `exporter.segments_exhausted`, so a forgotten session does not fill a disk (EX-14 decides the default and an override setting).

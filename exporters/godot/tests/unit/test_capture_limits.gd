@@ -1,0 +1,76 @@
+extends "res://tests/case.gd"
+## The limit and memory tests of the runtime capture (docs/exporters.md 6.1, "Property and limit"): a
+## synthetic session of far more rows than every cap, a synthetic clock, no wall-clock value in any file.
+
+const Format = preload("res://addons/shipcheck/core/formats/performance_budget.gd")
+const Model = preload("res://addons/shipcheck/core/model.gd")
+const PerfCapture = preload("res://addons/shipcheck/core/capture/perf_capture.gd")
+const Rollover = preload("res://addons/shipcheck/core/capture/rollover.gd")
+
+const FRAMES := 1200000
+const MIB := 1048576
+
+
+func _config(folder: String) -> Dictionary:
+	return {"requested": true, "debug_build": true, "folder": folder, "stem": "big", "metrics": ["drawCalls", "memoryBytes"], "name": "synthetic"}
+
+
+func test_a_session_far_over_every_cap_stays_bounded_and_inside_the_limits() -> void:
+	# In a fresh process, so the peak is the session's own and the check never depends on earlier tests.
+	var folder := scratch("limits-big")
+	var run := child("res://tests/support/big_session.gd", [folder, str(FRAMES)], "child-big")
+	var found := RegEx.create_from_string("RESULT (\\{.*\\})").search(run["output"])
+	check(run["code"] == 0 and found != null, "the child ran: " + run["output"].right(500))
+	if found == null:
+		return
+	var result: Dictionary = Model.integers(JSON.parse_string(found.get_string(1)))
+	var files: Array = result["files"]
+	# Six files are judged by the backend: the capture stops there and says so, nothing else is lost.
+	equal(result["problems"], 0, "started")
+	equal(result["state"], "exhausted", "the capture stopped at its last file")
+	equal(files.size(), 6, "six files")
+	equal(result["notes"], [{"code": "exporter.segments_exhausted", "count": 1, "max": "6"}], "said once, nothing dropped silently")
+	equal(int(result["written"]) + int(result["ignored"]), FRAMES, "every frame is written or counted")
+	var lines := 0
+	for path in files:
+		var size := FileAccess.get_file_as_bytes(path).size()
+		check(size <= Rollover.BYTES, "%s is %d bytes, over 6 MiB" % [path.get_file(), size])
+		check(size > 5 * MIB, "%s is %d bytes, finished too early" % [path.get_file(), size])
+		var rows := read_text(path).count("\n") - 10  # the lines of the header and the closing, not frame rows
+		check(rows > 0 and rows <= Format.MAX_FRAMES, "%s has %d frames" % [path.get_file(), rows])
+		lines += rows
+	equal(lines, int(result["written"]), "the rows of the files add up to the frames written")
+	for path in [files[0], files[5]]:
+		equal(Format.validate(Model.from_json(read_text(path))["value"]), [], path.get_file() + " is valid")
+	# Memory: the buffer plus one file under construction (at most 6 MiB of bytes and a chunk of text), not the
+	# session: 1.2 million rows held would be about 38 MB of cells alone. The bound is that, with margin.
+	check(int(result["growth"]) < 16 * MIB, "the process peak grew by %d bytes" % int(result["growth"]))
+	equal(int(result["buffer"]), PerfCapture.BUFFER_ROWS * int(result["cols"]), "the spool buffer never grew past its rows")
+	print("limits: %d frames in 6 files, peak +%d KiB" % [result["written"], int(result["growth"]) / 1024])
+
+
+func test_the_spool_buffer_is_fixed_whatever_the_number_of_rows() -> void:
+	var cap := PerfCapture.new()
+	check(cap.start(_config(scratch("limits-buffer"))).is_empty(), "started")
+	var size: int = cap._spool._buffer.size()
+	equal(size, PerfCapture.BUFFER_ROWS * 4, "rows times columns")
+	for i in 20000:
+		cap.frame(i + 1, 1000, 1, 1)
+	equal(cap._spool._buffer.size(), size, "the same after 20000 rows")
+	cap.stop()
+
+
+func test_the_cost_of_one_frame_is_measured_and_bounded() -> void:
+	var cap := PerfCapture.new()
+	check(cap.start(_config(scratch("limits-cost"))).is_empty(), "started")
+	var count := 200000
+	var t := 0
+	var started := Time.get_ticks_usec()
+	for i in count:
+		t += 16667
+		cap.frame(t, 16667, 1500, 700000000 + i)
+	var elapsed := Time.get_ticks_usec() - started
+	var per_frame := float(elapsed) / count
+	cap.stop()
+	print("cost: %.2f microseconds a frame over %d frames (includes the spool writes and one rollover when it occurs)" % [per_frame, count])
+	check(per_frame < 100.0, "a frame costs %.2f microseconds" % per_frame)

@@ -1,0 +1,114 @@
+extends RefCounted
+## The state every runtime capture shares (docs/exporters.md 4.3): the start rules, the destination, the
+## files written so far, the segment cap (EX-14) and the counted notes. A capture holds one. Time is never
+## read here: every call that has a time takes it from the caller, so a test drives a synthetic clock and
+## no wall-clock value can reach a file.
+
+const Check = preload("res://addons/shipcheck/core/check.gd")
+const Exporter = preload("res://addons/shipcheck/core/exporter.gd")
+const Guard = preload("res://addons/shipcheck/core/capture/guard.gd")
+const Sink = preload("res://addons/shipcheck/core/sink.gd")
+const Spool = preload("res://addons/shipcheck/core/capture/spool.gd")
+
+const IDLE := "idle"
+const RUNNING := "running"
+const STOPPED := "stopped"
+const EXHAUSTED := "exhausted"
+const FAILED := "failed"
+const STALE := "^[A-Za-z0-9_-]{1,64}\\.[a-z_]{1,20}\\.shipcheck-spool$"
+
+var state := IDLE
+var folder := ""
+var stem := ""
+var signature := ""
+var max_segments := 0
+var files: Array = []
+var ignored := 0
+var _notes := {}
+
+
+## Checks the request and the destination. Config keys: `requested`, `debug_build`, `allow_release`,
+## `folder` (an absolute, existing folder), `stem`, `max_segments` (optional) and `signature` (optional:
+## the `x-exporter` label, "" for none). Returns the problems, none when the session may run.
+func begin(config: Dictionary, default_segments: int) -> Array:
+	if state == RUNNING:
+		return [{"code": "exporter.capture_already_running"}]
+	var problems := Guard.decide(config.get("requested", false), config.get("debug_build", false), config.get("allow_release", false))
+	if not problems.is_empty():
+		return problems
+	folder = config.get("folder", "")
+	stem = config.get("stem", "")
+	if not folder.is_absolute_path() or not DirAccess.dir_exists_absolute(folder):
+		return [{"code": "exporter.destination_missing", "folder": folder}]
+	if not Check.matches(Sink.STEM, stem):
+		return [{"code": "exporter.name_invalid", "stem": stem, "suffix": ""}]
+	max_segments = config.get("max_segments", default_segments)
+	if max_segments < 1 or max_segments > Sink.MAX_SERIAL:
+		return [{"code": "exporter.config_invalid", "key": "max_segments"}]
+	signature = config.get("signature", Exporter.signature())
+	if signature != "" and not Check.printable(signature):
+		return [{"code": "exporter.config_invalid", "key": "signature"}]
+	files = []
+	ignored = 0
+	_notes = {}
+	_discard_stale()
+	state = RUNNING
+	return []
+
+
+## The documented rule for what a killed process leaves: every spool file of ours in the capture folder is
+## deleted at the next start, and said (`exporter.spool_discarded`). One capture runs per folder at a time.
+func _discard_stale() -> void:
+	for name in DirAccess.get_files_at(folder):
+		if name.ends_with(Spool.SUFFIX) and Check.matches(STALE, name):
+			DirAccess.remove_absolute(folder.path_join(name))
+			note("exporter.spool_discarded", "name", name)
+
+
+func spool_path(kind: String) -> String:
+	return folder.path_join(stem + "." + kind + Spool.SUFFIX)
+
+
+## Counts one occurrence of `code`; the first of each (code, value) keeps its parameter. Allocates only
+## the first time, so a stream of dropped rows costs no memory.
+func note(code: String, name: String = "", value: String = "", times: int = 1) -> void:
+	if not _notes.has(code):
+		_notes[code] = {}
+	var group: Dictionary = _notes[code]
+	if group.has(value):
+		group[value]["count"] += times
+		return
+	var entry := {"code": code, "count": times}
+	if name != "":
+		entry[name] = value
+	group[value] = entry
+
+
+## Every noted problem as {"code", "count", ...its parameter}, in the order first seen.
+func notes() -> Array:
+	var all := []
+	for code in _notes:
+		for value in _notes[code]:
+			all.append(_notes[code][value])
+	return all
+
+
+## One more file may be written (the number of files is below the cap).
+func may_write() -> bool:
+	return files.size() < max_segments
+
+
+## The cap is reached: the capture stops writing and says so once (EX-14).
+func exhaust() -> void:
+	state = EXHAUSTED
+	note("exporter.segments_exhausted", "max", str(max_segments))
+
+
+## The capture cannot go on: a failed write or spool.
+func fail(problem: Dictionary) -> void:
+	state = FAILED
+	note(problem["code"], "step", str(problem.get("step", "")))
+
+
+func summary() -> Dictionary:
+	return {"state": state, "files": files.duplicate(), "ignored": ignored, "notes": notes()}

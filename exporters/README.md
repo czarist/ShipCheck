@@ -1,6 +1,6 @@
 # ShipCheck exporters
 
-Engine exporters that write the seven ShipCheck input files from inside the engine (`docs/exporters.md`, approved 0.1.1). This folder is the **exporters lane** (`AGENTS.md`, `DECISIONS.md` #51 to #54). Task E1 is the base: the engine-free Godot core and its tests. The Godot editor plugin, the runtime capture and Unity come in later E tasks. Nothing here is installed in a game yet.
+Engine exporters that write the seven ShipCheck input files from inside the engine (`docs/exporters.md`, approved, 0.1.2). This folder is the **exporters lane** (`AGENTS.md`, `DECISIONS.md` #51 to #54). Task E1 is the base: the engine-free Godot core and its tests. Task E2 adds the Godot runtime capture and the performance capture. The editor plugin, the capture of the other formats and Unity come in later E tasks. Nothing here is installed in a game yet.
 
 ## Layout
 
@@ -17,6 +17,8 @@ exporters/
     Dockerfile                     Godot 4.8-stable headless, pinned by SHA-256 and SHA-512
     project.godot                  the test project (not shipped)
     addons/shipcheck/core/         the engine-free core: the shipped GDScript
+    addons/shipcheck/core/capture/ the runtime capture core (E2): guard, rollover, spool, session, performance capture
+    addons/shipcheck/runtime/      the `ShipCheck` autoload node (E2): engine glue over core/capture, outside the gate
     tests/                         runner, unit tests, coverage counter, helpers (not shipped)
     tools/                         run-tests.sh, set-version.sh
 ```
@@ -68,6 +70,32 @@ Every problem is a Dictionary with a stable `code` and its parameters. The text 
 | `exporter.names_exhausted` | `first`, `last` | Counters 001 to 999 are all taken. |
 | `exporter.file_exists` | `name` | The manifest name is taken. It is never overwritten. |
 | `exporter.write_failed` | `name`, `step`, `error` | Open, write, size check, a file that appeared, or the rename failed. The temporary file is removed. |
+
+## The runtime capture (E2)
+
+A capture records a play session into bounded buffers and writes files of the performance capture format (`docs/performance-budget.md`). The logic is in `core/capture/` and has no engine state: every time and counter is an argument, so a test drives it with a synthetic clock and no wall-clock value can reach a file. `runtime/shipcheck.gd` is the thin node that reads the engine and calls it.
+
+| File | Role |
+| --- | --- |
+| `core/capture/guard.gd` | `decide(requested, debug_build, allow_release)`: nothing starts unless asked, and a release build also needs `allow_release` (EX-13). `parse_switch(args)` reads `--shipcheck-capture`, `--shipcheck-out=<folder below user://>`, `--shipcheck-session=<stem>` and `--shipcheck-max-segments=<1 to 999>`. Any other `--shipcheck-*` argument, or a wrong value, is `exporter.switch_invalid` and the node starts nothing. |
+| `core/capture/rollover.gd` | The thresholds: a file is finished at 225000 frames (90% of the cap), 9000 markers, or 6 MiB (header reserve 16 KiB, 28 bytes a marker, the exact digits of every row), 2 MiB under the 8 MiB limit. The number of files per session: 6 (3 for session series, used by E4). |
+| `core/capture/spool.gd` | A preallocated `PackedInt64Array` of 4096 rows; when full it goes to `<stem>.perf.shipcheck-spool` as 64-bit integers; read back in order at the end. |
+| `core/capture/session.gd` | The start rules, the destination, the files written, the counted notes (`code`, `count`, the first parameter), the stop at the segment cap (EX-14). |
+| `core/capture/perf_capture.gd` | `start(config)`, `scene(t, path)`, `frame(t, ft, drawCalls, memory)`, `stop()`. The header and the empty frame list come from the E1 canonical writer, the rows are streamed between them, so the bytes are the writer's bytes (a test plays the section 8.2 sessions and compares with the samples, and re-encodes every file). |
+| `runtime/shipcheck.gd` | The autoload `ShipCheck`: `start_session(options)`, `stop_session()`, `mark_scene(path)`, `sample(t, delta)`. `_process` calls `sample` with `Time.get_ticks_usec()` and the frame time; a scene change is read from `SceneTree.current_scene`; leaving the tree or a close request finishes the files. |
+
+**What a capture does, rule by rule**
+
+- **Start and stop.** A call (`start_session`), the switch, or the setting `shipcheck/capture/autostart` is the request. Stop is a call, a close request or the node leaving the tree (a normal quit); the last file is written then. A killed process leaves `*.shipcheck-spool` files, which the next start in that folder deletes and reports (`exporter.spool_discarded`); run one capture per folder at a time.
+- **Rows.** `t` is the session clock in microseconds, `ft` is `round(delta / Engine.time_scale * 1000000)` half up, `drawCalls` is `Performance.get_monitor(RENDER_TOTAL_DRAW_CALLS_IN_FRAME)` and `memoryBytes` is `MEMORY_STATIC`, as ints. A row the format would refuse (`t` not strictly increasing, `ft` outside 1 to 60000000, a metric out of range) is dropped and counted as `exporter.frame_dropped` with its reason; a row is never edited. Frames before the first scene marker are written (the format calls them unscoped and the backend reports `frames_without_scene`); a file of two or more scenes that has no marker at all is refused by the format, so its frames are counted as `exporter.frame_dropped` with the reason `no_scene` and no file is written. A wrong `--shipcheck-*` argument starts nothing (`exporter.switch_invalid`); a capture with no frame writes no file (`exporter.segment_empty`).
+- **Scenes.** The developer's table maps a scene path to a scene id (`^[a-z][a-z0-9_]{0,31}$`; a bad id is refused, never changed). No table: the whole session is the scene `session` and no marker is written. A scene not in the table writes no marker and is said once (`exporter.scene_unmapped`). Each continuation file starts with a marker for the scene running at its first frame and repeats the budget.
+- **Budget and labels.** The budget is copied from `shipcheck/capture/budget` and checked by the E1 validator before the first frame. `name` is cleaned (control characters removed, 120 code points) and left out when empty. `engine` is `godot <major>.<minor> <status>`. `hardware` is written only when the developer sets it. `x-exporter` is `shipcheck-godot <VERSION>`.
+- **Files.** `<stem>-<nnn>.perf-capture.json` under `user://<output folder>`, the stem `session-<start date and time>` by default (the wall clock appears in the name only). A destination outside the chosen folder is refused. After 6 files (setting `shipcheck/capture/max_segments`, 1 to 999) the capture stops writing and says `exporter.segments_exhausted`; the backend judges the first six files of a run and reports the others as not analysed, and a long session cut into files is judged file by file (a sustained low-FPS window does not cross a file).
+- **Draw calls.** Under the headless display server the renderer is a dummy that counts nothing, so `drawCalls` is left out of `metrics` unless the caller names the metrics itself. The tests prove the plumbing there, not the number.
+
+Settings (`ProjectSettings`, engine-native, not a ShipCheck format): `shipcheck/capture/autostart` (false), `allow_in_release` (false), `output_folder` ("shipcheck"), `session_name` ("session"), `max_segments` (6), `scenes` (Dictionary), `budget` (Dictionary), `name`, `hardware`. A game registers `addons/shipcheck/runtime/shipcheck.gd` as the autoload `ShipCheck`; the editor plugin that does it comes in a later task.
+
+**Measured on Godot 4.8 headless** (this machine, in the pinned image; a bound, not a promise for a real game): one `frame` call costs about 3 microseconds including the spool writes (11 with the line counter on). A synthetic session of 1.2 million frames wrote 6 files (about 170000 frames, 6 MiB each) and ignored the rest; the session ran in a fresh process and its memory peak rose by about 9.5 MiB (the test bound is 16 MiB; holding every row would add about 38 MB of cells alone), from the finishing of one file. `frame` allocates nothing; a flush of the buffer allocates one 128 KiB copy and a file is built in one array of at most 6 MiB.
 
 ## Conformance vectors
 
@@ -126,7 +154,7 @@ Some limits are too large or too exact to write in JSON, so `tests/unit/test_for
 
   A script with no method is left out.
 
-The latest local run measured 99.80% of lines (999 of 1001), 100% of methods (102 of 102) and 93.75% of classes (15 of 16). The two lines never run are in `sink.gd`: the size-mismatch branch of `commit` and the branch of `_length` for a temporary file that cannot be read back. Both need a failing disk to trigger.
+The latest local run (E2) measured 99.40% of lines (1333 of 1341), 100% of methods (136 of 136) and 95.24% of classes (20 of 21). The lines never run need a failing disk: two in `sink.gd` (the size-mismatch branch of `commit` and the branch of `_length` for a temporary file that cannot be read back), two in `spool.gd` and four in `perf_capture.gd`, all failure branches of the disk (a buffer that cannot be written, the spool of the next file that cannot be opened at a rollover). The one class not counted is `sink.gd`, 7 of 9 methods fully executed.
 
 Measured: `addons/shipcheck/core/**`, which is the shipped engine-free code. Not measured: `tests/**` and `tools/**`. The editor and runtime glue that later E tasks add is outside the gate (EX-6). It will be covered by the fixture project and the round trip, with the number reported.
 
@@ -140,7 +168,7 @@ Measured: `addons/shipcheck/core/**`, which is the shipped engine-free code. Not
 
 ## What is not proved here
 
-- **No engine integration yet.** This task adds no editor plugin, no scene reader, no runtime capture and no Unity Core. It also does not check that the manifest's `references` exist in the build (that belongs to the scene reader, E3).
+- **No editor plugin, no scene reader and no Unity Core yet.** The runtime node has not run inside a game with a window, a real renderer or a real scene switch: a headless child process and a fake `current_scene` prove the plumbing. Real draw-call numbers, real frame times, a real release export (the guard is proved with the debug-build flag as an argument; `OS.is_debug_build()` is true in the test binary) and Windows are not proved. Only the performance capture is built on the runtime core; the other runtime formats (E4, E5) are not. It also does not check that the manifest's `references` exist in the build (that belongs to the scene reader, E3).
 - **No real backend round trip.** The vectors prove the bytes and the limits of each format document. A round trip through the real backend is X20/X21.
 - **The network scan reads names only.** `tests/unit/test_security.gd` scans the shipped source for network and process APIs, URLs and secret-like assignments. It proves nothing about the engine itself.
 - **CI does not run this lane yet.** That is X19. The image runs as uid 1000 with read-only mounts and copies the project to `/tmp`, so a runner whose checkout belongs to uid 1001 should work, but this has not been checked on GitHub.
