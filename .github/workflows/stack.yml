@@ -1,7 +1,8 @@
 # The integrated environment (task X2): the Compose stack (PostgreSQL, the dev backend, the Angular dev server)
 # started with docker-compose.external.yml, the smoke checks against the real backend (every configured origin,
 # the Host rules, the token, no secret in the logs, only loopback ports, and the Build Integrity flow of the
-# sample builds of `make samples`, X3 stage 2) and, last, the real Electron app
+# sample builds of `make samples`, X3 stage 2), the round trip of the Godot exporter fixture through the real backend
+# (`make smoke-exporters`, X20: it runs the pinned Godot image of lane E and imports its output into the samples volume) and, last, the real Electron app
 # (headless, `external` mode) against that backend, with the flags of its container checked while it runs.
 # Everything is a `make` target (infra/external.mk, Makefile); this file only orders them.
 # `make -k` runs the smoke and the Electron run even when the other failed, so one run shows every problem; the
@@ -18,6 +19,7 @@ on:
       - 'backend/**'
       - 'frontend/**'
       - 'desktop/**'
+      - 'exporters/**'
       - 'docs/**'
       - 'infra/**'
       - '.github/**'
@@ -30,6 +32,7 @@ on:
       - 'backend/**'
       - 'frontend/**'
       - 'desktop/**'
+      - 'exporters/**'
       - 'docs/**'
       - 'infra/**'
       - '.github/**'
@@ -48,7 +51,7 @@ concurrency:
 
 jobs:
   stack:
-    name: make up smoke smoke-external
+    name: make up smoke smoke-exporters smoke-external
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -77,8 +80,8 @@ jobs:
             m2-buildkit-
       - name: Load the cached Maven repository into the BuildKit cache mount of backend/Dockerfile
         run: make cache-buildkit-seed
-      - name: Start the stack, smoke it, then run the Electron external check
-        run: make -k up smoke smoke-external EXTERNAL=1
+      - name: Start the stack, smoke it, round-trip the exporter fixture, then run the Electron external check
+        run: make -k up smoke smoke-exporters smoke-external EXTERNAL=1
       - name: Dump the BuildKit Maven mount, also after a failed run, so a retry resumes from what was downloaded
         if: always() && steps.bk.outputs.cache-hit != 'true'
         run: make cache-buildkit-save

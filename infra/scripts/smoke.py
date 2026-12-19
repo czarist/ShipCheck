@@ -12,6 +12,7 @@ read-only, on the project network only; no Docker socket):
   ui-contrast           the UI Contrast flow of the sample exports through the real backend (smoke_uc.py, X16 stage 2)
   layout-stress         the Layout Stress flow of the sample exports through the real backend (smoke_ls.py, X17 stage 2)
   session-stability     the Session Stability flow of the sample logs through the real backend (smoke_ss.py, X18 stage 2)
+  exporters             the round trip of the Godot exporter fixture through the real backend (smoke_ex.py, X20; `make smoke-exporters`)
   ports                 reads `docker compose ps --format json` on stdin: what is published, and where
   logs                  reads `docker compose logs` on stdin: no secret in the output (CP13)
   container             reads `docker inspect` of the running Electron `external` container on stdin: the flags
@@ -708,6 +709,20 @@ def main(argv, env, stdin, out, err, sleep=time.sleep, clock=time.monotonic):
             bad = [f"{what} HTTP {r.status}" for what, r in client.seen if r.headers.get("cache-control", "").lower() != "no-store"]
             report.check(f"ss.no_store: Cache-Control: no-store on all {len(client.seen)} responses", not bad, "; ".join(bad[:5]))
         return report.finish()
+    if command == "exporters" and not flags:
+        if not config.token:
+            print("smoke: SHIPCHECK_SESSION_TOKEN is not set in the smoke container", file=err)
+            return 2
+        client = Client(config.backend_url)
+        if wait_until_ready(client, config, report, sleep, clock):
+            client.seen.clear()
+            # Imported here: `python -I` does not put this folder on the path, and the other commands do not need it.
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import smoke_ex
+            attempt(report, "ex", lambda: smoke_ex.exporters_checks(config, report, client, f"{LOOPBACK}:{config.backend_port}", sleep, clock))
+            bad = [f"{what} HTTP {r.status}" for what, r in client.seen if r.headers.get("cache-control", "").lower() != "no-store"]
+            report.check(f"ex.no_store: Cache-Control: no-store on all {len(client.seen)} responses", not bad, "; ".join(bad[:5]))
+        return report.finish()
     if command == "container" and not flags:
         if not config.external_network:
             print("smoke: SMOKE_EXTERNAL_NETWORK is not set in the smoke container", file=err)
@@ -728,7 +743,7 @@ def main(argv, env, stdin, out, err, sleep=time.sleep, clock=time.monotonic):
     if command == "logs" and not flags:
         scan_logs(stdin.read(), report, config.secrets)
         return report.finish()
-    print("usage: smoke.py checks [--frontend] [--external] | build-integrity | performance-budget | audio-cues | ui-contrast | layout-stress | session-stability | ports | logs | container | output", file=err)
+    print("usage: smoke.py checks [--frontend] [--external] | build-integrity | performance-budget | audio-cues | ui-contrast | layout-stress | session-stability | exporters | ports | logs | container | output", file=err)
     return 2
 
 

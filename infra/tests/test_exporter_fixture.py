@@ -1,0 +1,212 @@
+"""Tests of infra/scripts/exporter_fixture.py (task X20): the import of the exporter fixture into the samples volume.
+
+The tar comes from the host and is untrusted: what it may hold, what is refused and that a refusal leaves nothing behind.
+The tamper steps of the build manifest are applied to a copy and never to the exported folder. Nothing needs Docker.
+"""
+import io
+import json
+import sys
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import exporter_fixture as fixture  # noqa: E402
+from test_smoke_ex import MINI  # noqa: E402
+
+
+def make_tar(files, extra=()):
+    """A tar stream of {name: bytes}; `extra` are ready TarInfo members (links, devices) with their data."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as archive:
+        for name, data in files.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            archive.addfile(info, io.BytesIO(data))
+        for info, data in extra:
+            archive.addfile(info, io.BytesIO(data) if data is not None else None)
+    return io.BytesIO(buffer.getvalue())
+
+
+def mini_files(expectations=MINI):
+    files = {"./expectations.json": json.dumps(expectations).encode()}
+    for entry in expectations["modules"].values():
+        for name in entry["files"]:
+            files[f"./{entry['folder']}/{name}"] = b"{}"
+    files["./build_integrity/a.txt"] = b"a\n"
+    files["./build_integrity/d/c.txt"] = b"c\n"
+    return files
+
+
+class Import(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dest = Path(self.tmp.name) / "exporters"
+
+    def test_the_fixture_lands_in_the_destination_and_the_build_is_tampered_on_a_copy(self):
+        runs = fixture.import_fixture(make_tar(mini_files()), self.dest)
+        self.assertEqual(runs, 8)
+        self.assertEqual(json.loads((self.dest / "expectations.json").read_text(encoding="utf-8"))["fixture"], "mini")
+        self.assertTrue((self.dest / "build_integrity" / "a.txt").is_file(), "the exported build is untouched")
+        copy = self.dest / "build_integrity-tampered"
+        self.assertFalse((copy / "a.txt").exists(), "delete")
+        self.assertEqual((copy / "d" / "b.txt").read_bytes(), b"x\n", "write")
+        self.assertEqual((copy / "d" / "c.txt").read_bytes(), b"c\n")
+        self.assertTrue((copy / "shipcheck.manifest.json").is_file(), "the manifest stays as it was written")
+        self.assertEqual((self.dest / "build_integrity" / "shipcheck.manifest.json").read_bytes(), (copy / "shipcheck.manifest.json").read_bytes())
+
+    def test_an_old_import_is_replaced_not_merged(self):
+        self.dest.mkdir()
+        (self.dest / "stale.txt").write_text("old")
+        fixture.import_fixture(make_tar(mini_files()), self.dest)
+        self.assertFalse((self.dest / "stale.txt").exists())
+
+    def test_files_are_world_readable_and_never_executable(self):
+        fixture.import_fixture(make_tar(mini_files()), self.dest)
+        for path in self.dest.rglob("*"):
+            mode = path.stat().st_mode & 0o777
+            if path.is_file():
+                self.assertEqual(mode & 0o111, 0, path)
+                self.assertTrue(mode & 0o044, path)
+
+    def test_the_plan_is_one_run_per_module_and_two_for_the_build(self):
+        plan = fixture.plan_runs(MINI)
+        self.assertEqual([r["name"] for r in plan], ["build_integrity/clean", "build_integrity/tampered", "performance_budget", "session_stability",
+                                                      "input_sequence", "audio_cues", "ui_contrast", "layout_stress"])
+        self.assertEqual(plan[1]["folder"], "build_integrity-tampered")
+        self.assertEqual(plan[1]["findings"][0]["code"], "build_integrity.file_missing")
+        self.assertEqual(plan[-1]["rules"], {"offscreen": 1, "clipped": 0})
+        self.assertIsNone(plan[2]["file"])
+
+    def refused(self, stream, text):
+        with self.assertRaises((fixture.Refused, tarfile.TarError)) as caught:
+            fixture.import_fixture(stream, self.dest)
+        self.assertIn(text, str(caught.exception))
+        self.assertFalse(self.dest.exists(), "a refusal leaves nothing behind")
+
+    def test_a_name_that_leaves_the_folder_is_refused(self):
+        for name in ("../evil", "./a/../../evil", "/etc/passwd"):
+            with self.subTest(name=name):
+                files = mini_files()
+                files[name] = b"x"
+                self.refused(make_tar(files), "relative name" if name.startswith("/") or ".." in name else "leaves")
+
+    def test_a_link_a_device_and_a_fifo_are_refused(self):
+        for kind in (tarfile.SYMTYPE, tarfile.LNKTYPE, tarfile.CHRTYPE, tarfile.FIFOTYPE):
+            with self.subTest(kind=kind):
+                info = tarfile.TarInfo("./build_integrity/link")
+                info.type = kind
+                info.linkname = "/etc/passwd"
+                self.refused(make_tar(mini_files(), extra=[(info, None)]), "not a regular file or a folder")
+
+    def test_too_many_members_and_too_many_bytes_are_refused(self):
+        old = fixture.MAX_MEMBERS, fixture.MAX_BYTES
+        self.addCleanup(lambda: (setattr(fixture, "MAX_MEMBERS", old[0]), setattr(fixture, "MAX_BYTES", old[1])))
+        fixture.MAX_MEMBERS = 3
+        self.refused(make_tar(mini_files()), "more than 3 members")
+        fixture.MAX_MEMBERS = old[0]
+        fixture.MAX_BYTES = 10
+        self.refused(make_tar(mini_files()), "more than 10 bytes")
+
+    def test_a_fixture_that_does_not_match_its_expectations_is_refused(self):
+        files = mini_files()
+        del files["./performance_budget/s.perf-capture.json"]
+        files["./performance_budget/other.json"] = b"{}"
+        self.refused(make_tar(files), "listed file s.perf-capture.json")
+        files = mini_files()
+        del files["./expectations.json"]
+        self.refused(make_tar(files), "expectations.json")
+        bad = json.loads(json.dumps(MINI))
+        bad["version"] = 2
+        self.refused(make_tar(mini_files(bad)), "is not shipcheck.exporter-fixture-expectations version 1")
+        bad = json.loads(json.dumps(MINI))
+        bad["modules"]["unknown_module"] = {"folder": "unknown_module", "files": [], "findings": []}
+        self.refused(make_tar(mini_files(bad)), "not exactly")
+        bad = json.loads(json.dumps(MINI))
+        del bad["modules"]["build_integrity"]["tampered"]
+        self.refused(make_tar(mini_files(bad)), "build_integrity: no tampered block")
+
+    def test_a_tamper_step_that_escapes_or_misses_the_build_is_refused(self):
+        for step, text in (({"op": "delete", "path": "../x"}, "not a relative path"), ({"op": "write", "path": "/x", "text": "y"}, "not a relative path"),
+                           ({"op": "delete", "path": "nope.txt"}, "is not a file of the build"), ({"op": "write", "path": "x"}, "has no text"),
+                           ({"op": "rename", "path": "x"}, "unknown step"), ({"op": "delete"}, "not a relative path")):
+            with self.subTest(step=step):
+                bad = json.loads(json.dumps(MINI))
+                bad["modules"]["build_integrity"]["tampered"]["steps"] = [step]
+                self.refused(make_tar(mini_files(bad)), text)
+
+    def test_the_destination_must_be_a_folder_named_exporters_and_never_the_root(self):
+        for dest in (Path(self.tmp.name) / "other", Path(Path(self.tmp.name).anchor) / "exporters"):
+            with self.subTest(dest=str(dest)):
+                with self.assertRaises(fixture.Refused):
+                    fixture.import_fixture(make_tar(mini_files()), dest)
+
+    def mutated(self, change):
+        bad = json.loads(json.dumps(MINI))
+        change(bad["modules"])
+        files = mini_files()  # the tar is the honest fixture; only the expectations lie
+        files["./expectations.json"] = json.dumps(bad).encode()
+        return make_tar(files)
+
+    def test_a_folder_name_that_is_not_a_single_relative_name_is_refused_before_anything_is_copied(self):
+        for folder in ("../x", "/abs", "a/b", "a\\b", "..", ".", "", None, 5, "expectations.json", "x\x00y"):
+            with self.subTest(folder=folder):
+                self.refused(self.mutated(lambda m: m["performance_budget"].__setitem__("folder", folder)), "single relative name")
+
+    def test_two_modules_may_not_share_a_folder_or_take_the_name_of_the_tampered_copy(self):
+        self.refused(self.mutated(lambda m: m["audio_cues"].__setitem__("folder", "performance_budget")), "used twice")
+        self.refused(self.mutated(lambda m: m["audio_cues"].__setitem__("folder", "build_integrity-tampered")), "tampered copy")
+
+    def test_a_file_name_that_is_not_a_single_relative_name_or_no_files_at_all_is_refused(self):
+        for files in (["../x"], ["/etc/passwd"], ["a/b.json"], [5], []):
+            with self.subTest(files=files):
+                self.refused(self.mutated(lambda m: m["audio_cues"].__setitem__("files", files)), "")
+
+    def test_the_modules_must_be_exactly_the_seven_and_the_plan_eight_runs(self):
+        self.refused(self.mutated(lambda m: m.pop("layout_stress")), "not exactly")
+        self.refused(self.mutated(lambda m: m.clear()), "not exactly")
+        self.refused(self.mutated(lambda m: m.__setitem__("extra", dict(m["audio_cues"], folder="extra"))), "not exactly")
+        self.assertEqual(len(fixture.plan_runs(MINI)), fixture.RUNS)
+        self.assertEqual(sorted(MINI["modules"]), sorted(fixture.MODULES))
+
+    def test_expectations_that_would_compare_nothing_are_refused(self):
+        for module, key in (("performance_budget", "result"), ("session_stability", "result"), ("input_sequence", "result"), ("audio_cues", "result"),
+                            ("ui_contrast", "file"), ("layout_stress", "file"), ("layout_stress", "rules")):
+            with self.subTest(module=module, key=key):
+                self.refused(self.mutated(lambda m: m[module].pop(key)), f"{module}: no {key}")
+        self.refused(self.mutated(lambda m: m["build_integrity"]["clean"].pop("result")), "build_integrity.clean: no result")
+
+    def test_a_finding_without_code_severity_or_path_is_refused_at_import(self):
+        for member in ("code", "severity", "path"):
+            with self.subTest(member=member):
+                self.refused(self.mutated(lambda m: m["audio_cues"]["findings"][0].pop(member)), "finding 0 needs")
+        self.refused(self.mutated(lambda m: m["audio_cues"]["findings"].append("x")), "finding 1 needs")
+        self.refused(self.mutated(lambda m: m["audio_cues"].__setitem__("findings", None)), "findings is not a list")
+
+    def test_a_tar_cut_off_by_a_failed_host_tar_is_refused(self):
+        stream = make_tar(mini_files())
+        data = stream.getvalue().rstrip(b"\0") + b"TAR-FAILED"
+        self.refused(io.BytesIO(data), "")
+        self.refused(io.BytesIO(data[:1000] + b"TAR-FAILED"), "")
+
+
+class Main(unittest.TestCase):
+    def test_exit_codes_and_messages(self):
+        with tempfile.TemporaryDirectory() as folder:
+            dest = str(Path(folder) / "exporters")
+            out, err = io.StringIO(), io.StringIO()
+            self.assertEqual(fixture.main(["import", dest], make_tar(mini_files()), out, err), 0, err.getvalue())
+            self.assertIn("8 runs planned", out.getvalue())
+            out, err = io.StringIO(), io.StringIO()
+            self.assertEqual(fixture.main(["import", dest], io.BytesIO(b"not a tar"), out, err), 1)
+            self.assertIn("exporter_fixture:", err.getvalue())
+            self.assertFalse(Path(dest).exists())
+            self.assertEqual(fixture.main(["import"], io.BytesIO(), io.StringIO(), err), 2)
+            self.assertEqual(fixture.main(["export", dest], io.BytesIO(), io.StringIO(), err), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

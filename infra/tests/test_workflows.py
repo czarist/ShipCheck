@@ -190,14 +190,14 @@ class WorkflowRules(unittest.TestCase):
         runs = re.findall(r"^\s*run: (.*)$", text, re.M)
         self.assertEqual(runs, [
             "make info", "make env", "make frontend-build", "make desktop-image", "make samples",
-            "make cache-buildkit-seed", "make -k up smoke smoke-external EXTERNAL=1", "make cache-buildkit-save",
+            "make cache-buildkit-seed", "make -k up smoke smoke-exporters smoke-external EXTERNAL=1", "make cache-buildkit-save",
             "make down EXTERNAL=1",
         ])
         # The environment is made before anything reads it, the builds before the stack, the stack before the run.
         self.assertLess(runs.index("make env"), runs.index("make frontend-build"))
-        self.assertLess(runs.index("make desktop-image"), runs.index("make -k up smoke smoke-external EXTERNAL=1"))
+        self.assertLess(runs.index("make desktop-image"), runs.index("make -k up smoke smoke-exporters smoke-external EXTERNAL=1"))
         # The sample builds exist before the stack is smoked: the Build Integrity smoke reads them (X3 stage 2).
-        self.assertLess(runs.index("make samples"), runs.index("make -k up smoke smoke-external EXTERNAL=1"))
+        self.assertLess(runs.index("make samples"), runs.index("make -k up smoke smoke-exporters smoke-external EXTERNAL=1"))
         # The last step runs whatever happened before it, and nothing else does.
         steps = re.split(r"(?m)^      - name:", text)[1:]
         # (the BuildKit cache dump and save, X1d, run `always() && <cache miss>`: they are not clean-up steps)
@@ -210,7 +210,8 @@ class WorkflowRules(unittest.TestCase):
         for event in ("push", "pull_request"):
             with self.subTest(event=event):
                 paths = set(trigger_paths(text, event))
-                self.assertTrue({"backend/**", "frontend/**", "desktop/**", "docs/**", "infra/**", ".github/**"} <= paths, paths)
+                # X20: the exporter fixture is run through the stack, so a change to the exporters is a trigger
+                self.assertTrue({"backend/**", "frontend/**", "desktop/**", "exporters/**", "docs/**", "infra/**", ".github/**"} <= paths, paths)
                 self.assertTrue(COMMON_PATHS <= paths, COMMON_PATHS - paths)
         self.assertNotIn("schedule:", text)  # no advisory database is read here, so nothing changes without a commit
 
@@ -449,7 +450,7 @@ class WorkflowRules(unittest.TestCase):
     def test_the_run_line_rule_accepts_make_targets_and_refuses_everything_else(self):
         accepted = [
             "      - run: make test-backend", "        run: make -k check-infra", "        run: make down EXTERNAL=1",
-            "    run: make -k up smoke smoke-external EXTERNAL=1",
+            "    run: make -k up smoke smoke-exporters smoke-external EXTERNAL=1",
             "        run: make up FRONTEND=0 EXTERNAL=1 E2E_DB=1",
             "        run: make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1 E2E_SLOWMO=0 E2E_VIDEO=0",
         ]
