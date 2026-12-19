@@ -201,6 +201,9 @@ const PARAMS := {
 	"exporter.file_unreadable": ["path"], "exporter.reference_missing": ["file", "target", "count"],
 	"exporter.pattern_unmatched": ["pattern", "count"], "exporter.link_skipped": ["path", "count"],
 	"exporter.platform_omitted": ["platform", "count"], "exporter.hook_output_unsupported": ["path"],
+	"exporter.sample_dropped": ["reason", "count"], "exporter.event_dropped": ["reason", "count"], "exporter.counter_invalid": ["position", "id", "reason"],
+	"exporter.counter_unavailable": ["id", "source"], "exporter.input_mapping_invalid": ["device", "control", "reason"],
+	"exporter.input_action_missing": ["action", "device", "control"],
 }
 
 

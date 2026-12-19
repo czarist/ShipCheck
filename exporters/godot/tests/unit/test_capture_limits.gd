@@ -4,6 +4,7 @@ extends "res://tests/case.gd"
 
 const Format = preload("res://addons/shipcheck/core/formats/performance_budget.gd")
 const Model = preload("res://addons/shipcheck/core/model.gd")
+const Vectors = preload("res://tests/support/vectors.gd")
 const PerfCapture = preload("res://addons/shipcheck/core/capture/perf_capture.gd")
 const Rollover = preload("res://addons/shipcheck/core/capture/rollover.gd")
 
@@ -74,3 +75,98 @@ func test_the_cost_of_one_frame_is_measured_and_bounded() -> void:
 	cap.stop()
 	print("cost: %.2f microseconds a frame over %d frames (includes the spool writes and one rollover when it occurs)" % [per_frame, count])
 	check(per_frame < 100.0, "a frame costs %.2f microseconds" % per_frame)
+
+
+const StabilityFormat = preload("res://addons/shipcheck/core/formats/session_stability.gd")
+const InputFormat = preload("res://addons/shipcheck/core/formats/input_sequence.gd")
+const StabilityCapture = preload("res://addons/shipcheck/core/capture/stability_capture.gd")
+const InputCapture = preload("res://addons/shipcheck/core/capture/input_capture.gd")
+
+
+func _result(run: Dictionary) -> Dictionary:
+	var found := RegEx.create_from_string("RESULT (\\{.*\\})").search(run["output"])
+	check(run["code"] == 0 and found != null, "the child ran: " + run["output"].right(500))
+	if found == null:
+		return {}
+	return Model.integers(JSON.parse_string(found.get_string(1)))
+
+
+func test_a_stability_session_far_over_every_cap_stays_bounded_and_inside_the_limits() -> void:
+	# 8 resources of 100000 readings: 800000 samples against three files of 180000.
+	var folder := scratch("limits-stab")
+	var result := _result(child("res://tests/support/big_stability.gd", [folder, "100000"], "child-big-stab"))
+	if result.is_empty():
+		return
+	var files: Array = result["files"]
+	equal(result["problems"], 0, "started")
+	equal(result["state"], "exhausted", "the capture stopped at its last file")
+	equal(files.size(), 3, "three files: the backend judges three per run")
+	equal(result["notes"], [{"code": "exporter.segments_exhausted", "count": 1, "max": "3"}], "said once, nothing dropped silently")
+	equal(int(result["written"]), 3 * Rollover.FILE_SAMPLES, "three files of 90% of 200000 samples")
+	equal(int(result["written"]) + int(result["ignored"]), 800000, "every sample is written or counted")
+	var samples := 0
+	for path in files:
+		var size := FileAccess.get_file_as_bytes(path).size()
+		check(size <= Rollover.BYTES, "%s is %d bytes, over 6 MiB" % [path.get_file(), size])
+		var model: Dictionary = Model.from_json(read_text(path))["value"]
+		equal(StabilityFormat.validate(model), [], path.get_file() + " is valid")
+		var count := 0
+		for resource in model["resources"]:
+			check(resource["samples"].size() <= StabilityFormat.MAX_SAMPLES, "one resource is under 50000 samples")
+			count += resource["samples"].size()
+		equal(count, Rollover.FILE_SAMPLES, path.get_file() + " has the samples of its cap")
+		samples += count
+	equal(samples, int(result["written"]), "the samples of the files add up")
+	check(int(result["growth"]) < 16 * MIB, "the process peak grew by %d bytes" % int(result["growth"]))
+	equal(int(result["buffer"]), 8, "one spool for each of the 8 resources, never more")
+	print("limits: %d samples in 3 files, peak +%d KiB" % [result["written"], int(result["growth"]) / 1024])
+
+
+func test_an_input_recording_far_over_every_cap_stays_bounded_and_inside_the_limits() -> void:
+	var folder := scratch("limits-input")
+	var result := _result(child("res://tests/support/big_input.gd", [folder, "1800000"], "child-big-input"))
+	if result.is_empty():
+		return
+	var files: Array = result["files"]
+	equal(result["problems"], 0, "started")
+	equal(result["state"], "exhausted", "the capture stopped at its last file")
+	equal(files.size(), 6, "six files: the backend judges six per run")
+	equal(result["notes"], [{"code": "exporter.segments_exhausted", "count": 1, "max": "6"}], "said once, nothing dropped silently")
+	equal(int(result["written"]) + int(result["ignored"]) > 2000000, true, "the session had far more rows than six files hold: %d + %d" % [result["written"], result["ignored"]])
+	var rows := 0
+	for path in files:
+		var size := FileAccess.get_file_as_bytes(path).size()
+		check(size <= Rollover.BYTES, "%s is %d bytes, over 6 MiB" % [path.get_file(), size])
+		check(size > 5 * MIB, "%s is %d bytes, finished too early" % [path.get_file(), size])
+	for path in [files[0], files[5]]:
+		var model: Dictionary = Model.from_json(Vectors.millionths_text(read_text(path)))["value"]
+		equal(InputFormat.validate(model), [], path.get_file() + " is valid")
+		check(model["events"].size() + model["applied"].size() <= Rollover.INPUT_ROWS, "under 450000 rows")
+		rows += model["events"].size() + model["applied"].size()
+	check(rows > 0, "rows")
+	check(int(result["growth"]) < 16 * MIB, "the process peak grew by %d bytes" % int(result["growth"]))
+	equal(int(result["buffer"]), InputCapture.BUFFER_ROWS * 4, "the spool buffer never grew past its rows")
+	print("limits: %d input rows in 6 files, peak +%d KiB" % [result["written"], int(result["growth"]) / 1024])
+
+
+func test_the_cost_of_one_sample_and_one_row_is_measured_and_bounded() -> void:
+	var cap := StabilityCapture.new()
+	check(cap.start({"requested": true, "debug_build": true, "folder": scratch("limits-cost-stab"), "stem": "c", "resources": [{"id": "ram", "kind": "memory", "unit": "bytes"}]}).is_empty(), "started")
+	var count := 100000
+	var started := Time.get_ticks_usec()
+	for i in count:
+		cap.sample(0, i + 1, 700000000 + i)
+	var per_sample := float(Time.get_ticks_usec() - started) / count
+	cap.stop()
+	var recording := InputCapture.new()
+	var devices := [{"id": "pad", "kind": "gamepad", "controls": [{"name": "stick_x", "type": "axis"}]}]
+	check(recording.start({"requested": true, "debug_build": true, "folder": scratch("limits-cost-input"), "stem": "c", "devices": devices}).is_empty(), "started")
+	recording.begin(0)
+	started = Time.get_ticks_usec()
+	for i in count:
+		recording.event(i + 1, 0, 0, (i * 7919) % 2000001 - 1000000)
+	var per_row := float(Time.get_ticks_usec() - started) / count
+	recording.stop()
+	print("cost: %.2f microseconds a sample, %.2f a raw row (with the spool writes)" % [per_sample, per_row])
+	check(per_sample < 100.0, "a sample costs %.2f microseconds" % per_sample)
+	check(per_row < 100.0, "a row costs %.2f microseconds" % per_row)

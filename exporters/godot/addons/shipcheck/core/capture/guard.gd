@@ -9,6 +9,9 @@ const SWITCH := "--shipcheck-capture"
 const OUT := "--shipcheck-out="
 const SESSION := "--shipcheck-session="
 const SEGMENTS := "--shipcheck-max-segments="
+const KINDS := "--shipcheck-kinds="
+## The captures a session may run: the performance capture, the session stability series, the input sequence.
+const KIND_NAMES := ["performance", "stability", "input"]
 const COUNT := "^[1-9][0-9]{0,2}$"
 
 
@@ -24,10 +27,11 @@ static func decide(requested: bool, debug_build: bool, allow_release: bool) -> A
 
 
 ## The user arguments of the command line (the ones after `--`): {"requested", "folder", "stem",
-## "max_segments", "problems"}. An argument that starts with `--shipcheck-` and is not one of the four, or
-## whose value is wrong, is a problem, so a typo never silently turns a capture on or off.
+## "max_segments", "kinds" (the captures named, none: the settings decide), "problems"}. An argument that starts
+## with `--shipcheck-` and is not one of the five, or whose value is wrong, is a problem, so a typo never
+## silently turns a capture on or off.
 static func parse_switch(args: PackedStringArray) -> Dictionary:
-	var found := {"requested": false, "folder": "", "stem": "", "max_segments": 0, "problems": []}
+	var found := {"requested": false, "folder": "", "stem": "", "max_segments": 0, "kinds": [], "problems": []}
 	for arg in args:
 		if arg == SWITCH:
 			found["requested"] = true
@@ -45,6 +49,13 @@ static func parse_switch(args: PackedStringArray) -> Dictionary:
 				_refuse(found, arg)
 			else:
 				found["max_segments"] = int(count)
+		elif arg.begins_with(KINDS):
+			found["kinds"] = Array(arg.trim_prefix(KINDS).split(","))
+			for kind in found["kinds"]:
+				if not KIND_NAMES.has(kind) or found["kinds"].count(kind) > 1:
+					found["kinds"] = []
+					_refuse(found, arg)
+					break
 		elif arg.begins_with("--shipcheck-"):
 			_refuse(found, arg)
 	return found

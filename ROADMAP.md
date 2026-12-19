@@ -69,7 +69,8 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] Exporters lane base and conformance vectors (E1, X19)
 - [x] Godot: the runtime capture core and the performance capture (E2)
 - [x] Godot: build manifest (E3)
-- [ ] Godot: session stability, input sequence (E4), audio cues (E5), UI contrast and layout stress (E6)
+- [x] Godot: session stability and input sequence (E4)
+- [ ] Godot: audio cues (E5), UI contrast and layout stress (E6)
 - [ ] Godot fixture project and package (E7), round trip through the real backend (X20), release assets (X21)
 - [ ] Unity: C# core (E8) and the editor and runtime seam (E9)
 

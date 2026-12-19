@@ -20,9 +20,9 @@ func test_the_guard_needs_a_request_and_a_release_build_needs_the_opt_in() -> vo
 
 
 func test_the_switch_is_parsed_and_a_wrong_argument_is_a_problem() -> void:
-	equal(Guard.parse_switch(PackedStringArray()), {"requested": false, "folder": "", "stem": "", "max_segments": 0, "problems": []}, "no argument")
-	var found := Guard.parse_switch(PackedStringArray(["--other", "--shipcheck-capture", "--shipcheck-out=runs/a", "--shipcheck-session=ci-1", "--shipcheck-max-segments=3"]))
-	equal(found, {"requested": true, "folder": "runs/a", "stem": "ci-1", "max_segments": 3, "problems": []}, "all four")
+	equal(Guard.parse_switch(PackedStringArray()), {"requested": false, "folder": "", "stem": "", "max_segments": 0, "kinds": [], "problems": []}, "no argument")
+	var found := Guard.parse_switch(PackedStringArray(["--other", "--shipcheck-capture", "--shipcheck-out=runs/a", "--shipcheck-session=ci-1", "--shipcheck-max-segments=3", "--shipcheck-kinds=input,performance"]))
+	equal(found, {"requested": true, "folder": "runs/a", "stem": "ci-1", "max_segments": 3, "kinds": ["input", "performance"], "problems": []}, "all five")
 	equal(Guard.parse_switch(PackedStringArray(["--shipcheck-out=a"]))["requested"], false, "the options alone do not start a capture")
 	var bad := Guard.parse_switch(PackedStringArray(["--shipcheck-capture", "--shipcheck-out=../x", "--shipcheck-out=", "--shipcheck-out=/abs", "--shipcheck-session=a b", "--shipcheck-max-segments=0", "--shipcheck-max-segments=1000", "--shipcheck-captur"]))
 	equal(bad["problems"].size(), 7, "seven refused")
@@ -119,3 +119,12 @@ func test_the_notes_count_by_code_and_value_and_the_first_parameter_stays() -> v
 		{"code": "exporter.segment_empty", "count": 1},
 	], "counted")
 	equal(session.summary()["state"], "idle", "not started")
+
+
+func test_the_kinds_switch_names_known_captures_once_each() -> void:
+	equal(Guard.parse_switch(PackedStringArray(["--shipcheck-kinds=stability"]))["kinds"], ["stability"], "one")
+	equal(Guard.parse_switch(PackedStringArray(["--shipcheck-kinds=performance,stability,input"]))["kinds"], ["performance", "stability", "input"], "all three")
+	for wrong in ["--shipcheck-kinds=", "--shipcheck-kinds=audio", "--shipcheck-kinds=input,input", "--shipcheck-kinds=input,", "--shipcheck-kinds=Input"]:
+		var found := Guard.parse_switch(PackedStringArray([wrong]))
+		equal(found["problems"].size(), 1, wrong + " is refused")
+		equal(found["kinds"], [], wrong + ": no kind is kept")

@@ -15,7 +15,7 @@ const RUNNING := "running"
 const STOPPED := "stopped"
 const EXHAUSTED := "exhausted"
 const FAILED := "failed"
-const STALE := "^[A-Za-z0-9_-]{1,64}\\.[a-z_]{1,20}\\.shipcheck-spool$"
+const STALE := "^[A-Za-z0-9_-]{1,64}\\.[a-z0-9_]{1,48}\\.shipcheck-spool$"
 
 var state := IDLE
 var folder := ""
@@ -28,8 +28,10 @@ var _notes := {}
 
 
 ## Checks the request and the destination. Config keys: `requested`, `debug_build`, `allow_release`,
-## `folder` (an absolute, existing folder), `stem`, `max_segments` (optional) and `signature` (optional:
-## the `x-exporter` label, "" for none). Returns the problems, none when the session may run.
+## `folder` (an absolute, existing folder), `stem`, `max_segments` (optional), `signature` (optional:
+## the `x-exporter` label, "" for none) and `discard_stale` (optional, default true; false for the second
+## and later capture of one start in a folder, whose first capture has live spool files there). Returns the
+## problems, none when the session may run.
 func begin(config: Dictionary, default_segments: int) -> Array:
 	if state == RUNNING:
 		return [{"code": "exporter.capture_already_running"}]
@@ -51,7 +53,8 @@ func begin(config: Dictionary, default_segments: int) -> Array:
 	files = []
 	ignored = 0
 	_notes = {}
-	_discard_stale()
+	if config.get("discard_stale", true):
+		_discard_stale()
 	state = RUNNING
 	return []
 

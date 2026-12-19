@@ -56,7 +56,7 @@ static func json_block(document: String, heading: String) -> String:
 ## input sequence each decimal `v` turned into its count of millionths, by text (docs/input-sequence.md 3.1).
 static func document_to_model(format: String, text: String) -> Dictionary:
 	if format == "input_sequence":
-		text = _millionths_text(text)
+		text = millionths_text(text)
 	var model: Dictionary = Model.from_json(text)["value"]
 	model.erase("format")
 	model.erase("formatVersion")
@@ -64,7 +64,7 @@ static func document_to_model(format: String, text: String) -> Dictionary:
 
 
 ## Rewrites each row `[t,d,c,v]` of a recording so that `v` is an integer count of millionths.
-static func _millionths_text(text: String) -> String:
+static func millionths_text(text: String) -> String:
 	var rows := RegEx.create_from_string("\\[(\\d+),(\\d+),(\\d+),(-?)(\\d+)(?:\\.(\\d+))?\\]")
 	var out := PackedStringArray()
 	var at := 0
