@@ -124,7 +124,7 @@ func test_the_notes_count_by_code_and_value_and_the_first_parameter_stays() -> v
 func test_the_kinds_switch_names_known_captures_once_each() -> void:
 	equal(Guard.parse_switch(PackedStringArray(["--shipcheck-kinds=stability"]))["kinds"], ["stability"], "one")
 	equal(Guard.parse_switch(PackedStringArray(["--shipcheck-kinds=performance,stability,input"]))["kinds"], ["performance", "stability", "input"], "all three")
-	for wrong in ["--shipcheck-kinds=", "--shipcheck-kinds=audio", "--shipcheck-kinds=input,input", "--shipcheck-kinds=input,", "--shipcheck-kinds=Input"]:
+	for wrong in ["--shipcheck-kinds=", "--shipcheck-kinds=video", "--shipcheck-kinds=input,input", "--shipcheck-kinds=input,", "--shipcheck-kinds=Input"]:
 		var found := Guard.parse_switch(PackedStringArray([wrong]))
 		equal(found["problems"].size(), 1, wrong + " is refused")
 		equal(found["kinds"], [], wrong + ": no kind is kept")

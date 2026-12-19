@@ -63,3 +63,33 @@ static func decimal_length(millionths: int) -> int:
 		fraction /= 10
 		places -= 1
 	return length + 1 + places
+
+
+## The audio cue log (docs/exporters.md 3.6): a file is cut at a quiet moment from about 90% of a cap, and
+## forced at 100% of it. The caps are those of docs/audio-cues.md 2.8.
+const AUDIO_EVENTS := 100000
+const VISUAL_EVENTS := 150000
+const SOFT_PERCENT := 90
+const SOFT_BYTES := BYTES / 10 * 9
+
+
+## The count from which a file looks for a quiet moment to end at: 90% of its cap, at least 1.
+static func soft(limit: int) -> int:
+	return maxi(1, limit * SOFT_PERCENT / 100)
+
+
+## Why a log file must end before it takes one more row, "" when it need not: `audio_events` or `visual_events`
+## when the array that the row goes into is at its cap, `bytes` when the next row could take it over 6 MiB.
+## `head` is the size of the file without its rows, `bytes` the row lines so far.
+static func audio_hard(is_visual: bool, audio: int, visual: int, bytes: int, head: int, max_audio: int, max_visual: int) -> String:
+	if head + bytes + ROW_RESERVE >= BYTES:
+		return "bytes"
+	if is_visual:
+		return "visual_events" if visual >= max_visual else ""
+	return "audio_events" if audio >= max_audio else ""
+
+
+## Whether a log file has reached the point from which it ends at the next quiet moment: either array at 90% of
+## its cap, or the bytes at 90% of 6 MiB.
+static func audio_soft(audio: int, visual: int, bytes: int, head: int, max_audio: int, max_visual: int) -> bool:
+	return audio >= soft(max_audio) or visual >= soft(max_visual) or head + bytes >= SOFT_BYTES

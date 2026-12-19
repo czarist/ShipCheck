@@ -123,7 +123,7 @@ func test_a_wrong_counter_or_kind_starts_nothing_and_the_start_is_all_or_nothing
 	equal(node.start_session(bad)[0]["reason"], "source_unknown", "a thread counter is not a source")
 	equal(node.capture.session.state, "stopped", "the performance capture that had started was stopped again")
 	equal(_files(folder), [], "and left no file and no spool")
-	equal(node.start_session({"kinds": ["audio"]})[0], {"code": "exporter.config_invalid", "key": "kinds"}, "an unknown kind")
+	equal(node.start_session({"kinds": ["video"]})[0], {"code": "exporter.config_invalid", "key": "kinds"}, "an unknown kind")
 	equal(node.start_session({"kinds": "input"})[0], {"code": "exporter.config_invalid", "key": "kinds"}, "kinds is a list")
 	equal(node.start_session({"folder": "e4-all-or-nothing", "kinds": ["stability"]})[0]["reason"], "none_declared", "no counter declared")
 	equal(node.start_session({"folder": "e4-all-or-nothing", "kinds": ["input"]})[0]["reason"], "none_declared", "no device declared")

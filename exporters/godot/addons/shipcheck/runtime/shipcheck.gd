@@ -6,8 +6,9 @@ extends Node
 ## or the setting `shipcheck/capture/autostart` asks for a capture, and a release build also needs the
 ## setting `shipcheck/capture/allow_in_release` (EX-13, `core/capture/guard.gd`).
 ##
-## Three captures may run in one session, each writing its own files with the same stem: `performance`
-## (docs/performance-budget.md), `stability` (docs/session-stability.md) and `input` (docs/input-sequence.md).
+## Four captures may run in one session, each writing its own files with the same stem: `performance`
+## (docs/performance-budget.md), `stability` (docs/session-stability.md), `input` (docs/input-sequence.md) and `audio`
+## (docs/audio-cues.md).
 ## Which ones: the option `kinds`, the switch `--shipcheck-kinds=performance,stability,input`, or the setting
 ## `shipcheck/capture/kinds` (default: performance only).
 ##
@@ -28,8 +29,15 @@ extends Node
 ##   shipcheck/stability/name, build (String)        labels
 ##   shipcheck/input/devices (Array)                 the mapping of devices and controls, see core/capture/input_mapping.gd
 ##   shipcheck/input/name, profile (String)          labels
+##   shipcheck/audio/cues (Array), visuals (Array)   the catalogue: {id, role, alternatives, directional?, windowMs?} and visual ids
+##   shipcheck/audio/table (String)                  or the path of a CueTable resource (runtime/cue_table.gd) that holds them
+##   shipcheck/audio/window_ms (int, 200)            the backend's default window, which decides what a quiet moment is
+##   shipcheck/audio/name, build (String)            labels
 
+const AudioCapture = preload("res://addons/shipcheck/core/capture/audio_capture.gd")
 const Counters = preload("res://addons/shipcheck/core/capture/counters.gd")
+const CueTable = preload("res://addons/shipcheck/runtime/cue_table.gd")
+const Direction = preload("res://addons/shipcheck/core/capture/direction.gd")
 const Guard = preload("res://addons/shipcheck/core/capture/guard.gd")
 const InputCapture = preload("res://addons/shipcheck/core/capture/input_capture.gd")
 const InputMapping = preload("res://addons/shipcheck/core/capture/input_mapping.gd")
@@ -43,6 +51,7 @@ const StabilityCapture = preload("res://addons/shipcheck/core/capture/stability_
 const SETTINGS := "shipcheck/capture/"
 const STABILITY := "shipcheck/stability/"
 const INPUT := "shipcheck/input/"
+const AUDIO := "shipcheck/audio/"
 ## What Godot 4.8 can measure for a session stability series (checked headless: `Performance` has no handle
 ## and no thread counter). The source names are those of core/capture/counters.gd.
 const MONITORS := {
@@ -57,6 +66,7 @@ const MONITORS := {
 var capture := PerfCapture.new()
 var stability := StabilityCapture.new()
 var recording := InputCapture.new()
+var audio := AudioCapture.new()
 var _kinds: Array = []
 var _scene_path := ""
 var _stability_ids: Array = []
@@ -123,6 +133,8 @@ func start_session(options: Dictionary = {}) -> Array:
 func _start(kind: String, options: Dictionary, base: Dictionary) -> Array:
 	if kind == "stability":
 		return _start_stability(options.get("stability", {}), base.duplicate())
+	if kind == "audio":
+		return _start_audio(options.get("audio", {}), base.duplicate())
 	if kind == "input":
 		return _start_input(options.get("input", {}), base.duplicate())
 	var config := base.duplicate()
@@ -192,6 +204,37 @@ func _start_input(given: Dictionary, config: Dictionary) -> Array:
 	return problems
 
 
+func _start_audio(given: Dictionary, config: Dictionary) -> Array:
+	var declared := _declared_cues(given)
+	if not declared["ok"]:
+		return declared["problems"]
+	config["cues"] = declared["cues"]
+	config["visuals"] = declared["visuals"]
+	config["window_ms"] = Model.integers(given.get("window_ms", _setting_of(AUDIO, "window_ms", AudioCapture.DEFAULT_WINDOW_MS)))
+	config["name"] = given.get("name", _setting_of(AUDIO, "name", ""))
+	config["build"] = given.get("build", _setting_of(AUDIO, "build", ""))
+	config["engine"] = _engine()
+	for key in ["max_audio", "max_visual"]:
+		if given.has(key):
+			config[key] = given[key]
+	return audio.start(config)
+
+
+## The catalogue the developer declared: the option `cues` and `visuals`, else the settings, else the `CueTable`
+## resource named by the option or setting `table`. Nothing is added or classified here.
+func _declared_cues(given: Dictionary) -> Dictionary:
+	var cues = given.get("cues", Model.integers(_setting_of(AUDIO, "cues", [])))
+	var visuals = given.get("visuals", Model.integers(_setting_of(AUDIO, "visuals", [])))
+	var path := String(given.get("table", _setting_of(AUDIO, "table", "")))
+	if typeof(cues) == TYPE_ARRAY and cues.is_empty() and path != "":
+		var table = load(path) if ResourceLoader.exists(path) else null
+		if not (table is CueTable):
+			return {"ok": false, "problems": [{"code": "exporter.config_invalid", "key": "table"}]}
+		cues = Model.integers(table.cues)
+		visuals = Array(table.visuals)
+	return {"ok": true, "cues": cues, "visuals": visuals}
+
+
 ## The captures asked for: `options.kinds`, else the setting, else the performance capture; each a known name.
 func _wanted(options: Dictionary) -> Dictionary:
 	var asked = options.get("kinds", [])
@@ -212,6 +255,8 @@ func _wanted(options: Dictionary) -> Dictionary:
 func _capture_of(kind: String):
 	if kind == "stability":
 		return stability
+	if kind == "audio":
+		return audio
 	if kind == "input":
 		return recording
 	return capture
@@ -278,6 +323,50 @@ func _notification(what: int) -> void:
 
 func _exit_tree() -> void:
 	stop_session()
+
+
+## The game played the sound `id` (a cue of the catalogue) now, or at `t` microseconds of the session clock, and it
+## came from `direction` (0 to 8, see `direction_2d`, `direction_3d` and `direction_between`). A directional cue
+## needs a direction from 1 to 8 and any other cue 0; a row the format would refuse is dropped and counted, never
+## edited. Does nothing (false) when no audio capture runs, so a call may stay in the game. There is no engine-wide
+## hook that sees every sound (checked in Godot 4.8: `AudioStreamPlayer` has no signal for a play), so the game
+## calls this where it plays a sound.
+func cue(id: String, direction: int = 0, t: int = -1) -> bool:
+	if not _kinds.has("audio"):
+		return false
+	return audio.cue(t if t >= 0 else Time.get_ticks_usec(), id, direction)
+
+
+## The game showed the visual event `id` (an icon, a caption, a flash) now, or at `t`, conveying `direction`
+## (0 when it says nothing about direction). A caption system calls this for each caption it displays.
+func visual(id: String, direction: int = 0, t: int = -1) -> bool:
+	if not _kinds.has("audio"):
+		return false
+	return audio.visual(t if t >= 0 else Time.get_ticks_usec(), id, direction)
+
+
+## The sector 1 to 8 of a sound at `source` for a listener at `listener` that faces `facing` (default: up the
+## screen), in a 2D game; 0 when the source is at the listener (no direction exists).
+static func direction_2d(listener: Vector2, source: Vector2, facing: Vector2 = Vector2.UP) -> int:
+	return Direction.from_vectors(facing.x, facing.y, source.x - listener.x, source.y - listener.y)
+
+
+## The sector of `source` as seen by a listener with the transform `listener` (a `Camera3D` or `AudioListener3D`
+## global transform): Godot looks along -Z with +X to the right, and only the horizontal angle counts, so a sound
+## straight above or below has no direction (0).
+static func direction_3d(listener: Transform3D, source: Vector3) -> int:
+	var local := listener.affine_inverse() * source
+	return Direction.from_vectors(0.0, -1.0, local.x, local.z)
+
+
+## The sector of the node `source` as seen from the node `listener` (both `Node2D`, or both `Node3D`, inside the
+## tree): a `Camera2D` faces up the screen turned by its own rotation. 0 for any other pair.
+func direction_between(listener: Node, source: Node) -> int:
+	if listener is Node2D and source is Node2D:
+		return direction_2d(listener.global_position, source.global_position, -listener.global_transform.y)
+	if listener is Node3D and source is Node3D:
+		return direction_3d(listener.global_transform, source.global_position)
+	return 0
 
 
 ## A counter of the developer's own (a stability resource declared with `kind` and `unit` and no `source`):
@@ -449,7 +538,7 @@ func _end(summary: Dictionary) -> Dictionary:
 	set_process(false)
 	for path in summary["files"]:
 		print("shipcheck: wrote %s" % path)
-	print("shipcheck: %d frame(s), %d sample(s), %d input row(s) written, %d ignored" % [capture.frames_written, stability.samples_written, recording.rows_written, summary["ignored"]])
+	print("shipcheck: %d frame(s), %d sample(s), %d input row(s), %d sound(s) and %d visual event(s) written, %d ignored" % [capture.frames_written, stability.samples_written, recording.rows_written, audio.audio_written, audio.visual_written, summary["ignored"]])
 	for note in summary["notes"]:
 		_say(note)
 	return summary

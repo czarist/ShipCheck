@@ -40,6 +40,10 @@ const TEXTS := {
 	"exporter.input_mapping_invalid": "The input mapping of the device \"{device}\", control \"{control}\" is not valid: {reason}.",
 	"exporter.input_action_missing": "The input action \"{action}\" of the device \"{device}\", control \"{control}\" is not in the InputMap; nothing was started.",
 	"exporter.hook_output_unsupported": "The export wrote \"{path}\", which is not a pack (.pck or .zip): the manifest is not written on export for it, run the manifest command after the export.",
+	"exporter.cue_role_missing": "The cue \"{cue}\" has no role: the developer says \"gameplay\" or \"flavor\" for every cue, the exporter never decides it; nothing was started.",
+	"exporter.cue_event_dropped": "{count} sound or visual event(s) were dropped, reason \"{reason}\": the format would refuse the row, and a row is never edited.",
+	"exporter.direction_mismatch": "{count} sound(s) of the cue \"{cue}\" were dropped: a directional cue needs a direction from 1 to 8 and any other cue needs 0; a row is never edited.",
+	"exporter.rollover_forced": "{count} file(s) ended at a cap (\"{reason}\"), not at a quiet moment: a sound and its visual may be in two files, so the backend may report a gap at the seam.",
 }
 
 

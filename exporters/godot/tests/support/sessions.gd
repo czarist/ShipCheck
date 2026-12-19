@@ -3,6 +3,7 @@ extends RefCounted
 ## 8.2 (`complete`, `a`, `b`), written as integer arithmetic exactly as the documents' generators, and played
 ## into a capture with a synthetic clock. Nothing here reads a clock, so the same call gives the same file.
 
+const AudioCapture = preload("res://addons/shipcheck/core/capture/audio_capture.gd")
 const InputCapture = preload("res://addons/shipcheck/core/capture/input_capture.gd")
 const StabilityCapture = preload("res://addons/shipcheck/core/capture/stability_capture.gd")
 const Vectors = preload("res://tests/support/vectors.gd")
@@ -176,4 +177,62 @@ static func recording(folder: String, stem: String, profile: String, extra: Dict
 	var problems := cap.start(input_config(folder, stem, profile, extra))
 	assert(problems.is_empty())
 	play_input(cap, input_rows(profile))
+	return cap
+
+
+## The generated sessions of docs/audio-cues.md 8.2 (`complete`, `broken`), the clock at T0 + relative ms * 1000.
+## Rows are [relative ms, index, direction]; the cues and visuals come from the model of the vector.
+const AUDIO_T0 := 5000000
+const AUDIO := {
+	"complete": [[0, 4, 0], [17500, 4, 0], [32000, 4, 0], [50000, 4, 0], [10000, 0, 3], [20000, 0, 7], [30000, 0, 1], [40000, 0, 5],
+		[15000, 1, 0], [45000, 1, 0], [25000, 2, 0], [35000, 2, 0], [55000, 3, 0]],
+	"broken": [[0, 4, 0], [17500, 4, 0], [32000, 4, 0], [50000, 4, 0], [10000, 0, 3], [20000, 0, 7], [30000, 0, 1], [40000, 0, 5],
+		[48000, 0, 6], [52000, 0, 2], [15000, 1, 0], [45000, 1, 0], [58000, 1, 0], [25000, 2, 0], [35000, 2, 0], [55000, 3, 0],
+		[12000, 5, 0], [22000, 5, 0], [33000, 5, 0], [43000, 5, 0]],
+}
+const VISUAL := {
+	"complete": [[10050, 0, 3], [12000, 0, 2], [20050, 0, 7], [30050, 0, 1], [40050, 0, 5], [15100, 1, 0], [15120, 2, 0],
+		[45180, 2, 0], [24700, 3, 0], [35500, 3, 0], [55000, 4, 0]],
+	"broken": [[10050, 0, 3], [12000, 0, 2], [20050, 0, 1], [30050, 0, 0], [40300, 0, 5], [48100, 0, 5], [51850, 0, 1],
+		[15100, 1, 0], [45300, 2, 0], [24700, 3, 0], [35500, 3, 0]],
+}
+
+
+## The rows sorted by time, ties by index, then direction (the ORDER line of 8.2), as [t microseconds, index, direction].
+static func audio_rows(table: Array) -> Array:
+	var rows := []
+	for row in table:
+		rows.append([AUDIO_T0 + row[0] * 1000, row[1], row[2]])
+	rows.sort()
+	return rows
+
+
+static func audio_config(folder: String, stem: String, profile: String, extra: Dictionary = {}) -> Dictionary:
+	var model: Dictionary = Vectors.load_json(Vectors.ROOT.path_join("audio-cues/%s.model.json" % profile))
+	var config := {"requested": true, "debug_build": true, "folder": folder, "stem": stem, "signature": "", "cues": model["cues"],
+		"visuals": model["visuals"], "name": model["log"]["name"]}
+	config.merge(extra, true)
+	return config
+
+
+## Plays sounds and visual events into `cap` merged by time (the sound first on a tie).
+static func play_audio(cap, sounds: Array, visuals: Array) -> void:
+	var cues: Array = cap._cues
+	var names: Array = cap._visuals
+	var a := 0
+	var v := 0
+	while a < sounds.size() or v < visuals.size():
+		if v >= visuals.size() or (a < sounds.size() and sounds[a][0] <= visuals[v][0]):
+			cap.cue(sounds[a][0], cues[sounds[a][1]]["id"], sounds[a][2])
+			a += 1
+		else:
+			cap.visual(visuals[v][0], names[visuals[v][1]], visuals[v][2])
+			v += 1
+
+
+static func audio(folder: String, stem: String, profile: String, extra: Dictionary = {}) -> AudioCapture:
+	var cap := AudioCapture.new()
+	var problems := cap.start(audio_config(folder, stem, profile, extra))
+	assert(problems.is_empty())
+	play_audio(cap, audio_rows(AUDIO[profile]), audio_rows(VISUAL[profile]))
 	return cap

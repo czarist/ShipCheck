@@ -204,6 +204,8 @@ const PARAMS := {
 	"exporter.sample_dropped": ["reason", "count"], "exporter.event_dropped": ["reason", "count"], "exporter.counter_invalid": ["position", "id", "reason"],
 	"exporter.counter_unavailable": ["id", "source"], "exporter.input_mapping_invalid": ["device", "control", "reason"],
 	"exporter.input_action_missing": ["action", "device", "control"],
+	"exporter.cue_role_missing": ["cue"], "exporter.cue_event_dropped": ["reason", "count"],
+	"exporter.direction_mismatch": ["cue", "count"], "exporter.rollover_forced": ["reason", "count"],
 }
 
 
