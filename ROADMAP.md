@@ -65,7 +65,12 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] Release 0.6.0.0: every candidate module of `docs/modules.md` is built
 
 ## Phase 6 – Engine exporters
-- [ ] Exporters that write the input files of every module from the engine: design approved (B31), then the plugins, their tests and samples
+- [x] Engine exporters: design approved (B31, `docs/exporters.md`)
+- [ ] Exporters lane base and conformance vectors (E1, X19)
+- [ ] Godot: performance capture and the runtime core (E2), build manifest (E3)
+- [ ] Godot: session stability, input sequence (E4), audio cues (E5), UI contrast and layout stress (E6)
+- [ ] Godot fixture project and package (E7), round trip through the real backend (X20), release assets (X21)
+- [ ] Unity: C# core (E8) and the editor and runtime seam (E9)
 
 **Internal MVP**: Phase 2 complete
 **Public MVP**: Phase 4 complete

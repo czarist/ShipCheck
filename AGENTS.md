@@ -43,6 +43,7 @@ backend/    Quarkus (REST, JDBC, RestClient), migrations, analyzer modules      
 frontend/   Angular UI                                                           lane F
 desktop/    Electron shell, backend lifecycle, electron-builder packaging        lane D
 infra/      Docker Compose, root Makefile targets, CI workflows, fixtures env    lane X
+exporters/  engine exporters: Godot and Unity plugins that write the module inputs   lane E
 docs/       SPEC, candidate modules, contracts (api.md, module-interface.md, ...)  owned per contract
 logos/      brand assets, read-only; D3 takes the app icon from here                 no lane
 site/       OUT OF SCOPE: a sample page only, not part of this project               no lane
@@ -57,7 +58,7 @@ Root files (`README.md`, `CHANGELOG.md`, `ROADMAP.md`, `SECURITY.md`, `AGENTS.md
 | Role | How many | Does | Does not |
 | --- | --- | --- | --- |
 | Coordinator (main session) | 1 | Assigns tasks, checks dependencies, takes questions to the owner, updates `DECISIONS.md`, verifies integration, closes the wave | Write product code |
-| Implementer | at most 1 per lane | One task at a time, only inside its lane folder (`backend-implementer`, `frontend-implementer`, `desktop-implementer`, `infra-implementer`) | Edit another lane or a contract it does not own; commit |
+| Implementer | at most 1 per lane | One task at a time, only inside its lane folder (`backend-implementer`, `frontend-implementer`, `desktop-implementer`, `infra-implementer`, `exporters-implementer`) | Edit another lane or a contract it does not own; commit |
 | Reviewer | 1 per finished task | Checks the diff against the acceptance criteria and this file (`.claude/agents/reviewer.md`) | Change files |
 
 - Subagents in `.claude/agents/` load directly from this folder: one implementer per lane (Sonnet, preloaded with the lane's skills), `explorer` (find code), `test-runner` (run tests, summarize failures), `reviewer` (review the diff). The coordinator delegates a task with the "Delegation template" to the implementer of that lane, never to a generic agent.
@@ -76,6 +77,7 @@ A contract has one owner. Consumers read it (read-only) and **never invent** wha
 | Input sequence format | backend | `docs/input-sequence.md` | backend, frontend | B10, approved by the owner |
 | Desktop ↔ backend lifecycle (port, health, shutdown) | desktop | `docs/desktop.md` | backend, infra, frontend (preload API) | D1 |
 | i18n (locales, key naming, locale files, finding/error codes → text, adding a language) | frontend | `docs/i18n.md` | backend (codes), desktop (menus), infra (test mount) | F1, approved 2026-12-15 (`DECISIONS.md` "Approvals") |
+| Engine exporters (what each plugin writes, settings, testing, distribution) | exporters | `docs/exporters.md` | infra (Makefile entry, workflow, round trip, release assets) | B31, approved 2026-12-19 (`DECISIONS.md` #51-#54) |
 | Environment variables and ports | each lane | `.env.example` (root) + lane README | infra | with each lane's base task |
 
 Change to an approved contract: the implementer **stops** and tells the coordinator, who asks the owner. Only the contract owner edits it; a change bumps its version and the coordinator opens follow-up tasks for consumers.
@@ -162,6 +164,18 @@ Change to an approved contract: the implementer **stops** and tells the coordina
 | F17 | frontend | Session Stability UI (S4): client regenerated for REST 0.9.0; per-resource cards with the growth rate beside its limit, the 32-slot trend series, steps and gaps marked, "not judged" for null statistics, findings with their place, the AI summary with its preview; texts of the new codes and params in every shipped locale, module name translations reviewed per language | Phase 5 |
 | X18 | infra | Session Stability samples and end-to-end (S5): stage 1 `make samples` writes the samples of section 8.2 by script (complete and broken session logs, the wrapped zip and the invalid and hostile documents of 8.6) with their expectations; stage 2 the smoke of the full flow, the e2e runs on the new samples with the expected codes and screenshots, the MCP scenario regenerated, the document in the infra and e2e path filters | Phase 5 |
 | F18 | frontend | Translation review of the UI Contrast, Layout Stress and Session Stability texts of F15, F16 and F17 in `es`, `ja`, `ko`, `zh-CN` and `zh-TW` by a reviewer per language (the `ui_contrast.*`, `layout_stress.*`, `session_stability.*`, `findings.<module>.*`, value and module name keys those tasks added), the same way as F14; the coordinator applies the same review to the sections of the five translated READMEs for these modules | Phase 5 |
+| X19 | infra | The lane `exporters` in the root `Makefile` list (`DECISIONS.md` #51), `.github/workflows/exporters.yml` (path filters `exporters/**` and the seven format documents, `actionlint`), pinned by the workflow tests; `.env.example` and the lane README entries if any. No product code | Phase 6 |
+| E1 | exporters | Lane base (`docs/exporters.md` section 11): the document's status set to approved; `exporters/Makefile` (`test`, `version`, `licenses` printing an empty inventory), the pinned Godot image, the conformance vectors (the samples of each section 8.2; the SHA-256 pin test covers the six module formats, the manifest is compared as parsed content), the GDScript model, validator, canonical writer and file sink for all seven formats, unit tests, README; `docs/testing.md` "Tools" lines; the coverage tool settled (`DECISIONS.md` #52) | Phase 6 |
+| E2 | exporters | Godot runtime session core (start, stop, command-line switch, bounded buffers, spool, rollover, the release-build guard), the limit and memory tests with a synthetic session; Performance capture on top of it (frame sampler, scene markers from a table, the budget copy) | Phase 6 |
+| E3 | exporters | Godot build manifest: the settings, the walk and hashing, the export hook or the command (to be checked), tests on a fixture build folder | Phase 6 |
+| E4 | exporters | Godot session stability and input sequence (the timer and counters; the event capture, the `applied` mapping), tests with synthetic events and a synthetic clock | Phase 6 |
+| E5 | exporters | Godot audio cues (the cue and visual calls, the catalogue table, the direction helper, quiet-point rollover) | Phase 6 |
+| E6 | exporters | Godot UI contrast and layout stress (the editor plugin and the headless command, the marks and the class table of EX-7, the omission reporting, the resolution matrix); the headless layout check of `docs/exporters.md` 3.2 first, stop and ask if it does not work | Phase 6 |
+| E7 | exporters | Godot fixture project with intentional defects and its expectations (the input of X20), the plugin packaged as `shipcheck-godot-<version>.zip`, the README for developers (install, settings, limits, what is not proved) | Phase 6 |
+| X20 | infra | Exporter round trip: the fixture's output written to the stack's samples volume and `make smoke-exporters` (the `infra/scripts/smoke_*.py` pattern) runs each module on it and compares findings and result documents with the fixture's expectations; the e2e untouched | Phase 6 |
+| X21 | infra | The release workflow (X4) attaches the exporter assets and their checksums | Phase 6 |
+| E8 | exporters | Unity Core in C# over the same conformance vectors: `dotnet test` image, coverlet, class-rule script; the model, validator, writer, sink and capture logic | Phase 6 |
+| E9 | exporters | Unity seam: the editor part (manifest postprocess, UI exports), the runtime part, the UPM package, the stubs for the compile check; creates `docs/manual-tests.md` with the Unity checklist; README labelled as in EX-4 (`DECISIONS.md` #52) | Phase 6 |
 | D10b | desktop | The D10 sentence of `docs/desktop.md` no longer reads as a sandbox claim, which the smoke-windows content test forbids (Desktop CI red on c2b0bcd) | Phase 4 |
 | X8 | infra | End-to-end UI test against the integrated stack: `make samples` also writes Input Sequence recordings (valid and broken, by script from `docs/input-sequence.md`); `make e2e` drives the real Electron UI (Playwright, Xvfb, `app://shipcheck`) against the real backend through every screen (projects, new run on each sample with each module, Build Integrity and Input Sequence results, settings with AI off, language switch), checks the findings shown against the expected codes, saves screenshots under `infra/reports/e2e/` | Phase 4 |
 | X9 | infra | Test-only MCP for driving the screens: `make e2e-mcp` starts the real Electron UI under Xvfb in a test container of the integrated stack with Chromium remote debugging reachable only inside the Compose network, and the pinned official Playwright MCP server (stdio, in Docker, `--cdp-endpoint`) attached to it; `infra/e2e/mcp.json` loads it only on request (`claude --mcp-config infra/e2e/mcp.json`), never in the packaged app, the release or a default config; a scenario file `infra/e2e/scenarios/full-flow.md` lists every step with the expected result taken from the sample expectations of X8, generated from the same expectations as X8 (`e2e_plan()`) and checked for freshness by a test; a `ui-tester` subagent (`.claude/agents/ui-tester.md`, model Haiku, only the MCP tools and Read) runs that scenario through the MCP and reports pass or fail per step with screenshots; the tester works as a user: it reads the screen (screenshots and the accessibility tree), clicks visible labels and fills the forms, never calls the API; a view-only live view of the app page (own MJPEG viewer over the Chromium screencast, no VNC server: every VNC server for X is GPL) on `127.0.0.1:6080` lets the owner watch the run in a browser | Phase 4 |
@@ -194,6 +208,11 @@ Within a cell, tasks run sequentially in the order written. Cells in the same wa
 | 16 | B29, B30 | F17 (after B29) | — | X18 (stage 1 now; stage 2 after B30 and F17) |
 | 17 | — | F18 | — | — |
 | 18 | B31 (draft only, shown to the owner before any code) | — | — | — |
+| 19 | — | — | — | X19 (after E1); exporters: E1 |
+| 20 | — | — | — | exporters: E2, E3 |
+| 21 | — | — | — | exporters: E4, E5, E6 |
+| 22 | — | — | — | X20 (after E7), X21; exporters: E7 |
+| 23 | — | — | — | exporters: E8, E9 |
 
 Dependencies not visible in the table:
 
@@ -239,7 +258,7 @@ A blocked task does not stop the other lanes. The wave closes only with everythi
 ## Rules for all agents
 
 - Code, identifiers, commits and documentation in English.
-- No user-facing text in code: every string is an i18n key present in every shipped locale (`en`, `es`, `ja`, `ko`, `pt-BR`, `zh-CN`, `zh-TW`; `frontend/src/locales/index.json`, `docs/i18n.md`). The backend sends codes and parameters, never display text. By design not translated: language autonyms and the development-only menu items; the desktop's `dialog.fatal.*` strings live in its own bootstrap catalogue `desktop/locales/` (`DECISIONS.md` #25).
+- No user-facing text in code (ShipCheck's own UI; the engine exporter plugins are English, `DECISIONS.md` #53): every string is an i18n key present in every shipped locale (`en`, `es`, `ja`, `ko`, `pt-BR`, `zh-CN`, `zh-TW`; `frontend/src/locales/index.json`, `docs/i18n.md`). The backend sends codes and parameters, never display text. By design not translated: language autonyms and the development-only menu items; the desktop's `dialog.fatal.*` strings live in its own bootstrap catalogue `desktop/locales/` (`DECISIONS.md` #25).
 - Versions: JDK 27.0.1.1, Maven; everything else the latest stable release when the task starts, pinned and recorded (`DECISIONS.md` #6).
 - Dependencies: no GPL or AGPL; LGPL, MPL or EPL only with approval in `DECISIONS.md`.
 - Free product: no accounts, payments, paid services or bundled keys. Linux and Windows only.
@@ -267,7 +286,7 @@ Answer with: changed files, test commands and results, open items.
 
 Same doctrine as QuantoFica (decided there on 2026-12-08, trimmed 2026-12-09, item 5 on 2026-12-11). Before handing off, only the essentials; the full check is GitHub CI on the tag. Layers, tools and the coverage gate are in `docs/testing.md`.
 
-**Coverage rule:** every change keeps coverage at or above **80% of lines, methods and classes** (`make coverage`: backend with JaCoCo, frontend and desktop with the runner's coverage), and updates the test layers it touches (`docs/testing.md`). A class counts as covered only if at least one method ran and at least 80% of its methods were fully executed. A bug fix brings a regression test named after the bug.
+**Coverage rule** (for the engine exporters it applies to the engine-free core, `DECISIONS.md` #52)**:** every change keeps coverage at or above **80% of lines, methods and classes** (`make coverage`: backend with JaCoCo, frontend and desktop with the runner's coverage), and updates the test layers it touches (`docs/testing.md`). A class counts as covered only if at least one method ran and at least 80% of its methods were fully executed. A bug fix brings a regression test named after the bug.
 
 1. **Before handing off, only the essentials of what changed.** Lint, typecheck and the tests of the touched area (file, group or lane). Docs or text only: lint and content tests. Failed? Fix every failure at once (root cause; never lower a threshold or disable a rule) and rerun only what failed.
 2. **Full local pass only when touching CI, Docker or dependencies**, or for a large feature. Then run every workflow step once to the end, without stopping at the first error (a script that records exit code, duration and log per step; e2e without `--bail` or fail-fast).

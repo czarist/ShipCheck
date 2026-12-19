@@ -25,7 +25,7 @@ Create a desktop application that developers open alongside their game project t
 
 ### Non-goals (for Now)
 - Multi-user support or cloud sync.
-- Deep, automated engine instrumentation.
+- Deep, automated engine instrumentation. (The light engine exporters of `docs/exporters.md`, which write the documented input files on request, are not this non-goal: `DECISIONS.md` #54.)
 - Replacing existing profiling tools.
 - Mobile and macOS.
 - Paid features, hosted services or bundled AI keys.
