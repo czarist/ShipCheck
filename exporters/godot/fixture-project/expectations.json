@@ -1,0 +1,150 @@
+{
+  "format": "shipcheck.exporter-fixture-expectations",
+  "version": 1,
+  "fixture": "starfall",
+  "about": "What each ShipCheck module must report for the files that tools/fixture.sh writes (exporters/README.md, 'The fixture project'). Each module folder is given to ShipCheck as a folder (or zipped). Findings are compared as a multiset of {code, severity, path, params}: the order is the backend's own. `path` is the file inside the module folder. `params` lists the members the format document names; a member not listed is not checked. `basis` says where a value comes from: `document` (the file is the broken sample of the format document's section 8.4, so the findings are that section's, as infra/scripts/samples.py has them), `derived` (worked out by hand from the rules of the format document with the boxes the exporter wrote, not yet run through a backend: X20 confirms or patches it).",
+  "modules": {
+    "build_integrity": {
+      "folder": "build_integrity",
+      "basis": "document",
+      "area": "build manifest",
+      "files": ["shipcheck.manifest.json"],
+      "clean": {
+        "findings": [],
+        "result": {"manifestState": "ok", "expected": 7, "statuses": {"ok": 7, "missing": 0, "optional_missing": 0, "size_mismatch": 0, "hash_mismatch": 0, "case_mismatch": 0}, "unexpectedChecked": true, "unexpected": 0, "brokenReferences": 0, "hashedBytes": 182}
+      },
+      "tampered": {
+        "about": "The defects of a build are made after the export, never by the exporter: apply the steps to a copy of the folder and leave the manifest as it was written.",
+        "steps": [
+          {"op": "delete", "path": "Starfall_Data/audio/theme.ogg"},
+          {"op": "delete", "path": "Starfall_Data/credits.txt"},
+          {"op": "delete", "path": "Starfall_Data/audio/sfx_jump.ogg"},
+          {"op": "write", "path": "Starfall_Data/textures/hero.png", "text": "PNG-hero\n"},
+          {"op": "write", "path": "Starfall_Data/audio/Sfx_Jump.ogg", "text": "OGG-jump\n"},
+          {"op": "write", "path": "Starfall_Data/shaders/lit.shader", "text": "shader-LIT\n"},
+          {"op": "write", "path": "Starfall_Data/Logs/player.log", "text": "started\n"},
+          {"op": "write", "path": "Thumbs.db", "text": "junk\n"}
+        ],
+        "findings": [
+          {"code": "build_integrity.file_case_mismatch", "severity": "high", "path": "Starfall_Data/audio/sfx_jump.ogg", "params": {"fileGroup": "audio", "foundPath": "Starfall_Data/audio/Sfx_Jump.ogg"}},
+          {"code": "build_integrity.file_missing", "severity": "high", "path": "Starfall_Data/audio/theme.ogg", "params": {"fileGroup": "audio"}},
+          {"code": "build_integrity.broken_reference", "severity": "high", "path": "Starfall_Data/level0", "params": {"referenceTarget": "Starfall_Data/audio/sfx_jump.ogg"}},
+          {"code": "build_integrity.broken_reference", "severity": "high", "path": "Starfall_Data/level0", "params": {"referenceTarget": "Starfall_Data/audio/theme.ogg"}},
+          {"code": "build_integrity.file_hash_mismatch", "severity": "high", "path": "Starfall_Data/shaders/lit.shader", "params": {"fileGroup": "shaders", "expectedSha256": "67d572fff8688ccf444dcbd8fc94a657265cbcab7b2c35bf892a424783013822", "actualSha256": "2459ed657d35665a521b7ef924704a3fa03c46fb6b960f33a804a382f511ac09"}},
+          {"code": "build_integrity.file_size_mismatch", "severity": "high", "path": "Starfall_Data/textures/hero.png", "params": {"fileGroup": "graphics", "expectedBytes": 19, "actualBytes": 9}},
+          {"code": "build_integrity.unexpected_file", "severity": "low", "path": "Thumbs.db", "params": {}}
+        ],
+        "result": {"manifestState": "ok", "expected": 7, "statuses": {"ok": 2, "missing": 1, "optional_missing": 1, "size_mismatch": 1, "hash_mismatch": 1, "case_mismatch": 1}, "unexpectedChecked": true, "unexpected": 1, "brokenReferences": 2, "hashedBytes": 119}
+      }
+    },
+    "performance_budget": {
+      "folder": "performance_budget",
+      "basis": "document",
+      "area": "performance capture",
+      "files": ["session-001.perf-capture.json"],
+      "findings": [
+        {"code": "performance_budget.capture_gap", "severity": "medium", "path": "session-001.perf-capture.json", "params": {"sceneId": "boss_arena", "gaps": 1, "longestGapMs": 1000, "firstFrameIndex": 3051, "startMs": 65280}},
+        {"code": "performance_budget.draw_calls_over", "severity": "medium", "path": "session-001.perf-capture.json", "params": {"sceneId": "boss_arena", "maxDrawCalls": 3000, "peakDrawCalls": 3400, "drawCallsP95": 3400, "firstFrameIndex": 2630, "startMs": 52860}},
+        {"code": "performance_budget.frame_spikes", "severity": "medium", "path": "session-001.perf-capture.json", "params": {"sceneId": "forest", "spikeFrames": 2, "spikeMs": 100, "worstFrameMs": 150, "maxSpikes": 0, "firstFrameIndex": 300, "startMs": 6000}},
+        {"code": "performance_budget.low_fps_sustained", "severity": "medium", "path": "session-001.perf-capture.json", "params": {"sceneId": "boss_arena", "minFps": 45, "lowestFps": 25, "sustainMs": 2000, "longestLowFpsMs": 6320, "lowFpsRuns": 1, "firstFrameIndex": 2652, "startMs": 53340}},
+        {"code": "performance_budget.memory_growth", "severity": "medium", "path": "session-001.perf-capture.json", "params": {"sceneId": "forest", "growthBytesPerMinute": 157286400, "maxGrowthBytesPerMinute": 62914560, "memoryStartBytes": 633339904, "memoryEndBytes": 727711744, "firstFrameIndex": 250, "startMs": 5000}}
+      ],
+      "result": {"capturesTotal": 1, "capturesAnalyzed": 1, "captures": [{"path": "session-001.perf-capture.json", "state": "ok", "name": "Racer playtest", "frames": 3250, "markers": 3, "durationMs": 69260}]}
+    },
+    "session_stability": {
+      "folder": "session_stability",
+      "basis": "document",
+      "area": "session stability",
+      "files": ["session-001.session-stability.json"],
+      "findings": [
+        {"code": "session_stability.bytes_leak_suspected", "severity": "medium", "path": "session-001.session-stability.json", "params": {"resourceId": "process_memory", "resourceKind": "memory", "startBytes": 838860800, "endBytes": 1558183936, "trendBytesPerMinute": 15733657, "maxTrendBytesPerMinute": 5242880, "analyzedMs": 3300000}},
+        {"code": "session_stability.bytes_step_up", "severity": "low", "path": "session-001.session-stability.json", "params": {"resourceId": "gpu_memory", "resourceKind": "gpu_memory", "stepBytes": 536870912, "minStepBytes": 52428800, "stepMs": 1898437}},
+        {"code": "session_stability.resource_not_judged", "severity": "low", "path": "session-001.session-stability.json", "params": {"resourceId": "scene_objects", "notJudgedReason": "too_short", "analyzedMs": 420000, "minAnalyzedMs": 900000, "windowSamples": 43, "minSamples": 64, "binsFilled": 32, "minBins": 24}},
+        {"code": "session_stability.series_gap", "severity": "low", "path": "session-001.session-stability.json", "params": {"resourceId": "open_handles", "sampleGaps": 1, "longestSampleGapMs": 200000, "maxGapMs": 60000, "firstGapMs": 2690000}}
+      ],
+      "result": {"logsTotal": 1, "logsAnalyzed": 1, "logs": [{"path": "session-001.session-stability.json", "state": "ok", "name": "Soak test, 60 minutes", "declaredResources": 5, "samples": 1498, "durationMs": 3600000, "warmupMs": 300000, "trends": {"process_memory": "growing", "gpu_memory": "step", "open_handles": "plateau", "scene_objects": "not_judged"}}]}
+    },
+    "input_sequence": {
+      "folder": "input_sequence",
+      "basis": "document",
+      "area": "input sequence",
+      "files": ["session-a-001.input-sequence.json", "session-b-001.input-sequence.json"],
+      "findings": [
+        {"code": "input_sequence.axes_dead_zone_mismatch", "severity": "medium", "path": "session-a-001.input-sequence.json"},
+        {"code": "input_sequence.axes_range_mismatch", "severity": "low", "path": "session-a-001.input-sequence.json"},
+        {"code": "input_sequence.axis_asymmetric", "severity": "low", "path": "session-a-001.input-sequence.json"},
+        {"code": "input_sequence.dead_zone_large", "severity": "medium", "path": "session-a-001.input-sequence.json"},
+        {"code": "input_sequence.dead_zone_small", "severity": "medium", "path": "session-b-001.input-sequence.json"},
+        {"code": "input_sequence.dead_zone_small", "severity": "medium", "path": "session-b-001.input-sequence.json"},
+        {"code": "input_sequence.input_ignored", "severity": "high", "path": "session-b-001.input-sequence.json"},
+        {"code": "input_sequence.response_slow", "severity": "medium", "path": "session-b-001.input-sequence.json"}
+      ],
+      "result": {"found": 2, "analyzed": 2, "recordings": [
+        {"path": "session-a-001.input-sequence.json", "state": "ok", "name": "Racer calibration", "profile": "aggressive dead zone", "events": 196, "applied": 140},
+        {"path": "session-b-001.input-sequence.json", "state": "ok", "name": "Racer calibration", "profile": "zero dead zone, laggy button", "events": 228, "applied": 224}
+      ]}
+    },
+    "audio_cues": {
+      "folder": "audio_cues",
+      "basis": "document",
+      "area": "audio cues",
+      "files": ["session-001.audio-cues.json"],
+      "findings": [
+        {"code": "audio_cues.cue_direction_lost", "severity": "medium", "path": "session-001.audio-cues.json", "params": {"cueId": "enemy_footstep_near", "directionLost": 2, "occurrences": 6, "firstOccurrenceIndex": 5, "firstOccurrenceMs": 20000, "windowMs": 200}},
+        {"code": "audio_cues.cue_never_covered", "severity": "high", "path": "session-001.audio-cues.json", "params": {"cueId": "timer_expired", "occurrences": 1, "firstOccurrenceIndex": 18, "firstOccurrenceMs": 55000, "windowMs": 200}},
+        {"code": "audio_cues.cue_not_exercised", "severity": "low", "path": "session-001.audio-cues.json", "params": {"cueId": "boss_roar"}},
+        {"code": "audio_cues.cue_sometimes_missed", "severity": "medium", "path": "session-001.audio-cues.json", "params": {"cueId": "enemy_footstep_near", "missed": 1, "occurrences": 6, "firstOccurrenceIndex": 12, "firstOccurrenceMs": 40000, "windowMs": 200}},
+        {"code": "audio_cues.cue_sometimes_missed", "severity": "high", "path": "session-001.audio-cues.json", "params": {"cueId": "objective_complete", "missed": 2, "occurrences": 3, "firstOccurrenceIndex": 14, "firstOccurrenceMs": 45000, "windowMs": 200}},
+        {"code": "audio_cues.cue_without_alternative", "severity": "high", "path": "session-001.audio-cues.json", "params": {"cueId": "low_health_beep", "occurrences": 4}}
+      ],
+      "result": {"logsTotal": 1, "logsAnalyzed": 1, "logs": [{"path": "session-001.audio-cues.json", "state": "ok", "name": "Dungeon run", "declaredCues": 7, "declaredVisuals": 6, "audioEvents": 20, "visualEvents": 11, "flavorOccurrences": 4, "durationMs": 58000,
+        "cues": [
+          {"id": "enemy_footstep_near", "occurrences": 6, "covered": 3, "directionLost": 2, "missed": 1},
+          {"id": "objective_complete", "occurrences": 3, "covered": 1, "directionLost": 0, "missed": 2},
+          {"id": "timer_expired", "occurrences": 1, "covered": 0, "directionLost": 0, "missed": 1},
+          {"id": "low_health_beep", "occurrences": 4, "covered": 0, "directionLost": 0, "missed": 4},
+          {"id": "boss_roar", "occurrences": 0, "covered": 0, "directionLost": 0, "missed": 0},
+          {"id": "door_open", "occurrences": 2, "covered": 2, "directionLost": 0, "missed": 0}
+        ]}]}
+    },
+    "ui_contrast": {
+      "folder": "ui_contrast",
+      "basis": "document",
+      "area": "UI contrast",
+      "note": "The screens main_menu, hud and settings are the broken sample of docs/ui-contrast.md 8.4 element for element (the E7 test compares them with the conformance model); the screen `stress` only adds one exempt element (its boxes are for layout stress), so it adds no finding.",
+      "files": ["fixture-default-001.ui-contrast.json"],
+      "findings": [
+        {"code": "ui_contrast.component_contrast_low", "severity": "high", "path": "fixture-default-001.ui-contrast.json", "params": {"screenId": "main_menu", "elementId": "divider", "ratioHundredths": 157, "requiredHundredths": 300}},
+        {"code": "ui_contrast.cvd_collapse", "severity": "medium", "path": "fixture-default-001.ui-contrast.json", "params": {"screenId": "hud", "elementId": "danger_label", "ratioHundredths": 525, "requiredHundredths": 450, "simulatedRatioHundredths": 328, "visionMode": "protanopia"}},
+        {"code": "ui_contrast.cvd_collapse", "severity": "high", "path": "fixture-default-001.ui-contrast.json", "params": {"screenId": "hud", "elementId": "health_icon", "ratioHundredths": 302, "requiredHundredths": 300, "simulatedRatioHundredths": 181, "visionMode": "protanopia"}},
+        {"code": "ui_contrast.text_contrast_low", "severity": "high", "path": "fixture-default-001.ui-contrast.json", "params": {"screenId": "settings", "elementId": "caption_large", "ratioHundredths": 299, "requiredHundredths": 300, "sizeClass": "large"}},
+        {"code": "ui_contrast.text_contrast_low", "severity": "medium", "path": "fixture-default-001.ui-contrast.json", "params": {"screenId": "main_menu", "elementId": "error_text", "ratioHundredths": 407, "requiredHundredths": 450, "sizeClass": "normal"}},
+        {"code": "ui_contrast.text_contrast_low", "severity": "medium", "path": "fixture-default-001.ui-contrast.json", "params": {"screenId": "settings", "elementId": "label_hint", "ratioHundredths": 447, "requiredHundredths": 450, "sizeClass": "normal"}}
+      ],
+      "file": {"screens": 4, "elements": 11, "exempt": 2}
+    },
+    "layout_stress": {
+      "folder": "layout_stress",
+      "basis": "derived",
+      "area": "layout stress",
+      "note": "Eight layouts: four screens at 1280x720 and 3440x1440, no safe area. Only the screen `stress` has defects. Each rule of docs/layout-stress.md section 4 was worked by hand on the boxes of the file (the E7 test checks the boxes), so X20 confirms these values or patches them.",
+      "files": ["fixture-001.layout-stress.json"],
+      "findings": [
+        {"code": "layout_stress.element_offscreen", "severity": "high", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "use_button", "viewportWidthPx": 1280, "viewportHeightPx": 720}},
+        {"code": "layout_stress.element_outside_viewport", "severity": "medium", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "item_icon", "outsideViewportPermille": 600, "viewportWidthPx": 1280, "viewportHeightPx": 720}},
+        {"code": "layout_stress.element_clipped", "severity": "high", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "inner_button", "clippedPermille": 750, "viewportWidthPx": 1280, "viewportHeightPx": 720}},
+        {"code": "layout_stress.element_clipped", "severity": "high", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "inner_button", "clippedPermille": 750, "viewportWidthPx": 3440, "viewportHeightPx": 1440}},
+        {"code": "layout_stress.interactive_overlap", "severity": "medium", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "heal_button", "otherElementId": "buff_button", "overlapPermille": 400, "viewportWidthPx": 1280, "viewportHeightPx": 720}},
+        {"code": "layout_stress.interactive_overlap", "severity": "medium", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "heal_button", "otherElementId": "buff_button", "overlapPermille": 400, "viewportWidthPx": 3440, "viewportHeightPx": 1440}},
+        {"code": "layout_stress.target_too_small", "severity": "medium", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "menu_button", "widthPx": 80, "heightPx": 20, "requiredPx": 24, "viewportWidthPx": 1280, "viewportHeightPx": 720}},
+        {"code": "layout_stress.target_too_small", "severity": "medium", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "menu_button", "widthPx": 80, "heightPx": 20, "requiredPx": 24, "viewportWidthPx": 3440, "viewportHeightPx": 1440}},
+        {"code": "layout_stress.target_too_small", "severity": "high", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "mute_button", "widthPx": 10, "heightPx": 10, "requiredPx": 24, "viewportWidthPx": 1280, "viewportHeightPx": 720}},
+        {"code": "layout_stress.target_too_small", "severity": "high", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "mute_button", "widthPx": 10, "heightPx": 10, "requiredPx": 24, "viewportWidthPx": 3440, "viewportHeightPx": 1440}},
+        {"code": "layout_stress.text_overflow", "severity": "medium", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "overflow_title", "viewportWidthPx": 1280, "viewportHeightPx": 720}},
+        {"code": "layout_stress.text_overflow", "severity": "medium", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "overflow_title", "viewportWidthPx": 3440, "viewportHeightPx": 1440}}
+      ],
+      "file": {"layouts": 8, "elements": 30},
+      "rules": {"clipped": 2, "covered": 0, "offscreen": 1, "outsideSafeArea": 0, "outsideViewport": 1, "overlap": 2, "textOverflow": 2, "tooSmall": 4}
+    }
+  }
+}

@@ -1,0 +1,2 @@
+# `make -C exporters package` and `make -C exporters fixture` write here (E7); never versioned.
+dist/

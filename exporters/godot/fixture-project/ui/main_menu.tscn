@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Title" type="Label" parent="."]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 40.0
+offset_right = 500.0
+offset_bottom = 90.0
+text = "Starfall Racer"
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 32
+metadata/shipcheck_id = "title"
+metadata/shipcheck_weight = 700
+
+[node name="ErrorText" type="Label" parent="."]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 120.0
+offset_right = 400.0
+offset_bottom = 150.0
+text = "Connection lost"
+theme_override_colors/font_color = Color(1, 0, 0, 1)
+metadata/shipcheck_id = "error_text"
+metadata/shipcheck_weight = 400
+
+[node name="PlayBorder" type="Control" parent="."]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 180.0
+offset_right = 300.0
+offset_bottom = 230.0
+metadata/shipcheck_id = "play_border"
+metadata/shipcheck_contrast = "component"
+metadata/shipcheck_fg = "#e0e0e0"
+
+[node name="Divider" type="Control" parent="."]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 260.0
+offset_right = 500.0
+offset_bottom = 262.0
+metadata/shipcheck_id = "divider"
+metadata/shipcheck_contrast = "component"
+metadata/shipcheck_fg = "#404040"

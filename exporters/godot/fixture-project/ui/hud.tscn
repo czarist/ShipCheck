@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[node name="Hud" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="DangerLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 40.0
+offset_right = 240.0
+offset_bottom = 70.0
+text = "DANGER"
+theme_override_colors/font_color = Color(1, 0, 0, 1)
+theme_override_font_sizes/font_size = 18
+metadata/shipcheck_id = "danger_label"
+metadata/shipcheck_weight = 400
+
+[node name="HealthIcon" type="Control" parent="."]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 100.0
+offset_right = 72.0
+offset_bottom = 132.0
+metadata/shipcheck_id = "health_icon"
+metadata/shipcheck_contrast = "component"
+metadata/shipcheck_fg = "#ff0000"
+metadata/shipcheck_bg = "#004000"

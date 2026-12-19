@@ -1,0 +1,26 @@
+; The ShipCheck exporters fixture game (E7): a small project whose exports carry intentional defects, so the
+; round trip through the real backend (X20) has something to find. Engine-native configuration only; see
+; exporters/README.md "The fixture project". The plugin (addons/shipcheck) is copied in by tools/fixture.sh.
+
+config_version=5
+
+[application]
+
+config/name="Starfall fixture"
+config/version="0.3.1"
+
+[shipcheck]
+
+ui/screens=[{"backdrop": "#202020", "id": "main_menu", "scene": "res://ui/main_menu.tscn"}, {"backdrop": "#000000", "id": "hud", "scene": "res://ui/hud.tscn"}, {"backdrop": "#ffffff", "id": "settings", "scene": "res://ui/settings.tscn"}, {"backdrop": "#202020", "id": "stress", "scene": "res://ui/stress.tscn"}]
+ui/themes=[{"id": "default", "name": "Menu, HUD and settings"}]
+ui/resolutions=[Vector2i(1280, 720), Vector2i(3440, 1440)]
+ui/frames=2
+ui/stem="fixture"
+ui/name="Menu, HUD and settings"
+manifest/build_name="Starfall"
+manifest/build_version="0.3.1"
+manifest/build_platform="windows-x64"
+manifest/unexpected_report=true
+manifest/ignore=["Starfall_Data/Logs"]
+manifest/rules=[{"critical": true, "group": "executable", "match": "Starfall.exe"}, {"group": "data", "match": "Starfall_Data/level0"}, {"group": "graphics", "match": "Starfall_Data/textures"}, {"group": "audio", "match": "Starfall_Data/audio"}, {"group": "shaders", "match": "Starfall_Data/shaders"}, {"group": "data", "match": "Starfall_Data/credits.txt", "required": false}]
+manifest/references=[{"match": "Starfall_Data/level0", "paths": ["Starfall_Data/textures/hero.png", "Starfall_Data/audio/theme.ogg", "Starfall_Data/audio/sfx_jump.ogg", "Starfall_Data/shaders/lit.shader"]}]

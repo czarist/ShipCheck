@@ -1,0 +1,52 @@
+[gd_scene format=3]
+
+[node name="Settings" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="LabelHint" type="Label" parent="."]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 40.0
+offset_right = 400.0
+offset_bottom = 70.0
+text = "Press start to race"
+theme_override_colors/font_color = Color(0.4666667, 0.4666667, 0.4666667, 1)
+metadata/shipcheck_id = "label_hint"
+metadata/shipcheck_weight = 400
+
+[node name="LabelOk" type="Label" parent="."]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 90.0
+offset_right = 400.0
+offset_bottom = 120.0
+text = "Volume"
+theme_override_colors/font_color = Color(0.4627451, 0.4627451, 0.4627451, 1)
+metadata/shipcheck_id = "label_ok"
+metadata/shipcheck_weight = 400
+
+[node name="CaptionLarge" type="Label" parent="."]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 140.0
+offset_right = 500.0
+offset_bottom = 190.0
+text = "Audio"
+theme_override_colors/font_color = Color(0.5843137, 0.5843137, 0.5843137, 1)
+theme_override_font_sizes/font_size = 24
+metadata/shipcheck_id = "caption_large"
+metadata/shipcheck_weight = 400
+
+[node name="OldLogo" type="Control" parent="."]
+layout_mode = 0
+offset_left = 100.0
+offset_top = 220.0
+offset_right = 200.0
+offset_bottom = 260.0
+metadata/shipcheck_id = "old_logo"
+metadata/shipcheck_contrast = "exempt"

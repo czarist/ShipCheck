@@ -41,6 +41,70 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # The package test (E7) reads the licence and the version the way `package` does.
+      - type: bind
+        source: ../LICENSE
+        target: /repo/LICENSE
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # `make -C exporters package` (E7): exporters/dist/shipcheck-godot-<version>.zip. The Godot image runs as
+  # the host user (EXPORTERS_UID and EXPORTERS_GID, set by exporters/Makefile) so dist/ stays owned by the caller.
+  exporters-package:
+    <<: *godot
+    user: "${EXPORTERS_UID:-1000}:${EXPORTERS_GID:-1000}"
+    entrypoint: ["/bin/sh", "/repo/exporters/godot/tools/package.sh"]
+    volumes:
+      - type: bind
+        source: ./godot
+        target: /repo/exporters/godot
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../LICENSE
+        target: /repo/LICENSE
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./dist
+        target: /dist
+
+  # `make -C exporters fixture` (E7): the fixture game's exports, in exporters/dist/fixture/ (X20 reads them).
+  exporters-fixture:
+    <<: *godot
+    user: "${EXPORTERS_UID:-1000}:${EXPORTERS_GID:-1000}"
+    entrypoint: ["/bin/sh", "/repo/exporters/godot/tools/fixture.sh", "/dist/fixture"]
+    volumes:
+      - type: bind
+        source: ./godot
+        target: /repo/exporters/godot
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./conformance
+        target: /repo/exporters/conformance
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./dist
+        target: /dist
 
   # `make -C exporters version`: writes SHIPCHECK_VERSION into the plugin's version script, nothing else.
   exporters-version:

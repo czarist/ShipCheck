@@ -12,12 +12,18 @@ COMPOSE := docker compose -p shipcheck -f docker-compose.exporters.yml
 GODOT := $(COMPOSE) run --rm -T exporters-godot
 HASH := \#
 
-.PHONY: help build test unit licenses version
+EXPORTERS_UID := $(or $(shell id -u 2>/dev/null),1000)
+EXPORTERS_GID := $(or $(shell id -g 2>/dev/null),1000)
+export EXPORTERS_UID EXPORTERS_GID
+
+.PHONY: help build test unit licenses version package fixture
 
 help:
 	@echo Exporters lane targets:
 	@echo   test       the Godot unit tests, then the same tests on the instrumented core and the 80 percent gate - called by make test-exporters
 	@echo   unit       the Godot unit tests only
+	@echo   package    dist/shipcheck-godot-VERSION.zip, the plugin as a release asset (deterministic; SHIPCHECK_VERSION or the VERSION file)
+	@echo   fixture    dist/fixture/, the exports of the fixture game and its expectations, the input of the round trip (X20)
 	@echo   licenses   the shipped dependency inventory on stdout: empty by design - called by make inventory
 	@echo   version    writes SHIPCHECK_VERSION into godot/addons/shipcheck/core/version.gd - called by make version
 	@echo   build      builds the Godot test image once
@@ -31,6 +37,17 @@ test:
 
 unit:
 	@$(GODOT) unit
+
+# E7: the plugin package, exporters/dist/shipcheck-godot-<version>.zip (the release asset of X21). The version
+# is SHIPCHECK_VERSION when the root passes it, else the root VERSION file; the plugin must already carry it.
+package:
+	@mkdir -p dist
+	@$(COMPOSE) run --rm -T exporters-package "$(SHIPCHECK_VERSION)"
+
+# E7: the fixture game's exports in exporters/dist/fixture/ (one folder per module and expectations.json).
+fixture:
+	@mkdir -p dist
+	@$(COMPOSE) run --rm -T exporters-fixture
 
 # The exporters ship no third-party code (docs/exporters.md 6.2, EX-9): the inventory is the header line
 # alone. Nothing to compute, so no container (a cold runner would otherwise build the Godot image just to

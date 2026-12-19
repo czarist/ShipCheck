@@ -1,0 +1,97 @@
+[gd_scene format=3]
+
+[node name="Stress" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="OverflowTitle" type="Label" parent="."]
+layout_mode = 0
+offset_left = 400.0
+offset_top = 100.0
+offset_right = 520.0
+offset_bottom = 124.0
+text = "A very long label text that does not fit its box"
+text_overrun_behavior = 3
+metadata/shipcheck_id = "overflow_title"
+metadata/shipcheck_contrast = "exempt"
+
+[node name="ItemIcon" type="TextureRect" parent="."]
+layout_mode = 0
+offset_left = 1240.0
+offset_top = 100.0
+offset_right = 1340.0
+offset_bottom = 200.0
+metadata/shipcheck_id = "item_icon"
+
+[node name="Clipper" type="Panel" parent="."]
+clip_contents = true
+layout_mode = 0
+offset_left = 20.0
+offset_top = 400.0
+offset_right = 220.0
+offset_bottom = 500.0
+metadata/shipcheck_id = "clipper"
+
+[node name="InnerButton" type="Button" parent="Clipper"]
+layout_mode = 0
+offset_left = 150.0
+offset_top = 10.0
+offset_right = 350.0
+offset_bottom = 50.0
+metadata/shipcheck_id = "inner_button"
+metadata/shipcheck_layout = "button"
+metadata/shipcheck_interactive = true
+
+[node name="HealButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 500.0
+offset_top = 600.0
+offset_right = 600.0
+offset_bottom = 648.0
+metadata/shipcheck_id = "heal_button"
+metadata/shipcheck_layout = "button"
+metadata/shipcheck_interactive = true
+
+[node name="BuffButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 560.0
+offset_top = 600.0
+offset_right = 660.0
+offset_bottom = 648.0
+metadata/shipcheck_id = "buff_button"
+metadata/shipcheck_layout = "button"
+metadata/shipcheck_interactive = true
+
+[node name="MenuButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 900.0
+offset_top = 600.0
+offset_right = 980.0
+offset_bottom = 620.0
+metadata/shipcheck_id = "menu_button"
+metadata/shipcheck_layout = "button"
+metadata/shipcheck_interactive = true
+
+[node name="MuteButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 1000.0
+offset_top = 600.0
+offset_right = 1010.0
+offset_bottom = 610.0
+metadata/shipcheck_id = "mute_button"
+metadata/shipcheck_layout = "button"
+metadata/shipcheck_interactive = true
+
+[node name="UseButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 1300.0
+offset_top = 600.0
+offset_right = 1420.0
+offset_bottom = 656.0
+metadata/shipcheck_id = "use_button"
+metadata/shipcheck_layout = "button"
+metadata/shipcheck_interactive = true

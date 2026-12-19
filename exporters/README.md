@@ -6,7 +6,7 @@ Engine exporters that write the seven ShipCheck input files from inside the engi
 
 ```text
 exporters/
-  Makefile                         test, unit, version, licenses, build
+  Makefile                         test, unit, version, licenses, build, package, fixture
   docker-compose.exporters.yml     services exporters-godot and exporters-version (project shipcheck)
   conformance/                     engine-free vectors, shared by every engine
     vectors.json                   index: expected document, model, pin, compare (bytes or parsed)
@@ -21,8 +21,10 @@ exporters/
     addons/shipcheck/core/ui/      the UI exports core (E6): colours, backgrounds, marks and the class table, the contrast and layout builders
     addons/shipcheck/editor/       the editor plugin, the manifest hook and command (E3), the UI exports seam, run and command (E6): glue, outside the gate
     addons/shipcheck/runtime/      the `ShipCheck` autoload node (E2): engine glue over core/capture, outside the gate
+    fixture-project/               the fixture game and its expectations.json (E7, not shipped)
+    README.md, NOTICE.txt          the developer README and the notice that go into the package (E7)
     tests/                         runner, unit tests, coverage counter, helpers (not shipped)
-    tools/                         run-tests.sh, set-version.sh
+    tools/                         run-tests.sh, set-version.sh, fixture.sh, package.sh, the ZIP writer and packager (E7)
 ```
 
 ## Commands
@@ -268,6 +270,30 @@ godot --headless --path <project> --script res://addons/shipcheck/editor/write_m
 Exit code 0 written, 1 refused (the reason is on stderr), 2 a wrong argument.
 
 **The hook, what was checked.** In the pinned Godot 4.8, headless, without export templates: `--export-pack` runs the plugin, `_export_begin` gives the output path and `_export_end` runs after the pack is complete (its SHA-256 read there equals `sha256sum` of the final file; a test does this with a real export and checks the manifest). The hook therefore writes the manifest only after a `.pck` or `.zip` export. A platform export (an executable) stops without export templates here, so it is **not proved** that the executable is final at `_export_end`, and a platform may change it afterwards: for that use the command.
+
+## The fixture project and the package (E7)
+
+`godot/fixture-project/` is a small Godot project (the game "Starfall") whose exports carry intentional defects in every area, so that the round trip through the real backend (X20) has something to find. `godot/README.md` is the developer README (install, settings, limits, what is not proved); it ships inside the package.
+
+| Command | What it does |
+| --- | --- |
+| `make -C exporters fixture` | Runs `godot/tools/fixture.sh` in the pinned image and writes `exporters/dist/fixture/` (git-ignored): one folder per module id (`build_integrity`, `performance_budget`, `session_stability`, `input_sequence`, `audio_cues`, `ui_contrast`, `layout_stress`) and `expectations.json`. About 15 seconds. |
+| `make -C exporters package [SHIPCHECK_VERSION=x]` | Writes `exporters/dist/shipcheck-godot-<version>.zip` (the release asset of X21). The version is the argument or the root `VERSION`; it exits 1 and writes nothing when `core/version.gd` or `plugin.cfg` does not carry that version (run `make version` first). |
+
+**How X20 consumes the fixture.** Run `make -C exporters fixture`, copy `exporters/dist/fixture/<module>/` into the stack's samples volume (each as a folder, or zipped) and run the module on it. `expectations.json` is the machine-readable answer: `modules.<id>.findings` (code, severity, path inside the folder, the params the format document names; compare as a multiset, the order is the backend's), `modules.<id>.result` (key values of the result document), `files`, and `basis` (`document`: the file is the broken sample of the format's section 8.4, so the findings are that section's; `derived`: worked out by hand, layout stress only, X20 confirms or patches it). `ui_contrast` and `layout_stress` give the facts of their files (`file`) instead of a backend result, which X20 records. The build manifest has `clean` (no finding) and `tampered`: the defects of a build are made after the export, by applying `tampered.steps` (`delete`, `write`) to a copy of `build_integrity/` and leaving the manifest as written. The module ids are the folder names and the code prefixes.
+
+**What the fixture is.**
+
+| Area | How the files are made | Defects |
+| --- | --- | --- |
+| Build manifest | The command `write_manifest.gd` on `builds/starfall/` with the settings in `project.godot` (rules, `references`, `ignore`, `unexpected_report`) | None in the manifest (it is the `docs/manifest.md` 8.2 manifest); the build is tampered after (case mismatch, missing file, broken references, hash, size, unexpected file) |
+| Performance, stability, input (two profiles), audio | `harness/replay.gd`: the rows of the broken conformance models fed one at a time to the real capture classes with a synthetic clock. The `ShipCheck` autoload node is not run (the wall clock would reach the bytes); E2 to E5 prove it | Section 8.4 of each document; the files equal the 8.2 samples byte for byte but for the `x-exporter` line |
+| UI contrast | The scenes `ui/main_menu.tscn`, `hud.tscn`, `settings.tscn` through `write_ui.gd`, laid out headless by the engine | The six findings of `docs/ui-contrast.md` 8.4 (three screens equal the sample element for element) |
+| Layout stress | The scene `ui/stress.tscn` (and the other three) at 1280x720 and 3440x1440 | A button off screen, a partly outside icon, a clipped button, overlapping buttons, two small targets, an ellipsized text: 12 findings |
+
+The bytes are the same on every run (no clock, no machine value reaches a file); a test generates the fixture twice and compares every file. `tests/unit/test_e7_acceptance.gd` also validates every file with the E1 validators, compares them with the conformance samples, checks the layout expectations against an integer re-implementation of the rules of `docs/layout-stress.md` 4, checks that every expected code is named in its format document, applies the tamper steps, and checks the package: exactly `addons/shipcheck/**` plus `LICENSE`, `NOTICE.txt` and `README.md` inside `addons/shipcheck/`, a deterministic ZIP (`tools/zipper.gd`: stored entries, DOS time 1980-01-01, sorted names; Godot's own ZIPReader reads every entry and its bytes match the sources), a stray or hidden file refused rather than skipped, and the refusal when the requested version differs from the plugin's.
+
+Not proved: the expectations of `layout_stress` and the facts of `ui_contrast` have not been run through a real backend (X20); the runtime files come from a scripted replay, not from a running game.
 
 ## Conformance vectors
 
