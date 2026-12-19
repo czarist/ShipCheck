@@ -9,6 +9,9 @@ const Formats = preload("res://addons/shipcheck/core/formats.gd")
 const Hash = preload("res://addons/shipcheck/core/hash.gd")
 const Model = preload("res://addons/shipcheck/core/model.gd")
 
+## The number of cases of the seven invalid.json files: a vector that is dropped or skipped fails here.
+const EXPECTED_INVALID_CASES := 384
+
 
 func test_every_format_has_a_vector() -> void:
 	var seen := {}
@@ -113,4 +116,4 @@ func test_every_invalid_case_is_refused_with_its_problems() -> void:
 			else:
 				equal(found, expect, file + " " + case["name"])
 			cases += 1
-	check(cases >= 150, "invalid cases run: %d" % cases)
+	equal(cases, EXPECTED_INVALID_CASES, "the number of invalid cases run")

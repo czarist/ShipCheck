@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The engine-free Unity Core (docs/exporters.md 4.2, E8) compiled with the .NET SDK from the same source files that
+    Unity compiles from the UPM package (one copy of the logic). netstandard2.1 and C# 9 are the ceiling that the Unity
+    versions in use accept, so a newer API or syntax fails this build. No package, no UnityEngine reference.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>ShipCheck.Exporters.Core</AssemblyName>
+    <RootNamespace>ShipCheck.Exporters.Core</RootNamespace>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../Packages/com.shipcheck.exporter/Core/**/*.cs" />
+  </ItemGroup>
+
+</Project>

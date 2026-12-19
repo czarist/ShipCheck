@@ -128,3 +128,67 @@ services:
         target: /out/plugin.cfg
         bind:
           create_host_path: false
+      # The Unity Core's version constant (E8), rewritten the same way.
+      - type: bind
+        source: ./unity/Packages/com.shipcheck.exporter/Core/Version.cs
+        target: /out/Version.cs
+        bind:
+          create_host_path: false
+      # The version test reads the root VERSION file the way `version` does (the Core carries it as a constant).
+      - type: bind
+        source: ../VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # `make -C exporters unit-unity` and the Unity half of `test` (E8): the engine-free Unity Core, built as
+  # netstandard2.1 / C# 9 and tested with xunit, then the coverlet run and the 80% gate (unity/tools/run-tests.sh).
+  # No network: the NuGet test tools were restored into the image when it was built. The repository parts the tests
+  # read are mounted read-only and the run copies the Unity folder into /tmp.
+  exporters-unity:
+    build:
+      context: ./unity
+      dockerfile: Dockerfile
+    image: shipcheck-exporters-dotnet:11.0.101
+    user: "1000:1000"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:mode=1777,exec
+    restart: "no"
+    entrypoint: ["/bin/sh", "/repo/exporters/unity/tools/run-tests.sh"]
+    volumes:
+      - type: bind
+        source: ../docs
+        target: /repo/docs
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./conformance
+        target: /repo/exporters/conformance
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./unity
+        target: /repo/exporters/unity
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./godot/addons/shipcheck/core/messages.gd
+        target: /repo/exporters/godot/addons/shipcheck/core/messages.gd
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false

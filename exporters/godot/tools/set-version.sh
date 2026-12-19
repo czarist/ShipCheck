@@ -28,3 +28,20 @@ EOF
 sed "s/^version=.*/version=\"$version\"/" /out/plugin.cfg > /tmp/plugin.cfg
 cat /tmp/plugin.cfg > /out/plugin.cfg
 echo "exporters: version $version written to addons/shipcheck/core/version.gd and addons/shipcheck/plugin.cfg"
+# The Unity Core's own version file (E8), when the service mounts it at /out/Version.cs.
+if [ -f /out/Version.cs ]; then
+  cat > /out/Version.cs <<EOV
+namespace ShipCheck.Exporters.Core
+{
+    /// <summary>
+    /// The exporter version: the root VERSION file, written here by \`make -C exporters version\`
+    /// (DECISIONS.md #12, #21, docs/exporters.md 7). Not edited by hand.
+    /// </summary>
+    public static class Version
+    {
+        public const string Value = "$version";
+    }
+}
+EOV
+  echo "exporters: version $version written to unity Core/Version.cs"
+fi
