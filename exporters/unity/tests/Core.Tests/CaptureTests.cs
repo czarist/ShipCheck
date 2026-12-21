@@ -310,20 +310,30 @@ namespace ShipCheck.Exporters.Tests
             var capture = new PerfCapture();
             Assert.Empty(capture.Start(Config(folder).Set("metrics", L("drawCalls", "memoryBytes")).Set("max_segments", 40L)));
             var baseline = GC.GetTotalMemory(true);
-            long peak = 0;
+            long peak = 0, firstHalfPeak = 0, secondHalfPeak = 0;
             const int total = 1500000;
             for (var i = 1; i <= total; i++)
             {
                 Assert.True(capture.Frame(i * 16667L, 16667, 1200 + i % 50, 600000000L + i));
                 // E10 (CI run 50805245762): GetTotalMemory(false) counted garbage not yet collected, so the number
                 // followed the runner's GC budget. true collects first: only what the capture keeps alive is measured.
-                if (i % 50000 == 0) peak = Math.Max(peak, GC.GetTotalMemory(true) - baseline);
+                if (i % 50000 == 0)
+                {
+                    var live = GC.GetTotalMemory(true) - baseline;
+                    peak = Math.Max(peak, live);
+                    if (i <= total / 2) firstHalfPeak = Math.Max(firstHalfPeak, live); else secondHalfPeak = Math.Max(secondHalfPeak, live);
+                }
             }
             var summary = capture.Stop();
             Assert.Equal(total, capture.FramesWritten);
             Assert.Equal(Session.Stopped, summary.State);
             Assert.InRange(summary.Files.Count, 7, 40);
             Assert.True(peak < 96L * 1024 * 1024, "peak memory above the baseline: " + peak);
+            // E12: the limit above is far from what a leak of a few bytes per row reaches. Rows are spooled and flushed, so the
+            // live heap is flat: the second half of the session (750000 rows) may not retain more than the first half did.
+            // The live heap measured about 10 KB with a spread under 1 KB; 256 KiB is far above that noise and below half a byte per row over that half.
+            Assert.True(secondHalfPeak - firstHalfPeak < 256L * 1024,
+                "live heap grew with the rows: first half " + firstHalfPeak + ", second half " + secondHalfPeak);
             long rows = 0;
             foreach (var path in summary.Files)
             {

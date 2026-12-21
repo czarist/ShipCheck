@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- E12: the Unity Core memory test also fails when the live heap grows between the first and the second half of a far-over-the-caps session (a leak of 16 bytes per row is caught; it is injected and shown red), and the 2D and 3D direction axis flips of `ShipCheckRecorder` moved into the tested core (`Direction.FromYUp`, `Direction.FromLocalZForward`); manual step 27a now checks only that Unity's axes match.
+
 ## [0.7.0.1] - 2026-12-21
 
 ### Fixed

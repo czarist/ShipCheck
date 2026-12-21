@@ -98,6 +98,48 @@ namespace ShipCheck.Exporters.Tests
             Assert.Equal(0, Direction.FromVectors(0, -1, 0, 0));
         }
 
+        [Theory]
+        [InlineData(0f, 1f, 1)]    // ahead (Y up)
+        [InlineData(1f, 1f, 2)]
+        [InlineData(1f, 0f, 3)]    // right
+        [InlineData(1f, -1f, 4)]
+        [InlineData(0f, -1f, 5)]   // behind
+        [InlineData(-1f, -1f, 6)]
+        [InlineData(-1f, 0f, 7)]   // left
+        [InlineData(-1f, 1f, 8)]
+        [InlineData(0f, 0f, 0)]    // at the listener
+        public void The_2D_helper_flips_the_up_axis_for_a_listener_facing_up(float dx, float dy, int sector)
+        {
+            Assert.Equal(sector, Direction.FromYUp(10f, 20f, 10f + dx, 20f + dy, 0f, 1f));
+            // the flip convention: the same answer as the core's own measure with the second axis down
+            Assert.Equal(Direction.FromVectors(0, -1, dx, -dy), Direction.FromYUp(10f, 20f, 10f + dx, 20f + dy, 0f, 1f));
+        }
+
+        [Fact]
+        public void The_2D_helper_follows_the_facing_and_has_no_sector_without_one()
+        {
+            Assert.Equal(1, Direction.FromYUp(0f, 0f, 5f, 0f, 1f, 0f));    // facing right, source to the right: front
+            Assert.Equal(7, Direction.FromYUp(0f, 0f, 0f, 5f, 1f, 0f));    // facing right, source above: left
+            Assert.Equal(0, Direction.FromYUp(3f, 3f, 3f, 3f, 0f, 1f));
+            Assert.Equal(0, Direction.FromYUp(0f, 0f, 1f, 1f, 0f, 0f));    // no facing: no angle
+        }
+
+        [Theory]
+        [InlineData(0f, 1f, 1)]    // in front (+Z)
+        [InlineData(1f, 1f, 2)]
+        [InlineData(1f, 0f, 3)]    // right (+X)
+        [InlineData(1f, -1f, 4)]
+        [InlineData(0f, -1f, 5)]   // behind
+        [InlineData(-1f, -1f, 6)]
+        [InlineData(-1f, 0f, 7)]   // left
+        [InlineData(-1f, 1f, 8)]
+        [InlineData(0f, 0f, 0)]    // at the listener, or straight above or below it
+        public void The_3D_helper_flips_the_forward_axis(float localX, float localZ, int sector)
+        {
+            Assert.Equal(sector, Direction.FromLocalZForward(localX, localZ));
+            Assert.Equal(Direction.FromVectors(0, -1, localX, -localZ), Direction.FromLocalZForward(localX, localZ));
+        }
+
         [Fact]
         public void Digits_and_decimal_length_count_without_building_text()
         {

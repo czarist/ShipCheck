@@ -61,8 +61,8 @@ namespace ShipCheck.Exporters
         /// </summary>
         public static int Direction2D(Vector2 listener, Vector2 source, Vector2 facing)
         {
-            // The core measures with the second axis pointing down; Unity's Y points up.
-            return Direction.FromVectors(facing.x, -facing.y, source.x - listener.x, -(source.y - listener.y));
+            // The core measures with the second axis pointing down; Unity's Y points up (the flip lives in the tested core).
+            return Direction.FromYUp(listener.x, listener.y, source.x, source.y, facing.x, facing.y);
         }
 
         /// <summary>
@@ -72,7 +72,7 @@ namespace ShipCheck.Exporters
         public static int Direction3D(Transform listener, Vector3 source)
         {
             var local = listener.InverseTransformPoint(source);
-            return Direction.FromVectors(0.0, -1.0, local.x, -local.z);
+            return Direction.FromLocalZForward(local.x, local.z);
         }
     }
 }

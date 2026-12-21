@@ -49,5 +49,24 @@ namespace ShipCheck.Exporters.Core.Capture
             var degrees = Angle(facingX, facingY, targetX, targetY);
             return degrees == None ? 0 : Sector(degrees);
         }
+
+        /// <summary>
+        /// A 2D game with Y up (Unity's convention): the sector of a source for a listener that faces `facing`. The core
+        /// measures with the second axis pointing down, so every Y flips. 0 when the source is at the listener.
+        /// </summary>
+        public static int FromYUp(float listenerX, float listenerY, float sourceX, float sourceY, float facingX, float facingY)
+        {
+            return FromVectors(facingX, -(double)facingY, (double)(sourceX - listenerX), -(double)(sourceY - listenerY));
+        }
+
+        /// <summary>
+        /// A 3D game seen from the listener's own frame (Unity looks along +Z with +X to the right): `localX` and `localZ`
+        /// are the source's coordinates in that frame. Only the horizontal angle counts, so a source straight above or
+        /// below has none (0). The listener faces +Z, which is "up the screen", so Z flips.
+        /// </summary>
+        public static int FromLocalZForward(float localX, float localZ)
+        {
+            return FromVectors(0.0, -1.0, localX, -(double)localZ);
+        }
     }
 }
