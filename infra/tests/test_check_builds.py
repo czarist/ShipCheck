@@ -119,6 +119,25 @@ class Wiring(unittest.TestCase):
         line = re.search(r"(?m)^check-infra:.*$", self.root).group(0)
         self.assertIn(" check-builds check-builds-selftest ", line)
 
+    def test_check_builds_renders_without_a_dotenv_or_a_session_token_regression_of_the_runner_failure(self):
+        # GitHub (dev, 9c002e1): "required variable SHIPCHECK_SESSION_TOKEN is missing a value" in the desktop group,
+        # because the render used .env / .env.example. It must use only the placeholder file, never .env.
+        self.assertIn("BUILD_COMPOSE := docker compose -p shipcheck --env-file infra/check-builds.env\n", self.mk)
+        recipes = [line for line in self.mk.splitlines() if "config --format json" in line]
+        self.assertGreaterEqual(len(recipes), 3)
+        for line in recipes:
+            self.assertIn("$(BUILD_COMPOSE)", line)
+            self.assertNotIn("$(COMPOSE)", line)
+            self.assertNotIn("ENV_FILE", line)
+        env = (ROOT / "infra" / "check-builds.env").read_text(encoding="utf-8")
+        given = set(re.findall(r"(?m)^([A-Z_]+)=\S+$", env))
+        compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        for name in set(re.findall(r"\$\{([A-Z_]+):\?", compose)):
+            self.assertIn(name, given, f"{name} is required by docker-compose.yml")
+        self.assertIn("SHIPCHECK_SESSION_TOKEN", given)  # required by docker-compose.external.yml
+        self.assertNotRegex(env, r"(?i)sk-|ghp_|[0-9a-f]{32}")  # placeholders, no secret
+        self.assertIn("env -u SHIPCHECK_SESSION_TOKEN", self.mk)  # the self-test renders with the token unset
+
     def test_the_self_test_injects_a_service_without_build_and_demands_it_be_named(self):
         self.assertIn("image: shipcheck-injected:1", self.mk)
         self.assertIn('grep -q "injected-without-build"', self.mk)

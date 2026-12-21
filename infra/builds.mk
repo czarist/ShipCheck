@@ -7,6 +7,10 @@
 # the source of truth, quoted next to it below), rendered with every profile on. A Compose file that is in no group is
 # an error here, so a new file cannot escape the check. site/ is out of scope and never listed or read.
 
+# Rendered with fixed placeholders (infra/check-builds.env), never the developer's .env: the required variables
+# (`${X:?}`) of the external and database files are missing on a runner that has none (found on GitHub, 9c002e1).
+BUILD_COMPOSE := docker compose -p shipcheck --env-file infra/check-builds.env
+
 BUILD_GROUPS := stack backend frontend desktop exporters e2e e2e-mcp
 
 # The integrated stack: STACK_FILES of the root Makefile, then the overrides `make up EXTERNAL=1 E2E_DB=1` merges.
@@ -31,7 +35,7 @@ check-builds: $(addprefix check-builds-,$(BUILD_GROUPS))
 
 # The root file's own services are in the `stack` group; the rest of the groups are the lane files.
 $(addprefix check-builds-,$(BUILD_GROUPS)): check-builds-%:
-	@$(COMPOSE) --profile "*" $(BUILD_FILES_$*) config --format json | $(TOOLS) /repo/infra/scripts/check_builds.py $*
+	@$(BUILD_COMPOSE) --profile "*" $(BUILD_FILES_$*) config --format json | $(TOOLS) /repo/infra/scripts/check_builds.py $*
 
 # Proof that the check can fail on the real files: an override that adds a `shipcheck-*` service without `build:` to the
 # stack must be refused, naming the service, and the real stack must pass. The override is a throwaway file in infra/reports.
@@ -39,7 +43,10 @@ BUILD_INJECT := infra/reports/builds-injected.yml
 check-builds-selftest:
 	@mkdir -p infra/reports
 	@printf "services:\n  injected-without-build:\n    image: shipcheck-injected:1\n" > $(BUILD_INJECT)
-	@$(COMPOSE) --profile "*" $(BUILD_FILES_stack) -f $(BUILD_INJECT) config --format json | $(TOOLS) /repo/infra/scripts/check_builds.py injected 2> infra/reports/builds-injected.err; \
+	@$(BUILD_COMPOSE) --profile "*" $(BUILD_FILES_stack) -f $(BUILD_INJECT) config --format json | $(TOOLS) /repo/infra/scripts/check_builds.py injected 2> infra/reports/builds-injected.err; \
 	  code=$$?; rm -f $(BUILD_INJECT); \
 	  if [ $$code -ne 1 ] || ! grep -q "injected-without-build" infra/reports/builds-injected.err; then echo "check-builds-selftest: the injected service was NOT refused (exit $$code)"; cat infra/reports/builds-injected.err; rm -f infra/reports/builds-injected.err; exit 1; fi; \
-	  rm -f infra/reports/builds-injected.err; echo "check-builds-selftest: ok, a shipcheck-* service without build: is refused and named"
+	  rm -f infra/reports/builds-injected.err; \
+	  env -u SHIPCHECK_SESSION_TOKEN -u POSTGRES_PASSWORD $(BUILD_COMPOSE) --profile "*" $(BUILD_FILES_desktop) config --format json | $(TOOLS) /repo/infra/scripts/check_builds.py no-env > /dev/null \
+	  || { echo "check-builds-selftest: the desktop group needs a variable the placeholder file does not give"; exit 1; }; \
+	  echo "check-builds-selftest: ok, a shipcheck-* service without build: is refused and named; renders with no token in the environment"

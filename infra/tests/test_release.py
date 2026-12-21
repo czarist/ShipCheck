@@ -257,7 +257,8 @@ class Fetch(unittest.TestCase):
 
     def test_every_failure_is_an_error_with_a_message_and_prints_no_list(self):
         import urllib.error
-        http = urllib.error.HTTPError("u", 403, "Forbidden", {}, None)
+        http = urllib.error.HTTPError("u", 403, "Forbidden", {}, io.BytesIO(b""))
+        self.addCleanup(http.close)
         cases = {"http": [http], "network": [urllib.error.URLError("down")], "timeout": [TimeoutError()],
                  "not json": [b"<html>"], "not a list": [{"message": "Not Found"}], "entry": [[3]],
                  "none published": [[{"tag_name": "v0.1.0.0", "draft": True}]], "empty": [[]]}
@@ -281,9 +282,11 @@ class Fetch(unittest.TestCase):
         handler = release_published.NoRedirect()
         request = urllib.request.Request("https://api.github.com/x", headers={"Authorization": "Bearer t0k3n"})
         with self.assertRaises(urllib.error.HTTPError) as caught:
-            handler.redirect_request(request, None, 302, "Found", {}, "https://evil.example/")
+            handler.redirect_request(request, io.BytesIO(b""), 302, "Found", {}, "https://evil.example/")
+        self.addCleanup(caught.exception.close)
         self.assertEqual(caught.exception.code, 302)
-        redirect = urllib.error.HTTPError("u", 301, "Moved", {}, None)
+        redirect = urllib.error.HTTPError("u", 301, "Moved", {}, io.BytesIO(b""))
+        self.addCleanup(redirect.close)
         code, out, err = self.go([redirect])
         self.assertEqual((code, out), (1, ""))
         self.assertIn("HTTP 301", err)
