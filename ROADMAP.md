@@ -104,5 +104,15 @@ Each engine first gets a design document shown to the owner, the way `docs/expor
 - [ ] O3DE (C++ / Lua)
 - [ ] Roblox (Luau; no exported build and no disk access: a Roblox Studio plugin sending play-test data to a local receiver, Build Integrity does not apply)
 
+## Candidate – macOS (not approved)
+
+macOS is a non-goal today (`docs/SPEC.md`, `AGENTS.md` "Linux and Windows only"); taking it on first changes those decisions. A design document comes first, with the owner's choice between an unsigned build (free, Gatekeeper warnings) and a signed and notarized one (Apple Developer account, paid).
+
+- [ ] Decision: macOS in scope, signed and notarized or unsigned
+- [ ] Embedded PostgreSQL and the jlink'd JRE for macOS arm64 and x64
+- [ ] Packaging (dmg) on a GitHub macOS runner, outside Docker (Apple tools run only on macOS)
+- [ ] macOS smoke of the installed app (like D5: install, start, loopback only, clean stop) on the runner
+- [ ] Release workflow attaches the macOS assets and their checksums
+
 **Internal MVP**: Phase 2 complete
 **Public MVP**: Phase 4 complete
