@@ -81,5 +81,28 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] Release 0.7.0.2: the maintenance above
 - [x] Local image check by an allowlist of pulled images, not by name (X25)
 
+## Phase 7 – More engine exporters (candidates, not approved)
+
+Each engine first gets a design document shown to the owner, the way `docs/exporters.md` was for phase 6, and only then code with tests in Docker. Until then every engine below already works with Build Integrity (an exported build folder or zip); the other modules need the documented JSON files written by hand.
+
+- [ ] Unity: run `docs/manual-tests.md` in a real Unity editor and player, so a Unity version can be called supported
+- [ ] Unreal Engine 5 (C++ / Blueprints)
+- [ ] Godot 3.x (GDScript; phase 6 covers Godot 4.8)
+- [ ] GameMaker (GML)
+- [ ] Defold (Lua)
+- [ ] LÖVE / Love2D (Lua)
+- [ ] MonoGame / FNA (C#, could reuse the Unity C# core)
+- [ ] Stride (C#)
+- [ ] Flax Engine (C#)
+- [ ] Bevy (Rust)
+- [ ] Cocos Creator (TypeScript; in a browser the files can only be downloaded)
+- [ ] Phaser (JavaScript, browser)
+- [ ] Construct (visual / JavaScript, browser)
+- [ ] GDevelop (visual / JavaScript, browser)
+- [ ] RPG Maker MZ / MV (JavaScript on NW.js)
+- [ ] Ren'Py (Python; not every module fits visual novels)
+- [ ] O3DE (C++ / Lua)
+- [ ] Roblox (Luau; no exported build and no disk access: a Roblox Studio plugin sending play-test data to a local receiver, Build Integrity does not apply)
+
 **Internal MVP**: Phase 2 complete
 **Public MVP**: Phase 4 complete
