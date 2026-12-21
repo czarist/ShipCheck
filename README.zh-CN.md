@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="后端测试" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="前端测试" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="桌面端测试" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="版本 0.6.0.0" src="https://img.shields.io/badge/version-0.6.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="版本 0.7.0.0" src="https://img.shields.io/badge/version-0.7.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="冒烟测试（Linux 和 Windows）" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">更新日志</a>
 </p>
 
-> **状态：早期开发。** 版本 0.6.0.0 已发布，提供 Windows 和 Linux 安装包，Build Integrity、Input Sequence、性能预算、音频提示、界面对比度、布局压力测试和会话稳定性模块可以正常使用。1.0 之前可能会有变动；`ROADMAP.md` 记录了已完成的内容。
+> **状态：早期开发。** 版本 0.7.0.0 已发布，提供 Windows 和 Linux 安装包，Build Integrity、Input Sequence、性能预算、音频提示、界面对比度、布局压力测试和会话稳定性模块可以正常使用。1.0 之前可能会有变动；`ROADMAP.md` 记录了已完成的内容。
 
 ## 功能特性
 
@@ -106,7 +106,7 @@
 - **Unity 包，尚未在 Unity 中验证。** 一个 Unity Package Manager tarball（`shipcheck-unity-<version>.tgz`），提供同样的七种输出。其 C# 核心在 CI 中对照相同的向量测试，编辑器和运行时代码可对照桩代码编译，但尚未在 Unity 中运行过，因此目前不支持任何 Unity 版本；相应的检查清单见 [docs/manual-tests.md](docs/manual-tests.md)。
 - **仅限本地。** 导出器把文件写到你选择的文件夹，从不使用网络，除非你允许，否则不会在发布构建中启动采集。
 
-两个包都在 Docker 中构建（`make -C exporters package package-unity`），从下一个带标签的版本起连同校验和附加到发布中。详情见 [docs/exporters.md](docs/exporters.md) 和 [exporters/README.md](exporters/README.md)。
+两个包都在 Docker 中构建（`make -C exporters package package-unity`），从 0.7.0.0 起连同校验和附加到每个发布中。详情见 [docs/exporters.md](docs/exporters.md) 和 [exporters/README.md](exporters/README.md)。
 
 ### 可选的 AI，使用你自己的订阅
 

@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.7.0.0] - 2026-12-21
+
 ### Added
 
 - X20: the exporter round trip, `make smoke-exporters` (`infra/exporters.mk`, `infra/scripts/smoke_ex.py`, `infra/scripts/exporter_fixture.py`): `make up`, then the fixture of `make -C exporters fixture`, its import into the volume `samples` as `/samples/exporters/` (a tar streamed into the no-network `infra-samples` container, refused when it holds a link, a name that leaves the folder or more than 2000 members or 64 MiB; the tamper steps of the build manifest are applied to a copy, `build_integrity-tampered/`) and eight runs through the real backend, each limited to its module: accepted, `completed`, the other modules `skipped`, no core, `*_invalid` or `*_not_analyzed` finding, the findings equal to `expectations.json` as a multiset of code, severity, path and the listed params (every missing and unexpected one printed on its own line), and the listed values of the result document (the facts of the file for UI Contrast and Layout Stress); `.github/workflows/stack.yml` runs it between the smoke and the Electron run and starts on `exporters/**` (`docs/exporters.md` EX-16); tests with a fake backend and a made-up tar, one injected fault per check
