@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Runtime assembly of the Unity package (Runtime/**/*.cs, asmdef ShipCheck.Exporters.Runtime) compiled against the Core,
+    Shared and the UnityEngine STUBS only (E9, docs/exporters.md 6.4): no UnityEditor, no UnityEngine.UI, no TMPro, as the
+    asmdef allows. SeamDefines is ENABLE_LEGACY_INPUT_MANAGER by default; the check also builds it with NONE, as a project that
+    uses the Input System alone is compiled.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>ShipCheck.Exporters.Runtime</AssemblyName>
+    <RootNamespace>ShipCheck.Exporters.Runtime</RootNamespace>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NuGetAudit>false</NuGetAudit>
+    <SeamDefines>ENABLE_LEGACY_INPUT_MANAGER</SeamDefines>
+    <DefineConstants>$(DefineConstants);$(SeamDefines)</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../../Packages/com.shipcheck.exporter/Runtime/**/*.cs" />
+    <ProjectReference Include="../Shared/Seam.Shared.csproj" />
+    <ProjectReference Include="../../Core/ShipCheck.Exporters.Core.csproj" />
+    <ProjectReference Include="../../UnityStubs/Engine/UnityStubs.Engine.csproj" />
+  </ItemGroup>
+
+</Project>

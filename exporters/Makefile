@@ -17,7 +17,7 @@ EXPORTERS_UID := $(or $(shell id -u 2>/dev/null),1000)
 EXPORTERS_GID := $(or $(shell id -g 2>/dev/null),1000)
 export EXPORTERS_UID EXPORTERS_GID
 
-.PHONY: help build test unit unit-unity test-unity licenses version package fixture
+.PHONY: help build test unit unit-unity test-unity seam-unity unity-meta package-unity licenses version package fixture
 
 help:
 	@echo Exporters lane targets:
@@ -74,3 +74,16 @@ ifndef SHIPCHECK_VERSION
 	$(error SHIPCHECK_VERSION is not set; run `make version` at the repository root)
 endif
 	@$(COMPOSE) run --rm -T exporters-version "$(SHIPCHECK_VERSION)"
+
+# E9: the compile check of the Unity seam against our STUBS of the Unity API (not Unity) and the .meta check of the package.
+seam-unity:
+	@$(UNITY) seam
+
+# E9: writes the .meta file of every file and folder of the Unity package (run after adding or removing a file).
+unity-meta:
+	@$(COMPOSE) run --rm -T exporters-unity-meta
+
+# E9: the UPM tarball, exporters/dist/shipcheck-unity-<version>.tgz (the release asset). Refuses a version the package does not carry.
+package-unity:
+	@mkdir -p dist
+	@$(COMPOSE) run --rm -T exporters-package-unity "$(SHIPCHECK_VERSION)"

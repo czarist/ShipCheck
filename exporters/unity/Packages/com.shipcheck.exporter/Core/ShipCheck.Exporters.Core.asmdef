@@ -1,0 +1,14 @@
+{
+  "name": "ShipCheck.Exporters.Core",
+  "rootNamespace": "ShipCheck.Exporters.Core",
+  "references": [],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

@@ -22,6 +22,9 @@
     <ProjectReference Include="../Core/ShipCheck.Exporters.Core.csproj" />
     <!-- The class-rule script (CoverageGate/Gate.cs) is compiled into the tests so that its fault-injection tests can drive it. -->
     <Compile Include="../CoverageGate/Gate.cs" Link="Gate.cs" />
+    <!-- The engine-free files of the Unity seam (E9): outside the coverage gate, tested here with a fake host. -->
+    <Compile Include="../../Packages/com.shipcheck.exporter/Runtime/Pure/*.cs" LinkBase="SeamPure" />
+    <Compile Include="../../Packages/com.shipcheck.exporter/Shared/IRecorderBackend.cs" Link="SeamPure/IRecorderBackend.cs" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,19 @@
+{
+  "name": "com.shipcheck.exporter",
+  "version": "0.6.0",
+  "displayName": "ShipCheck Exporters",
+  "description": "Writes the input files of the ShipCheck modules (build manifest, UI contrast, layout stress, performance capture, input sequence, audio cue log, session stability) from a Unity project or a play session. Local files only: no network, no telemetry.",
+  "unity": "6000.0",
+  "license": "MIT",
+  "keywords": [
+    "shipcheck",
+    "qa",
+    "exporter"
+  ],
+  "dependencies": {
+    "com.unity.ugui": "2.0.0"
+  },
+  "author": {
+    "name": "ShipCheck"
+  }
+}

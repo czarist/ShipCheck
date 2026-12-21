@@ -1,0 +1,22 @@
+{
+  "name": "ShipCheck.Exporters.Editor",
+  "rootNamespace": "ShipCheck.Exporters.Editor",
+  "references": [
+    "ShipCheck.Exporters.Core",
+    "ShipCheck.Exporters.Shared",
+    "ShipCheck.Exporters.Runtime",
+    "UnityEngine.UI",
+    "Unity.TextMeshPro"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

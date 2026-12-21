@@ -134,6 +134,12 @@ services:
         target: /out/Version.cs
         bind:
           create_host_path: false
+      # The Unity package's package.json (E9): the first three parts of the version.
+      - type: bind
+        source: ./unity/Packages/com.shipcheck.exporter/package.json
+        target: /out/package.json
+        bind:
+          create_host_path: false
       # The version test reads the root VERSION file the way `version` does (the Core carries it as a constant).
       - type: bind
         source: ../VERSION
@@ -190,5 +196,69 @@ services:
         source: ../VERSION
         target: /repo/VERSION
         read_only: true
+        bind:
+          create_host_path: false
+
+  # `make -C exporters unity-meta` (E9): writes the .meta file of every file and folder of the Unity package (guid = MD5 of the path).
+  exporters-unity-meta:
+    image: shipcheck-exporters-dotnet:11.0.101
+    user: "${EXPORTERS_UID:-1000}:${EXPORTERS_GID:-1000}"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:mode=1777
+    restart: "no"
+    entrypoint: ["/bin/sh", "/opt/shipcheck/meta.sh", "--write", "/pkg/com.shipcheck.exporter"]
+    volumes:
+      - type: bind
+        source: ./unity/tools/meta.sh
+        target: /opt/shipcheck/meta.sh
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./unity/Packages
+        target: /pkg
+        bind:
+          create_host_path: false
+
+  # `make -C exporters package-unity` (E9): exporters/dist/shipcheck-unity-<version>.tgz (the release asset), written as the host user.
+  exporters-package-unity:
+    image: shipcheck-exporters-dotnet:11.0.101
+    user: "${EXPORTERS_UID:-1000}:${EXPORTERS_GID:-1000}"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:mode=1777
+    restart: "no"
+    entrypoint: ["/bin/sh", "/repo/exporters/unity/tools/package.sh"]
+    volumes:
+      - type: bind
+        source: ./unity
+        target: /repo/exporters/unity
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../LICENSE
+        target: /repo/LICENSE
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./dist
+        target: /dist
         bind:
           create_host_path: false

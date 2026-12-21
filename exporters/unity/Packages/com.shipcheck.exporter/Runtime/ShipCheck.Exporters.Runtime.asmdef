@@ -1,0 +1,19 @@
+{
+  "name": "ShipCheck.Exporters.Runtime",
+  "rootNamespace": "ShipCheck.Exporters.Runtime",
+  "references": [
+    "ShipCheck.Exporters.Core",
+    "ShipCheck.Exporters.Shared"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_EDITOR || DEVELOPMENT_BUILD || SHIPCHECK_RELEASE_CAPTURE"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Shared assembly of the Unity package (Shared/*.cs, asmdef ShipCheck.Exporters.Shared) compiled against the Core and
+    the UnityEngine STUBS only (E9, docs/exporters.md 6.4). It sees nothing of UnityEditor, UnityEngine.UI or TMPro, as in
+    the package. A clean compile proves the code is consistent with the stubs, not that Unity has those members.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>ShipCheck.Exporters.Shared</AssemblyName>
+    <RootNamespace>ShipCheck.Exporters</RootNamespace>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NuGetAudit>false</NuGetAudit>
+    <SeamDefines>ENABLE_LEGACY_INPUT_MANAGER</SeamDefines>
+    <DefineConstants>$(DefineConstants);$(SeamDefines)</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../../Packages/com.shipcheck.exporter/Shared/**/*.cs" />
+    <ProjectReference Include="../../Core/ShipCheck.Exporters.Core.csproj" />
+    <ProjectReference Include="../../UnityStubs/Engine/UnityStubs.Engine.csproj" />
+  </ItemGroup>
+
+</Project>

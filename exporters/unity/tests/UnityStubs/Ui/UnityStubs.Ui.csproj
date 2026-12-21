@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- STUBS, NOT UNITY (E9): the UnityEngine.UI and TMPro members the Editor part of the seam calls. See Ui.cs. Never shipped. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>UnityEngine.UI.Stubs</AssemblyName>
+    <Nullable>disable</Nullable>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Engine/UnityStubs.Engine.csproj" />
+  </ItemGroup>
+
+</Project>

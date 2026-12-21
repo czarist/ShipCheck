@@ -45,3 +45,10 @@ namespace ShipCheck.Exporters.Core
 EOV
   echo "exporters: version $version written to unity Core/Version.cs"
 fi
+# The Unity package's package.json (E9), when the service mounts it at /out/package.json: the first three parts (UPM semver).
+if [ -f /out/package.json ]; then
+  three=${version%.*}
+  sed "s/^  \"version\": \".*\",/  \"version\": \"$three\",/" /out/package.json > /tmp/package.json
+  cat /tmp/package.json > /out/package.json
+  echo "exporters: version $three written to unity package.json"
+fi

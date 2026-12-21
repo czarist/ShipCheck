@@ -1,0 +1,10 @@
+ShipCheck exporters for Unity
+
+Licence: MIT, the same as ShipCheck (the file LICENSE.md in this folder).
+
+This package ships no third-party code, no library, no font and no image: everything under Core, Shared, Runtime and Editor is C#
+written for ShipCheck. It opens no network connection, sends no telemetry and reads no account or key. It runs inside your own
+Unity project and writes only the files you ask it to write.
+
+The Core was built and tested with the .NET SDK (MIT) in a container. The Unity integration was compiled only against stubs of
+the Unity API that we wrote; Unity itself is not part of this package and nothing of it is included. See README.md.
