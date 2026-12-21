@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- X24: `make check-builds` (part of `make check-infra`) renders every Compose file of the repository with every profile and fails when a service names a locally built `shipcheck*` image without a `build:` section (the class of the E11 bug); a Compose file outside the checked groups is an error, and `make check-builds-selftest` injects an offender.
+
 ### Security
 
 - E13: the Godot exporter services (`exporters-godot`, `exporters-package`, `exporters-fixture`, `exporters-version`) run like the .NET ones (no network, read-only root, every capability dropped, no new privileges); `exporters-version` no longer runs as root but as the host user; `make -C exporters check-compose` now fails when any service lacks one of those four properties.

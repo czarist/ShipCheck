@@ -1,0 +1,45 @@
+# X24: `make check-builds` - every service that names a locally built image (`shipcheck-*`) has a `build:` section in the
+# merged definition of the Compose files it is used with (infra/scripts/check_builds.py). The bug it guards: E11, the
+# `exporters-package-unity` service had `image: shipcheck-...` and no `build:`; it passed where the image already existed
+# and failed on a cold runner. Included by the root Makefile; needs Docker Compose, writes nothing.
+#
+# Each GROUP is one set of files exactly as a Makefile of the repository merges them (the file list of that Makefile is
+# the source of truth, quoted next to it below), rendered with every profile on. A Compose file that is in no group is
+# an error here, so a new file cannot escape the check. site/ is out of scope and never listed or read.
+
+BUILD_GROUPS := stack backend frontend desktop exporters e2e e2e-mcp
+
+# The integrated stack: STACK_FILES of the root Makefile, then the overrides `make up EXTERNAL=1 E2E_DB=1` merges.
+BUILD_FILES_stack := $(STACK_FILES) -f docker-compose.external.yml -f infra/e2e/docker-compose.db.yml
+# backend/Makefile, frontend/Makefile (they merge the root file), desktop/Makefile (renderer, external and package
+# overrides), exporters/Makefile, infra/e2e.mk.
+BUILD_FILES_backend := -f docker-compose.yml -f backend/docker-compose.backend.yml
+BUILD_FILES_frontend := -f docker-compose.yml -f frontend/docker-compose.yml
+BUILD_FILES_desktop := -f desktop/docker-compose.yml -f desktop/docker-compose.renderer.yml -f desktop/docker-compose.external.yml -f desktop/docker-compose.package.yml
+BUILD_FILES_exporters := -f exporters/docker-compose.exporters.yml
+BUILD_FILES_e2e := -f infra/e2e/docker-compose.yml
+BUILD_FILES_e2e-mcp := -f infra/e2e/docker-compose.mcp.yml
+
+BUILD_COVERED := $(patsubst -f,,$(foreach g,$(BUILD_GROUPS),$(BUILD_FILES_$(g))))
+BUILD_ALL := $(filter-out site/%,$(wildcard docker-compose*.yml docker-compose*.yaml */docker-compose*.yml */docker-compose*.yaml */*/docker-compose*.yml */*/docker-compose*.yaml))
+BUILD_UNCOVERED := $(filter-out $(BUILD_COVERED),$(BUILD_ALL))
+
+.PHONY: check-builds check-builds-selftest $(addprefix check-builds-,$(BUILD_GROUPS))
+
+check-builds: $(addprefix check-builds-,$(BUILD_GROUPS))
+	$(if $(BUILD_UNCOVERED),$(error check-builds: Compose file(s) in no group of infra/builds.mk: $(BUILD_UNCOVERED)))
+
+# The root file's own services are in the `stack` group; the rest of the groups are the lane files.
+$(addprefix check-builds-,$(BUILD_GROUPS)): check-builds-%:
+	@$(COMPOSE) --profile "*" $(BUILD_FILES_$*) config --format json | $(TOOLS) /repo/infra/scripts/check_builds.py $*
+
+# Proof that the check can fail on the real files: an override that adds a `shipcheck-*` service without `build:` to the
+# stack must be refused, naming the service, and the real stack must pass. The override is a throwaway file in infra/reports.
+BUILD_INJECT := infra/reports/builds-injected.yml
+check-builds-selftest:
+	@mkdir -p infra/reports
+	@printf "services:\n  injected-without-build:\n    image: shipcheck-injected:1\n" > $(BUILD_INJECT)
+	@$(COMPOSE) --profile "*" $(BUILD_FILES_stack) -f $(BUILD_INJECT) config --format json | $(TOOLS) /repo/infra/scripts/check_builds.py injected 2> infra/reports/builds-injected.err; \
+	  code=$$?; rm -f $(BUILD_INJECT); \
+	  if [ $$code -ne 1 ] || ! grep -q "injected-without-build" infra/reports/builds-injected.err; then echo "check-builds-selftest: the injected service was NOT refused (exit $$code)"; cat infra/reports/builds-injected.err; rm -f infra/reports/builds-injected.err; exit 1; fi; \
+	  rm -f infra/reports/builds-injected.err; echo "check-builds-selftest: ok, a shipcheck-* service without build: is refused and named"

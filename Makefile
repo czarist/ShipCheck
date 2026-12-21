@@ -94,7 +94,7 @@ else
 endif
 
 # Everything the infra lane owns: VERSION, Compose rules, actionlint, tooling tests.
-check-infra: check-version check-compose check-stack check-stack-external lint-workflows test-infra
+check-infra: check-version check-compose check-stack check-stack-external check-builds check-builds-selftest lint-workflows test-infra
 
 test: check-infra $(addprefix test-,$(LANES))
 test-all: test license-check notices-check security
@@ -323,6 +323,7 @@ include infra/samples.mk
 include infra/exporters.mk
 include infra/e2e.mk
 include infra/release.mk
+include infra/builds.mk
 include infra/cache.mk
 
 # --- X6: security scanners (make security, make security-selftest) ------------------------------------------
