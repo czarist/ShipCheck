@@ -18,6 +18,11 @@ x-godot: &godot
     - /home/godot:mode=1777
   restart: "no"
 
+x-dotnet:
+  dotnet-build: &dotnet-build
+    context: ./unity
+    dockerfile: Dockerfile
+
 services:
   exporters-godot:
     <<: *godot
@@ -153,9 +158,7 @@ services:
   # No network: the NuGet test tools were restored into the image when it was built. The repository parts the tests
   # read are mounted read-only and the run copies the Unity folder into /tmp.
   exporters-unity:
-    build:
-      context: ./unity
-      dockerfile: Dockerfile
+    build: *dotnet-build
     image: shipcheck-exporters-dotnet:11.0.101
     user: "1000:1000"
     network_mode: none
@@ -201,6 +204,7 @@ services:
 
   # `make -C exporters unity-meta` (E9): writes the .meta file of every file and folder of the Unity package (guid = MD5 of the path).
   exporters-unity-meta:
+    build: *dotnet-build
     image: shipcheck-exporters-dotnet:11.0.101
     user: "${EXPORTERS_UID:-1000}:${EXPORTERS_GID:-1000}"
     network_mode: none
@@ -227,6 +231,7 @@ services:
 
   # `make -C exporters package-unity` (E9): exporters/dist/shipcheck-unity-<version>.tgz (the release asset), written as the host user.
   exporters-package-unity:
+    build: *dotnet-build
     image: shipcheck-exporters-dotnet:11.0.101
     user: "${EXPORTERS_UID:-1000}:${EXPORTERS_GID:-1000}"
     network_mode: none

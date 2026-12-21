@@ -17,7 +17,7 @@ EXPORTERS_UID := $(or $(shell id -u 2>/dev/null),1000)
 EXPORTERS_GID := $(or $(shell id -g 2>/dev/null),1000)
 export EXPORTERS_UID EXPORTERS_GID
 
-.PHONY: help build test unit unit-unity test-unity seam-unity unity-meta package-unity licenses version package fixture
+.PHONY: help build check-compose test unit unit-unity test-unity seam-unity unity-meta package-unity licenses version package fixture
 
 help:
 	@echo Exporters lane targets:
@@ -35,7 +35,11 @@ help:
 build:
 	@$(COMPOSE) build exporters-godot exporters-unity
 
-test:
+# E11: every service on a locally built image carries its build source (a cold runner has no image to pull).
+check-compose:
+	@$(COMPOSE) config | sh tools/check-compose.sh
+
+test: check-compose
 	@$(GODOT)
 	@$(UNITY)
 

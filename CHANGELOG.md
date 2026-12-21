@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- E11: `make -C exporters package-unity` (and `unity-meta`) failed on a cold machine with "pull access denied for shipcheck-exporters-dotnet" (the v0.7.0.0 release run 50811374289): only `exporters-unity` carried the `build:` of the .NET image, so a runner with no local image could not build it; the three Unity services now share one build section (the digest pin and every hardening setting unchanged), and `make -C exporters test` first runs `check-compose` (`exporters/tools/check-compose.sh`), which fails when a service on a `shipcheck-*` image has no build source.
+
 ## [0.7.0.0] - 2026-12-21
 
 ### Added
