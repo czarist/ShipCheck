@@ -100,6 +100,14 @@
 
 As engines entram por adaptadores atrás de uma única interface de módulos. Nenhuma engine é obrigatória: uma pasta, um zip ou um log exportado bastam. Todos os módulos candidatos de [docs/modules.md](docs/modules.md) já foram feitos.
 
+### Exportadores para engines
+
+- **Plugin para Godot 4.8.** Um plugin de editor e de runtime (`shipcheck-godot-<version>.zip`) que escreve os arquivos de entrada dos sete módulos: o manifesto a partir de uma build exportada, os exports de UI e de layout a partir das suas cenas, e os logs de desempenho, input, cues de áudio e sessão a partir de uma captura que você inicia. O núcleo é testado em Docker contra vetores de conformidade compartilhados, e um projeto de exemplo com defeitos conhecidos passa pelo backend real no CI (`make smoke-exporters`).
+- **Pacote para Unity, ainda não verificado no Unity.** Um tarball do Unity Package Manager (`shipcheck-unity-<version>.tgz`) com as mesmas sete saídas. O núcleo em C# é testado no CI contra os mesmos vetores e o código de editor e de runtime compila contra stubs, mas ainda não foi executado no Unity, então nenhuma versão do Unity é suportada por enquanto; o roteiro para isso está em [docs/manual-tests.md](docs/manual-tests.md).
+- **Só local.** Os exportadores escrevem arquivos numa pasta que você escolhe, nunca usam a rede e nunca iniciam uma captura numa build de release sem a sua permissão.
+
+Os dois pacotes são gerados em Docker (`make -C exporters package package-unity`) e anexados, com os checksums, às releases a partir da próxima versão com tag. Detalhes em [docs/exporters.md](docs/exporters.md) e [exporters/README.md](exporters/README.md).
+
 ### IA opcional, com a sua assinatura
 
 - **Desligada até você ligar.** Todos os módulos funcionam sem IA.
@@ -144,6 +152,7 @@ make env     # uma vez: um .env local com um token de sessão gerado (nunca impr
 make up      # banco, backend e servidor de desenvolvimento do frontend no Docker (FRONTEND=0: só o backend)
 make samples   # gera os exemplos de todos os módulos (uma vez, antes de `make smoke`; `make samples-export DEST=<pasta>` copia tudo para o host)
 make smoke   # verificações de HTTP, fluxo de cada módulo nos seus exemplos, portas publicadas e logs do ambiente em execução
+make smoke-exporters   # a saída dos exportadores do projeto de exemplo Godot por todos os módulos do ambiente em execução, comparada com as expectativas
 make test    # testes rápidos de todas as partes
 make smoke-external EXTERNAL=1   # o app Electron real contra o ambiente (depois de `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # todas as telas do app real contra o backend real e um banco descartável, com capturas de tela e vídeo (depois de `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; depois `make down EXTERNAL=1 E2E_DB=1`)
@@ -190,6 +199,7 @@ backend/    Quarkus: API REST, entrada, módulos de análise, cliente de IA, mig
 frontend/   Angular: telas, arquivos de tradução, tema Tailwind
 desktop/    Electron: shell, ciclo de vida do backend e do banco, empacotamento
 infra/      Docker Compose, alvos do Makefile, workflows de CI, builds de exemplo
+exporters/  plugin para Godot e pacote para Unity que escrevem os arquivos de entrada dos módulos
 docs/       especificação, contratos (API, interface de módulos, formatos, i18n), testes
 logos/      arquivos da marca
 ```

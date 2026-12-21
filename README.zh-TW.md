@@ -100,6 +100,14 @@
 
 引擎透過轉接器接入同一個模組介面。不需要任何特定引擎：一個資料夾、一個 zip 檔或一份匯出的記錄檔就足夠。[docs/modules.md](docs/modules.md) 中的候選模組已全部完成。
 
+### 引擎匯出器
+
+- **Godot 4.8 外掛。** 一個編輯器兼執行階段外掛（`shipcheck-godot-<version>.zip`），寫出全部七個模組的輸入檔：從匯出的建置產生建置清單，從你的場景產生 UI 與版面匯出，從你啟動的擷取產生效能、輸入、音效提示與工作階段記錄。其核心在 Docker 中對照共用的一致性向量進行測試，一個帶有已知缺陷的範例專案會在 CI 中經過真正的後端（`make smoke-exporters`）。
+- **Unity 套件，尚未在 Unity 中驗證。** 一個 Unity Package Manager tarball（`shipcheck-unity-<version>.tgz`），提供同樣的七種輸出。其 C# 核心在 CI 中對照相同的向量測試，編輯器與執行階段程式碼可對照 stub 編譯，但尚未在 Unity 中執行過，因此目前不支援任何 Unity 版本；相應的檢查清單見 [docs/manual-tests.md](docs/manual-tests.md)。
+- **僅限本機。** 匯出器把檔案寫到你選擇的資料夾，從不使用網路，除非你允許，否則不會在發行建置中啟動擷取。
+
+兩個套件都在 Docker 中建置（`make -C exporters package package-unity`），從下一個加上標籤的版本起連同校驗碼附加到發行版中。詳情見 [docs/exporters.md](docs/exporters.md) 與 [exporters/README.md](exporters/README.md)。
+
 ### 選用的 AI，使用你自己的訂閱
 
 - **預設關閉，由你開啟。** 所有模組在沒有 AI 的情況下都能運作。
@@ -144,6 +152,7 @@ make env     # once: a local .env with a generated session token (never printed)
 make up      # database, backend and frontend dev server in Docker (FRONTEND=0: backend only)
 make samples   # 產生所有模組的範例（在 `make smoke` 之前執行一次；`make samples-export DEST=<folder>` 會複製到主機）
 make smoke   # 對執行中的環境檢查 HTTP、每個模組在其範例上的流程、已發布的連接埠與記錄
+make smoke-exporters   # 將 Godot 範例專案的匯出器輸出送進執行中環境的每個模組，並與預期結果比較
 make test    # fast tests of every part
 make smoke-external EXTERNAL=1   # the real Electron app against the stack (after `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # every screen of the real app against the real backend and a throwaway database, with screenshots and a video (after `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; then `make down EXTERNAL=1 E2E_DB=1`)
@@ -190,6 +199,7 @@ backend/    Quarkus: REST API, ingestion, analyzer modules, AI client, migration
 frontend/   Angular: screens, i18n locale files, Tailwind theme
 desktop/    Electron: shell, backend and database lifecycle, packaging
 infra/      Docker Compose, Makefile targets, CI workflows, sample builds
+exporters/  Godot plugin and Unity package that write the module input files
 docs/       specification, contracts (API, module interface, formats, i18n), testing
 logos/      brand assets
 ```

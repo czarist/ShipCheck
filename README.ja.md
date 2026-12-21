@@ -100,6 +100,14 @@
 
 エンジンは、単一のモジュールインターフェースの背後にあるアダプターを通じて接続されます。特定のエンジンは必須ではなく、フォルダー、zip、またはエクスポートしたログがあれば十分です。[docs/modules.md](docs/modules.md) の候補モジュールはすべて実装済みです。
 
+### エンジン用エクスポーター
+
+- **Godot 4.8 プラグイン。** 7 つのモジュールすべての入力ファイルを書き出すエディター兼ランタイムのプラグイン (`shipcheck-godot-<version>.zip`) です。エクスポートしたビルドからビルドマニフェストを、シーンから UI とレイアウトのエクスポートを、自分で開始したキャプチャからパフォーマンス、入力、オーディオキュー、セッションのログを書き出します。コアは共有の適合性ベクターに対して Docker でテストされ、既知の欠陥を持つフィクスチャプロジェクトが CI で実際のバックエンドを通ります (`make smoke-exporters`)。
+- **Unity パッケージ (Unity ではまだ未検証)。** 同じ 7 つの出力を持つ Unity Package Manager の tarball (`shipcheck-unity-<version>.tgz`) です。C# のコアは同じベクターに対して CI でテストされ、エディターとランタイムのコードはスタブに対してコンパイルされますが、Unity ではまだ実行されていないため、現時点でサポート対象の Unity バージョンはありません。そのためのチェックリストは [docs/manual-tests.md](docs/manual-tests.md) にあります。
+- **ローカルのみ。** エクスポーターは選んだフォルダーにファイルを書き出し、ネットワークは一切使わず、許可しない限りリリースビルドでキャプチャを開始しません。
+
+両パッケージは Docker でビルドされ (`make -C exporters package package-unity`)、次のタグ付きバージョンからリリースにチェックサム付きで添付されます。詳細は [docs/exporters.md](docs/exporters.md) と [exporters/README.md](exporters/README.md) を参照してください。
+
 ### 任意の AI、ご自身のサブスクリプションで
 
 - **オンにするまでオフです。** すべてのモジュールは AI なしで動作します。
@@ -144,6 +152,7 @@ make env     # once: a local .env with a generated session token (never printed)
 make up      # database, backend and frontend dev server in Docker (FRONTEND=0: backend only)
 make samples   # すべてのモジュールのサンプルを生成 (`make smoke` の前に 1 回; `make samples-export DEST=<folder>` でホストにコピー)
 make smoke   # 実行中の環境の HTTP、各モジュールのサンプルでのフロー、公開ポートとログの確認
+make smoke-exporters   # Godot フィクスチャプロジェクトのエクスポーター出力を実行中の環境の全モジュールに通し、期待値と比較
 make test    # fast tests of every part
 make smoke-external EXTERNAL=1   # the real Electron app against the stack (after `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # every screen of the real app against the real backend and a throwaway database, with screenshots and a video (after `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; then `make down EXTERNAL=1 E2E_DB=1`)
@@ -190,6 +199,7 @@ backend/    Quarkus: REST API、取り込み、解析モジュール、AI クラ
 frontend/   Angular: 画面、i18n ロケールファイル、Tailwind テーマ
 desktop/    Electron: シェル、バックエンドとデータベースのライフサイクル、パッケージ化
 infra/      Docker Compose、Makefile ターゲット、CI ワークフロー、サンプルビルド
+exporters/  モジュールの入力ファイルを書き出す Godot プラグインと Unity パッケージ
 docs/       仕様、コントラクト (API、モジュールインターフェース、フォーマット、i18n)、テスト
 logos/      ブランドアセット
 ```

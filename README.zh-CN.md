@@ -100,6 +100,14 @@
 
 引擎通过适配器接入，背后是同一个模块接口。不要求任何特定引擎：一个文件夹、一个 zip 或一份导出的日志就足够了。[docs/modules.md](docs/modules.md) 中的候选模块已全部实现。
 
+### 引擎导出器
+
+- **Godot 4.8 插件。** 一个编辑器兼运行时插件（`shipcheck-godot-<version>.zip`），写出全部七个模块的输入文件：从导出的构建生成构建清单，从你的场景生成 UI 和布局导出，从你启动的采集生成性能、输入、音频提示和会话日志。其核心在 Docker 中对照共享的一致性向量进行测试，一个带有已知缺陷的示例项目会在 CI 中经过真实后端（`make smoke-exporters`）。
+- **Unity 包，尚未在 Unity 中验证。** 一个 Unity Package Manager tarball（`shipcheck-unity-<version>.tgz`），提供同样的七种输出。其 C# 核心在 CI 中对照相同的向量测试，编辑器和运行时代码可对照桩代码编译，但尚未在 Unity 中运行过，因此目前不支持任何 Unity 版本；相应的检查清单见 [docs/manual-tests.md](docs/manual-tests.md)。
+- **仅限本地。** 导出器把文件写到你选择的文件夹，从不使用网络，除非你允许，否则不会在发布构建中启动采集。
+
+两个包都在 Docker 中构建（`make -C exporters package package-unity`），从下一个带标签的版本起连同校验和附加到发布中。详情见 [docs/exporters.md](docs/exporters.md) 和 [exporters/README.md](exporters/README.md)。
+
 ### 可选的 AI，使用你自己的订阅
 
 - **开启之前默认关闭。** 所有模块在没有 AI 的情况下都能工作。
@@ -144,6 +152,7 @@ make env     # 仅一次：生成本地 .env，其中包含生成的会话令牌
 make up      # 在 Docker 中启动数据库、后端和前端开发服务器（FRONTEND=0：仅后端）
 make samples   # 生成所有模块的示例（一次即可，在 `make smoke` 之前；`make samples-export DEST=<folder>` 会将它们复制到主机）
 make smoke   # 对运行中的环境进行 HTTP、每个模块在其示例上的流程、已发布端口和日志检查
+make smoke-exporters   # 将 Godot 示例项目的导出器输出送入运行中环境的每个模块，并与预期结果比较
 make test    # 各部分的快速测试
 make smoke-external EXTERNAL=1   # 针对该环境运行真实的 Electron 应用（在 `make up EXTERNAL=1`、`make frontend-build`、`make desktop-image` 之后）
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # 针对真实后端和一次性数据库，遍历真实应用的每个界面，附带截图和视频（在 `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1` 之后；然后 `make down EXTERNAL=1 E2E_DB=1`）
@@ -190,6 +199,7 @@ backend/    Quarkus：REST API、摄取、分析器模块、AI 客户端、迁�
 frontend/   Angular：界面、i18n 语言文件、Tailwind 主题
 desktop/    Electron：外壳、后端和数据库生命周期、打包
 infra/      Docker Compose、Makefile 目标、CI 工作流、示例构建
+exporters/  写出模块输入文件的 Godot 插件和 Unity 包
 docs/       规范、契约（API、模块接口、格式、i18n）、测试
 logos/      品牌资源
 ```

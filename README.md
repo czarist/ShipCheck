@@ -100,6 +100,14 @@
 
 Engines plug in through adapters behind one module interface. No engine is required: a folder, a zip or an exported log is enough. Every candidate module of [docs/modules.md](docs/modules.md) is now built.
 
+### Engine exporters
+
+- **Godot 4.8 plugin.** An editor and runtime plugin (`shipcheck-godot-<version>.zip`) that writes the input files of all seven modules: the build manifest from an exported build, UI and layout exports from your scenes, and performance, input, audio cue and session logs from a capture you start. Its core is tested in Docker against shared conformance vectors, and a fixture project with known defects goes through the real backend in CI (`make smoke-exporters`).
+- **Unity package, not yet verified in Unity.** A Unity Package Manager tarball (`shipcheck-unity-<version>.tgz`) with the same seven outputs. Its C# core is tested in CI against the same vectors and the editor and runtime code compiles against stubs, but it has not been run in Unity, so no Unity version is supported yet; the checklist for that is [docs/manual-tests.md](docs/manual-tests.md).
+- **Local only.** The exporters write files to a folder you choose, never use the network, and never start a capture in a release build unless you allow it.
+
+Both packages are built in Docker (`make -C exporters package package-unity`) and attached, with their checksums, to the releases from the next tagged version. Details in [docs/exporters.md](docs/exporters.md) and [exporters/README.md](exporters/README.md).
+
 ### Optional AI, with your own subscription
 
 - **Off until you turn it on.** Every module works without AI.
@@ -144,6 +152,7 @@ make env     # once: a local .env with a generated session token (never printed)
 make up      # database, backend and frontend dev server in Docker (FRONTEND=0: backend only)
 make samples   # generate the samples of every module (once, before `make smoke`; `make samples-export DEST=<folder>` copies them to the host)
 make smoke   # HTTP, the flow of every module on its samples, published-port and log checks of the running environment
+make smoke-exporters   # the exporter output of the Godot fixture project through every module of the running stack, against its expectations
 make test    # fast tests of every part
 make smoke-external EXTERNAL=1   # the real Electron app against the stack (after `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # every screen of the real app against the real backend and a throwaway database, with screenshots and a video (after `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; then `make down EXTERNAL=1 E2E_DB=1`)
@@ -190,6 +199,7 @@ backend/    Quarkus: REST API, ingestion, analyzer modules, AI client, migration
 frontend/   Angular: screens, i18n locale files, Tailwind theme
 desktop/    Electron: shell, backend and database lifecycle, packaging
 infra/      Docker Compose, Makefile targets, CI workflows, sample builds
+exporters/  Godot plugin and Unity package that write the module input files
 docs/       specification, contracts (API, module interface, formats, i18n), testing
 logos/      brand assets
 ```
