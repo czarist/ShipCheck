@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.7.0.2] - 2026-12-21
+
 ### Added
 
 - X24: `make check-builds` (part of `make check-infra`) renders every Compose file of the repository with every profile and fails when a service names a locally built `shipcheck*` image without a `build:` section (the class of the E11 bug); a Compose file outside the checked groups is an error, and `make check-builds-selftest` injects an offender.
