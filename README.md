@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="Backend tests" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="Frontend tests" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="Desktop tests" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Version 0.7.0.0" src="https://img.shields.io/badge/version-0.7.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Version 0.7.0.1" src="https://img.shields.io/badge/version-0.7.0.1-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="Smoke (Linux and Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Status: early development.** Version 0.7.0.0 is released with installers for Windows and Linux, and the Build Integrity, Input Sequence, Performance Budget, Audio Cues, UI Contrast, Layout Stress and Session Stability modules work. Expect changes before 1.0; `ROADMAP.md` tracks what is done.
+> **Status: early development.** Version 0.7.0.1 is released with installers for Windows and Linux, and the Build Integrity, Input Sequence, Performance Budget, Audio Cues, UI Contrast, Layout Stress and Session Stability modules work. Expect changes before 1.0; `ROADMAP.md` tracks what is done.
 
 ## Features
 
@@ -106,7 +106,7 @@ Engines plug in through adapters behind one module interface. No engine is requi
 - **Unity package, not yet verified in Unity.** A Unity Package Manager tarball (`shipcheck-unity-<version>.tgz`) with the same seven outputs. Its C# core is tested in CI against the same vectors and the editor and runtime code compiles against stubs, but it has not been run in Unity, so no Unity version is supported yet; the checklist for that is [docs/manual-tests.md](docs/manual-tests.md).
 - **Local only.** The exporters write files to a folder you choose, never use the network, and never start a capture in a release build unless you allow it.
 
-Both packages are built in Docker (`make -C exporters package package-unity`) and attached, with their checksums, to every release from 0.7.0.0. Details in [docs/exporters.md](docs/exporters.md) and [exporters/README.md](exporters/README.md).
+Both packages are built in Docker (`make -C exporters package package-unity`) and attached, with their checksums, to every release from 0.7.0.1. Details in [docs/exporters.md](docs/exporters.md) and [exporters/README.md](exporters/README.md).
 
 ### Optional AI, with your own subscription
 

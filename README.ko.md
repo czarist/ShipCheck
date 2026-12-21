@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="백엔드 테스트" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="프론트엔드 테스트" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="데스크톱 테스트" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="버전 0.7.0.0" src="https://img.shields.io/badge/version-0.7.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="버전 0.7.0.1" src="https://img.shields.io/badge/version-0.7.0.1-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="스모크 테스트 (Linux 및 Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">변경 이력</a>
 </p>
 
-> **상태: 초기 개발 단계.** 버전 0.7.0.0이 Windows 및 Linux용 설치 프로그램과 함께 출시되었으며, Build Integrity, Input Sequence, 성능 예산, 오디오 신호, UI 대비, 레이아웃 스트레스, 세션 안정성 모듈이 동작합니다. 1.0 이전에는 변경이 있을 수 있습니다. 완료된 항목은 `ROADMAP.md`에서 확인할 수 있습니다.
+> **상태: 초기 개발 단계.** 버전 0.7.0.1이 Windows 및 Linux용 설치 프로그램과 함께 출시되었으며, Build Integrity, Input Sequence, 성능 예산, 오디오 신호, UI 대비, 레이아웃 스트레스, 세션 안정성 모듈이 동작합니다. 1.0 이전에는 변경이 있을 수 있습니다. 완료된 항목은 `ROADMAP.md`에서 확인할 수 있습니다.
 
 ## 주요 기능
 
@@ -106,7 +106,7 @@
 - **Unity 패키지, Unity에서는 아직 검증되지 않음.** 같은 일곱 가지 출력을 내는 Unity Package Manager tarball(`shipcheck-unity-<version>.tgz`)입니다. C# 코어는 같은 벡터로 CI에서 테스트되고 에디터와 런타임 코드는 스텁에 대해 컴파일되지만, 아직 Unity에서 실행된 적이 없으므로 지원되는 Unity 버전은 아직 없습니다. 이를 위한 체크리스트는 [docs/manual-tests.md](docs/manual-tests.md)에 있습니다.
 - **로컬 전용.** 익스포터는 선택한 폴더에 파일을 쓰고, 네트워크를 전혀 사용하지 않으며, 허용하지 않는 한 릴리스 빌드에서 캡처를 시작하지 않습니다.
 
-두 패키지는 Docker에서 빌드되며(`make -C exporters package package-unity`), 0.7.0.0부터 모든 릴리스에 체크섬과 함께 첨부됩니다. 자세한 내용은 [docs/exporters.md](docs/exporters.md)와 [exporters/README.md](exporters/README.md)를 참고하세요.
+두 패키지는 Docker에서 빌드되며(`make -C exporters package package-unity`), 0.7.0.1부터 모든 릴리스에 체크섬과 함께 첨부됩니다. 자세한 내용은 [docs/exporters.md](docs/exporters.md)와 [exporters/README.md](exporters/README.md)를 참고하세요.
 
 ### 선택 사항인 AI, 본인의 구독으로
 
