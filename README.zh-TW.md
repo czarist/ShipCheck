@@ -195,13 +195,13 @@ Electron (main) ── picks a free port + session token ──▶ Quarkus backe
 ## 專案結構
 
 ```text
-backend/    Quarkus: REST API, ingestion, analyzer modules, AI client, migrations
-frontend/   Angular: screens, i18n locale files, Tailwind theme
-desktop/    Electron: shell, backend and database lifecycle, packaging
-infra/      Docker Compose, Makefile targets, CI workflows, sample builds
-exporters/  Godot plugin and Unity package that write the module input files
-docs/       specification, contracts (API, module interface, formats, i18n), testing
-logos/      brand assets
+backend/    Quarkus：REST API、匯入、分析器模組、AI 用戶端、遷移
+frontend/   Angular：畫面、i18n 語言檔、Tailwind 主題
+desktop/    Electron：外殼、後端與資料庫生命週期、打包
+infra/      Docker Compose、Makefile 目標、CI 工作流程、範例建置
+exporters/  寫出模組輸入檔的 Godot 外掛與 Unity 套件
+docs/       規格、契約（API、模組介面、格式、i18n）、測試
+logos/      品牌素材
 ```
 
 ## 授權
