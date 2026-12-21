@@ -73,6 +73,8 @@ LOCAL_IGNORED = [
     r"^desktop/(dist|out|release)/",
     r"(^|/)(coverage|e2e-results|test-results|playwright-report|perf-results|tmp)/",
     r"^infra/(reports|inventory)/",
+    r"(^|/)__pycache__/",
+    r"\.pyc$",
     r"\.(log|pem|key)$",
 ]
 

@@ -1,12 +1,12 @@
 #!/bin/sh
 # X21: puts the exporter assets next to the installers of the release and adds their lines to
 # desktop/release/SHA256SUMS.txt (docs/exporters.md section 8). Run by `make release-exporters`, after
-# `make release-build` has written the sums file and after `make -C exporters package` has written the asset.
+# `make release-build` has written the sums file and after `make -C exporters package package-unity` have written the assets.
 #
 #   release-exporters.sh <version> [<dist folder>]
 #
-# Today the only asset is shipcheck-godot-<version>.zip. The Unity tarball (shipcheck-unity-<version>.tgz)
-# joins when E9 has a package target; nothing here publishes anywhere (the release is a draft, GitHub only).
+# The assets are shipcheck-godot-<version>.zip and shipcheck-unity-<version>.tgz (X22); nothing here publishes
+# anywhere (the release is a draft, GitHub only).
 # Idempotent: a line for the same file name is replaced, never repeated. Lines stay sorted by name, as the
 # packaging step writes them ("<sha256>  <name>").
 set -eu
@@ -18,16 +18,35 @@ sums=$out/SHA256SUMS.txt
 LC_ALL=C
 export LC_ALL
 
+# The asset names are built from the version, so it must be four numbers joined by dots.
+case $version in
+*[!0-9.]* | .* | *. | *..* | *.*.*.*.*)
+	echo "release-exporters: '$version' is not MAJOR.MINOR.PATCH.BUILD" >&2
+	exit 1
+	;;
+*.*.*.*) ;;
+*)
+	echo "release-exporters: '$version' is not MAJOR.MINOR.PATCH.BUILD" >&2
+	exit 1
+	;;
+esac
+
 if [ ! -f "$sums" ]; then
 	echo "release-exporters: $sums is missing; run make release-build first" >&2
 	exit 1
 fi
 
-for name in "shipcheck-godot-$version.zip"; do
+assets="shipcheck-godot-$version.zip shipcheck-unity-$version.tgz"
+
+# Every asset must exist before anything is copied or summed: never half a release.
+for name in $assets; do
 	if [ ! -f "$dist/$name" ]; then
-		echo "release-exporters: $dist/$name is missing; make -C exporters package writes it" >&2
+		echo "release-exporters: $dist/$name is missing; make -C exporters package package-unity writes it" >&2
 		exit 1
 	fi
+done
+
+for name in $assets; do
 	cp "$dist/$name" "$out/$name"
 	sum=$(sha256sum "$out/$name" | cut -d ' ' -f 1)
 	tmp=$sums.tmp

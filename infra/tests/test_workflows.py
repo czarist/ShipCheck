@@ -130,6 +130,12 @@ class WorkflowRules(unittest.TestCase):
         make = (ROOT / "Makefile").read_text(encoding="utf-8")
         self.assertRegex(make, r"(?m)^LANES := backend frontend desktop exporters$")
 
+    def test_the_exporters_step_names_both_engines_not_only_godot(self):
+        # X22: `make test-exporters` runs the Godot tests and the Unity Core tests, so the step name says so.
+        text = (ROOT / ".github" / "workflows" / "exporters.yml").read_text(encoding="utf-8")
+        self.assertIn("      - name: Exporters tests in Docker (Godot and Unity Core)\n        run: make test-exporters\n", text)
+        self.assertNotIn("Godot headless", text)
+
     def test_each_lane_runs_when_a_contract_or_input_it_consumes_changes(self):
         for lane, required in LANE_INPUTS.items():
             text = (ROOT / ".github" / "workflows" / f"{lane}.yml").read_text(encoding="utf-8")
@@ -343,6 +349,7 @@ class WorkflowRules(unittest.TestCase):
             self.assertEqual(len(re.findall(rf"(?m)^            .*{re.escape(pattern)}$", text)), 2, pattern)  # uploaded and released
         self.assertIn("body_path: release-files/RELEASE_NOTES.md", text)
         self.assertEqual(len(re.findall(r"(?m)^            .*shipcheck-godot-\*\.zip$", text)), 2)  # X21: uploaded and released
+        self.assertEqual(len(re.findall(r"(?m)^            .*shipcheck-unity-\*\.tgz$", text)), 2)  # X22: uploaded and released
         make = (ROOT / "infra" / "release.mk").read_text(encoding="utf-8")
         self.assertIn("$(MAKE) --no-print-directory -C desktop package package-test", make)
         self.assertNotIn("docker ", text)
@@ -356,12 +363,13 @@ class WorkflowRules(unittest.TestCase):
         self.assertEqual(runs.count("make release-exporters"), 1)
         publish = jobs(text)["publish"]
         self.assertIn("release-files/shipcheck-godot-*.zip", publish)
+        self.assertIn("release-files/shipcheck-unity-*.tgz", publish)
         self.assertIn("draft: true", publish)  # the owner publishes
         self.assertIn("fail_on_unmatched_files: true", publish)  # a missing zip fails the draft
         code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
         self.assertNotRegex(code, r"(?i)asset.?library|openupm|assetstore|fab\.com|npm publish|registry")
         make = (ROOT / "infra" / "release.mk").read_text(encoding="utf-8")
-        self.assertIn("$(MAKE) --no-print-directory -C exporters package SHIPCHECK_VERSION=$(VER)", make)
+        self.assertIn("$(MAKE) --no-print-directory -C exporters package package-unity SHIPCHECK_VERSION=$(VER)", make)
         self.assertIn("sh infra/scripts/release-exporters.sh $(VER) $(EXPORTERS_DIST)", make)
         self.assertIn(".PHONY: release-check release-build release-windows release-notes release-exporters", make)
         script = (ROOT / "infra" / "scripts" / "release-exporters.sh").read_text(encoding="utf-8")
@@ -369,6 +377,7 @@ class WorkflowRules(unittest.TestCase):
         for forbidden in ("curl", "wget", "docker", "gh ", "git "):
             self.assertNotIn(forbidden, script)
         self.assertIn("shipcheck-godot-$version.zip", script)
+        self.assertIn("shipcheck-unity-$version.tgz", script)
 
     def test_the_exporter_release_script_adds_one_sorted_checksum_line_and_replaces_a_repeat(self):
         sh = shutil.which("sh")
@@ -389,18 +398,31 @@ class WorkflowRules(unittest.TestCase):
             missing = run("1.0.0.0")
             self.assertNotEqual(missing.returncode, 0)
             self.assertIn("is missing", missing.stderr)
+            for bad in ("1.0.0", "1.0.0.0.0", "1.0.x.0", "1..0.0", "../1.0.0.0"):
+                refused = run(bad)
+                self.assertNotEqual(refused.returncode, 0, bad)
+                self.assertIn("MAJOR.MINOR.PATCH.BUILD", refused.stderr, bad)
             asset = work / "exporters" / "dist" / "shipcheck-godot-1.0.0.0.zip"
             asset.write_bytes(b"zip one")
+            unity = work / "exporters" / "dist" / "shipcheck-unity-1.0.0.0.tgz"
+            before = sums.read_bytes()
+            self.assertNotEqual(run("1.0.0.0").returncode, 0)  # the Unity tarball is missing: fail, never half a release
+            self.assertFalse((work / "desktop" / "release" / "shipcheck-godot-1.0.0.0.zip").exists())
+            self.assertEqual(sums.read_bytes(), before)  # no new line, byte for byte
+            unity.write_bytes(b"tgz one")
             for _ in range(2):  # the second run changes nothing: idempotent
                 done = run("1.0.0.0")
                 self.assertEqual(done.returncode, 0, done.stderr)
             asset.write_bytes(b"zip two")
+            unity.write_bytes(b"tgz two")
             self.assertEqual(run("1.0.0.0").returncode, 0)
             lines = sums.read_text(encoding="utf-8").splitlines()
             digest = hashlib.sha256(b"zip two").hexdigest()
             self.assertEqual(lines, [f"{'b' * 64}  ShipCheck-1.0.0.0-win-x64-setup.exe",  # '-' sorts before '.', as in the packaging step
                                      f"{'a' * 64}  ShipCheck-1.0.0.0.AppImage",
-                                     f"{digest}  shipcheck-godot-1.0.0.0.zip"])
+                                     f"{digest}  shipcheck-godot-1.0.0.0.zip",
+                                     f"{hashlib.sha256(b'tgz two').hexdigest()}  shipcheck-unity-1.0.0.0.tgz"])
+            self.assertEqual((work / "desktop" / "release" / "shipcheck-unity-1.0.0.0.tgz").read_bytes(), b"tgz two")
             self.assertEqual((work / "desktop" / "release" / "shipcheck-godot-1.0.0.0.zip").read_bytes(), b"zip two")
             sums.unlink()
             self.assertNotEqual(run("1.0.0.0").returncode, 0)  # no sums file: release-build did not run

@@ -67,9 +67,12 @@ def check(env, root):
 
 
 def exporter_note(version):
-    """X21: one plain line naming the Godot exporter asset (Unity joins with E9)."""
+    """X21, X22: plain lines naming the exporter assets. The Unity line claims no supported Unity version:
+    docs/exporters.md EX-4 (the seam is unverified in Unity until a person has run the manual checklist)."""
     return (f"Godot exporter plugin: `shipcheck-godot-{version}.zip` (unzip into a Godot project; "
-            "checksum in `SHA256SUMS.txt`).")
+            "checksum in `SHA256SUMS.txt`).\n\n"
+            f"Unity exporter package: `shipcheck-unity-{version}.tgz` (Unity Package Manager tarball; checksum in "
+            "`SHA256SUMS.txt`). Its Core is tested in CI; the Unity integration is not verified in Unity.")
 
 
 def notes(env, root):

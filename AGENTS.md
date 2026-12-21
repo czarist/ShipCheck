@@ -174,6 +174,7 @@ Change to an approved contract: the implementer **stops** and tells the coordina
 | E7 | exporters | Godot fixture project with intentional defects and its expectations (the input of X20), the plugin packaged as `shipcheck-godot-<version>.zip`, the README for developers (install, settings, limits, what is not proved) | Phase 6 |
 | X20 | infra | Exporter round trip: the fixture's output written to the stack's samples volume and `make smoke-exporters` (the `infra/scripts/smoke_*.py` pattern) runs each module on it and compares findings and result documents with the fixture's expectations; the e2e untouched | Phase 6 |
 | X21 | infra | The release workflow (X4) attaches the exporter assets and their checksums | Phase 6 |
+| X22 | infra | The release workflow also attaches the Unity package `shipcheck-unity-<version>.tgz` of E9 and its checksum (never half a release), the release notes name it without a supported Unity version (EX-4); the Exporters workflow step names both engines; `__pycache__/` and `*.pyc` in the secret-scan local list, which X20 left red in the Infra workflow | Phase 6 |
 | E8 | exporters | Unity Core in C# over the same conformance vectors: `dotnet test` image, coverlet, class-rule script; the model, validator, writer, sink and capture logic | Phase 6 |
 | E9 | exporters | Unity seam: the editor part (manifest postprocess, UI exports), the runtime part, the UPM package, the stubs for the compile check; creates `docs/manual-tests.md` with the Unity checklist; README labelled as in EX-4 (`DECISIONS.md` #52) | Phase 6 |
 | D10b | desktop | The D10 sentence of `docs/desktop.md` no longer reads as a sandbox claim, which the smoke-windows content test forbids (Desktop CI red on c2b0bcd) | Phase 4 |
@@ -212,7 +213,7 @@ Within a cell, tasks run sequentially in the order written. Cells in the same wa
 | 20 | — | — | — | exporters: E2, E3 |
 | 21 | — | — | — | exporters: E4, E5, E6 |
 | 22 | — | — | — | X20 (after E7), X21; exporters: E7 |
-| 23 | — | — | — | exporters: E8, E9 |
+| 23 | — | — | — | X22 (after E9); exporters: E8, E9 |
 
 Dependencies not visible in the table:
 

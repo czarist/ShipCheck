@@ -75,6 +75,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] Godot fixture project and package (E7), round trip through the real backend (X20), release assets (X21)
 - [x] Unity: C# core (E8)
 - [x] Unity: the editor and runtime seam (E9)
+- [x] Unity release asset (X22)
 
 **Internal MVP**: Phase 2 complete
 **Public MVP**: Phase 4 complete

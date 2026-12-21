@@ -108,11 +108,14 @@ class Notes(unittest.TestCase):
                          + "\n\n" + release.PUBLISH_NOTE + "\n")
         self.assertIn("only after every workflow", out)
 
-    def test_the_text_lists_the_godot_exporter_zip_of_that_version_and_not_unity(self):
+    def test_the_text_lists_both_exporter_assets_of_that_version_and_claims_no_unity_version(self):
         out = run("notes")[1]
         self.assertIn("`shipcheck-godot-0.2.0.0.zip`", out)
+        self.assertIn("`shipcheck-unity-0.2.0.0.tgz`", out)
         self.assertEqual(out.count("shipcheck-godot-"), 1)
-        self.assertNotIn("unity", out.lower())
+        self.assertEqual(out.count("shipcheck-unity-"), 1)
+        self.assertIn("not verified in Unity", out)  # docs/exporters.md EX-4
+        self.assertNotRegex(out, r"(?i)\bsupports?\b|\bsupported\b|\bcompatible\b|\b20\d\d\b|\bUnity \d")
 
     def test_the_last_section_and_crlf_files_work(self):
         code, out, _ = run("notes", tag="v0.1.0.0", version="0.1.0.0", changelog=CHANGELOG.replace("\n", "\r\n"))

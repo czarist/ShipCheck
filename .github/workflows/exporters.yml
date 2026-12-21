@@ -62,5 +62,5 @@ jobs:
           persist-credentials: false
       - name: Tool versions
         run: make info
-      - name: Exporters tests in Docker (Godot headless)
+      - name: Exporters tests in Docker (Godot and Unity Core)
         run: make test-exporters
