@@ -35,7 +35,7 @@ WORKFLOWS := $(wildcard .github/workflows/*.yml .github/workflows/*.yaml)
 .PHONY: help info config lint-workflows check-compose check-stack check-infra test-infra \
         test test-all ci-test $(addprefix test-,$(LANES)) version check-version up down smoke \
         preflight port-check-backend port-check-frontend up-run up-failed \
-        smoke-checks smoke-build-integrity smoke-performance-budget smoke-audio-cues smoke-ui-contrast smoke-layout-stress smoke-session-stability smoke-ports smoke-logs e2e e2e-image samples-export env check-stack-external release-check release-build release-windows release-notes release-exporters \
+        smoke-checks smoke-build-integrity smoke-performance-budget smoke-audio-cues smoke-ui-contrast smoke-layout-stress smoke-session-stability smoke-ports smoke-logs e2e e2e-image samples-export env check-stack-external release-check release-build release-windows release-notes release-published release-exporters \
         test-infra-python test-infra-probe test-infra-stack test-infra-security license-check notices notices-check
 
 help:

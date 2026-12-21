@@ -4,19 +4,29 @@
                      VERSION file, and CHANGELOG.md must have the section `## [<version>] - <date>` for it
                      (AGENTS.md "Versioning": the coordinator makes that section from [Unreleased] when the owner asks
                      for the tag)
-  release.py notes   prints the body of that section, for the text of the GitHub Release
+  release.py notes   prints the text of the GitHub Release: the CHANGELOG sections from the first version after the
+                     last *published* release up to the tag's own (X23). A red tag that was never published, so its
+                     section would be lost, is carried by the next release. "Published" is the file of
+                     `make release-published` (infra/scripts/release_published.py, the GitHub API with the job's token);
+                     this script reads that file and stays offline. A missing, unreadable or empty file, or no published
+                     version older than the tag, is a failure, never a silent fallback to the tag's own section.
 
 Standard library only, no network, nothing written. The tag comes from the environment (the workflow passes
 `github.ref_name` through `env:`, never into a command line). Exit status: 0 ok, 1 a check failed, 2 usage.
 """
 import os
 import re
+import json
 import sys
 from pathlib import Path
 
 TAG = re.compile(r"^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$")
 MAX_TAG = 64
 PUBLISH_NOTE = "_Draft: publish it only after every workflow (Backend, Frontend, Desktop, Infra, Licenses, Security, Stack) is green on this tag._"
+
+
+PUBLISHED = "infra/reports/published-releases.json"
+HEADING = re.compile(r"^## \[(\d+\.\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}\s*$")
 
 
 class Problem(Exception):
@@ -75,12 +85,57 @@ def exporter_note(version):
             "`SHA256SUMS.txt`). Its Core is tested in CI; the Unity integration is not verified in Unity.")
 
 
+def key(version):
+    return tuple(int(part) for part in version.split("."))
+
+
+def previous_published(env, root, version):
+    """The newest published version older than `version`, from the file `make release-published` wrote."""
+    path = root / env.get("RELEASE_PUBLISHED", PUBLISHED)
+    try:
+        listed = json.loads(read(path))["published"]
+        versions = [item for item in listed if isinstance(item, str) and re.fullmatch(r"\d+(\.\d+){3}", item)]
+    except (ValueError, KeyError, TypeError) as error:
+        raise Problem(f"{path} is not the list of published releases ({type(error).__name__}): run make release-published") from error
+    older = [item for item in versions if key(item) < key(version)]
+    if not older:
+        raise Problem(f"no published release older than {version} in {path}: the notes cannot tell which sections "
+                      "were never published")
+    return max(older, key=key)
+
+
+def sections_since(changelog, previous, version):
+    """(heading, body) of every dated section with previous < version <= `version`, newest first."""
+    lines = changelog.replace("\r\n", "\n").split("\n")
+    found = []
+    for index, line in enumerate(lines):
+        match = HEADING.match(line)
+        if match and key(previous) < key(match.group(1)) <= key(version):
+            body = []
+            for following in lines[index + 1:]:
+                if following.startswith("## ["):
+                    break
+                body.append(following)
+            found.append((key(match.group(1)), line.strip(), "\n".join(body).strip("\n")))
+    return [(heading, body) for _, heading, body in sorted(found, reverse=True)]
+
+
 def notes(env, root):
     version = version_of(env.get("RELEASE_TAG", ""))
-    body = section(read(root / "CHANGELOG.md"), version)
-    if not body:
+    changelog = read(root / "CHANGELOG.md")
+    own = section(changelog, version)
+    if not own:
         raise Problem(f"CHANGELOG.md has no section for {version}, or it is empty")
-    return body + "\n\n" + exporter_note(version) + "\n\n" + PUBLISH_NOTE + "\n"
+    previous = previous_published(env, root, version)
+    found = sections_since(changelog, previous, version)
+    empty = [heading for heading, body in found if not body.strip()]
+    if empty:
+        raise Problem(f"the CHANGELOG.md section {empty[0]!r} is empty")
+    if len(found) == 1:
+        text = found[0][1]  # only the tag's own section: no heading, the Release has its title
+    else:
+        text = "\n\n".join(f"{heading}\n\n{body}" for heading, body in found)
+    return text + "\n\n" + exporter_note(version) + "\n\n" + PUBLISH_NOTE + "\n"
 
 
 def main(argv, env, out, err, root=Path("/repo")):

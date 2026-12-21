@@ -77,6 +77,7 @@ Task IDs and waves are defined in `AGENTS.md`.
 - [x] Unity: the editor and runtime seam (E9)
 - [x] Unity release asset (X22)
 - [x] Release 0.7.0.1 (0.7.0.0 tagged, its release run failed, E11): the engine exporters for Godot, and the Unity package (not yet verified in Unity)
+- [x] Maintenance after 0.7.0.1: small-leak memory check and direction tests in the Unity Core (E12), exporters containers pinned offline (E13), release notes since the last published release (X23), local images always buildable (X24)
 
 **Internal MVP**: Phase 2 complete
 **Public MVP**: Phase 4 complete

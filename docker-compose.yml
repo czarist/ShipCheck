@@ -241,6 +241,34 @@ services:
         bind:
           create_host_path: false
 
+  # `make release-published` (X23): the one release step with a network. It lists the repository's published releases
+  # with the job's GITHUB_TOKEN (`contents: read`) so the notes can tell which CHANGELOG sections were never published.
+  # Same unprivileged, read-only profile as infra-tools; it reads infra/scripts only and writes nothing (the Makefile
+  # redirects its output).
+  infra-github:
+    image: python:3.15.3-alpine3.25
+    profiles: ["tools"]
+    entrypoint: ["python", "-I", "-B", "/repo/infra/scripts/release_published.py"]
+    working_dir: /repo
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    # Its own network: not the project default, so it cannot reach postgres or the backend; it keeps outbound access.
+    networks: [release-egress]
+    environment:
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPOSITORY: ${GITHUB_REPOSITORY:-}
+    volumes:
+      - type: bind
+        source: ./infra/scripts
+        target: /repo/infra/scripts
+        read_only: true
+        bind:
+          create_host_path: false
+
   # `make samples` (X3): writes the sample builds of docs/manifest.md section 8 into the volume `samples`. No network,
   # nothing writable but that volume (and a small tmpfs), never root. The image only adds /samples owned by 65534.
   infra-samples:
@@ -315,6 +343,9 @@ services:
         source: samples
         target: /samples
         read_only: true
+
+networks:
+  release-egress:
 
 volumes:
   pgdata:

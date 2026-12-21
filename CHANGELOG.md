@@ -8,6 +8,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 - X24: `make check-builds` (part of `make check-infra`) renders every Compose file of the repository with every profile and fails when a service names a locally built `shipcheck*` image without a `build:` section (the class of the E11 bug); a Compose file outside the checked groups is an error, and `make check-builds-selftest` injects an offender.
 
+### Changed
+
+- X23: the release notes carry every CHANGELOG section since the last published release, newest first with their headings, so the changes of a red tag that was never published are not lost (0.7.0.0): `make release-published` lists the repository's published releases with the job's read-only token in the new `infra-github` container (its own network, no redirects followed, bounded pages), and `make release-notes` fails closed when that list is missing or holds no older published release.
+
 ### Security
 
 - E13: the Godot exporter services (`exporters-godot`, `exporters-package`, `exporters-fixture`, `exporters-version`) run like the .NET ones (no network, read-only root, every capability dropped, no new privileges); `exporters-version` no longer runs as root but as the host user; `make -C exporters check-compose` now fails when any service lacks one of those four properties.

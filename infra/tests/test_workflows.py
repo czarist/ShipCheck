@@ -319,7 +319,8 @@ class WorkflowRules(unittest.TestCase):
             self.assertRegex(line, r"uses: [\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+(\.\d+)+$")
         runs = re.findall(r"^\s*(?:- )?run: (.*)$", text, re.M)
         self.assertEqual(runs, ["make info", "make release-check", "make cache-buildkit-seed", "make release-build",
-                                "make release-exporters", "make cache-buildkit-save", "make release-notes", SMOKE_RUN])
+                                "make release-exporters", "make cache-buildkit-save", "make release-published",
+                                "make release-notes", SMOKE_RUN])
         for line in re.findall(r"^\s*(?:- )?run: .*$", text, re.M):
             if "smoke-windows.ps1" in line:
                 self.assertRegex(line, SMOKE_RUN_LINE)  # the one exception, narrowly
@@ -371,7 +372,7 @@ class WorkflowRules(unittest.TestCase):
         make = (ROOT / "infra" / "release.mk").read_text(encoding="utf-8")
         self.assertIn("$(MAKE) --no-print-directory -C exporters package package-unity SHIPCHECK_VERSION=$(VER)", make)
         self.assertIn("sh infra/scripts/release-exporters.sh $(VER) $(EXPORTERS_DIST)", make)
-        self.assertIn(".PHONY: release-check release-build release-windows release-notes release-exporters", make)
+        self.assertIn(".PHONY: release-check release-build release-windows release-notes release-published release-exporters", make)
         script = (ROOT / "infra" / "scripts" / "release-exporters.sh").read_text(encoding="utf-8")
         self.assertNotIn("\r", script)
         for forbidden in ("curl", "wget", "docker", "gh ", "git "):
@@ -545,6 +546,29 @@ class WorkflowRules(unittest.TestCase):
                 self.assertEqual(text.count("if: always() && steps.bk.outputs.cache-hit != 'true'\n"), 2)
                 self.assertEqual(text.count("path: infra/reports/m2-buildkit-cache\n"), 2)
                 self.assertRegex(text, r"(?m)^permissions:\n  contents: read\n")
+
+    def test_the_release_notes_come_after_the_published_releases_listed_by_the_read_only_build_job(self):
+        # X23: v0.7.0.0 was a red tag, never published; its CHANGELOG section was missing from the notes of 0.7.0.1.
+        text = RELEASE.read_text(encoding="utf-8")
+        parts = jobs(text)
+        build, publish = parts["build"], parts["publish"]
+        step = re.search(r"(?m)^      - name: Published releases of this repository\n(?:        .*\n)+", build).group(0)
+        self.assertEqual(step, "      - name: Published releases of this repository\n        env:\n"
+                               "          GITHUB_TOKEN: ${{ github.token }}\n          GITHUB_REPOSITORY: ${{ github.repository }}\n"
+                               "        run: make release-published\n")
+        runs = re.findall(r"^\s*(?:- )?run: (.*)$", text, re.M)
+        self.assertEqual(runs.count("make release-published"), 1)
+        self.assertLess(runs.index("make release-published"), runs.index("make release-notes"))
+        code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+        self.assertEqual(code.count("github.token"), 1)  # the job's own token, in this one step
+        self.assertEqual(code.count("GITHUB_TOKEN"), 1)
+        self.assertNotIn("permissions:", build)  # the build job keeps the workflow's contents: read, which lists releases
+        self.assertRegex(text, r"(?m)^permissions:\n  contents: read\n")
+        self.assertEqual(re.findall(r"contents: write", code), ["contents: write"])  # still only the publish job
+        self.assertIn("contents: write", publish)
+        self.assertNotIn("release-published", publish)
+        self.assertNotIn("checkout", publish)  # no repository code next to the write token
+        self.assertEqual(text.count("secrets."), 0)
 
     def test_the_release_build_restores_the_maven_cache_after_the_tag_check_and_before_the_packaging(self):
         # X4b: the v0.2.1.0 release build resolved the whole Quarkus tree cold and got HTTP 429 from Maven Central.
