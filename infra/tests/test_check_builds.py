@@ -8,6 +8,7 @@ import io
 import json
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -22,12 +23,14 @@ GOOD = {"services": {
     "pkg-package": {"image": "shipcheck-desktop-package", "build": {"context": "."}},
     "unity": {"image": "mcr.microsoft.com/dotnet/sdk:9.0", "entrypoint": ["dotnet"]},
 }}
+PULLED = {"postgres", "mcr.microsoft.com/dotnet/sdk"}
+DIGEST = "@sha256:" + "a" * 64
 
 
 def run(config, group="stack", raw=None):
     out, err = io.StringIO(), io.StringIO()
     stdin = io.StringIO(raw if raw is not None else json.dumps(config))
-    return check_builds.main(stdin, out, err, [group]), out.getvalue(), err.getvalue()
+    return check_builds.main(stdin, out, err, [group], pulled=PULLED), out.getvalue(), err.getvalue()
 
 
 class Rules(unittest.TestCase):
@@ -60,13 +63,49 @@ class Rules(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual([line.split(": ")[1] for line in err.splitlines()], ["a-early", "b-late"])
 
-    def test_what_counts_as_a_local_image(self):
-        for image in ("shipcheck-x", "shipcheck-x:1", "shipcheck-x:1.0_a", "shipcheck/x:1", "local/shipcheck-x:1",
-                      "shipcheck-x@sha256:" + "a" * 64, "shipcheck-x:1@sha256:" + "a" * 64):
-            self.assertTrue(check_builds.is_local(image), image)
-        for image in ("postgres:19", "python:3.15.3-alpine3.25", "mcr.microsoft.com/playwright:v1.5-noble",
-                      "eclipse-temurin:27.0.1.1_4-jdk-resolute", "myshipcheck-x:1", "x/myshipcheck:1", "", None, 3):
-            self.assertFalse(check_builds.is_local(image), image)
+    def test_a_local_image_under_a_non_shipcheck_name_and_without_build_fails_and_names_the_service(self):
+        for image in ("acme/tools:1", "tools", "registry.example:5000/team/tools:2", "myshipcheck-x:1"):
+            bad = copy.deepcopy(GOOD)
+            bad["services"]["renamed"] = {"image": image}
+            code, out, err = run(bad)
+            self.assertEqual((code, out), (1, ""), image)
+            self.assertIn(f"check-builds[stack]: renamed: image {image} ", err)
+            self.assertEqual(err.count("\n"), 1)
+        built = copy.deepcopy(GOOD)
+        built["services"]["renamed"] = {"image": "acme/tools:1", "build": {"context": "."}}
+        self.assertEqual(run(built)[0], 0)
+
+    def test_a_digest_pinned_image_without_build_passes_even_when_not_on_the_list(self):
+        config = {"services": {"scanner": {"image": "ghcr.io/x/scanner:v1" + DIGEST}, "bare": {"image": "other" + DIGEST}}}
+        self.assertEqual(run(config)[::2], (0, ""))
+
+    def test_a_tag_only_pulled_image_off_the_list_fails_and_names_the_service(self):
+        bad = {"services": {"scanner": {"image": "ghcr.io/x/scanner:v1"}, "db": {"image": "postgres:19"}}}
+        code, _, err = run(bad)
+        self.assertEqual(code, 1)
+        self.assertEqual([line.split(": ")[1] for line in err.splitlines()], ["scanner"])
+        self.assertIn("neither digest-pinned nor on infra/pulled-images.txt", err)
+
+    def test_a_pulled_image_is_never_required_to_have_a_build(self):
+        config = {"services": {"a": {"image": "postgres:19.0-alpine3.25"}, "b": {"image": "postgres"},
+                               "c": {"image": "mcr.microsoft.com/dotnet/sdk:9.0", "build": {}}}}
+        self.assertEqual(run(config)[::2], (0, ""))
+
+    def test_repository_strips_tag_and_digest_but_keeps_a_registry_port(self):
+        for image, repo in {"postgres": "postgres", "postgres:19": "postgres", "a/b:1@sha256:" + "b" * 64: "a/b",
+                            "ghcr.io/x/y" + DIGEST: "ghcr.io/x/y", "host:5000/x:2": "host:5000/x"}.items():
+            self.assertEqual(check_builds.repository(image), repo)
+        self.assertTrue(check_builds.is_digest_pinned("x:1" + DIGEST))
+        for image in ("x:1", "x@sha256:abc", "", None, 3):
+            self.assertFalse(check_builds.is_digest_pinned(image), image)
+
+    def test_the_list_parser_reads_one_repository_per_line_and_ignores_comments(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "list.txt"
+            path.write_text("# c\n\npostgres   # why\n  a/b  \n", encoding="utf-8")
+            self.assertEqual(check_builds.load_pulled(path), {"postgres", "a/b"})
+        self.assertEqual(check_builds.main(io.StringIO('{"services": {"x": {"image": "postgres"}}}'), io.StringIO(),
+                                           io.StringIO(), ["g"], pulled=set()), 1)
 
     def test_a_service_without_an_image_is_not_this_checks_business(self):
         self.assertEqual(run({"services": {"x": {"build": {"context": "."}}, "y": {}}})[0], 0)
@@ -82,7 +121,7 @@ class Rules(unittest.TestCase):
 
     def test_the_script_is_standard_library_only_offline_and_writes_nothing(self):
         code = (ROOT / "infra" / "scripts" / "check_builds.py").read_text(encoding="utf-8")
-        self.assertEqual(sorted(re.findall(r"(?m)^(?:import|from) (\w+)", code)), ["json", "re", "sys"])
+        self.assertEqual(sorted(re.findall(r"(?m)^(?:import|from) (\w+)", code)), ["json", "pathlib", "re", "sys"])
         for forbidden in ("write_text", "open(", "subprocess", "urllib", "socket"):
             self.assertNotIn(forbidden, code)
 
@@ -138,10 +177,70 @@ class Wiring(unittest.TestCase):
         self.assertNotRegex(env, r"(?i)sk-|ghp_|[0-9a-f]{32}")  # placeholders, no secret
         self.assertIn("env -u SHIPCHECK_SESSION_TOKEN", self.mk)  # the self-test renders with the token unset
 
-    def test_the_self_test_injects_a_service_without_build_and_demands_it_be_named(self):
+    def test_the_self_test_injects_services_without_build_and_demands_they_be_named(self):
         self.assertIn("image: shipcheck-injected:1", self.mk)
+        self.assertIn("image: acme-injected/tools:1", self.mk)  # X25: a name that does not say shipcheck
         self.assertIn('grep -q "injected-without-build"', self.mk)
+        self.assertIn('grep -q "injected-renamed-without-build"', self.mk)
         self.assertIn("-ne 1", self.mk)
+
+
+class PulledList(unittest.TestCase):
+    """The list cannot go stale: it is checked against every `image:` of every Compose file (site/ never read)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.listed = check_builds.load_pulled()
+        files = [p for pattern in ("docker-compose*.y*ml", "*/docker-compose*.y*ml", "*/*/docker-compose*.y*ml")
+                 for p in ROOT.glob(pattern) if p.relative_to(ROOT).parts[0] != "site"]
+        cls.images = {}
+        for path in files:
+            for image in re.findall(r"(?m)^\s*image:\s*(\S+)", path.read_text(encoding="utf-8")):
+                cls.images.setdefault(check_builds.repository(image), set()).add(path.name)
+
+    def test_the_list_is_found_and_every_entry_is_one_bare_repository(self):
+        self.assertGreaterEqual(len(self.listed), 5)
+        for entry in self.listed:
+            self.assertRegex(entry, r"^[a-z0-9][a-z0-9._/-]*$", "no tag, no digest, no spaces")
+
+    def test_every_pulled_image_the_compose_files_use_is_on_the_list(self):
+        self.skip_unless_all_mounted()
+        pulled = {repo for repo in self.images if not repo.split("/")[-1].startswith("shipcheck")}
+        self.assertEqual(sorted(pulled - self.listed), [], "a pulled image missing from infra/pulled-images.txt")
+
+    def test_every_entry_on_the_list_is_still_used_by_a_compose_file(self):
+        self.skip_unless_all_mounted()
+        self.assertEqual(sorted(self.listed - set(self.images)), [], "a stale entry in infra/pulled-images.txt")
+
+    def skip_unless_all_mounted(self):
+        # The infra-tools container mounts only some Compose files; `make check-builds-list` does this on the rendered
+        # groups, which see every file. With the whole tree mounted (or on a host) these two run for real.
+        if not all((ROOT / name).exists() for name in ("desktop/docker-compose.package.yml", "backend/docker-compose.backend.yml")):
+            self.skipTest("not every Compose file is mounted here; `make check-builds-list` checks the rendered groups")
+
+    def test_the_stale_check_names_an_entry_no_service_uses_and_passes_when_all_are_used(self):
+        configs = [{"services": {"a": {"image": "postgres:1"}, "b": {"image": "x" + DIGEST}}}, {"services": {"c": {}}}]
+        self.assertEqual(check_builds.stale(configs, {"postgres", "x", "gone"}), ["gone"])
+        out, err = io.StringIO(), io.StringIO()
+        raw = "\n".join(json.dumps(c) for c in configs)
+        self.assertEqual(check_builds.main(io.StringIO(raw), out, err, ["--stale"], pulled={"postgres", "gone"}), 1)
+        self.assertIn("check-builds[list]: gone: ", err.getvalue())
+        self.assertEqual(check_builds.main(io.StringIO(raw), io.StringIO(), io.StringIO(), ["--stale"], pulled={"postgres", "x"}), 0)
+        self.assertEqual(check_builds.main(io.StringIO("nope"), io.StringIO(), io.StringIO(), ["--stale"], pulled=set()), 2)
+
+    def test_the_list_check_is_part_of_check_builds(self):
+        mk = (ROOT / "infra" / "builds.mk").read_text(encoding="utf-8")
+        self.assertIn("check-builds: $(addprefix check-builds-,$(BUILD_GROUPS)) check-builds-list\n", mk)
+        self.assertIn("check_builds.py --stale", mk)
+
+    def test_no_entry_is_a_shipcheck_image_the_repository_builds(self):
+        for entry in self.listed:
+            self.assertFalse(entry.split("/")[-1].startswith("shipcheck"), entry)
+
+    def test_every_entry_says_why(self):
+        for line in (ROOT / "infra" / "pulled-images.txt").read_text(encoding="utf-8").splitlines():
+            if line.strip() and not line.startswith("#"):
+                self.assertRegex(line, r"#\s*\S", line)
 
 
 if __name__ == "__main__":

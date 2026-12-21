@@ -286,6 +286,7 @@ Integration tests exercise one piece against a real service and assert what only
 | E13 | Every exporters service runs without network, read-only, with every capability dropped, no new privileges and as the host user | `make -C exporters check-compose` (hardening mode, each property shown red on an injected copy) |
 | X23 | The release notes join every CHANGELOG section after the newest published release; the published list comes from the GitHub API in its own container (job token only there, no redirect, capped pages) and the notes fail closed without it | `test_release.py`, `test_workflows.py`, the v0.7.0.2 release run |
 | X24 | Every Compose service on a locally built image has `build:`, rendered without `.env` | `make check-builds`, `make check-builds-selftest`, `test_check_builds.py` |
+| X25 | A service without `build:` passes only with a digest-pinned image or a repository on `infra/pulled-images.txt`, whatever its name; a list entry no Compose file uses fails | `test_check_builds.py`, `make check-builds-list`, `make check-builds-selftest` (offender named `acme-injected/tools`) |
 
 ## Regression
 

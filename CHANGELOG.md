@@ -6,6 +6,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Changed
 
+- X25: `make check-builds` no longer decides by image name: a service without `build:` must use an image pinned by digest or from a repository on `infra/pulled-images.txt` (the images the project pulls), and `make check-builds-list` fails on a list entry no Compose file uses; the selftest injects an offender with a non-shipcheck name.
 - Docs: the seven READMEs name the engine exporters in the status line and the stack table, `docs/SPEC.md` and `docs/modules.md` describe them, `CONTRIBUTING.md` lists the `exporters/` folder, `docs/testing.md` gets the acceptance rows of E10 to E13, X23 and X24, and the project layout of `README.zh-TW.md` is in Traditional Chinese.
 
 ## [0.7.0.2] - 2026-12-21

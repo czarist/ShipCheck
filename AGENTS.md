@@ -177,6 +177,7 @@ Change to an approved contract: the implementer **stops** and tells the coordina
 | X22 | infra | The release workflow also attaches the Unity package `shipcheck-unity-<version>.tgz` of E9 and its checksum (never half a release), the release notes name it without a supported Unity version (EX-4); the Exporters workflow step names both engines; `__pycache__/` and `*.pyc` in the secret-scan local list, which X20 left red in the Infra workflow | Phase 6 |
 | X23 | infra | The release notes carry every CHANGELOG section since the last published release (a red tag's changes are not lost, as with 0.7.0.0): published releases listed with the job's read-only token in an own container, fail closed | Phase 6 |
 | X24 | infra | `make check-builds` in `check-infra`: every Compose service of the repository that names a locally built `shipcheck*` image has a `build:` section (the class of the E11 bug), with a selftest | Phase 6 |
+| X25 | infra | `make check-builds` decides by an allowlist of pulled repositories (`infra/pulled-images.txt`, kept in step by `check-builds-list`) or a digest, not by the `shipcheck` name | Phase 6 |
 | E8 | exporters | Unity Core in C# over the same conformance vectors: `dotnet test` image, coverlet, class-rule script; the model, validator, writer, sink and capture logic | Phase 6 |
 | E9 | exporters | Unity seam: the editor part (manifest postprocess, UI exports), the runtime part, the UPM package, the stubs for the compile check; creates `docs/manual-tests.md` with the Unity checklist; README labelled as in EX-4 (`DECISIONS.md` #52) | Phase 6 |
 | E10 | exporters | The Unity Core memory tests no longer follow the runner's GC budget: they measured `GC.GetTotalMemory(false)` (garbage not yet collected) and failed on GitHub (Exporters, dev, 6060703, 106 MB against 96 MiB); live heap after a collection, limits unchanged, a kept-rows fault injection still fails | Phase 6 |
@@ -220,7 +221,7 @@ Within a cell, tasks run sequentially in the order written. Cells in the same wa
 | 21 | — | — | — | exporters: E4, E5, E6 |
 | 22 | — | — | — | X20 (after E7), X21; exporters: E7 |
 | 23 | — | — | — | X22 (after E9); exporters: E8, E9, E10, E11 |
-| 24 | — | — | — | X23, X24; exporters: E12, E13 |
+| 24 | — | — | — | X23, X24, X25; exporters: E12, E13 |
 
 Dependencies not visible in the table:
 

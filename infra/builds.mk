@@ -1,5 +1,5 @@
-# X24: `make check-builds` - every service that names a locally built image (`shipcheck-*`) has a `build:` section in the
-# merged definition of the Compose files it is used with (infra/scripts/check_builds.py). The bug it guards: E11, the
+# X24, X25: `make check-builds` - every service whose image is not one the project pulls (digest-pinned, or its repository
+# on infra/pulled-images.txt), whatever the name, has a `build:` section in the merged definition of the Compose files it is used with (infra/scripts/check_builds.py). The bug it guards: E11, the
 # `exporters-package-unity` service had `image: shipcheck-...` and no `build:`; it passed where the image already existed
 # and failed on a cold runner. Included by the root Makefile; needs Docker Compose, writes nothing.
 #
@@ -28,25 +28,29 @@ BUILD_COVERED := $(patsubst -f,,$(foreach g,$(BUILD_GROUPS),$(BUILD_FILES_$(g)))
 BUILD_ALL := $(filter-out site/%,$(wildcard docker-compose*.yml docker-compose*.yaml */docker-compose*.yml */docker-compose*.yaml */*/docker-compose*.yml */*/docker-compose*.yaml))
 BUILD_UNCOVERED := $(filter-out $(BUILD_COVERED),$(BUILD_ALL))
 
-.PHONY: check-builds check-builds-selftest $(addprefix check-builds-,$(BUILD_GROUPS))
+.PHONY: check-builds check-builds-list check-builds-selftest $(addprefix check-builds-,$(BUILD_GROUPS))
 
-check-builds: $(addprefix check-builds-,$(BUILD_GROUPS))
+check-builds: $(addprefix check-builds-,$(BUILD_GROUPS)) check-builds-list
 	$(if $(BUILD_UNCOVERED),$(error check-builds: Compose file(s) in no group of infra/builds.mk: $(BUILD_UNCOVERED)))
 
 # The root file's own services are in the `stack` group; the rest of the groups are the lane files.
 $(addprefix check-builds-,$(BUILD_GROUPS)): check-builds-%:
 	@$(BUILD_COMPOSE) --profile "*" $(BUILD_FILES_$*) config --format json | $(TOOLS) /repo/infra/scripts/check_builds.py $*
 
-# Proof that the check can fail on the real files: an override that adds a `shipcheck-*` service without `build:` to the
-# stack must be refused, naming the service, and the real stack must pass. The override is a throwaway file in infra/reports.
+# X25: the list cannot go stale: every entry of infra/pulled-images.txt is the repository of some service of some group.
+check-builds-list:
+	@{ $(foreach g,$(BUILD_GROUPS),$(BUILD_COMPOSE) --profile "*" $(BUILD_FILES_$(g)) config --format json;) } | $(TOOLS) /repo/infra/scripts/check_builds.py --stale
+
+# Proof that the check can fail on the real files: an override that adds a `shipcheck-*` service and one under another name
+# (X25), both without `build:`, to the stack must be refused, naming both, and the real stack must pass. The override is a throwaway file in infra/reports.
 BUILD_INJECT := infra/reports/builds-injected.yml
 check-builds-selftest:
 	@mkdir -p infra/reports
-	@printf "services:\n  injected-without-build:\n    image: shipcheck-injected:1\n" > $(BUILD_INJECT)
+	@printf "services:\n  injected-without-build:\n    image: shipcheck-injected:1\n  injected-renamed-without-build:\n    image: acme-injected/tools:1\n" > $(BUILD_INJECT)
 	@$(BUILD_COMPOSE) --profile "*" $(BUILD_FILES_stack) -f $(BUILD_INJECT) config --format json | $(TOOLS) /repo/infra/scripts/check_builds.py injected 2> infra/reports/builds-injected.err; \
 	  code=$$?; rm -f $(BUILD_INJECT); \
-	  if [ $$code -ne 1 ] || ! grep -q "injected-without-build" infra/reports/builds-injected.err; then echo "check-builds-selftest: the injected service was NOT refused (exit $$code)"; cat infra/reports/builds-injected.err; rm -f infra/reports/builds-injected.err; exit 1; fi; \
+	  if [ $$code -ne 1 ] || ! grep -q "injected-without-build" infra/reports/builds-injected.err || ! grep -q "injected-renamed-without-build" infra/reports/builds-injected.err; then echo "check-builds-selftest: the injected service was NOT refused (exit $$code)"; cat infra/reports/builds-injected.err; rm -f infra/reports/builds-injected.err; exit 1; fi; \
 	  rm -f infra/reports/builds-injected.err; \
 	  env -u SHIPCHECK_SESSION_TOKEN -u POSTGRES_PASSWORD $(BUILD_COMPOSE) --profile "*" $(BUILD_FILES_desktop) config --format json | $(TOOLS) /repo/infra/scripts/check_builds.py no-env > /dev/null \
 	  || { echo "check-builds-selftest: the desktop group needs a variable the placeholder file does not give"; exit 1; }; \
-	  echo "check-builds-selftest: ok, a shipcheck-* service without build: is refused and named; renders with no token in the environment"
+	  echo "check-builds-selftest: ok, services without build: (shipcheck-* or any other name) are refused and named; renders with no token in the environment"

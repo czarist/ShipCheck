@@ -1,0 +1,12 @@
+# X25: the registry repositories the project PULLS instead of building (read by infra/scripts/check_builds.py).
+# `make check-builds` demands a non-empty `build:` from every service whose image is not digest-pinned (`@sha256:`)
+# and whose repository is not on this list, whatever the image is called. One repository per line (no tag, no digest),
+# then `#` and why it is pulled. A new pulled image is added here on purpose; a test fails on an entry no Compose file
+# uses any more and on a pulled image that is missing.
+postgres                        # the integrated stack and the e2e database (docker-compose.yml, infra/e2e)
+rhysd/actionlint                # workflow validation (docker-compose.yml)
+python                          # infra tools, smoke and sample runners (docker-compose.yml, docker-compose.integrated.yml)
+node                            # desktop tests and renderer build (desktop/docker-compose.yml)
+eclipse-temurin                 # the JDK that jlink builds the packaged JRE from (desktop/docker-compose.package.yml)
+ghcr.io/google/osv-scanner      # dependency audit, also pinned by digest (docker-compose.security.yml)
+ghcr.io/gitleaks/gitleaks       # secret scan, also pinned by digest (docker-compose.security.yml)
