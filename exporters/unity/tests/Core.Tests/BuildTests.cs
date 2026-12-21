@@ -420,7 +420,8 @@ namespace ShipCheck.Exporters.Tests
             var baseline = GC.GetTotalMemory(true);
             var built = Builder.Build(new Obj().Set("root", root));
             Assert.Empty(built.Problems);
-            Assert.True(GC.GetTotalMemory(false) - baseline < 16L * 1024 * 1024);
+            // E10: live heap after a collection, not uncollected garbage (which follows the runner's GC budget).
+            Assert.True(GC.GetTotalMemory(true) - baseline < 16L * 1024 * 1024);
             Assert.Equal(32L * 1048576, ((Obj)((List<object>)built.Model["files"])[0])["size"]);
         }
 

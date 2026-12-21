@@ -315,7 +315,9 @@ namespace ShipCheck.Exporters.Tests
             for (var i = 1; i <= total; i++)
             {
                 Assert.True(capture.Frame(i * 16667L, 16667, 1200 + i % 50, 600000000L + i));
-                if (i % 50000 == 0) peak = Math.Max(peak, GC.GetTotalMemory(false) - baseline);
+                // E10 (CI run 50805245762): GetTotalMemory(false) counted garbage not yet collected, so the number
+                // followed the runner's GC budget. true collects first: only what the capture keeps alive is measured.
+                if (i % 50000 == 0) peak = Math.Max(peak, GC.GetTotalMemory(true) - baseline);
             }
             var summary = capture.Stop();
             Assert.Equal(total, capture.FramesWritten);

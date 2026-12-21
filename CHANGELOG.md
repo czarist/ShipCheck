@@ -26,6 +26,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 - Phase 6 opened: `docs/exporters.md` 0.1.0 approved by the owner with the recommended answer of EX-1 to EX-16 (`DECISIONS.md` #51 to #54: a new `exporters` lane, coverage on the engine-free core, English plugin texts, Godot first and Unity second); tasks E1 to E9 and X19 to X21 in `AGENTS.md` waves 19 to 23, the Phase 6 items in `ROADMAP.md`, the `docs/SPEC.md` non-goal clarified, the agent `exporters-implementer`.
 - Docs: the READMEs, `docs/SPEC.md`, `docs/modules.md`, `SECURITY.md` and `ROADMAP.md` follow the 0.6.0.0 state (seven UI languages, every candidate module built, the Stack, E2E and Security workflows running on GitHub, the samples and smoke of every module).
 
+### Fixed
+
+- E10: the Unity Core memory tests (`Perf_session_far_over_the_caps_...` and `Hashing_a_large_file_holds_a_chunk_not_the_file`) measured the heap with `GC.GetTotalMemory(false)`, which also counts garbage not yet collected, so the number followed the runner's GC budget and the Exporters workflow failed on GitHub (run 50805245762, 106371152 bytes against the 96 MiB limit) while it passed locally; they now measure the live heap after a collection (`GetTotalMemory(true)`), limits and session size unchanged, and still fail when the capture keeps its rows (proved by an injected fault).
+
 ## [0.6.0.0] - 2026-12-18
 
 ### Added
