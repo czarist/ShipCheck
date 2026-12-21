@@ -38,6 +38,7 @@ build:
 # E11: every service on a locally built image carries its build source (a cold runner has no image to pull).
 check-compose:
 	@$(COMPOSE) config | sh tools/check-compose.sh
+	@$(COMPOSE) config | sh tools/check-compose.sh hardening
 
 test: check-compose
 	@$(GODOT)

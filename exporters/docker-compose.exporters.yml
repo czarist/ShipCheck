@@ -114,7 +114,7 @@ services:
   # `make -C exporters version`: writes SHIPCHECK_VERSION into the plugin's version script, nothing else.
   exporters-version:
     <<: *godot
-    user: "0:0"
+    user: "${EXPORTERS_UID:-1000}:${EXPORTERS_GID:-1000}"
     entrypoint: ["/bin/sh", "/opt/shipcheck/set-version.sh"]
     volumes:
       - type: bind
