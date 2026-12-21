@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Status: early development.** Version 0.7.0.2 is released with installers for Windows and Linux, and the Build Integrity, Input Sequence, Performance Budget, Audio Cues, UI Contrast, Layout Stress and Session Stability modules work. Expect changes before 1.0; `ROADMAP.md` tracks what is done.
+> **Status: early development.** Version 0.7.0.2 is released with installers for Windows and Linux, and the Build Integrity, Input Sequence, Performance Budget, Audio Cues, UI Contrast, Layout Stress and Session Stability modules work. Expect changes before 1.0; `ROADMAP.md` tracks what is done. The engine exporters for Godot and Unity ship with it (the Unity package is not yet verified in Unity).
 
 ## Features
 
@@ -134,6 +134,7 @@ Versions are pinned when each part is introduced: JDK 27.0.1.1, and the latest s
 | Java runtime in the installer | jlink'd JRE 27 + Quarkus JVM mode |
 | Database | PostgreSQL: Docker in development, embedded binaries in the installed app |
 | AI | Any OpenAI-compatible chat completions API (optional, user's own key) |
+| Engine exporters | Godot 4.8 plugin in GDScript; Unity package in C# (netstandard2.1, Unity Package Manager) |
 | Tests | JUnit 5, REST Assured, JaCoCo; Angular and Electron unit tests; Playwright for Electron end-to-end and accessibility (axe) |
 | Development | Docker and Docker Compose only; GitHub Actions for CI |
 

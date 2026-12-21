@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Status: início do desenvolvimento.** A versão 0.7.0.2 foi publicada com instaladores para Windows e Linux, e os módulos Build Integrity, Input Sequence, Orçamento de desempenho, Sinais sonoros, Contraste da interface, Estresse de layout e Estabilidade de sessão funcionam. Espere mudanças antes da 1.0; o `ROADMAP.md` mostra o que já está pronto.
+> **Status: início do desenvolvimento.** A versão 0.7.0.2 foi publicada com instaladores para Windows e Linux, e os módulos Build Integrity, Input Sequence, Orçamento de desempenho, Sinais sonoros, Contraste da interface, Estresse de layout e Estabilidade de sessão funcionam. Espere mudanças antes da 1.0; o `ROADMAP.md` mostra o que já está pronto. Os exportadores para Godot e Unity acompanham a versão (o pacote para Unity ainda não foi verificado no Unity).
 
 ## Funcionalidades
 
@@ -134,6 +134,7 @@ As versões são fixadas quando cada parte entra: JDK 27.0.1.1 e a última vers�
 | Java no instalador | JRE reduzido com jlink (27) + Quarkus em modo JVM |
 | Banco de dados | PostgreSQL: Docker no desenvolvimento, binários embutidos no app instalado |
 | IA | Qualquer API de chat completions compatível com OpenAI (opcional, chave do próprio usuário) |
+| Exportadores para engines | Plugin para Godot 4.8 em GDScript; pacote para Unity em C# (netstandard2.1, Unity Package Manager) |
 | Testes | JUnit 5, REST Assured, JaCoCo; testes unitários do Angular e do Electron; Playwright para o end-to-end do Electron e acessibilidade (axe) |
 | Desenvolvimento | Só Docker e Docker Compose; GitHub Actions para o CI |
 

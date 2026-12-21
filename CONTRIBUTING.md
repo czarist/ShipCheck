@@ -12,7 +12,7 @@ Thanks for helping indie developers ship better builds. ShipCheck is free and MI
 
 Everything runs in Docker: you only need Docker, Docker Compose, git and GNU make 4.2 or newer (it runs the root `Makefile`). Do not install the JDK, Maven, Node or Electron on your machine for this project.
 
-The repository has one folder per area (`backend/`, `frontend/`, `desktop/`, `infra/`). The `make` targets are listed in `AGENTS.md` and `docs/testing.md`.
+The repository has one folder per area (`backend/`, `frontend/`, `desktop/`, `infra/`, `exporters/`). The `make` targets are listed in `AGENTS.md` and `docs/testing.md`.
 
 ## Pull requests
 

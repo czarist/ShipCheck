@@ -280,6 +280,12 @@ Integration tests exercise one piece against a real service and assert what only
 | E8 | The Unity Core in C# writes the same conformance vectors to the same bytes and refuses the same 384 invalid cases; it names no network, process, clock or engine API; above 80% by the class rule | `exporters/unity/tests/Core.Tests` (`ConformanceTests.cs`, `SecurityTests.cs`, ...), `tests/CoverageGate`, `make -C exporters test-unity` |
 | E9 | The Unity seam compiles against own stubs under warnings-as-errors for both input define sets; the recorder and release guard through a fake host; every package file has a `.meta`; `shipcheck-unity-<version>.tgz` is deterministic and refuses a version mismatch. Not proved in Unity: `docs/manual-tests.md` | `SeamTests.cs`, `make -C exporters seam-unity unity-meta package-unity` |
 | X22 | The release also attaches `shipcheck-unity-<version>.tgz` with its checksum, both assets are checked before anything is copied (no half release), the notes claim no supported Unity version | `test_workflows.py`, `test_release.py` |
+| E10 | The Unity Core memory tests measure the live heap after a collection, not uncollected garbage, so the result no longer follows the runner's GC budget; limits unchanged | `CaptureTests.cs`, `BuildTests.cs` (reproduced red on the old code with a large gen0) |
+| E11 | Every exporters service on a locally built image builds it on a cold machine | `make -C exporters check-compose` (`tools/check-compose.sh`), cold `make -C exporters package-unity` |
+| E12 | The perf memory test fails on a 16-byte-per-row leak (live heap growth between the two halves); the 2D and 3D direction flips are pure Core functions tested for every sector | `CaptureTests.cs`, `CaptureCoreTests.cs` |
+| E13 | Every exporters service runs without network, read-only, with every capability dropped, no new privileges and as the host user | `make -C exporters check-compose` (hardening mode, each property shown red on an injected copy) |
+| X23 | The release notes join every CHANGELOG section after the newest published release; the published list comes from the GitHub API in its own container (job token only there, no redirect, capped pages) and the notes fail closed without it | `test_release.py`, `test_workflows.py`, the v0.7.0.2 release run |
+| X24 | Every Compose service on a locally built image has `build:`, rendered without `.env` | `make check-builds`, `make check-builds-selftest`, `test_check_builds.py` |
 
 ## Regression
 

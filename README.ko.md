@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">변경 이력</a>
 </p>
 
-> **상태: 초기 개발 단계.** 버전 0.7.0.2이 Windows 및 Linux용 설치 프로그램과 함께 출시되었으며, Build Integrity, Input Sequence, 성능 예산, 오디오 신호, UI 대비, 레이아웃 스트레스, 세션 안정성 모듈이 동작합니다. 1.0 이전에는 변경이 있을 수 있습니다. 완료된 항목은 `ROADMAP.md`에서 확인할 수 있습니다.
+> **상태: 초기 개발 단계.** 버전 0.7.0.2이 Windows 및 Linux용 설치 프로그램과 함께 출시되었으며, Build Integrity, Input Sequence, 성능 예산, 오디오 신호, UI 대비, 레이아웃 스트레스, 세션 안정성 모듈이 동작합니다. 1.0 이전에는 변경이 있을 수 있습니다. 완료된 항목은 `ROADMAP.md`에서 확인할 수 있습니다. Godot 및 Unity용 익스포터도 함께 제공됩니다(Unity 패키지는 Unity에서 아직 검증되지 않음).
 
 ## 주요 기능
 
@@ -134,6 +134,7 @@
 | 설치 프로그램 내 Java 런타임 | jlink로 줄인 JRE 27 + Quarkus JVM 모드 |
 | 데이터베이스 | PostgreSQL: 개발에서는 Docker, 설치된 앱에서는 내장 바이너리 |
 | AI | OpenAI 호환 chat completions API (선택 사항, 사용자 본인의 키) |
+| 엔진 익스포터 | GDScript로 작성된 Godot 4.8 플러그인, C#으로 작성된 Unity 패키지(netstandard2.1, Unity Package Manager) |
 | 테스트 | JUnit 5, REST Assured, JaCoCo, Angular 및 Electron 단위 테스트, Electron 엔드투엔드 및 접근성(axe)용 Playwright |
 | 개발 | Docker와 Docker Compose만 사용, CI는 GitHub Actions |
 

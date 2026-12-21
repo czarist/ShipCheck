@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">変更履歴</a>
 </p>
 
-> **ステータス: 開発初期。** バージョン 0.7.0.2 を Windows と Linux 用インストーラーとともにリリースしており、Build Integrity、Input Sequence、パフォーマンスバジェット、音の合図、UIのコントラスト、レイアウトストレス、セッションの安定性の各モジュールが動作します。1.0 より前に変更が入る可能性があります。完了済みの内容は `ROADMAP.md` で確認できます。
+> **ステータス: 開発初期。** バージョン 0.7.0.2 を Windows と Linux 用インストーラーとともにリリースしており、Build Integrity、Input Sequence、パフォーマンスバジェット、音の合図、UIのコントラスト、レイアウトストレス、セッションの安定性の各モジュールが動作します。1.0 より前に変更が入る可能性があります。完了済みの内容は `ROADMAP.md` で確認できます。Godot と Unity 用のエクスポーターも同梱しています (Unity パッケージは Unity ではまだ未検証)。
 
 ## 機能
 
@@ -134,6 +134,7 @@
 | インストーラー内の Java ランタイム | jlink で縮小した JRE 27 + Quarkus JVM モード |
 | データベース | PostgreSQL: 開発時は Docker、インストール済みアプリでは組み込みバイナリ |
 | AI | OpenAI 互換の chat completions API であれば何でも (任意、ユーザー自身のキー) |
+| エンジン用エクスポーター | GDScript による Godot 4.8 プラグイン、C# による Unity パッケージ (netstandard2.1、Unity Package Manager) |
 | テスト | JUnit 5、REST Assured、JaCoCo。Angular と Electron の単体テスト。Electron の E2E とアクセシビリティ (axe) には Playwright |
 | 開発 | Docker と Docker Compose のみ。CI には GitHub Actions |
 

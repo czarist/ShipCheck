@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- Docs: the seven READMEs name the engine exporters in the status line and the stack table, `docs/SPEC.md` and `docs/modules.md` describe them, `CONTRIBUTING.md` lists the `exporters/` folder, `docs/testing.md` gets the acceptance rows of E10 to E13, X23 and X24, and the project layout of `README.zh-TW.md` is in Traditional Chinese.
+
 ## [0.7.0.2] - 2026-12-21
 
 ### Added

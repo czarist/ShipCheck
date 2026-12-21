@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **狀態：早期開發中。** 0.7.0.2 版已發行，提供 Windows 與 Linux 安裝程式，Build Integrity、Input Sequence、效能預算、音訊提示、介面對比度、版面壓力測試與工作階段穩定性模組皆可運作。1.0 之前請預期會有變動；`ROADMAP.md` 記錄了已完成的項目。
+> **狀態：早期開發中。** 0.7.0.2 版已發行，提供 Windows 與 Linux 安裝程式，Build Integrity、Input Sequence、效能預算、音訊提示、介面對比度、版面壓力測試與工作階段穩定性模組皆可運作。1.0 之前請預期會有變動；`ROADMAP.md` 記錄了已完成的項目。Godot 與 Unity 的匯出器也隨版本提供（Unity 套件尚未在 Unity 中驗證）。
 
 ## 功能特色
 
@@ -134,6 +134,7 @@
 | 安裝程式中的 Java 執行環境 | 以 jlink 精簡的 JRE 27 + Quarkus JVM 模式 |
 | 資料庫 | PostgreSQL：開發時使用 Docker，安裝後的應用程式使用內嵌的二進位檔 |
 | AI | 任何與 OpenAI 相容的 chat completions API（選用，使用者自己的金鑰） |
+| 引擎匯出器 | 以 GDScript 撰寫的 Godot 4.8 外掛；以 C# 撰寫的 Unity 套件（netstandard2.1，Unity Package Manager） |
 | 測試 | JUnit 5、REST Assured、JaCoCo；Angular 與 Electron 單元測試；以 Playwright 進行 Electron 端對端與無障礙（axe）測試 |
 | 開發 | 僅需 Docker 與 Docker Compose；以 GitHub Actions 進行 CI |
 

@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">更新日志</a>
 </p>
 
-> **状态：早期开发。** 版本 0.7.0.2 已发布，提供 Windows 和 Linux 安装包，Build Integrity、Input Sequence、性能预算、音频提示、界面对比度、布局压力测试和会话稳定性模块可以正常使用。1.0 之前可能会有变动；`ROADMAP.md` 记录了已完成的内容。
+> **状态：早期开发。** 版本 0.7.0.2 已发布，提供 Windows 和 Linux 安装包，Build Integrity、Input Sequence、性能预算、音频提示、界面对比度、布局压力测试和会话稳定性模块可以正常使用。1.0 之前可能会有变动；`ROADMAP.md` 记录了已完成的内容。Godot 和 Unity 的导出器也随版本提供（Unity 包尚未在 Unity 中验证）。
 
 ## 功能特性
 
@@ -134,6 +134,7 @@
 | 安装包中的 Java 运行时 | 经 jlink 精简的 JRE 27 + Quarkus JVM 模式 |
 | 数据库 | PostgreSQL：开发时用 Docker，安装后的应用使用内嵌二进制文件 |
 | AI | 任何兼容 OpenAI 的 chat completions API（可选，使用用户自己的密钥） |
+| 引擎导出器 | 用 GDScript 编写的 Godot 4.8 插件；用 C# 编写的 Unity 包（netstandard2.1，Unity Package Manager） |
 | 测试 | JUnit 5、REST Assured、JaCoCo；Angular 和 Electron 单元测试；Playwright 用于 Electron 端到端测试和无障碍测试（axe） |
 | 开发 | 仅需 Docker 和 Docker Compose；使用 GitHub Actions 做 CI |
 
