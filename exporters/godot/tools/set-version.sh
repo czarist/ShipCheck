@@ -40,6 +40,12 @@ const VERSION = "$version"
 EOG
   echo "exporters: version $version written to godot3 addons/shipcheck/core/version.gd"
 fi
+# ... and its plugin.cfg (E17), when the service mounts it at /out/godot3-plugin.cfg.
+if [ -f /out/godot3-plugin.cfg ]; then
+  sed "s/^version=.*/version=\"$version\"/" /out/godot3-plugin.cfg > /tmp/godot3-plugin.cfg
+  cat /tmp/godot3-plugin.cfg > /out/godot3-plugin.cfg
+  echo "exporters: version $version written to godot3 addons/shipcheck/plugin.cfg"
+fi
 # The Unity Core's own version file (E8), when the service mounts it at /out/Version.cs.
 if [ -f /out/Version.cs ]; then
   cat > /out/Version.cs <<EOV

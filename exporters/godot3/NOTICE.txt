@@ -1,0 +1,10 @@
+ShipCheck exporters for Godot 3.x
+
+Licence: MIT, the same as ShipCheck (the file LICENSE in this folder).
+
+This plugin ships no third-party code, no library, no font and no image: the whole of addons/shipcheck is
+GDScript written for ShipCheck. It opens no network connection, sends no telemetry and reads no account or
+key. It runs inside your own Godot project and writes only the files you ask it to write.
+
+It was built and tested with the official Godot 3.6.3-stable (MIT) in a container; Godot itself is not part of
+this package and nothing of it is included.

@@ -1,10 +1,6 @@
 {
   "about": "What the Godot 3 core and the Godot 4.8 core may differ in, each with its reason (docs/exporters.md 12.4). The parity test (tests/unit/test_parity.gd) fails on any other difference, and on an entry here that no longer differs. Paths are relative to addons/shipcheck/core.",
-  "only_in_4_8": {
-    "_temporary": "the two prefixes below are TEMPORARY: each is removed when its task ports the folder (ui/ and build/ in E17), and the entry fails the run once a file of it exists in both trees",
-    "ui/": "the UI contrast and layout code is ported in E17",
-    "build/": "the build walk and hashing walk move to E17, with the manifest hook and command"
-  },
+  "only_in_4_8": {},
   "only_in_3": {
     "json_reader.gd": "Godot 3's JSON.parse makes every number a float and accepts a duplicate key, so the port reads JSON with its own exact reader (12.2)"
   },
@@ -16,13 +12,23 @@
   "functions_only_in_3": {
     "capture/guard.gd": {
       "user_args": "Godot 3 has no OS.get_cmdline_user_args: the user arguments are those after the first `--` of OS.get_cmdline_args (12.5)"
+    },
+    "ui/colour.gd": {
+      "rgb": "Array.slice(0, 3) of Godot 3 keeps four elements (its end is inclusive, 12.2), so the first three channels of a colour have a function of their own"
     }
   },
   "constants_only_in_4_8": {
     "model.gd": {
       "MAX_SAFE": "only integers() uses it, and the Godot 3 reader has no integers()"
+    },
+    "build/platform.gd": {
+      "ARCHITECTURES": "the 4.8 features name the CPU (x86_64, arm64, ...); the Godot 3.6.3 features name only the word size (`64`, `32`) and on Linux `x86_64` (12.3)"
     }
   },
   "constants_only_in_3": {},
-  "constants_differ": {}
+  "constants_differ": {
+    "build/platform.gd": {
+      "SYSTEMS": "the 3.6.3 export features of the systems are `Windows` and `X11` (a macOS preset gives no architecture), each mapped to its platform word; the 4.8 ones are `windows`, `linux`, `macos`"
+    }
+  }
 }

@@ -1,0 +1,52 @@
+[gd_scene format=2]
+
+[node name="MainMenu" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Title" type="Label" parent="."]
+margin_left = 100.0
+margin_top = 40.0
+margin_right = 300.0
+margin_bottom = 65.0
+rect_scale = Vector2( 2, 2 )
+text = "Starfall Racer"
+custom_colors/font_color = Color( 1.0000000, 1.0000000, 1.0000000, 1 )
+__meta__ = {
+"shipcheck_id": "title",
+"shipcheck_weight": 700
+}
+
+[node name="ErrorText" type="Label" parent="."]
+margin_left = 100.0
+margin_top = 120.0
+margin_right = 400.0
+margin_bottom = 150.0
+text = "Connection lost"
+custom_colors/font_color = Color( 1.0000000, 0.0000000, 0.0000000, 1 )
+__meta__ = {
+"shipcheck_id": "error_text",
+"shipcheck_weight": 400
+}
+
+[node name="PlayBorder" type="Control" parent="."]
+margin_left = 100.0
+margin_top = 180.0
+margin_right = 300.0
+margin_bottom = 230.0
+__meta__ = {
+"shipcheck_id": "play_border",
+"shipcheck_contrast": "component",
+"shipcheck_fg": "#e0e0e0"
+}
+
+[node name="Divider" type="Control" parent="."]
+margin_left = 100.0
+margin_top = 260.0
+margin_right = 500.0
+margin_bottom = 262.0
+__meta__ = {
+"shipcheck_id": "divider",
+"shipcheck_contrast": "component",
+"shipcheck_fg": "#404040"
+}

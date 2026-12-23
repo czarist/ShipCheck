@@ -183,17 +183,9 @@ func test_the_format_table() -> void:
 	equal(Formats.suffix("pdf"), "", "an unknown id")
 
 
-## The codes whose text is defined (the 4.8 file, byte for byte, for parity) but whose code is not in the Godot 3
-## tree yet: the build walk and the UI part (E17). A code that starts to be used must leave
-## this list, so the list shrinks to nothing when the port is complete.
-const PENDING = [
-	"exporter.build_folder_missing", "exporter.path_invalid", "exporter.limit_files", "exporter.file_unreadable",
-	"exporter.reference_missing", "exporter.pattern_unmatched", "exporter.link_skipped", "exporter.platform_omitted",
-	"exporter.hook_output_unsupported", "exporter.mark_invalid", "exporter.id_too_long", "exporter.id_invalid",
-	"exporter.element_unmarked", "exporter.element_assumed", "exporter.background_unknown",
-	"exporter.element_unresolved", "exporter.layout_unstable", "exporter.limit_elements", "exporter.limit_interactive",
-	"exporter.limit_exports", "exporter.strict_failed", "exporter.resource_unreadable",
-]
+## The codes whose text is defined (the 4.8 file, byte for byte, for parity) but never used in the Godot 3 tree: none
+## now. A code that stops being used must be listed here with the reason, one that starts must leave.
+const UNUSED_IN_3 = []
 
 ## The parameters each code is given (a problem Dictionary or a counted note), the contract of its text.
 const PARAMS = {
@@ -258,8 +250,8 @@ func test_every_code_has_an_english_text() -> void:
 					check(allowed.has(key.get_string(1)), "%s: the note %s names %s" % [path, code, key.get_string(1)])
 	for code in Messages.codes():
 		check(code.begins_with("exporter."), code + " is an exporter code")
-		if PENDING.has(code):
-			check(not used.has(code), code + " is used now: take it out of PENDING")
+		if UNUSED_IN_3.has(code):
+			check(not used.has(code), code + " is used now: take it out of UNUSED_IN_3")
 		else:
 			check(used.has(code), code + " is defined and never used in the source")
 		check(PARAMS.has(code), code + " has no parameter list in this test")

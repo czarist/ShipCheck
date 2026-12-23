@@ -18,7 +18,7 @@ EXPORTERS_UID := $(or $(shell id -u 2>/dev/null),1000)
 EXPORTERS_GID := $(or $(shell id -g 2>/dev/null),1000)
 export EXPORTERS_UID EXPORTERS_GID
 
-.PHONY: help build check-compose test unit unit-godot3 test-godot3 unit-unity test-unity seam-unity unity-meta package-unity licenses version package fixture
+.PHONY: help build check-compose test unit unit-godot3 test-godot3 unit-unity test-unity seam-unity unity-meta package-unity licenses version package fixture package-godot3 fixture-godot3
 
 help:
 	@echo Exporters lane targets:
@@ -30,6 +30,8 @@ help:
 	@echo   unit       the Godot unit tests only
 	@echo   package    dist/shipcheck-godot-VERSION.zip, the plugin as a release asset (deterministic; SHIPCHECK_VERSION or the VERSION file)
 	@echo   fixture    dist/fixture/, the exports of the fixture game and its expectations, the input of the round trip (X20)
+	@echo   package-godot3 dist/shipcheck-godot3-VERSION.zip, the Godot 3.x plugin as a release asset (deterministic; SHIPCHECK_VERSION or the VERSION file)
+	@echo   fixture-godot3 dist/fixture-godot3/, the exports of the Godot 3 fixture game and its expectations, the input of the round trip (X26)
 	@echo   licenses   the shipped dependency inventory on stdout: empty by design - called by make inventory
 	@echo   version    writes SHIPCHECK_VERSION into the Godot version.gd (4.8 and 3.x), plugin.cfg and the Unity Core Version.cs - called by make version
 	@echo   build      builds the Godot 4, Godot 3 and .NET test images once
@@ -76,6 +78,16 @@ package:
 fixture:
 	@mkdir -p dist
 	@$(COMPOSE) run --rm -T exporters-fixture
+
+# E17: the Godot 3.x plugin package, exporters/dist/shipcheck-godot3-<version>.zip (the release asset of X26).
+package-godot3:
+	@mkdir -p dist
+	@$(COMPOSE) run --rm -T exporters-package-godot3 "$(SHIPCHECK_VERSION)"
+
+# E17: the Godot 3 fixture game's exports in exporters/dist/fixture-godot3/ (one folder per module and expectations.json).
+fixture-godot3:
+	@mkdir -p dist
+	@$(COMPOSE) run --rm -T exporters-fixture-godot3
 
 # The exporters ship no third-party code (docs/exporters.md 6.2, EX-9): the inventory is the header line
 # alone. Nothing to compute, so no container (a cold runner would otherwise build the Godot image just to

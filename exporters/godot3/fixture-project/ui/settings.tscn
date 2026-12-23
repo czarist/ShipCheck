@@ -1,0 +1,52 @@
+[gd_scene format=2]
+
+[node name="Settings" type="Control"]
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="LabelHint" type="Label" parent="."]
+margin_left = 100.0
+margin_top = 40.0
+margin_right = 400.0
+margin_bottom = 70.0
+text = "Press start to race"
+custom_colors/font_color = Color( 0.4666667, 0.4666667, 0.4666667, 1 )
+__meta__ = {
+"shipcheck_id": "label_hint",
+"shipcheck_weight": 400
+}
+
+[node name="LabelOk" type="Label" parent="."]
+margin_left = 100.0
+margin_top = 90.0
+margin_right = 400.0
+margin_bottom = 120.0
+text = "Volume"
+custom_colors/font_color = Color( 0.4627451, 0.4627451, 0.4627451, 1 )
+__meta__ = {
+"shipcheck_id": "label_ok",
+"shipcheck_weight": 400
+}
+
+[node name="CaptionLarge" type="Label" parent="."]
+margin_left = 100.0
+margin_top = 140.0
+margin_right = 300.0
+margin_bottom = 165.0
+rect_scale = Vector2( 2, 2 )
+text = "Audio"
+custom_colors/font_color = Color( 0.5843137, 0.5843137, 0.5843137, 1 )
+__meta__ = {
+"shipcheck_id": "caption_large",
+"shipcheck_weight": 400
+}
+
+[node name="OldLogo" type="Control" parent="."]
+margin_left = 100.0
+margin_top = 220.0
+margin_right = 200.0
+margin_bottom = 260.0
+__meta__ = {
+"shipcheck_id": "old_logo",
+"shipcheck_contrast": "exempt"
+}

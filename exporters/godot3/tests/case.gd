@@ -103,6 +103,47 @@ static func names(folder: String, folders: bool = false) -> Array:
 	return found
 
 
+## The sorted names of the sub-folders of a folder.
+static func folders(folder: String) -> Array:
+	return names(folder, true)
+
+
+static func make_dirs(path: String) -> void:
+	Directory.new().make_dir_recursive(path)
+
+
+static func dir_exists(path: String) -> bool:
+	return Directory.new().dir_exists(path)
+
+
+static func remove_file(path: String) -> void:
+	Directory.new().remove(path)
+
+
+static func rename_file(from: String, to: String) -> void:
+	Directory.new().rename(from, to)
+
+
+static func copy_file(from: String, to: String) -> void:
+	Directory.new().copy(from, to)
+
+
+## `part` repeated `count` times (Godot 3's String has no `repeat`).
+static func rep(part: String, count: int) -> String:
+	var text := ""
+	for i in count:
+		text += part
+	return text
+
+
+## The value of `key` of every dictionary of `items`.
+static func column(items: Array, key: String) -> Array:
+	var found := []
+	for item in items:
+		found.append(item[key])
+	return found
+
+
 ## A fresh empty folder under /tmp for one test.
 static func scratch(name: String) -> String:
 	var path := "/tmp/shipcheck-tests/" + name

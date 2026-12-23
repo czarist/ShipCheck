@@ -106,12 +106,75 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # E17: the 4.8 fixture's expectations (the non-UI modules of the 3.x fixture are byte-equal to them).
+      - type: bind
+        source: ./godot/fixture-project
+        target: /repo/exporters/godot/fixture-project
+        read_only: true
+        bind:
+          create_host_path: false
+      # E17: the package test reads the licence and the version the way `package-godot3` does.
+      - type: bind
+        source: ../LICENSE
+        target: /repo/LICENSE
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ../VERSION
         target: /repo/VERSION
         read_only: true
         bind:
           create_host_path: false
+
+  # `make -C exporters package-godot3` (E17): exporters/dist/shipcheck-godot3-<version>.zip, as the host user.
+  exporters-package-godot3:
+    <<: *godot3
+    entrypoint: ["/bin/sh", "/repo/exporters/godot3/tools/package.sh"]
+    volumes:
+      - type: bind
+        source: ./godot3
+        target: /repo/exporters/godot3
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../LICENSE
+        target: /repo/LICENSE
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./dist
+        target: /dist
+
+  # `make -C exporters fixture-godot3` (E17): the Godot 3 fixture game's exports, in exporters/dist/fixture-godot3/
+  # (X26 reads them).
+  exporters-fixture-godot3:
+    <<: *godot3
+    entrypoint: ["/bin/sh", "/repo/exporters/godot3/tools/fixture.sh", "/dist/fixture-godot3"]
+    volumes:
+      - type: bind
+        source: ./godot3
+        target: /repo/exporters/godot3
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./conformance
+        target: /repo/exporters/conformance
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./dist
+        target: /dist
 
   # `make -C exporters package` (E7): exporters/dist/shipcheck-godot-<version>.zip. The Godot image runs as
   # the host user (EXPORTERS_UID and EXPORTERS_GID, set by exporters/Makefile) so dist/ stays owned by the caller.
@@ -190,6 +253,12 @@ services:
       - type: bind
         source: ./godot3/addons/shipcheck/core/version.gd
         target: /out/godot3-version.gd
+        bind:
+          create_host_path: false
+      # ... and its plugin descriptor (E17).
+      - type: bind
+        source: ./godot3/addons/shipcheck/plugin.cfg
+        target: /out/godot3-plugin.cfg
         bind:
           create_host_path: false
       # The Unity Core's version constant (E8), rewritten the same way.
