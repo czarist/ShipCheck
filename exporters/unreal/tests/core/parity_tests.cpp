@@ -29,6 +29,7 @@ struct Pair {
   const char* klass;
   const char* script;  // under the Godot core
   bool functions = true;  // false: the class is an object with instance methods, which this reader does not list
+  bool constants = true;  // false: a class with no constants of its own
 };
 
 // The C++ classes that have a GDScript twin.
@@ -60,6 +61,18 @@ const Pair kPairs[] = {
     {"Capture/StabilityCapture.h", "StabilityCapture", "capture/stability_capture.gd", false},
     {"Capture/InputCapture.h", "InputCapture", "capture/input_capture.gd", false},
     {"Capture/AudioCapture.h", "AudioCapture", "capture/audio_capture.gd", false},
+    {"Build/Builder.h", "Builder", "build/builder.gd"},
+    {"Build/Notes.h", "Notes", "build/notes.gd", false, false},
+    {"Build/Pattern.h", "Pattern", "build/pattern.gd", true, false},
+    {"Build/Platform.h", "Platform", "build/platform.gd"},
+    {"Build/Walk.h", "Walk", "build/walk.gd", true, false},
+    {"Ui/Background.h", "Background", "ui/background.gd", true, false},
+    {"Ui/Classify.h", "Classify", "ui/classify.gd"},
+    {"Ui/Colour.h", "Colour", "ui/colour.gd"},
+    {"Ui/ContrastBuilder.h", "ContrastBuilder", "ui/contrast.gd"},
+    {"Ui/LayoutBuilder.h", "LayoutBuilder", "ui/layout.gd"},
+    {"Ui/UiExport.h", "UiExport", "ui/export.gd"},
+    {"Ui/Ledger.h", "Ledger", "ui/ledger.gd", false, false},
 };
 
 struct Allowed {
@@ -84,6 +97,9 @@ const Alias kAliases[] = {
     {"capture/input_capture.gd", "APPLIED_HEAD", "APPLIED", "Applied() is a method of the C++ class"},
     {"capture/audio_capture.gd", "AUDIO_HEAD", "AUDIO", "Audio is the name of this core's capture"},
     {"capture/audio_capture.gd", "VISUAL_HEAD", "VISUAL", "named like AUDIO_HEAD"},
+    {"ui/colour.gd", "HEX_TEXT", "HEX", "Hex is a function of the C++ class"},
+    {"ui/export.gd", "CONTRAST_ID", "CONTRAST", "Contrast is a function of the C++ class"},
+    {"ui/export.gd", "LAYOUT_ID", "LAYOUT", "Layout is a function of the C++ class"},
 };
 
 const Alias* AliasOf(const std::string& script, const std::string& cpp) {
@@ -111,6 +127,14 @@ const Allowed kAllowed[] = {
     {"function_only_in_gd", "formats.gd", "ids", "GDScript lists the ids of its SCRIPTS table; C++ has the IDS constant"},
     {"constant_only_in_gd", "messages.gd", "TEXTS", "the 54 texts live in a table of the .cpp file, read by Text()"},
     {"function_only_in_gd", "problems.gd", "add", "C++ has Add as an instance method; this reader lists only static members"},
+    {"constant_only_in_gd", "build/platform.gd", "ARCHITECTURES", "the C++ table of the architectures is in the .cpp file"},
+    {"function_only_in_cpp", "ui/contrast.gd", "own", "GDScript keeps it private (a leading underscore) or inlines it"},
+    {"function_only_in_cpp", "ui/contrast.gd", "skip", "GDScript keeps it private (a leading underscore) or inlines it"},
+    {"constant_only_in_gd", "ui/classify.gd", "MARKS", "the class tables are data of the seam in C++ (UiOptions), not constants of the core"},
+    {"constant_only_in_gd", "ui/classify.gd", "CONTRAST_CLASSES", "the class tables are data of the seam in C++ (UiOptions), not constants of the core"},
+    {"constant_only_in_gd", "ui/classify.gd", "LAYOUT_CLASSES", "the class tables are data of the seam in C++ (UiOptions), not constants of the core"},
+    {"constant_only_in_gd", "ui/export.gd", "SCENE", "the scene and theme grammars are options of the C++ seam (UiOptions), not constants"},
+    {"constant_only_in_gd", "ui/export.gd", "THEME", "the scene and theme grammars are options of the C++ seam (UiOptions), not constants"},
     {"function_only_in_gd", "problems.gd", "ok", "C++ has Ok as an instance method; this reader lists only static members"},
     {"function_only_in_cpp", "sink.gd", "is_absolute", "GDScript keeps it private (a leading underscore)"},
     {"function_only_in_cpp", "sink.gd", "join", "GDScript keeps it private (a leading underscore)"},
@@ -369,7 +393,7 @@ TEST_CASE("the limits, grammars, file names and member lists are the same as the
   for (const Pair& pair : kPairs) {
     const CppClass cpp = ReadClass(Env::Read(Env::Repo() + kCore + pair.header), pair.klass);
     const std::map<std::string, std::string> gd = GdConstants(Env::Read(Env::Repo() + kGodot + pair.script));
-    CHECK_MESSAGE((!cpp.constants.empty() || std::string(pair.klass) == "Messages" || std::string(pair.klass) == "Text" || std::string(pair.klass) == "Exporter"), std::string(pair.klass) << " constants found");
+    CHECK_MESSAGE((!cpp.constants.empty() || std::string(pair.klass) == "Messages" || std::string(pair.klass) == "Text" || std::string(pair.klass) == "Exporter" || !pair.constants), std::string(pair.klass) << " constants found");
     for (const auto& constant : cpp.constants) {
       const Alias* alias = AliasOf(pair.script, constant.first);
       const auto twin = gd.find(alias != nullptr ? alias->gd : constant.first);

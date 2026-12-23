@@ -291,6 +291,32 @@ TEST_CASE("the grammar matcher reads the whole text and never a trailing line fe
   CHECK_FALSE(Check::Matches("^[a-z][a-z0-9_]{0,31}$", "Menu"));
   CHECK_FALSE(Check::Matches("^[a-z][a-z0-9_]{0,31}$", ""));
   CHECK(Check::Matches("^[a-z][a-z0-9_]{0,31}$", std::string("a") + std::string(31, 'b')));
+  CHECK(Check::Matches("^[^\\\\:]{1,4}$", "ab/c"));
+  CHECK_FALSE(Check::Matches("^[^\\\\:]{1,4}$", "a:b"));
+  CHECK_FALSE(Check::Matches("^[^\\\\:]{1,4}$", "a\\b"));
+  CHECK(Check::Matches("^[^a-c]+$", "xyz"));
+  CHECK_FALSE(Check::Matches("^[^a-c]+$", "xbz"));
+  // A negated class counts whole code points, as the other engines' regular expressions do.
+  std::string cjk;
+  for (int i = 0; i < 100; i++) cjk += "\xE6\x97\xA5";
+  CHECK(Check::Matches("^res://[^\\\\:]{1,240}\\.tscn$", "res://" + cjk + ".tscn"));
+  CHECK(Check::Matches("^[^a]{100}$", cjk));
+  CHECK_FALSE(Check::Matches("^[^a]{99}$", cjk));
+  CHECK_FALSE(Check::Matches("^[^a]{101}$", cjk));
+  CHECK_FALSE(Check::Matches("^[^a]+$", "\xE6\x97"));  // a cut code point is no character
+  CHECK_FALSE(Check::Matches("^[^a]+$", "\xff"));
+  CHECK_FALSE(Check::Matches("^[^a]+$", "\xC0\x80"));
+  CHECK(Check::Matches("^[^a]$", "\xF0\x9F\x98\x80"));
+  CHECK_FALSE(Check::Matches("^[^]$", "a"));    // no closing bracket: not in the subset
+  CHECK_FALSE(Check::Matches("^[^]$", "]"));
+  CHECK_FALSE(Check::Matches("^[]$", "]"));
+  CHECK(Check::Matches("^[]a]+$", "a]a"));      // a `]` first is a literal
+  CHECK_FALSE(Check::Matches("^[]a]+$", "b"));
+  CHECK(Check::Matches("^[^]a]$", "b"));
+  CHECK_FALSE(Check::Matches("^[^]a]$", "]"));
+  CHECK(Check::Matches("^[a^]+$", "^a^"));      // a `^` that is not leading is a literal
+  CHECK_FALSE(Check::Matches("^[a^]+$", "b"));
+  CHECK_FALSE(Check::Matches("^[^\xC3\xA9]$", "x"));  // a non-ASCII member of a negated class is not in the subset
   CHECK_FALSE(Check::Matches("^[a-z][a-z0-9_]{0,31}$", std::string("a") + std::string(32, 'b')));
   CHECK(Check::Matches("^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}$", "ui/main:menu-1.x"));
   CHECK_FALSE(Check::Matches("^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}$", "-a"));

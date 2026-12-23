@@ -14,6 +14,7 @@ namespace {
 // One element of a grammar: a set of bytes or a group, repeated from `least` to `most` times.
 struct Node {
   bool group = false;
+  bool negated = false;  // a negated class: one whole UTF-8 code point whose lead byte is not in `set` (a class lists ASCII only)
   std::bitset<256> set;
   std::vector<Node> children;
   std::size_t least = 1;
@@ -79,11 +80,16 @@ class Grammar {
     return nodes;
   }
 
-  // `[a-z0-9_./:-]`: ranges and literals; a `-` first or last is a literal.
+  // `[a-z0-9_./:-]`: ranges and literals; a `-` first or last is a literal; a leading `^` negates it (one whole UTF-8 code point, ASCII members only); a `]` first is a literal.
   void Class(Node& node) {
     at_++;
-    while (at_ < p_.size() && p_[at_] != ']') {
+    const bool negated = at_ < p_.size() && p_[at_] == '^';
+    if (negated) at_++;
+    bool first = true;
+    while (at_ < p_.size() && (p_[at_] != ']' || first)) {
       const unsigned char from = static_cast<unsigned char>(p_[at_]);
+      first = false;
+      if (negated && from >= 0x80) ok_ = false;
       if (at_ + 2 < p_.size() && p_[at_ + 1] == '-' && p_[at_ + 2] != ']') {
         const unsigned char to = static_cast<unsigned char>(p_[at_ + 2]);
         if (to < from) ok_ = false;
@@ -95,6 +101,7 @@ class Grammar {
       }
     }
     if (at_ >= p_.size()) ok_ = false;
+    node.negated = negated;
     at_++;
   }
 
@@ -146,6 +153,26 @@ class Grammar {
 
 using Next = std::function<bool(std::size_t)>;
 
+// The byte width of the well-formed UTF-8 code point at `at` (the shortest form is not checked); 0 when it is not one.
+std::size_t CodePointWidth(std::string_view text, std::size_t at) {
+  const unsigned char lead = static_cast<unsigned char>(text[at]);
+  std::size_t width = 0;
+  if (lead < 0x80) {
+    width = 1;
+  } else if (lead >= 0xC2 && lead <= 0xDF) {
+    width = 2;
+  } else if (lead >= 0xE0 && lead <= 0xEF) {
+    width = 3;
+  } else if (lead >= 0xF0 && lead <= 0xF4) {
+    width = 4;
+  }
+  if (width == 0 || at + width > text.size()) return 0;
+  for (std::size_t i = 1; i < width; i++) {
+    if ((static_cast<unsigned char>(text[at + i]) & 0xC0) != 0x80) return 0;
+  }
+  return width;
+}
+
 bool MatchNodes(const std::vector<Node>& nodes, std::size_t index, std::string_view text, std::size_t at, const Next& next);
 
 // `nodes[index]` from its `count`-th repeat on, greedy, backing off when the rest does not match.
@@ -157,8 +184,15 @@ bool MatchRepeat(const std::vector<Node>& nodes, std::size_t index, std::size_t 
     const Next again = [&](std::size_t after) {
       return after > at ? MatchRepeat(nodes, index, count + 1, text, after, next) : MatchNodes(nodes, index + 1, text, after, next);
     };
-    const bool matched = node.group ? MatchNodes(node.children, 0, text, at, again)
-                                    : (at < text.size() && node.set[static_cast<unsigned char>(text[at])] && again(at + 1));
+    bool matched = false;
+    if (node.group) {
+      matched = MatchNodes(node.children, 0, text, at, again);
+    } else if (node.negated) {
+      const std::size_t width = at < text.size() ? CodePointWidth(text, at) : 0;
+      matched = width != 0 && !node.set[static_cast<unsigned char>(text[at])] && again(at + width);
+    } else {
+      matched = at < text.size() && node.set[static_cast<unsigned char>(text[at])] && again(at + 1);
+    }
     if (matched) return true;
   }
   return count >= node.least && MatchNodes(nodes, index + 1, text, at, next);

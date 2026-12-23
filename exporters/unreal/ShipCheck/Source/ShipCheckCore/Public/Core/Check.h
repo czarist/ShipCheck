@@ -23,7 +23,7 @@ class Check {
   static constexpr const char* ExporterMember = "x-exporter";
 
   // A grammar is written `^...$` and matches the whole text: `$` never allows a trailing line feed. The subset
-  // of expressions the formats use: literals, `\.`, classes `[a-z_.-]`, groups `( )`, and the quantifiers
+  // of expressions the formats use: literals, `\.`, classes `[a-z_.-]` and negated classes `[^\\:]` (whole UTF-8 code points, ASCII members only), groups `( )`, and the quantifiers
   // `?`, `+`, `{n}` and `{m,n}`. A pattern outside the subset matches nothing.
   static bool Matches(std::string_view pattern, std::string_view text);
 
