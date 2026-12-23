@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="後端測試" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="前端測試" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="桌面端測試" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="版本 0.7.0.2" src="https://img.shields.io/badge/version-0.7.0.2-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="版本 0.8.0.0" src="https://img.shields.io/badge/version-0.8.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="冒煙測試（Linux 與 Windows）" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **狀態：早期開發中。** 0.7.0.2 版已發行，提供 Windows 與 Linux 安裝程式，Build Integrity、Input Sequence、效能預算、音訊提示、介面對比度、版面壓力測試與工作階段穩定性模組皆可運作。1.0 之前請預期會有變動；`ROADMAP.md` 記錄了已完成的項目。Godot 4.8 與 Unity 的匯出器也隨版本提供（Unity 套件尚未在 Unity 中驗證）；Godot 3.x 移植版已在 Godot 3.6.3 上建置並測試，但尚未納入任何發行版。
+> **狀態：早期開發中。** 0.8.0.0 版已發行，提供 Windows 與 Linux 安裝程式，Build Integrity、Input Sequence、效能預算、音訊提示、介面對比度、版面壓力測試與工作階段穩定性模組皆可運作。1.0 之前請預期會有變動；`ROADMAP.md` 記錄了已完成的項目。Godot 4.8 與 Unity 的匯出器也隨版本提供（Unity 套件尚未在 Unity 中驗證）；Godot 3.x 移植版已在 Godot 3.6.3 上測試，自 0.8.0.0 起隨版本提供。
 
 ## 功能特色
 
@@ -107,7 +107,7 @@
 - **Unity 套件，尚未在 Unity 中驗證。** 一個 Unity Package Manager tarball（`shipcheck-unity-<version>.tgz`），提供同樣的七種輸出。其 C# 核心在 CI 中對照相同的向量測試，編輯器與執行階段程式碼可對照 stub 編譯，但尚未在 Unity 中執行過，因此目前不支援任何 Unity 版本；相應的檢查清單見 [docs/manual-tests.md](docs/manual-tests.md)。
 - **僅限本機。** 匯出器把檔案寫到你選擇的資料夾，從不使用網路，除非你允許，否則不會在發行建置中啟動擷取。
 
-Godot 4.8 與 Unity 套件都在 Docker 中建置（`make -C exporters package package-unity`），從 0.7.0.1 起連同校驗碼附加到每個發行版中；Godot 3 套件（`make -C exporters package-godot3`）從下一個發行版起以同樣方式附加。詳情見 [docs/exporters.md](docs/exporters.md) 與 [exporters/README.md](exporters/README.md)。
+Godot 4.8 與 Unity 套件都在 Docker 中建置（`make -C exporters package package-unity`），從 0.7.0.1 起連同校驗碼附加到每個發行版中；Godot 3 套件（`make -C exporters package-godot3`）從 0.8.0.0 起以同樣方式附加。詳情見 [docs/exporters.md](docs/exporters.md) 與 [exporters/README.md](exporters/README.md)。
 
 ### 選用的 AI，使用你自己的訂閱
 

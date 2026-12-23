@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.8.0.0] - 2026-12-23
+
 ### Added
 
 - E15: the Godot 3.6.3 exporter base, `exporters/godot3/` (`docs/exporters.md` 12): the pinned headless image `shipcheck-exporters-godot3:3.6.3-stable` (official zip checked by SHA-256 and SHA-512, no network, read-only root, all capabilities dropped, no-new-privileges, the host uid), the test runner and the own line counter ported to GDScript 1, an exact JSON reader (64-bit integers, duplicate keys refused, strict), and the engine-free core outside the captures and the UI (model, the seven validators and canonical writers, file sink, hash, messages, problems) that writes every conformance vector to the same bytes and refuses the same 384 invalid cases with the same codes; parity tests read the Godot 4.8 core as text (codes, English texts, limits, files, function names; differences only in a reviewed allow-list); a regression test for each Godot 3 trap hit (32-bit `PoolIntArray`, inclusive `slice`, `String.right`, dictionaries compared by reference, built-in names as identifiers, `JSON.parse`); `make -C exporters test-godot3` (also run by `make -C exporters test`), `make -C exporters version` writes the second `version.gd`; 80% gate on the Godot 3 core. Not a plugin yet: the captures, the build walk, the UI exports, the editor part, the fixture and the package are E16 (captures) and E17 (the rest, the build walk included).

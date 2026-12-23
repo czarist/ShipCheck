@@ -6,6 +6,6 @@ namespace ShipCheck.Exporters.Core
     /// </summary>
     public static class Version
     {
-        public const string Value = "0.7.0.2";
+        public const string Value = "0.8.0.0";
     }
 }
