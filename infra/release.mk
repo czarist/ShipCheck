@@ -11,8 +11,8 @@
 #                        job token, `contents: read`). Fails, leaving no file, when the API fails or nothing is published.
 #   make release-notes   desktop/release/RELEASE_NOTES.md: every CHANGELOG.md section from the first version after the
 #                        last published release up to that version's own (X23), newest first. Needs release-published.
-#   make release-exporters  X21, X22: `make -C exporters package package-unity` write exporters/dist/shipcheck-godot-<version>.zip
-#                        and shipcheck-unity-<version>.tgz, then both are copied into desktop/release/ and their lines are
+#   make release-exporters  X21, X22, X26: `make -C exporters package package-godot3 package-unity` write exporters/dist/
+#                        shipcheck-godot-<version>.zip, shipcheck-godot3-<version>.zip and shipcheck-unity-<version>.tgz, then all three are copied into desktop/release/ and their lines are
 #                        added to SHA256SUMS.txt (infra/scripts/release-exporters.sh). Run after release-build.
 #                        GitHub release assets only.
 #
@@ -37,7 +37,7 @@ release-build:
 	@$(MAKE) --no-print-directory -C desktop package package-test
 
 release-exporters:
-	@$(MAKE) --no-print-directory -C exporters package package-unity SHIPCHECK_VERSION=$(VER)
+	@$(MAKE) --no-print-directory -C exporters package package-godot3 package-unity SHIPCHECK_VERSION=$(VER)
 	@sh infra/scripts/release-exporters.sh $(VER) $(EXPORTERS_DIST)
 
 release-published:

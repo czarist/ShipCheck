@@ -1,4 +1,4 @@
-"""Round trip of the Godot exporter fixture (task X20): `make smoke-exporters`.
+"""Round trip of the Godot exporter fixtures (tasks X20 and X26): `make smoke-exporters`.
 
 Called by `smoke.py exporters`, with the client, the report and the configuration of that script; standard library only.
 `make smoke-exporters` has written the fixture of `make -C exporters fixture` into the volume `samples` as /samples/exporters/
@@ -16,6 +16,10 @@ expectations (`exporters/README.md`, "How X20 consumes the fixture"; `docs/expor
     `sequencesAnalyzed` and `sequences`; UI Contrast and Layout Stress give the facts of their file (`file`, and `rules` against
     `byRule`) instead of a result, worked out from the counts of the export entry.
 
+X26: the same checks run on the fixture of the Godot 3.x exporter, which `make smoke-exporters` writes into /samples/exporters-godot3/
+(`smoke.py exporters-godot3`, check names `ex3.*` instead of `ex.*`, its own project); a mismatch there is a difference between the
+backend and the hand-derived expectations of `exporters/godot3/fixture-project/expectations.json`, reported with its exact lines.
+
 Expectations with `basis` `derived` are the exporter lane's own working-out, not yet backend-confirmed: a mismatch there is reported
 with the exact difference and the basis, and nothing here changes an expectation. The project the runs belong to is deleted at the
 end. A run that does not complete in `SMOKE_RUN_TIMEOUT_S` is a failed check, never a hang. The AI is never touched.
@@ -29,6 +33,9 @@ import smoke_bi
 from smoke_bi import API, ODD_ANSWER, Flow, cleanup, short
 
 MODULES = exporter_fixture.MODULES
+# X26: the two fixtures, each in its own folder of the samples volume (see `exporter_fixture.DEST_NAMES`), with the prefix of its
+# check names and the name of its project. The expectations and the comparison are the same for both.
+TREES = {"godot": ("exporters", "ex", "shipcheck-smoke-exporters"), "godot3": ("exporters-godot3", "ex3", "shipcheck-smoke-exporters-godot3")}
 PAGE = 200
 # The objects that carry the labels of an entry of the result (docs/*: `capture`, `session`, `log`, `recording`, `export`).
 LABEL_OBJECTS = ("capture", "session", "log", "recording", "export")
@@ -262,9 +269,11 @@ def run_problems(flow, project_id, run, path):
     return problems
 
 
-def exporters_checks(config, report, client, host, sleep=time.sleep, clock=time.monotonic):
+def exporters_checks(config, report, client, host, sleep=time.sleep, clock=time.monotonic, tree="godot"):
+    """`tree` is a key of TREES: the Godot 4 fixture (`/samples/exporters`, checks `ex.*`) or the Godot 3 one (`/samples/exporters-godot3`, `ex3.*`)."""
+    name, prefix, project = TREES[tree]
     flow = Flow(config, report, client, host, sleep, clock)
-    folder = os.path.join(config.samples_dir, "exporters")
+    folder = os.path.join(config.samples_dir, name)
     try:
         expectations = exporter_fixture.load_expectations(os.path.join(folder, exporter_fixture.EXPECTATIONS))
         runs = exporter_fixture.plan_runs(expectations)
@@ -274,13 +283,13 @@ def exporters_checks(config, report, client, host, sleep=time.sleep, clock=time.
         if missing or not runs:
             raise ValueError(f"no folder for {missing}")
     except (exporter_fixture.Refused, OSError, ValueError, KeyError, TypeError) as error:
-        report.check("ex.fixture: the exporter fixture is in /samples/exporters (run `make smoke-exporters`, which imports it)", False,
+        report.check(f"{prefix}.fixture: the exporter fixture is in /samples/{name} (run `make smoke-exporters`, which imports it)", False,
                      f"{folder}: {type(error).__name__}: {error}")
         return
-    report.check(f"ex.fixture: {len(runs)} runs in the fixture of /samples/exporters, {len(expectations['modules'])} modules", True)
-    created = flow.call("POST", f"{API}/projects", {"name": "shipcheck-smoke-exporters"})
+    report.check(f"{prefix}.fixture: {len(runs)} runs in the fixture of /samples/{name}, {len(expectations['modules'])} modules", True)
+    created = flow.call("POST", f"{API}/projects", {"name": project})
     project_id = (created.json() or {}).get("id")
-    if not report.check("ex.project: POST /api/v1/projects is 201 with an id", created.status == 201 and isinstance(project_id, str),
+    if not report.check(f"{prefix}.project: POST /api/v1/projects is 201 with an id", created.status == 201 and isinstance(project_id, str),
                         f"HTTP {created.status} {created.code()}"):
         return
     try:
@@ -288,16 +297,16 @@ def exporters_checks(config, report, client, host, sleep=time.sleep, clock=time.
             if flow.unfinished:  # a run that does not end stops the flow: the next ones would wait behind it
                 continue
             try:
-                problems = run_problems(flow, project_id, run, f"{config.backend_samples}/exporters/{run['folder']}")
+                problems = run_problems(flow, project_id, run, f"{config.backend_samples}/{name}/{run['folder']}")
             except ODD_ANSWER as error:
                 problems = [f"unexpected answer: {type(error).__name__}: {error}"]
             basis = f" (basis {run['basis']}" + (", not yet backend-confirmed" if run["basis"] == "derived" else "") + ")"
-            report.check(f"ex.run[{run['name']}]: the findings and the result of the fixture{basis}", not problems,
+            report.check(f"{prefix}.run[{run['name']}]: the findings and the result of the fixture{basis}", not problems,
                          f"{len(problems)} mismatch(es)")
             if problems:
                 for line in problems:
                     report.note(f"       - {line}")
         if flow.unfinished:
-            report.check("ex.aborted: the runs after the one that did not finish were not made", False, f"{len(flow.unfinished)} run(s) unfinished")
+            report.check(f"{prefix}.aborted: the runs after the one that did not finish were not made", False, f"{len(flow.unfinished)} run(s) unfinished")
     finally:
-        cleanup(flow, project_id, "ex")
+        cleanup(flow, project_id, prefix)

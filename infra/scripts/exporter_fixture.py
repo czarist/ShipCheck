@@ -26,6 +26,8 @@ EXPECTATIONS = "expectations.json"
 MAX_MEMBERS = 2000
 MAX_BYTES = 64 * 1024 * 1024
 TAMPERED_SUFFIX = "-tampered"
+# The folders of the samples volume the import may replace: the Godot 4 fixture and, X26, the Godot 3 one (each its own tree).
+DEST_NAMES = ("exporters", "exporters-godot3")
 # The module folders `make -C exporters fixture` writes (the module ids), in the order of docs/exporters.md.
 MODULES = ("build_integrity", "performance_budget", "session_stability", "input_sequence", "audio_cues", "ui_contrast", "layout_stress")
 
@@ -193,8 +195,8 @@ def plan_runs(expectations):
 
 def import_fixture(stream, dest):
     """Replace `dest` with the fixture read from `stream`; returns the number of runs of the plan."""
-    if dest.name != "exporters" or not dest.parent.is_dir() or dest.parent.resolve() == Path(dest.parent.anchor):
-        raise Refused(f"{dest} is not a folder named exporters inside the samples folder")
+    if dest.name not in DEST_NAMES or not dest.parent.is_dir() or dest.parent.resolve() == Path(dest.parent.anchor):
+        raise Refused(f"{dest} is not a folder named {' or '.join(DEST_NAMES)} inside the samples folder")
     if dest.is_symlink() or dest.is_file():
         dest.unlink()
     elif dest.exists():

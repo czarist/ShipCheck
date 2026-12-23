@@ -121,6 +121,9 @@ class Notes(unittest.TestCase):
         out = run("notes")[1]
         self.assertIn("`shipcheck-godot-0.2.0.0.zip`", out)
         self.assertIn("`shipcheck-unity-0.2.0.0.tgz`", out)
+        self.assertIn("`shipcheck-godot3-0.2.0.0.zip`", out)  # X26: named, with the one version it is tested on
+        self.assertIn("tested on Godot 3.6.3 only", out)
+        self.assertEqual(out.count("shipcheck-godot3-"), 1)
         self.assertEqual(out.count("shipcheck-godot-"), 1)
         self.assertEqual(out.count("shipcheck-unity-"), 1)
         self.assertIn("not verified in Unity", out)  # docs/exporters.md EX-4

@@ -138,8 +138,18 @@ class Import(unittest.TestCase):
                 bad["modules"]["build_integrity"]["tampered"]["steps"] = [step]
                 self.refused(make_tar(mini_files(bad)), text)
 
+    def test_the_godot3_destination_is_accepted_and_is_its_own_tree(self):
+        # X26: /samples/exporters-godot3 next to /samples/exporters; importing one never touches the other
+        other = Path(self.tmp.name) / "exporters-godot3"
+        fixture.import_fixture(make_tar(mini_files()), self.dest)
+        marker = self.dest / "marker.txt"
+        marker.write_text("kept")
+        self.assertEqual(fixture.import_fixture(make_tar(mini_files()), other), 8)
+        self.assertTrue(marker.is_file())
+        self.assertTrue((other / "build_integrity-tampered").is_dir())
+
     def test_the_destination_must_be_a_folder_named_exporters_and_never_the_root(self):
-        for dest in (Path(self.tmp.name) / "other", Path(Path(self.tmp.name).anchor) / "exporters"):
+        for dest in (Path(self.tmp.name) / "other", Path(Path(self.tmp.name).anchor) / "exporters", Path(self.tmp.name) / "exporters-godot4"):
             with self.subTest(dest=str(dest)):
                 with self.assertRaises(fixture.Refused):
                     fixture.import_fixture(make_tar(mini_files()), dest)

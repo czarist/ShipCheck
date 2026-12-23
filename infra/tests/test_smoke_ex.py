@@ -203,7 +203,7 @@ class Comparison(unittest.TestCase):
         self.assertEqual(len(problems), 3, problems)
 
 
-def fake_backend(faults=frozenset(), calls=None):
+def fake_backend(faults=frozenset(), calls=None, folder_name="exporters"):
     runs = {}
     calls = calls if calls is not None else []
 
@@ -241,7 +241,7 @@ def fake_backend(faults=frozenset(), calls=None):
                 return self.error(500, "internal.error") if "project_not_deleted" in faults else self.send(204)
             if (method, path) == ("POST", f"{API}/projects/p1/runs"):
                 folder = body["input"]["path"].rsplit("/", 1)[-1]
-                if body["input"]["path"] != f"/samples/exporters/{folder}" or folder not in BY_FOLDER or body["input"]["kind"] != "folder":
+                if body["input"]["path"] != f"/samples/{folder_name}/{folder}" or folder not in BY_FOLDER or body["input"]["kind"] != "folder":
                     return self.error(422, "input.not_found")
                 if body["moduleIds"] != [BY_FOLDER[folder]["module"]]:
                     return self.error(422, "run.module_unknown")
@@ -304,9 +304,11 @@ def fake_backend(faults=frozenset(), calls=None):
     return Handler
 
 
-def run_flow(faults=frozenset(), expectations=MINI, calls=None, make_folders=True):
-    with tempfile.TemporaryDirectory() as folder, Server(fake_backend(faults, calls)) as server:
-        root = Path(folder) / "exporters"
+def run_flow(faults=frozenset(), expectations=MINI, calls=None, make_folders=True, tree="godot"):
+    folder_name = smoke_ex.TREES[tree][0]
+    command = "exporters-godot3" if tree == "godot3" else "exporters"
+    with tempfile.TemporaryDirectory() as folder, Server(fake_backend(faults, calls, folder_name)) as server:
+        root = Path(folder) / folder_name
         root.mkdir()
         if expectations is not None:
             (root / "expectations.json").write_text(json.dumps(expectations), encoding="utf-8")
@@ -316,7 +318,7 @@ def run_flow(faults=frozenset(), expectations=MINI, calls=None, make_folders=Tru
         env = {"SHIPCHECK_SESSION_TOKEN": TOKEN, "SMOKE_BACKEND_URL": server.url, "SMOKE_SAMPLES_DIR": folder,
                "SMOKE_RUN_TIMEOUT_S": "30", "SMOKE_START_TIMEOUT_S": "0"}
         out, err = io.StringIO(), io.StringIO()
-        code = smoke.main(["exporters"], env, io.StringIO(), out, err, sleep=lambda s: None)
+        code = smoke.main([command], env, io.StringIO(), out, err, sleep=lambda s: None)
         return code, out.getvalue(), err.getvalue()
 
 
@@ -340,6 +342,41 @@ class Flow(unittest.TestCase):
         self.assertIn("basis derived, not yet backend-confirmed", out)
         self.assertEqual(calls[-1], f"DELETE {API}/projects/p1")
         self.assertNotIn(TOKEN, out)
+
+    def test_the_godot3_tree_runs_the_same_round_trip_from_its_own_folder_with_its_own_check_names_and_project(self):
+        # X26: /samples/exporters-godot3, smoke.py exporters-godot3, ex3.* checks, never the ex.* ones
+        calls = []
+        code, out, err = run_flow(calls=calls, tree="godot3")
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertEqual(len(re.findall(r"(?m)^ok   ex3\.run\[", out)), 8)
+        for name in ("ex3.fixture", "ex3.project", "ex3.cleanup", "ex3.no_store", "ex3.run[build_integrity/tampered]", "ex3.run[layout_stress]"):
+            self.assertRegex(out, rf"(?m)^ok   {re.escape(name)}")
+        self.assertNotRegex(out, r"(?m)^ok   ex\.")
+        self.assertIn("/samples/exporters-godot3", out)
+        self.assertEqual(calls[-1], f"DELETE {API}/projects/p1")
+
+    def test_the_godot3_tree_fails_like_the_first_one_on_a_wrong_finding_and_on_a_missing_fixture(self):
+        out = self.assert_fails({"missing_finding"}, "ex3.run[performance_budget]", tree="godot3")
+        self.assertIn("missing:", out)
+        calls = []
+        out = self.assert_fails(set(), "ex3.fixture", expectations=None, calls=calls, tree="godot3")
+        self.assertNotIn(f"POST {API}/projects", calls)
+        self.assertIn("/samples/exporters-godot3", out)
+
+    def test_the_godot3_check_never_reads_the_folder_of_the_first_tree(self):
+        # a volume that holds only the Godot 4 import: the Godot 3 check fails instead of running on it
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "exporters"
+            root.mkdir()
+            (root / "expectations.json").write_text(json.dumps(MINI), encoding="utf-8")
+            for run in exporter_fixture.plan_runs(MINI):
+                (root / run["folder"]).mkdir()
+            with Server(fake_backend()) as server:
+                env = {"SHIPCHECK_SESSION_TOKEN": TOKEN, "SMOKE_BACKEND_URL": server.url, "SMOKE_SAMPLES_DIR": folder,
+                       "SMOKE_RUN_TIMEOUT_S": "30", "SMOKE_START_TIMEOUT_S": "0"}
+                out = io.StringIO()
+                self.assertEqual(smoke.main(["exporters-godot3"], env, io.StringIO(), out, io.StringIO(), sleep=lambda s: None), 1)
+                self.assertTrue(failed_names(out.getvalue())[0].startswith("ex3.fixture"))
 
     def test_a_finding_that_is_missing_has_a_wrong_param_a_wrong_path_or_is_not_expected_fails_with_its_own_line(self):
         out = self.assert_fails({"missing_finding"}, "ex.run[performance_budget]")
@@ -441,21 +478,27 @@ class Wiring(unittest.TestCase):
         self.assertIn("include infra/exporters.mk\n", make)
         smoke = re.search(r"(?m)^smoke: up\n\t@\$\(MAKE\) -k --no-print-directory (.*)$", make).group(1)
         self.assertNotIn("exporters", smoke, "the default smoke needs no Godot image")
-        self.assertIn('if command == "exporters" and not flags:', (ROOT / "infra" / "scripts" / "smoke.py").read_text(encoding="utf-8"))
+        self.assertIn('if command in ("exporters", "exporters-godot3") and not flags:', (ROOT / "infra" / "scripts" / "smoke.py").read_text(encoding="utf-8"))
 
     def test_the_targets_run_the_fixture_then_the_import_then_the_check_and_start_the_stack_first(self):
         text = (ROOT / "infra" / "exporters.mk").read_text(encoding="utf-8")
         self.assertRegex(text, r"(?m)^smoke-exporters: up\n\t@\$\(MAKE\) --no-print-directory exporters-fixture\n\t@\$\(MAKE\) --no-print-directory exporters-import\n"
-                               r"\t@\$\(MAKE\) --no-print-directory exporters-check$")
+                               r"\t@\$\(MAKE\) --no-print-directory exporters-fixture-godot3\n\t@\$\(MAKE\) --no-print-directory exporters-import-godot3\n"
+                               r"\t@status=0; \$\(MAKE\) --no-print-directory exporters-check \|\| status=1; \$\(MAKE\) --no-print-directory exporters-check-godot3 \|\| status=1; exit \$\$status$")
         self.assertIn("-C exporters fixture", text)
         self.assertRegex(text, r"(?m)^exporters-check:\n\t@\$\(SMOKE\) exporters$")
         self.assertIn("--entrypoint python infra-samples -I -B /repo/infra/scripts/exporter_fixture.py", text)  # isolated, no bytecode
         self.assertIn("exporter_fixture.py import /samples/exporters", text)
-        self.assertIn(".PHONY: exporters-fixture exporters-import exporters-check smoke-exporters", text)
+        self.assertIn(".PHONY: exporters-fixture exporters-import exporters-check exporters-fixture-godot3 exporters-import-godot3 exporters-check-godot3 smoke-exporters", text)
+        # X26: the second tree has the same three steps, its own folder in the volume and its own smoke command
+        self.assertIn("-C exporters fixture-godot3", text)
+        self.assertRegex(text, r"(?m)^exporters-check-godot3:\n\t@\$\(SMOKE\) exporters-godot3$")
+        self.assertIn("exporter_fixture.py import /samples/exporters-godot3", text)
         self.assertNotRegex(text, r"docker (system|volume) prune|rm -rf|--remove-orphans| -v ")
 
     def test_a_failed_host_tar_cannot_pass_the_import(self):
         text = (ROOT / "infra" / "exporters.mk").read_text(encoding="utf-8")
+        self.assertIn("{ tar cf - -C $(EXPORTERS_FIXTURE_GODOT3) . || { echo \"exporters-import-godot3: tar failed\" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE)", text)
         self.assertIn("{ tar cf - -C $(EXPORTERS_FIXTURE) . || { echo \"exporters-import: tar failed\" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE)", text)
         self.assertIn('"TAR-FAILED"'.strip('"'), text)
 

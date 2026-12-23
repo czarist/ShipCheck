@@ -87,7 +87,7 @@ Each engine first gets a design document shown to the owner, the way `docs/expor
 
 - [ ] Unity: run `docs/manual-tests.md` in a real Unity editor and player, so a Unity version can be called supported
 - [ ] Unreal Engine 5 (C++ / Blueprints)
-- [ ] Godot 3.x (GDScript; phase 6 covers Godot 4.8): design approved (E14, `DECISIONS.md` #55); base (E15), runtime captures (E16), editor, fixture and package (E17), CI and release (X26)
+- [x] Godot 3.x (GDScript; phase 6 covers Godot 4.8): design approved (E14, `DECISIONS.md` #55); base (E15), runtime captures (E16), editor, fixture and package (E17), CI and release (X26)
 - [ ] GameMaker (GML)
 - [ ] Defold (Lua)
 - [ ] LÖVE / Love2D (Lua)
