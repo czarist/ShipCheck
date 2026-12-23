@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- E14: `docs/exporters.md` 0.2.0, section 12 "Godot 3.x": the design of a Godot 3.6.3 exporter (language and engine differences verified by probes in Docker, a separate `exporters/godot3/` tree on the shared conformance vectors, drift control, coverage, fixture, package, limits), approved as `DECISIONS.md` #55.
+
 ### Changed
 
 - X25: `make check-builds` no longer decides by image name: a service without `build:` must use an image pinned by digest or from a repository on `infra/pulled-images.txt` (the images the project pulls), and `make check-builds-list` fails on a list entry no Compose file uses; the selftest injects an offender with a non-shipcheck name.
