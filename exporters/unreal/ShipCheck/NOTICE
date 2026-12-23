@@ -1,0 +1,12 @@
+ShipCheck exporters for Unreal Engine
+
+Licence: MIT, the same as ShipCheck (the file LICENSE in this folder).
+
+This plugin ships no third-party code, no library, no font and no image, and no Unreal Engine file: everything under Source is C++
+written for ShipCheck. The source names Unreal's public API (it includes engine headers by name); it contains none of Epic's code
+or text, and you build it with your own copy of the engine under Epic's licence. It opens no network connection, sends no
+telemetry and reads no account or key. It runs inside your own Unreal project and writes only the files you ask it to write.
+
+The core under Source/ShipCheckCore was built and tested with GCC (GPL-3.0 with the runtime library exception) and doctest (MIT) in
+a container; neither is part of this plugin. The Unreal integration was compiled only against stubs of the Unreal API that we
+wrote; the plugin was never run inside Unreal.

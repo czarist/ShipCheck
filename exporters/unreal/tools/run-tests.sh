@@ -11,8 +11,8 @@
 set -eu
 
 mode=all
-if [ "${1:-}" = "unit" ]; then
-  mode=unit
+if [ "${1:-}" = "unit" ] || [ "${1:-}" = "seam" ]; then
+  mode=$1
   shift
 fi
 
@@ -22,6 +22,7 @@ rm -rf "$work"
 mkdir -p "$work"
 cp -R "$src/ShipCheck" "$src/tests" "$work/"
 export SHIPCHECK_REPO=/repo
+sh "$src/tools/test-set-version.sh" /tmp/unreal-set-version
 
 core="$work/ShipCheck/Source/ShipCheckCore"
 public="$core/Public"
@@ -32,7 +33,7 @@ jobs=$(nproc 2>/dev/null || echo 2)
 core_flags="-fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic -Wconversion -Werror -O1 -I$public"
 test_flags="-Wall -Wextra -Wpedantic -Werror -O1 -I$public -isystem $doctest"
 
-sources=$(cd "$private" && find . -name '*.cpp' | sort | sed 's|^\./||')
+sources=$(cd "$private" && find Core -name '*.cpp' | sort)
 
 # build <dir> <std> <extra flags...>: the core objects of this configuration, into <dir>/core, as one archive.
 build_core() {
@@ -71,6 +72,7 @@ run() {
 # The live-bytes memory test (E21): its own program, the replaced allocation functions would disturb doctest. It
 # must pass clean and must FAIL with each injected fault (kept rows, a 16-byte leak per row): a test that cannot
 # fail proves nothing.
+if [ "$mode" != seam ]; then
 mem_dir="$work/build-memory"
 mkdir -p "$mem_dir"
 build_core "$mem_dir" c++17 ""
@@ -93,22 +95,101 @@ for driver in perf stability input audio; do
     fi
   done
 done
+fi
+
+runtime="$work/ShipCheck/Source/ShipCheckRuntime"
+editor="$work/ShipCheck/Source/ShipCheckEditor"
+seam_flags="-I$runtime/Public -I$editor/Public"
+
+# seam_build <dir> <std>: the plain seam objects (runtime Plain, editor EditorPlain) into <dir>/seam, then the seam tests.
+seam_build() {
+  sdir=$1/seam
+  mkdir -p "$sdir"
+  for f in "$runtime"/Private/Plain/*.cpp "$editor"/Private/EditorPlain/*.cpp; do
+    # shellcheck disable=SC2086
+    g++ -std=$2 $core_flags $seam_flags -c "$f" -o "$sdir/$(basename "$f").o"
+  done
+  rm -f "$1/libseam.a"
+  ar rcs "$1/libseam.a" "$sdir"/*.o
+  # shellcheck disable=SC2086
+  g++ -std=$2 $test_flags $seam_flags -I"$work/tests/core" "$work"/tests/seam/*.cpp "$work/tests/core/support.cpp" "$1/libseam.a" "$1/libcore.a" -pthread -o "$1/seam-tests"
+}
+
+# glue_check: the Unreal-facing files of the three modules compiled against the stubs (tests/stubs), warnings as errors, once
+# per define set of docs/exporters.md 13.9 (E23). A compile check only: nothing here runs or links, and the stubs are our own
+# declarations, so a pass says the seam is consistent with what we declared, not that Unreal agrees (docs/manual-tests.md
+# section 3 is where a real engine is asked).
+glue_check() {
+  stubs="$work/tests/stubs"
+  gdir="$work/glue"
+  rm -rf "$gdir"
+  mkdir -p "$gdir"
+  glue_flags="-std=c++20 -fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic -Wundef -Wshadow -Werror -O0 -I$stubs -I$runtime/Public -I$runtime/Private -I$editor/Public -I$editor/Private -I$public -DSHIPCHECKRUNTIME_API= -DSHIPCHECKEDITOR_API= -DUE_BUILD_DEBUG=0 -DUE_BUILD_TEST=0"
+  # glue_set <name> <development> <shipping> <editor> <extra define>
+  glue_set() {
+    name=$1
+    out="$gdir/$name"
+    mkdir -p "$out"
+    echo "== glue compile check: $name"
+    files="$core/Private/ShipCheckCoreModule.cpp $runtime/Private/*.cpp $runtime/Private/Plain/*.cpp"
+    if [ "$4" = 1 ]; then
+      files="$files $editor/Private/*.cpp $editor/Private/EditorPlain/*.cpp"
+    fi
+    for f in $files; do
+      # shellcheck disable=SC2086
+      g++ $glue_flags -DUE_BUILD_DEVELOPMENT="$2" -DUE_BUILD_SHIPPING="$3" -DWITH_EDITOR="$4" $5 -c "$f" -o "$out/$(echo "$f" | sed "s|^$work/||" | tr '/' '_').o"
+    done
+  }
+  glue_set development 1 0 0 ""
+  glue_set editor 1 0 1 ""
+  glue_set shipping-no-opt-in 0 1 0 ""
+  glue_set shipping-opt-in 0 1 0 "-DSHIPCHECK_RELEASE_CAPTURE=1"
+  # The release guard, read from the objects (docs/exporters.md 13.9): a Shipping build without the opt-in holds no capture
+  # code at all, so none of the recorder, the backend or the bus is in any object of it, and the opt-in build holds them.
+  echo "== release guard on the Shipping objects"
+  # Code symbols only (T, t, W, w): a constant table of option names that a header declares is data, not capture code.
+  shipping_symbols=$(nm -C "$gdir"/shipping-no-opt-in/*.o | grep -E ' [TtWw] ' || true)
+  for banned in 'seam::Recorder::' 'seam::Backend::' 'ShipCheckBus::' 'FShipCheckInputProcessor' 'FShipCheckUnrealHost'; do
+    if echo "$shipping_symbols" | grep -q "$banned"; then
+      echo "a Shipping build without the opt-in still holds $banned:" >&2
+      echo "$shipping_symbols" | grep "$banned" | head -5 >&2
+      exit 1
+    fi
+  done
+  opt_symbols=$(nm -C "$gdir"/shipping-opt-in/*.o | grep -E ' [TtWw] ')
+  for wanted in 'seam::Recorder::Start' 'seam::Backend::Boot' 'ShipCheckBus::NowMicros' 'FShipCheckInputProcessor::HandleKeyDownEvent'; do
+    if ! echo "$opt_symbols" | grep -q "$wanted"; then
+      echo "the opt-in Shipping build lost $wanted: the guard test cannot tell" >&2
+      exit 1
+    fi
+  done
+  echo "release guard: ok"
+}
 
 for std in c++17 c++20; do
-  if [ "$mode" = unit ] && [ "$std" = c++20 ]; then
+  if { [ "$mode" = unit ] || [ "$mode" = seam ]; } && [ "$std" = c++20 ]; then
     break
   fi
   dir="$work/build-$std"
   mkdir -p "$dir"
   echo "== core $std"
   build_core "$dir" "$std" ""
+  if [ "$mode" != seam ]; then
   compile_tests "$dir" "$std" "$dir/core-tests" "" "$work"/tests/core/*.cpp
   run "core tests $std" "$dir/core-tests" "$@"
   compile_tests "$dir" "$std" "$dir/gate-tests" "-I$work/tests/gate" "$work/tests/gate/gate.cpp" "$work/tests/gate/gate_tests.cpp" "$work/tests/core/support.cpp"
   run "gate tests $std" "$dir/gate-tests" "$@"
+  fi
+  # The seam (E23): the plain glue of the runtime and editor modules, built with the core's flags, and its tests.
+  seam_build "$dir" "$std"
+  run "seam tests $std" "$dir/seam-tests" "$@"
 done
 
-if [ "$mode" = unit ]; then
+if [ "$mode" != unit ]; then
+  glue_check
+fi
+
+if [ "$mode" = unit ] || [ "$mode" = seam ]; then
   exit 0
 fi
 
@@ -138,4 +219,4 @@ for gcda in "$cov"/core/*.gcda; do
 done
 echo "== coverage gate"
 # shellcheck disable=SC2086
-"$work/gate" --sources "$private" $reports
+"$work/gate" --sources "$private/Core" $reports

@@ -19,7 +19,7 @@ EXPORTERS_UID := $(or $(shell id -u 2>/dev/null),1000)
 EXPORTERS_GID := $(or $(shell id -g 2>/dev/null),1000)
 export EXPORTERS_UID EXPORTERS_GID
 
-.PHONY: help build check-compose test unit unit-unreal test-unreal unit-godot3 test-godot3 unit-unity test-unity seam-unity unity-meta package-unity licenses version package fixture package-godot3 fixture-godot3
+.PHONY: help build check-compose test unit unit-unreal seam-unreal test-unreal unit-godot3 test-godot3 unit-unity test-unity seam-unity unity-meta package-unity licenses version package fixture package-godot3 fixture-godot3
 
 help:
 	@echo Exporters lane targets:
@@ -30,6 +30,7 @@ help:
 	@echo   unit-unity the Unity Core unit tests only
 	@echo   test-unreal the Unreal core (C++17 and C++20, gcc): unit tests, conformance, parity with the other engines and the 80 percent gate on lines, methods and classes
 	@echo   unit-unreal the Unreal core unit tests only (C++17)
+	@echo   seam-unreal the Unreal seam only: the plain glue, its tests and the compile check against the stubs
 	@echo   unit       the Godot unit tests only
 	@echo   package    dist/shipcheck-godot-VERSION.zip, the plugin as a release asset (deterministic; SHIPCHECK_VERSION or the VERSION file)
 	@echo   fixture    dist/fixture/, the exports of the fixture game and its expectations, the input of the round trip (X20)
@@ -125,6 +126,9 @@ package-unity:
 # E20: the Unreal engine-free core alone (gcc 16, C++17 and C++20, doctest, gcov and the 80% gate: unreal/tools/run-tests.sh).
 test-unreal:
 	@$(UNREAL)
+
+seam-unreal:
+	@$(UNREAL) seam
 
 unit-unreal:
 	@$(UNREAL) unit

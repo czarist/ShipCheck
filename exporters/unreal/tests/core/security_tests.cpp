@@ -105,6 +105,14 @@ TEST_CASE("the core includes only the standard library and its own headers") {
                                          "string",  "string_view", "system_error", "unordered_set", "utility", "vector"};
   std::size_t includes = 0;
   for (const std::string& path : Files(CoreRoot(), true)) {
+    if (path.size() >= 23 && path.compare(path.size() - 23, 23, "ShipCheckCoreModule.cpp") == 0) {
+      // E23: the one engine include of the core module, outside the gate and outside Private/Core; nothing else may have one.
+      const std::vector<std::string> engine = IncludesOf(Env::Read(path));
+      REQUIRE(engine.size() == 1);
+      CHECK(engine[0] == "\"Modules/ModuleManager.h\"");
+      CHECK(path.find("/Private/Core/") == std::string::npos);
+      continue;
+    }
     for (const std::string& line : IncludesOf(Env::Read(path))) {
       includes++;
       if (line[0] == '<') {
@@ -126,9 +134,17 @@ TEST_CASE("no Epic text or macro is anywhere in the tree") {
   std::size_t scanned = 0;
   for (const std::string& path : Files(UnrealRoot(), false)) {
     if (path.size() >= 18 && path.compare(path.size() - 18, 18, "security_tests.cpp") == 0) continue;
+    if (path.size() >= 14 && path.compare(path.size() - 14, 14, "scan_tests.cpp") == 0) continue;  // E23: the seam scan names them too
+    // E23: the seam is Unreal code, so it uses the reflection macros; the stubs only define them as nothing (tests/seam/scan_tests.cpp
+    // holds the rule for both). The Epic text is banned everywhere.
+    const bool seam = path.find("/ShipCheckRuntime/") != std::string::npos || path.find("/ShipCheckEditor/") != std::string::npos || path.find("/tests/stubs/") != std::string::npos;
     const std::string text = Env::Read(path);
     scanned++;
-    for (const std::string& needle : needles) CHECK_MESSAGE(text.find(needle) == std::string::npos, path << " has " << needle);
+    for (const std::string& needle : needles) {
+      const bool macro = needle.find("(") != std::string::npos && needle.find("Epic") == std::string::npos;
+      if (seam && macro) continue;
+      CHECK_MESSAGE(text.find(needle) == std::string::npos, path << " has " << needle);
+    }
   }
   CHECK(scanned > 30);
 }

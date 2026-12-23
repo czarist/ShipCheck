@@ -279,6 +279,12 @@ services:
         target: /out/UnrealVersion.h
         bind:
           create_host_path: false
+      # ... and the plugin descriptor of the Unreal plugin (E23): `Version` (an integer) and `VersionName` (the first three parts).
+      - type: bind
+        source: ./unreal/ShipCheck/ShipCheck.uplugin
+        target: /out/ShipCheck.uplugin
+        bind:
+          create_host_path: false
       # The version test reads the root VERSION file the way `version` does (the Core carries it as a constant).
       - type: bind
         source: ../VERSION
@@ -455,6 +461,13 @@ services:
       - type: bind
         source: ./unity/Packages/com.shipcheck.exporter/Core
         target: /repo/exporters/unity/Packages/com.shipcheck.exporter/Core
+        read_only: true
+        bind:
+          create_host_path: false
+      # The version script, run by the descriptor test of E23 against scratch copies (SHIPCHECK_OUT).
+      - type: bind
+        source: ./godot/tools/set-version.sh
+        target: /repo/exporters/godot/tools/set-version.sh
         read_only: true
         bind:
           create_host_path: false
