@@ -37,7 +37,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="バックエンドのテスト" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="フロントエンドのテスト" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="デスクトップのテスト" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="バージョン 0.8.0.0" src="https://img.shields.io/badge/version-0.8.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="バージョン 0.9.0.0" src="https://img.shields.io/badge/version-0.9.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="スモークテスト (Linux と Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">変更履歴</a>
 </p>
 
-> **ステータス: 開発初期。** バージョン 0.8.0.0 を Windows と Linux 用インストーラーとともにリリースしており、Build Integrity、Input Sequence、パフォーマンスバジェット、音の合図、UIのコントラスト、レイアウトストレス、セッションの安定性の各モジュールが動作します。1.0 より前に変更が入る可能性があります。完了済みの内容は `ROADMAP.md` で確認できます。Godot 4.8 と Unity 用のエクスポーターも同梱しています (Unity パッケージは Unity ではまだ未検証)。Godot 3.6.3 でテストした Godot 3.x への移植版も 0.8.0.0 から同梱しています。
+> **ステータス: 開発初期。** バージョン 0.9.0.0 を Windows と Linux 用インストーラーとともにリリースしており、Build Integrity、Input Sequence、パフォーマンスバジェット、音の合図、UIのコントラスト、レイアウトストレス、セッションの安定性の各モジュールが動作します。1.0 より前に変更が入る可能性があります。完了済みの内容は `ROADMAP.md` で確認できます。Godot 4.8 と Unity 用のエクスポーターも同梱しています (Unity パッケージは Unity ではまだ未検証)。Godot 3.6.3 でテストした Godot 3.x への移植版も 0.8.0.0 から同梱しています。Unreal Engine 5 プラグイン (対象 5.9、コアは CI でテスト済み、Unreal では未検証) は 0.9.0.0 から同梱しています。
 
 ## 機能
 
@@ -105,9 +105,10 @@
 - **Godot 4.8 プラグイン。** 7 つのモジュールすべての入力ファイルを書き出すエディター兼ランタイムのプラグイン (`shipcheck-godot-<version>.zip`) です。エクスポートしたビルドからビルドマニフェストを、シーンから UI とレイアウトのエクスポートを、自分で開始したキャプチャからパフォーマンス、入力、オーディオキュー、セッションのログを書き出します。コアは共有の適合性ベクターに対して Docker でテストされ、既知の欠陥を持つフィクスチャプロジェクトが CI で実際のバックエンドを通ります (`make smoke-exporters`)。
 - **Godot 3.x プラグイン (Godot 3.6.3 でテスト済み)。** Godot 4.8 プラグインを GDScript で移植したもの (`shipcheck-godot3-<version>.zip`) で、同じ 7 つの入力ファイルを書き出します。ビルドマニフェスト、シーンからの UI とレイアウトのエクスポート、キャプチャからのパフォーマンス、入力、オーディオキュー、セッションのログです。Docker で Godot 3.6.3 のみでテストされ (Godot 3.0 から 3.5 と 3.7 は未テスト)、既知の欠陥を持つ専用のフィクスチャプロジェクトが CI で実際のバックエンドを通ります (`make smoke-exporters`)。Godot 3.6.3 はファイルへのリンクとファイルを区別できないため、マニフェストの走査ではビルド外を指すファイルリンクもハッシュされます (Godot 4 プラグインはすべてのリンクをスキップします)。
 - **Unity パッケージ (Unity ではまだ未検証)。** 同じ 7 つの出力を持つ Unity Package Manager の tarball (`shipcheck-unity-<version>.tgz`) です。C# のコアは同じベクターに対して CI でテストされ、エディターとランタイムのコードはスタブに対してコンパイルされますが、Unity ではまだ実行されていないため、現時点でサポート対象の Unity バージョンはありません。そのためのチェックリストは [docs/manual-tests.md](docs/manual-tests.md) にあります。
+- **Unreal Engine 5 プラグイン (Unreal では未検証)。** Unreal Engine 5.9 向けの C++ プラグイン (`shipcheck-unreal-<version>.zip`、ソースのみ: 自分のエンジンでビルドします) で、同じ 7 つの入力ファイルを書き出します。エンジンに依存しない C++ のコアは同じベクターに対して CI でテストされ、スクリプト化したフィクスチャが実際のバックエンドを通ります (`make smoke-exporters`)。エンジン側は ShipCheck 独自のスタブに対してのみコンパイルされ、Unreal でビルドも実行もされていないため、対応する Unreal のバージョンはまだありません。そのためのチェックリストは [docs/manual-tests.md](docs/manual-tests.md) です。
 - **ローカルのみ。** エクスポーターは選んだフォルダーにファイルを書き出し、ネットワークは一切使わず、許可しない限りリリースビルドでキャプチャを開始しません。
 
-Godot 4.8 と Unity のパッケージは Docker でビルドされ (`make -C exporters package package-unity`)、0.7.0.1 以降のすべてのリリースにチェックサム付きで添付されます。Godot 3 のパッケージ (`make -C exporters package-godot3`) は 0.8.0.0 から同様に添付されます。詳細は [docs/exporters.md](docs/exporters.md) と [exporters/README.md](exporters/README.md) を参照してください。
+Godot 4.8 と Unity のパッケージは Docker でビルドされ (`make -C exporters package package-unity`)、0.7.0.1 以降のすべてのリリースにチェックサム付きで添付されます。Godot 3 のパッケージ (`make -C exporters package-godot3`) は 0.8.0.0 から、Unreal のプラグイン (`make -C exporters package-unreal`) は 0.9.0.0 から同様に添付されます。詳細は [docs/exporters.md](docs/exporters.md) と [exporters/README.md](exporters/README.md) を参照してください。
 
 ### 任意の AI、ご自身のサブスクリプションで
 
@@ -135,7 +136,7 @@ Godot 4.8 と Unity のパッケージは Docker でビルドされ (`make -C ex
 | インストーラー内の Java ランタイム | jlink で縮小した JRE 27 + Quarkus JVM モード |
 | データベース | PostgreSQL: 開発時は Docker、インストール済みアプリでは組み込みバイナリ |
 | AI | OpenAI 互換の chat completions API であれば何でも (任意、ユーザー自身のキー) |
-| エンジン用エクスポーター | GDScript による Godot 4.8 プラグイン、GDScript による Godot 3.x プラグイン (3.6.3 でテスト済み)、C# による Unity パッケージ (netstandard2.1、Unity Package Manager) |
+| エンジン用エクスポーター | GDScript による Godot 4.8 プラグイン、GDScript による Godot 3.x プラグイン (3.6.3 でテスト済み)、C# による Unity パッケージ (netstandard2.1、Unity Package Manager)、C++ による Unreal Engine 5 プラグイン (対象 5.9、Unreal では未検証) |
 | テスト | JUnit 5、REST Assured、JaCoCo。Angular と Electron の単体テスト。Electron の E2E とアクセシビリティ (axe) には Playwright |
 | 開発 | Docker と Docker Compose のみ。CI には GitHub Actions |
 
@@ -154,7 +155,7 @@ make env     # once: a local .env with a generated session token (never printed)
 make up      # database, backend and frontend dev server in Docker (FRONTEND=0: backend only)
 make samples   # すべてのモジュールのサンプルを生成 (`make smoke` の前に 1 回; `make samples-export DEST=<folder>` でホストにコピー)
 make smoke   # 実行中の環境の HTTP、各モジュールのサンプルでのフロー、公開ポートとログの確認
-make smoke-exporters   # Godot 4 と Godot 3 のフィクスチャプロジェクトのエクスポーター出力を実行中の環境の全モジュールに通し、期待値と比較
+make smoke-exporters   # Godot 4 と Godot 3 のフィクスチャプロジェクトとスクリプト化した Unreal フィクスチャのエクスポーター出力を実行中の環境の全モジュールに通し、期待値と比較
 make test    # fast tests of every part
 make smoke-external EXTERNAL=1   # the real Electron app against the stack (after `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # every screen of the real app against the real backend and a throwaway database, with screenshots and a video (after `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; then `make down EXTERNAL=1 E2E_DB=1`)
@@ -201,7 +202,7 @@ backend/    Quarkus: REST API、取り込み、解析モジュール、AI クラ
 frontend/   Angular: 画面、i18n ロケールファイル、Tailwind テーマ
 desktop/    Electron: シェル、バックエンドとデータベースのライフサイクル、パッケージ化
 infra/      Docker Compose、Makefile ターゲット、CI ワークフロー、サンプルビルド
-exporters/  モジュールの入力ファイルを書き出す Godot 4 と Godot 3 のプラグインと Unity パッケージ
+exporters/  モジュールの入力ファイルを書き出す Godot 4 と Godot 3 のプラグイン、Unity パッケージと Unreal プラグイン
 docs/       仕様、コントラクト (API、モジュールインターフェース、フォーマット、i18n)、テスト
 logos/      ブランドアセット
 ```

@@ -1,7 +1,7 @@
 {
 	"FileVersion": 3,
-	"Version": 80000,
-	"VersionName": "0.8.0",
+	"Version": 90000,
+	"VersionName": "0.9.0",
 	"FriendlyName": "ShipCheck Exporters",
 	"Description": "Writes the input files of the ShipCheck analyzer modules from an Unreal project or a play session. Unreal Engine 5.9 target; core tested in CI; not verified in Unreal.",
 	"Category": "Other",
