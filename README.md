@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Status: early development.** Version 0.7.0.2 is released with installers for Windows and Linux, and the Build Integrity, Input Sequence, Performance Budget, Audio Cues, UI Contrast, Layout Stress and Session Stability modules work. Expect changes before 1.0; `ROADMAP.md` tracks what is done. The engine exporters for Godot and Unity ship with it (the Unity package is not yet verified in Unity).
+> **Status: early development.** Version 0.7.0.2 is released with installers for Windows and Linux, and the Build Integrity, Input Sequence, Performance Budget, Audio Cues, UI Contrast, Layout Stress and Session Stability modules work. Expect changes before 1.0; `ROADMAP.md` tracks what is done. The engine exporters for Godot 4.8 and Unity ship with it (the Unity package is not yet verified in Unity); a Godot 3.x port, tested on Godot 3.6.3, is built and tested but not yet in a release.
 
 ## Features
 
@@ -103,10 +103,11 @@ Engines plug in through adapters behind one module interface. No engine is requi
 ### Engine exporters
 
 - **Godot 4.8 plugin.** An editor and runtime plugin (`shipcheck-godot-<version>.zip`) that writes the input files of all seven modules: the build manifest from an exported build, UI and layout exports from your scenes, and performance, input, audio cue and session logs from a capture you start. Its core is tested in Docker against shared conformance vectors, and a fixture project with known defects goes through the real backend in CI (`make smoke-exporters`).
+- **Godot 3.x plugin, tested on Godot 3.6.3.** A port of the Godot 4.8 plugin in GDScript (`shipcheck-godot3-<version>.zip`) that writes the same seven input files: the build manifest, UI and layout exports from your scenes, and performance, input, audio cue and session logs from a capture. It is tested in Docker on Godot 3.6.3 only (Godot 3.0 to 3.5 and 3.7 are not tested), and its own fixture project with known defects goes through the real backend in CI (`make smoke-exporters`). Godot 3.6.3 cannot tell a link to a file from a file, so its manifest walk hashes a file link that points outside the build (the Godot 4 plugin skips every link).
 - **Unity package, not yet verified in Unity.** A Unity Package Manager tarball (`shipcheck-unity-<version>.tgz`) with the same seven outputs. Its C# core is tested in CI against the same vectors and the editor and runtime code compiles against stubs, but it has not been run in Unity, so no Unity version is supported yet; the checklist for that is [docs/manual-tests.md](docs/manual-tests.md).
 - **Local only.** The exporters write files to a folder you choose, never use the network, and never start a capture in a release build unless you allow it.
 
-Both packages are built in Docker (`make -C exporters package package-unity`) and attached, with their checksums, to every release from 0.7.0.1. Details in [docs/exporters.md](docs/exporters.md) and [exporters/README.md](exporters/README.md).
+The Godot 4.8 and Unity packages are built in Docker (`make -C exporters package package-unity`) and attached, with their checksums, to every release from 0.7.0.1; the Godot 3 package (`make -C exporters package-godot3`) is attached the same way from the next release on. Details in [docs/exporters.md](docs/exporters.md) and [exporters/README.md](exporters/README.md).
 
 ### Optional AI, with your own subscription
 
@@ -134,7 +135,7 @@ Versions are pinned when each part is introduced: JDK 27.0.1.1, and the latest s
 | Java runtime in the installer | jlink'd JRE 27 + Quarkus JVM mode |
 | Database | PostgreSQL: Docker in development, embedded binaries in the installed app |
 | AI | Any OpenAI-compatible chat completions API (optional, user's own key) |
-| Engine exporters | Godot 4.8 plugin in GDScript; Unity package in C# (netstandard2.1, Unity Package Manager) |
+| Engine exporters | Godot 4.8 plugin in GDScript; Godot 3.x plugin in GDScript (tested on 3.6.3); Unity package in C# (netstandard2.1, Unity Package Manager) |
 | Tests | JUnit 5, REST Assured, JaCoCo; Angular and Electron unit tests; Playwright for Electron end-to-end and accessibility (axe) |
 | Development | Docker and Docker Compose only; GitHub Actions for CI |
 
@@ -153,7 +154,7 @@ make env     # once: a local .env with a generated session token (never printed)
 make up      # database, backend and frontend dev server in Docker (FRONTEND=0: backend only)
 make samples   # generate the samples of every module (once, before `make smoke`; `make samples-export DEST=<folder>` copies them to the host)
 make smoke   # HTTP, the flow of every module on its samples, published-port and log checks of the running environment
-make smoke-exporters   # the exporter output of the Godot fixture project through every module of the running stack, against its expectations
+make smoke-exporters   # the exporter output of the Godot 4 and Godot 3 fixture projects through every module of the running stack, against their expectations
 make test    # fast tests of every part
 make smoke-external EXTERNAL=1   # the real Electron app against the stack (after `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # every screen of the real app against the real backend and a throwaway database, with screenshots and a video (after `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; then `make down EXTERNAL=1 E2E_DB=1`)
@@ -200,7 +201,7 @@ backend/    Quarkus: REST API, ingestion, analyzer modules, AI client, migration
 frontend/   Angular: screens, i18n locale files, Tailwind theme
 desktop/    Electron: shell, backend and database lifecycle, packaging
 infra/      Docker Compose, Makefile targets, CI workflows, sample builds
-exporters/  Godot plugin and Unity package that write the module input files
+exporters/  Godot 4 and Godot 3 plugins and the Unity package that write the module input files
 docs/       specification, contracts (API, module interface, formats, i18n), testing
 logos/      brand assets
 ```

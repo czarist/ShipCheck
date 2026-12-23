@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">更新日志</a>
 </p>
 
-> **状态：早期开发。** 版本 0.7.0.2 已发布，提供 Windows 和 Linux 安装包，Build Integrity、Input Sequence、性能预算、音频提示、界面对比度、布局压力测试和会话稳定性模块可以正常使用。1.0 之前可能会有变动；`ROADMAP.md` 记录了已完成的内容。Godot 和 Unity 的导出器也随版本提供（Unity 包尚未在 Unity 中验证）。
+> **状态：早期开发。** 版本 0.7.0.2 已发布，提供 Windows 和 Linux 安装包，Build Integrity、Input Sequence、性能预算、音频提示、界面对比度、布局压力测试和会话稳定性模块可以正常使用。1.0 之前可能会有变动；`ROADMAP.md` 记录了已完成的内容。Godot 4.8 和 Unity 的导出器也随版本提供（Unity 包尚未在 Unity 中验证）；Godot 3.x 移植版已在 Godot 3.6.3 上构建并测试，但尚未进入任何发布。
 
 ## 功能特性
 
@@ -103,10 +103,11 @@
 ### 引擎导出器
 
 - **Godot 4.8 插件。** 一个编辑器兼运行时插件（`shipcheck-godot-<version>.zip`），写出全部七个模块的输入文件：从导出的构建生成构建清单，从你的场景生成 UI 和布局导出，从你启动的采集生成性能、输入、音频提示和会话日志。其核心在 Docker 中对照共享的一致性向量进行测试，一个带有已知缺陷的示例项目会在 CI 中经过真实后端（`make smoke-exporters`）。
+- **Godot 3.x 插件，在 Godot 3.6.3 上测试。** Godot 4.8 插件的 GDScript 移植版（`shipcheck-godot3-<version>.zip`），写出同样的七个输入文件：构建清单，从你的场景生成 UI 和布局导出，从采集生成性能、输入、音频提示和会话日志。它只在 Docker 中的 Godot 3.6.3 上测试（Godot 3.0 至 3.5 和 3.7 未测试），它自己的带有已知缺陷的示例项目会在 CI 中经过真实后端（`make smoke-exporters`）。Godot 3.6.3 无法区分指向文件的链接和文件本身，因此清单遍历会对指向构建之外的文件链接计算哈希（Godot 4 插件会跳过所有链接）。
 - **Unity 包，尚未在 Unity 中验证。** 一个 Unity Package Manager tarball（`shipcheck-unity-<version>.tgz`），提供同样的七种输出。其 C# 核心在 CI 中对照相同的向量测试，编辑器和运行时代码可对照桩代码编译，但尚未在 Unity 中运行过，因此目前不支持任何 Unity 版本；相应的检查清单见 [docs/manual-tests.md](docs/manual-tests.md)。
 - **仅限本地。** 导出器把文件写到你选择的文件夹，从不使用网络，除非你允许，否则不会在发布构建中启动采集。
 
-两个包都在 Docker 中构建（`make -C exporters package package-unity`），从 0.7.0.1 起连同校验和附加到每个发布中。详情见 [docs/exporters.md](docs/exporters.md) 和 [exporters/README.md](exporters/README.md)。
+Godot 4.8 和 Unity 包都在 Docker 中构建（`make -C exporters package package-unity`），从 0.7.0.1 起连同校验和附加到每个发布中；Godot 3 包（`make -C exporters package-godot3`）从下一个发布起以同样方式附加。详情见 [docs/exporters.md](docs/exporters.md) 和 [exporters/README.md](exporters/README.md)。
 
 ### 可选的 AI，使用你自己的订阅
 
@@ -134,7 +135,7 @@
 | 安装包中的 Java 运行时 | 经 jlink 精简的 JRE 27 + Quarkus JVM 模式 |
 | 数据库 | PostgreSQL：开发时用 Docker，安装后的应用使用内嵌二进制文件 |
 | AI | 任何兼容 OpenAI 的 chat completions API（可选，使用用户自己的密钥） |
-| 引擎导出器 | 用 GDScript 编写的 Godot 4.8 插件；用 C# 编写的 Unity 包（netstandard2.1，Unity Package Manager） |
+| 引擎导出器 | 用 GDScript 编写的 Godot 4.8 插件；用 GDScript 编写的 Godot 3.x 插件（在 3.6.3 上测试）；用 C# 编写的 Unity 包（netstandard2.1，Unity Package Manager） |
 | 测试 | JUnit 5、REST Assured、JaCoCo；Angular 和 Electron 单元测试；Playwright 用于 Electron 端到端测试和无障碍测试（axe） |
 | 开发 | 仅需 Docker 和 Docker Compose；使用 GitHub Actions 做 CI |
 
@@ -153,7 +154,7 @@ make env     # 仅一次：生成本地 .env，其中包含生成的会话令牌
 make up      # 在 Docker 中启动数据库、后端和前端开发服务器（FRONTEND=0：仅后端）
 make samples   # 生成所有模块的示例（一次即可，在 `make smoke` 之前；`make samples-export DEST=<folder>` 会将它们复制到主机）
 make smoke   # 对运行中的环境进行 HTTP、每个模块在其示例上的流程、已发布端口和日志检查
-make smoke-exporters   # 将 Godot 示例项目的导出器输出送入运行中环境的每个模块，并与预期结果比较
+make smoke-exporters   # 将 Godot 4 和 Godot 3 示例项目的导出器输出送入运行中环境的每个模块，并与预期结果比较
 make test    # 各部分的快速测试
 make smoke-external EXTERNAL=1   # 针对该环境运行真实的 Electron 应用（在 `make up EXTERNAL=1`、`make frontend-build`、`make desktop-image` 之后）
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # 针对真实后端和一次性数据库，遍历真实应用的每个界面，附带截图和视频（在 `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1` 之后；然后 `make down EXTERNAL=1 E2E_DB=1`）
@@ -200,7 +201,7 @@ backend/    Quarkus：REST API、摄取、分析器模块、AI 客户端、迁�
 frontend/   Angular：界面、i18n 语言文件、Tailwind 主题
 desktop/    Electron：外壳、后端和数据库生命周期、打包
 infra/      Docker Compose、Makefile 目标、CI 工作流、示例构建
-exporters/  写出模块输入文件的 Godot 插件和 Unity 包
+exporters/  写出模块输入文件的 Godot 4 和 Godot 3 插件以及 Unity 包
 docs/       规范、契约（API、模块接口、格式、i18n）、测试
 logos/      品牌资源
 ```

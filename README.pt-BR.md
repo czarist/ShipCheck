@@ -56,7 +56,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Status: início do desenvolvimento.** A versão 0.7.0.2 foi publicada com instaladores para Windows e Linux, e os módulos Build Integrity, Input Sequence, Orçamento de desempenho, Sinais sonoros, Contraste da interface, Estresse de layout e Estabilidade de sessão funcionam. Espere mudanças antes da 1.0; o `ROADMAP.md` mostra o que já está pronto. Os exportadores para Godot e Unity acompanham a versão (o pacote para Unity ainda não foi verificado no Unity).
+> **Status: início do desenvolvimento.** A versão 0.7.0.2 foi publicada com instaladores para Windows e Linux, e os módulos Build Integrity, Input Sequence, Orçamento de desempenho, Sinais sonoros, Contraste da interface, Estresse de layout e Estabilidade de sessão funcionam. Espere mudanças antes da 1.0; o `ROADMAP.md` mostra o que já está pronto. Os exportadores para Godot 4.8 e Unity acompanham a versão (o pacote para Unity ainda não foi verificado no Unity); um port para Godot 3.x, testado no Godot 3.6.3, já é gerado e testado, mas ainda não está em nenhuma release.
 
 ## Funcionalidades
 
@@ -103,10 +103,11 @@ As engines entram por adaptadores atrás de uma única interface de módulos. Ne
 ### Exportadores para engines
 
 - **Plugin para Godot 4.8.** Um plugin de editor e de runtime (`shipcheck-godot-<version>.zip`) que escreve os arquivos de entrada dos sete módulos: o manifesto a partir de uma build exportada, os exports de UI e de layout a partir das suas cenas, e os logs de desempenho, input, cues de áudio e sessão a partir de uma captura que você inicia. O núcleo é testado em Docker contra vetores de conformidade compartilhados, e um projeto de exemplo com defeitos conhecidos passa pelo backend real no CI (`make smoke-exporters`).
+- **Plugin para Godot 3.x, testado no Godot 3.6.3.** Um port do plugin para Godot 4.8 em GDScript (`shipcheck-godot3-<version>.zip`) que escreve os mesmos sete arquivos de entrada: o manifesto, os exports de UI e de layout a partir das suas cenas, e os logs de desempenho, input, cues de áudio e sessão a partir de uma captura. É testado em Docker só no Godot 3.6.3 (Godot 3.0 a 3.5 e 3.7 não são testados), e um projeto de exemplo próprio com defeitos conhecidos passa pelo backend real no CI (`make smoke-exporters`). O Godot 3.6.3 não distingue um link para arquivo de um arquivo, então a varredura do manifesto calcula o hash de um link de arquivo que aponta para fora da build (o plugin para Godot 4 ignora todos os links).
 - **Pacote para Unity, ainda não verificado no Unity.** Um tarball do Unity Package Manager (`shipcheck-unity-<version>.tgz`) com as mesmas sete saídas. O núcleo em C# é testado no CI contra os mesmos vetores e o código de editor e de runtime compila contra stubs, mas ainda não foi executado no Unity, então nenhuma versão do Unity é suportada por enquanto; o roteiro para isso está em [docs/manual-tests.md](docs/manual-tests.md).
 - **Só local.** Os exportadores escrevem arquivos numa pasta que você escolhe, nunca usam a rede e nunca iniciam uma captura numa build de release sem a sua permissão.
 
-Os dois pacotes são gerados em Docker (`make -C exporters package package-unity`) e anexados, com os checksums, a todas as releases a partir da 0.7.0.1. Detalhes em [docs/exporters.md](docs/exporters.md) e [exporters/README.md](exporters/README.md).
+Os pacotes para Godot 4.8 e Unity são gerados em Docker (`make -C exporters package package-unity`) e anexados, com os checksums, a todas as releases a partir da 0.7.0.1; o pacote para Godot 3 (`make -C exporters package-godot3`) é anexado do mesmo jeito a partir da próxima release. Detalhes em [docs/exporters.md](docs/exporters.md) e [exporters/README.md](exporters/README.md).
 
 ### IA opcional, com a sua assinatura
 
@@ -134,7 +135,7 @@ As versões são fixadas quando cada parte entra: JDK 27.0.1.1 e a última vers�
 | Java no instalador | JRE reduzido com jlink (27) + Quarkus em modo JVM |
 | Banco de dados | PostgreSQL: Docker no desenvolvimento, binários embutidos no app instalado |
 | IA | Qualquer API de chat completions compatível com OpenAI (opcional, chave do próprio usuário) |
-| Exportadores para engines | Plugin para Godot 4.8 em GDScript; pacote para Unity em C# (netstandard2.1, Unity Package Manager) |
+| Exportadores para engines | Plugin para Godot 4.8 em GDScript; plugin para Godot 3.x em GDScript (testado no 3.6.3); pacote para Unity em C# (netstandard2.1, Unity Package Manager) |
 | Testes | JUnit 5, REST Assured, JaCoCo; testes unitários do Angular e do Electron; Playwright para o end-to-end do Electron e acessibilidade (axe) |
 | Desenvolvimento | Só Docker e Docker Compose; GitHub Actions para o CI |
 
@@ -153,7 +154,7 @@ make env     # uma vez: um .env local com um token de sessão gerado (nunca impr
 make up      # banco, backend e servidor de desenvolvimento do frontend no Docker (FRONTEND=0: só o backend)
 make samples   # gera os exemplos de todos os módulos (uma vez, antes de `make smoke`; `make samples-export DEST=<pasta>` copia tudo para o host)
 make smoke   # verificações de HTTP, fluxo de cada módulo nos seus exemplos, portas publicadas e logs do ambiente em execução
-make smoke-exporters   # a saída dos exportadores do projeto de exemplo Godot por todos os módulos do ambiente em execução, comparada com as expectativas
+make smoke-exporters   # a saída dos exportadores dos projetos de exemplo Godot 4 e Godot 3 por todos os módulos do ambiente em execução, comparada com as expectativas
 make test    # testes rápidos de todas as partes
 make smoke-external EXTERNAL=1   # o app Electron real contra o ambiente (depois de `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # todas as telas do app real contra o backend real e um banco descartável, com capturas de tela e vídeo (depois de `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; depois `make down EXTERNAL=1 E2E_DB=1`)
@@ -200,7 +201,7 @@ backend/    Quarkus: API REST, entrada, módulos de análise, cliente de IA, mig
 frontend/   Angular: telas, arquivos de tradução, tema Tailwind
 desktop/    Electron: shell, ciclo de vida do backend e do banco, empacotamento
 infra/      Docker Compose, alvos do Makefile, workflows de CI, builds de exemplo
-exporters/  plugin para Godot e pacote para Unity que escrevem os arquivos de entrada dos módulos
+exporters/  plugins para Godot 4 e Godot 3 e pacote para Unity que escrevem os arquivos de entrada dos módulos
 docs/       especificação, contratos (API, interface de módulos, formatos, i18n), testes
 logos/      arquivos da marca
 ```
