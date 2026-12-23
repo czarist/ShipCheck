@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- E19: `docs/exporters.md` 0.3.0, section 13 "Unreal Engine 5": the design of an Unreal Engine 5.9 exporter on the Unity model (an engine-free C++17 core tested in Docker against the shared conformance vectors; the plugin modules compiled only against own stubs written from public documentation, not verified in Unreal; no Epic code in the repository; a source-only plugin zip as a fourth release asset), decisions EX-25 to EX-41 approved by the owner (`DECISIONS.md` #56); no code yet.
+
 ## [0.8.0.0] - 2026-12-23
 
 ### Added
