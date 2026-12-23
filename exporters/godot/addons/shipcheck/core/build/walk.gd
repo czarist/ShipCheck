@@ -3,7 +3,8 @@ extends RefCounted
 ## normalised relative paths, in a fixed order (names sorted in each folder, depth first), and keeps only
 ## what the manifest will list: never the manifest itself at the root, never a file that `ignore` covers,
 ## and, when `list` names a subset, only the files it matches. A link is not followed and not listed (it is
-## counted in a note). Memory is bounded: at most `limit` + 1 paths are held, and a file that is only
+## counted in a note). An entry that is no link, folder or regular file (a FIFO, a socket, a device) is never opened:
+## the walk stops with `exporter.file_unreadable` and its path. Memory is bounded: at most `limit` + 1 paths are held, and a file that is only
 ## counted (ignored, outside the subset) is never kept. Reference targets are looked up as the walk goes
 ## (`targets`), so the check of a reference needs no list of every file.
 ##
@@ -23,8 +24,8 @@ static func run(root: String, ignore: Array, list: Array, targets: Dictionary, l
 	while not stack.is_empty():
 		var folder: String = stack.pop_back()
 		var entries := _entries(root, folder, notes)
-		if not entries["ok"]:
-			result["problems"] = [{"code": "exporter.file_unreadable", "path": folder if folder != "" else "."}]
+		if not entries["ok"] or entries["special"] != "":
+			result["problems"] = [{"code": "exporter.file_unreadable", "path": entries["special"] if entries["ok"] else (folder if folder != "" else ".")}]
 			return result
 		for name in entries["files"]:
 			var path: String = name if folder == "" else folder + "/" + name
@@ -73,12 +74,14 @@ static func _file(path: String, ignore: Array, list: Array, targets: Dictionary,
 
 ## The sorted file names and folder names of one folder of the build, links left out and noted.
 static func _entries(root: String, folder: String, notes) -> Dictionary:
-	var dir := DirAccess.open(root if folder == "" else root.path_join(folder))
+	var base := root if folder == "" else root.path_join(folder)
+	var dir := DirAccess.open(base)
 	if dir == null:
-		return {"ok": false, "files": [], "folders": []}
+		return {"ok": false, "files": [], "folders": [], "special": ""}
 	dir.include_hidden = true
 	var files := []
 	var folders := []
+	var special := []
 	dir.list_dir_begin()
 	var name := dir.get_next()
 	while name != "":
@@ -86,10 +89,15 @@ static func _entries(root: String, folder: String, notes) -> Dictionary:
 			notes.note("exporter.link_skipped", "path", name if folder == "" else folder + "/" + name)
 		elif dir.current_is_dir():
 			folders.append(name)
-		else:
+		elif FileAccess.file_exists(base.path_join(name)):
 			files.append(name)
+		else:
+			# Neither a link, a folder nor a regular file (a FIFO, a socket, a device): `file_exists` is a stat that
+			# never opens the entry. Opening it to hash it could block forever, so it is only named, never read.
+			special.append(name if folder == "" else folder + "/" + name)
 		name = dir.get_next()
 	dir.list_dir_end()
 	files.sort()
 	folders.sort()
-	return {"ok": true, "files": files, "folders": folders}
+	special.sort()
+	return {"ok": true, "files": files, "folders": folders, "special": special[0] if not special.is_empty() else ""}

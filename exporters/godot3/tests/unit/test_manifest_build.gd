@@ -400,3 +400,46 @@ func test_hashing_a_file_far_over_the_chunk_holds_a_chunk_not_the_file() -> void
 	check(int(result["growth"]) > 0, "the memory peak was measured")
 	check(int(result["growth"]) < 8 * 1048576, "the process peak grew by %d bytes for a 64 MiB file" % int(result["growth"]))
 	print("manifest memory: 64 MiB file, peak +%d KiB" % [int(result["growth"]) / 1024])
+
+
+func _special_run(root: String, name: String) -> Dictionary:
+	# A fresh process under `timeout`: a walk that opens a FIFO to hash it blocks forever, and that must show as code 124.
+	var run := child("res://tests/support/walk_special.gd", [root], name, 30)
+	var found := regex("RESULT (\\{.*\\})").search(run["output"])
+	check(run["code"] == 0 and found != null, "the walk ended (124 is a hang on a special file): code %s %s" % [run["code"], tail(run["output"], 300)])
+	if found == null:
+		return {}
+	return Model.from_json(found.get_string(1))["value"]
+
+
+func test_a_fifo_or_a_socket_in_the_build_is_refused_by_name_never_opened() -> void:
+	var root := scratch("e25-fifo")
+	Fixture.put(root, "a.bin", "a")
+	Fixture.put(root, "sub/b.bin", "b")
+	equal(Fixture.sh("mkfifo", [root.plus_file("sub/pipe")]), 0, "a FIFO made")
+	var ended := _special_run(root, "child-e25-fifo")
+	if ended.empty():
+		return
+	equal(ended["problems"], [{"code": "exporter.file_unreadable", "path": "sub/pipe"}], "refused by its relative path")
+	var plain := scratch("e25-socket")
+	Fixture.put(plain, "a.bin", "a")
+	equal(Fixture.sh("perl", ["-MSocket", "-e", "socket(S, PF_UNIX, SOCK_STREAM, 0); bind(S, sockaddr_un(shift)) or die", plain.plus_file("zz.sock")]), 0, "a socket made")
+	equal(Fixture.sh("test", ["-S", plain.plus_file("zz.sock")]), 0, "and it is there")
+	Fixture.sh("mkfifo", [plain.plus_file("aa.fifo")])
+	var sockets := _special_run(plain, "child-e25-socket")
+	if sockets.empty():
+		return
+	equal(sockets["problems"], [{"code": "exporter.file_unreadable", "path": "aa.fifo"}], "the first by name, one problem")
+	Fixture.sh("rm", [plain.plus_file("aa.fifo")])
+	var alone := _special_run(plain, "child-e25-socket")
+	if alone.empty():
+		return
+	equal(alone["problems"], [{"code": "exporter.file_unreadable", "path": "zz.sock"}], "a socket alone")
+	# The same walk in this process: the line counter sees it, and the result is the one of the child.
+	var here := Builder.build({"root": root})
+	equal(here["problems"], [{"code": "exporter.file_unreadable", "path": "sub/pipe"}], "in process")
+	check(not here["ok"] and here["model"].empty(), "no manifest comes out of a refused walk")
+	# Refused before any ignore or subset is looked at, as the Unreal walk does: what the build holds that cannot be read is
+	# never silently left out.
+	equal(Builder.build({"root": root, "ignore": ["sub"]})["problems"], [{"code": "exporter.file_unreadable", "path": "sub/pipe"}], "also when an ignore covers it")
+	equal(Builder.build({"root": root, "list": ["a.bin"]})["problems"], [{"code": "exporter.file_unreadable", "path": "sub/pipe"}], "also outside the listed subset")

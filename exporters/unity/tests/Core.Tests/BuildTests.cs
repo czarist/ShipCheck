@@ -342,6 +342,22 @@ namespace ShipCheck.Exporters.Tests
         }
 
         [Fact]
+        public void A_unix_socket_in_the_build_is_refused_by_name_and_never_hangs()
+        {
+            // E25. No FIFO here: opening one blocks, and the Unity walk cannot tell it from an empty file (docs/exporters.md 6.4).
+            if (!System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Linux)) return;
+            var root = Env.Scratch("socket");
+            Put(root, "a.bin", "a");
+            using (var socket = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Unspecified))
+            {
+                socket.Bind(new System.Net.Sockets.UnixDomainSocketEndPoint(root + "/sub.sock"));
+                var task = System.Threading.Tasks.Task.Run(() => Builder.Build(new Obj().Set("root", root)));
+                Assert.True(task.Wait(30000), "the walk ended");
+                SameProblems(task.Result, Code("exporter.file_unreadable").Set("path", "sub.sock"));
+            }
+        }
+
+        [Fact]
         public void A_build_folder_that_is_missing_or_a_config_that_is_wrong_is_refused()
         {
             var root = Env.Scratch("config");

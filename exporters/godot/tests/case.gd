@@ -51,12 +51,16 @@ static func scratch(name: String) -> String:
 
 
 ## Runs a script in a fresh Godot process on a pristine copy of the project (never the instrumented core):
-## {"code", "output"}. `args` go after `--`.
-static func child(script: String, args: Array, name: String = "child-project") -> Dictionary:
+## {"code", "output"}. `args` go after `--`. A `limit_seconds` above 0 runs it under `timeout`: a hang is code 124, not a stalled suite.
+static func child(script: String, args: Array, name: String = "child-project", limit_seconds: int = 0) -> Dictionary:
 	var project := scratch(name)
 	OS.execute("cp", ["-R", REPO.path_join("exporters/godot/."), project])
 	var output := []
 	var arguments := ["--headless", "--path", project, "--script", script, "--"]
 	arguments.append_array(args)
-	var code := OS.execute(OS.get_executable_path(), arguments, output, true)
+	var program := OS.get_executable_path()
+	if limit_seconds > 0:
+		arguments = [str(limit_seconds), program] + arguments
+		program = "timeout"
+	var code := OS.execute(program, arguments, output, true)
 	return {"code": code, "output": "\n".join(output)}

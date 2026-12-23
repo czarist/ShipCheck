@@ -16,7 +16,9 @@ extends Reference
 ## (docs/exporters.md 12.3, the README "What is not proved"). The identity of a folder is its sorted entry names and
 ## its modification time, not an inode, which the engine does not give. What still stops a loop that stays inside the
 ## build is the walk's own bounds: a path past 1024 characters is `exporter.path_invalid`, more than `limit` files is
-## `exporter.limit_files`, and a folder that cannot be opened is `exporter.file_unreadable`.
+## `exporter.limit_files`, and a folder that cannot be opened is `exporter.file_unreadable`. An entry that is no folder and no
+## regular file (a FIFO, a socket, a device; `File.file_exists` is false for it, and a link to one is read as what it names) is
+## never opened: the walk stops with `exporter.file_unreadable` and its path.
 ##
 ## Result: {"ok", "paths", "walked", "ignored", "unlisted", "found", "hits", "problems"}.
 
@@ -36,8 +38,8 @@ static func run(root: String, ignore: Array, list: Array, targets: Dictionary, l
 		var top: Array = stack.pop_back()
 		var folder: String = top[0]
 		var entries := _entries(root, folder)
-		if not entries["ok"]:
-			result["problems"] = [{"code": "exporter.file_unreadable", "path": folder if folder != "" else "."}]
+		if not entries["ok"] or entries["special"] != "":
+			result["problems"] = [{"code": "exporter.file_unreadable", "path": entries["special"] if entries["ok"] else (folder if folder != "" else ".")}]
 			return result
 		for name in entries["files"]:
 			var path: String = name if folder == "" else folder + "/" + name
@@ -94,23 +96,31 @@ static func _file(path: String, ignore: Array, list: Array, targets: Dictionary,
 
 ## The sorted file names and folder names of one folder of the build. Hidden files are listed.
 static func _entries(root: String, folder: String) -> Dictionary:
+	var base := root if folder == "" else root.plus_file(folder)
 	var dir := Directory.new()
-	if dir.open(root if folder == "" else root.plus_file(folder)) != OK:
-		return {"ok": false, "files": [], "folders": []}
+	if dir.open(base) != OK:
+		return {"ok": false, "files": [], "folders": [], "special": ""}
+	var probe := File.new()
 	var files := []
 	var folders := []
+	var special := []
 	dir.list_dir_begin(true, false)
 	var name := dir.get_next()
 	while name != "":
 		if dir.current_is_dir():
 			folders.append(name)
-		else:
+		elif probe.file_exists(base.plus_file(name)):
 			files.append(name)
+		else:
+			# Neither a folder nor a regular file (a FIFO, a socket, a device): `File.file_exists` is a stat that never opens
+			# the entry, which could block forever when hashed. It is only named, never read.
+			special.append(name if folder == "" else folder + "/" + name)
 		name = dir.get_next()
 	dir.list_dir_end()
 	files.sort()
 	folders.sort()
-	return {"ok": true, "files": files, "folders": folders}
+	special.sort()
+	return {"ok": true, "files": files, "folders": folders, "special": special[0] if not special.empty() else ""}
 
 
 ## What identifies a folder: its modification time and its sorted entry names (hidden ones too); "" when it cannot be read.
