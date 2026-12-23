@@ -1,0 +1,60 @@
+{
+  "about": "SCRIPTED scene description of the Unreal fixture (docs/exporters.md 13.7, EX-37): four screens of widgets with boxes, colours, classes and marks, hand-written to carry the intentional defects of the Godot fixture (exporters/godot/fixture-project/ui). It is not read from Unreal: no Designer, no UMG, no engine produced a number in this file. The fixture program feeds it to the UI core exactly as the editor module feeds what its widget reader found. `viewport: true` means the box is the whole viewport of the layout being built; `layer` is the widget's own flat fill; `parent` is the index of an earlier node.",
+  "scenes": [
+    {
+      "scene": "/Game/UI/WBP_MainMenu",
+      "nodes": [
+        {"path": "Root", "classes": ["CanvasPanel", "PanelWidget", "Widget"], "viewport": true},
+        {"path": "Root/Title", "classes": ["TextBlock", "Widget"], "parent": 0, "box": [100, 40, 400, 50], "marks": {"id": "title"},
+         "text": {"fg": "#ffffff", "size": 32, "weight": 700}, "overflow": {"lines": 1, "visible": 1, "trims": false, "wraps": false, "textW": 200, "boxW": 400}},
+        {"path": "Root/ErrorText", "classes": ["TextBlock", "Widget"], "parent": 0, "box": [100, 120, 300, 30], "marks": {"id": "error_text"},
+         "text": {"fg": "#ff0000", "size": 16, "weight": 400}, "overflow": {"lines": 1, "visible": 1, "trims": false, "wraps": false, "textW": 150, "boxW": 300}},
+        {"path": "Root/PlayBorder", "classes": ["Border", "ContentWidget", "Widget"], "parent": 0, "box": [100, 200, 200, 60], "layer": "#e0e0e0",
+         "marks": {"id": "play_border", "contrast": "component"}},
+        {"path": "Root/Divider", "classes": ["Border", "ContentWidget", "Widget"], "parent": 0, "box": [100, 280, 300, 2], "layer": "#404040",
+         "marks": {"id": "divider", "contrast": "component"}}
+      ]
+    },
+    {
+      "scene": "/Game/UI/WBP_Hud",
+      "nodes": [
+        {"path": "Root", "classes": ["CanvasPanel", "PanelWidget", "Widget"], "viewport": true},
+        {"path": "Root/DangerLabel", "classes": ["TextBlock", "Widget"], "parent": 0, "box": [40, 40, 200, 30], "marks": {"id": "danger_label"},
+         "text": {"fg": "#ff0000", "size": 18, "weight": 400}, "overflow": {"lines": 1, "visible": 1, "trims": false, "wraps": false, "textW": 150, "boxW": 200}},
+        {"path": "Root/HealthPanel", "classes": ["Border", "ContentWidget", "Widget"], "parent": 0, "box": [40, 100, 64, 64], "layer": "#004000"},
+        {"path": "Root/HealthPanel/HealthIcon", "classes": ["Border", "ContentWidget", "Widget"], "parent": 2, "box": [48, 108, 48, 48], "layer": "#ff0000",
+         "marks": {"id": "health_icon", "contrast": "component"}}
+      ]
+    },
+    {
+      "scene": "/Game/UI/WBP_Settings",
+      "nodes": [
+        {"path": "Root", "classes": ["CanvasPanel", "PanelWidget", "Widget"], "viewport": true},
+        {"path": "Root/LabelHint", "classes": ["TextBlock", "Widget"], "parent": 0, "box": [100, 40, 300, 30], "marks": {"id": "label_hint"},
+         "text": {"fg": "#777777", "size": 16, "weight": 400}, "overflow": {"lines": 1, "visible": 1, "trims": false, "wraps": false, "textW": 200, "boxW": 300}},
+        {"path": "Root/LabelOk", "classes": ["TextBlock", "Widget"], "parent": 0, "box": [100, 90, 300, 30], "marks": {"id": "label_ok"},
+         "text": {"fg": "#767676", "size": 16, "weight": 400}, "overflow": {"lines": 1, "visible": 1, "trims": false, "wraps": false, "textW": 100, "boxW": 300}},
+        {"path": "Root/CaptionLarge", "classes": ["TextBlock", "Widget"], "parent": 0, "box": [100, 140, 400, 50], "marks": {"id": "caption_large"},
+         "text": {"fg": "#959595", "size": 24, "weight": 400}, "overflow": {"lines": 1, "visible": 1, "trims": false, "wraps": false, "textW": 150, "boxW": 400}},
+        {"path": "Root/OldLogo", "classes": ["Border", "ContentWidget", "Widget"], "parent": 0, "box": [100, 200, 64, 64], "marks": {"id": "old_logo", "contrast": "exempt"}}
+      ]
+    },
+    {
+      "scene": "/Game/UI/WBP_Stress",
+      "nodes": [
+        {"path": "Root", "classes": ["CanvasPanel", "PanelWidget", "Widget"], "viewport": true},
+        {"path": "Root/OverflowTitle", "classes": ["TextBlock", "Widget"], "parent": 0, "box": [400, 100, 120, 24], "marks": {"id": "overflow_title", "contrast": "exempt"},
+         "text": {"fg": "#ffffff", "size": 20, "weight": 400}, "overflow": {"lines": 1, "visible": 1, "trims": true, "wraps": false, "textW": 300, "boxW": 120}},
+        {"path": "Root/ItemIcon", "classes": ["Image", "Widget"], "parent": 0, "box": [1240, 100, 100, 100], "marks": {"id": "item_icon"}},
+        {"path": "Root/Clipper", "classes": ["Border", "ContentWidget", "Widget"], "parent": 0, "box": [20, 400, 200, 100], "clips": true,
+         "marks": {"id": "clipper", "layout": "container"}},
+        {"path": "Root/Clipper/InnerButton", "classes": ["Button", "ContentWidget", "Widget"], "parent": 3, "box": [170, 410, 200, 40], "marks": {"id": "inner_button"}},
+        {"path": "Root/HealButton", "classes": ["Button", "ContentWidget", "Widget"], "parent": 0, "box": [500, 600, 100, 48], "marks": {"id": "heal_button"}},
+        {"path": "Root/BuffButton", "classes": ["Button", "ContentWidget", "Widget"], "parent": 0, "box": [560, 600, 100, 48], "marks": {"id": "buff_button"}},
+        {"path": "Root/MenuButton", "classes": ["Button", "ContentWidget", "Widget"], "parent": 0, "box": [900, 600, 80, 20], "marks": {"id": "menu_button"}},
+        {"path": "Root/MuteButton", "classes": ["Button", "ContentWidget", "Widget"], "parent": 0, "box": [1000, 600, 10, 10], "marks": {"id": "mute_button"}},
+        {"path": "Root/UseButton", "classes": ["Button", "ContentWidget", "Widget"], "parent": 0, "box": [1300, 600, 120, 56], "marks": {"id": "use_button"}}
+      ]
+    }
+  ]
+}

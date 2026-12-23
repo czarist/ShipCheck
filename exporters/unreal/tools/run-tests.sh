@@ -6,6 +6,7 @@
 #   2. the gate's own tests (fault injection on hand-made gcov reports)
 #   3. the core built again with --coverage, the same tests run, `gcov --json-format` read by the gate, which
 #      applies the 80% rule of DECISIONS.md #52 on lines, methods and classes
+#   4. the package content test and the scripted fixture (E24)
 # Arguments: `unit` runs step 1 with C++17 only; anything after is passed to the doctest runners (for example
 # `-tc=*Sink*`).
 set -eu
@@ -192,6 +193,13 @@ fi
 if [ "$mode" = unit ] || [ "$mode" = seam ]; then
   exit 0
 fi
+
+# The package and the scripted fixture (E24): the content test of the zip (twice built, exact entry list, refusals) and the
+# fixture program, which checks its own output against the conformance samples and the Godot 4.8 expectations.
+echo "== package content test"
+timeout 600 python3 -I "$src/tools/test-package.py"
+echo "== scripted fixture"
+timeout 900 sh "$src/tools/fixture.sh" /tmp/unreal-fixture-check
 
 # The undefined-behaviour run (E21 review): the core and its tests again under UBSan, every report fatal, so a signed
 # overflow or a bad shift in the core fails here and not only on some other compiler.

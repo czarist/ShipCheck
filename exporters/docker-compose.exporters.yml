@@ -34,6 +34,22 @@ x-godot3: &godot3
     - /home/godot:mode=1777
   restart: "no"
 
+x-unreal: &unreal
+  build:
+    context: ./unreal
+    dockerfile: Dockerfile
+  image: shipcheck-exporters-unreal:16.2.0
+  user: "${EXPORTERS_UID:-1000}:${EXPORTERS_GID:-1000}"
+  network_mode: none
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /tmp:mode=1777,exec
+    - /home/shipcheck:mode=1777
+  restart: "no"
+
 x-dotnet:
   dotnet-build: &dotnet-build
     context: ./unity
@@ -471,9 +487,77 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # The Starfall build and the Godot 4.8 expectations, read by the scripted fixture check of E24 (tools/fixture.sh).
+      - type: bind
+        source: ./godot/fixture-project
+        target: /repo/exporters/godot/fixture-project
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../LICENSE
+        target: /repo/LICENSE
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ../VERSION
         target: /repo/VERSION
         read_only: true
         bind:
           create_host_path: false
+
+  # `make -C exporters fixture-unreal` (E24): the SCRIPTED fixture, exporters/dist/fixture-unreal/ (X27 reads it). Built in the
+  # Unreal image (the compiler, no Unreal Engine); runs as the host user so dist/ stays owned by the caller.
+  exporters-fixture-unreal:
+    <<: *unreal
+    entrypoint: ["/bin/sh", "/repo/exporters/unreal/tools/fixture.sh", "/dist/fixture-unreal"]
+    volumes:
+      - type: bind
+        source: ./unreal
+        target: /repo/exporters/unreal
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./conformance
+        target: /repo/exporters/conformance
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./godot/fixture-project
+        target: /repo/exporters/godot/fixture-project
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./dist
+        target: /dist
+
+  # `make -C exporters package-unreal` (E24): exporters/dist/shipcheck-unreal-<version>.zip, the plugin source only.
+  exporters-package-unreal:
+    <<: *unreal
+    entrypoint: ["python3", "-I", "/repo/exporters/unreal/tools/package.py"]
+    volumes:
+      - type: bind
+        source: ./unreal
+        target: /repo/exporters/unreal
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../LICENSE
+        target: /repo/LICENSE
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./dist
+        target: /dist

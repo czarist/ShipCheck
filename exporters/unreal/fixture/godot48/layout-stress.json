@@ -1,0 +1,54 @@
+{
+"format": "shipcheck.layout-stress",
+"formatVersion": 1,
+"x-exporter": "shipcheck-godot 0.7.0.2",
+"export": {"name": "Menu, HUD and settings", "engine": "godot 4.8 stable"},
+"layouts": [
+{"screen": "main_menu", "viewport": {"width": 1280, "height": 720}, "elements": [
+{"id": "title", "kind": "text", "interactive": false, "x": 100, "y": 40, "w": 400, "h": 50, "textOverflow": false},
+{"id": "error_text", "kind": "text", "interactive": false, "x": 100, "y": 120, "w": 300, "h": 30, "textOverflow": false}
+]},
+{"screen": "main_menu", "viewport": {"width": 3440, "height": 1440}, "elements": [
+{"id": "title", "kind": "text", "interactive": false, "x": 100, "y": 40, "w": 400, "h": 50, "textOverflow": false},
+{"id": "error_text", "kind": "text", "interactive": false, "x": 100, "y": 120, "w": 300, "h": 30, "textOverflow": false}
+]},
+{"screen": "hud", "viewport": {"width": 1280, "height": 720}, "elements": [
+{"id": "danger_label", "kind": "text", "interactive": false, "x": 40, "y": 40, "w": 200, "h": 30, "textOverflow": false}
+]},
+{"screen": "hud", "viewport": {"width": 3440, "height": 1440}, "elements": [
+{"id": "danger_label", "kind": "text", "interactive": false, "x": 40, "y": 40, "w": 200, "h": 30, "textOverflow": false}
+]},
+{"screen": "settings", "viewport": {"width": 1280, "height": 720}, "elements": [
+{"id": "label_hint", "kind": "text", "interactive": false, "x": 100, "y": 40, "w": 300, "h": 30, "textOverflow": false},
+{"id": "label_ok", "kind": "text", "interactive": false, "x": 100, "y": 90, "w": 300, "h": 30, "textOverflow": false},
+{"id": "caption_large", "kind": "text", "interactive": false, "x": 100, "y": 140, "w": 400, "h": 50, "textOverflow": false}
+]},
+{"screen": "settings", "viewport": {"width": 3440, "height": 1440}, "elements": [
+{"id": "label_hint", "kind": "text", "interactive": false, "x": 100, "y": 40, "w": 300, "h": 30, "textOverflow": false},
+{"id": "label_ok", "kind": "text", "interactive": false, "x": 100, "y": 90, "w": 300, "h": 30, "textOverflow": false},
+{"id": "caption_large", "kind": "text", "interactive": false, "x": 100, "y": 140, "w": 400, "h": 50, "textOverflow": false}
+]},
+{"screen": "stress", "viewport": {"width": 1280, "height": 720}, "elements": [
+{"id": "overflow_title", "kind": "text", "interactive": false, "x": 400, "y": 100, "w": 120, "h": 24, "textOverflow": true},
+{"id": "item_icon", "kind": "image", "interactive": false, "x": 1240, "y": 100, "w": 100, "h": 100},
+{"id": "clipper", "kind": "container", "interactive": false, "x": 20, "y": 400, "w": 200, "h": 100, "clip": {"x": 20, "y": 400, "w": 200, "h": 100}},
+{"id": "inner_button", "kind": "button", "interactive": true, "x": 170, "y": 410, "w": 200, "h": 40, "parent": "clipper"},
+{"id": "heal_button", "kind": "button", "interactive": true, "x": 500, "y": 600, "w": 100, "h": 48},
+{"id": "buff_button", "kind": "button", "interactive": true, "x": 560, "y": 600, "w": 100, "h": 48},
+{"id": "menu_button", "kind": "button", "interactive": true, "x": 900, "y": 600, "w": 80, "h": 20},
+{"id": "mute_button", "kind": "button", "interactive": true, "x": 1000, "y": 600, "w": 10, "h": 10},
+{"id": "use_button", "kind": "button", "interactive": true, "x": 1300, "y": 600, "w": 120, "h": 56}
+]},
+{"screen": "stress", "viewport": {"width": 3440, "height": 1440}, "elements": [
+{"id": "overflow_title", "kind": "text", "interactive": false, "x": 400, "y": 100, "w": 120, "h": 24, "textOverflow": true},
+{"id": "item_icon", "kind": "image", "interactive": false, "x": 1240, "y": 100, "w": 100, "h": 100},
+{"id": "clipper", "kind": "container", "interactive": false, "x": 20, "y": 400, "w": 200, "h": 100, "clip": {"x": 20, "y": 400, "w": 200, "h": 100}},
+{"id": "inner_button", "kind": "button", "interactive": true, "x": 170, "y": 410, "w": 200, "h": 40, "parent": "clipper"},
+{"id": "heal_button", "kind": "button", "interactive": true, "x": 500, "y": 600, "w": 100, "h": 48},
+{"id": "buff_button", "kind": "button", "interactive": true, "x": 560, "y": 600, "w": 100, "h": 48},
+{"id": "menu_button", "kind": "button", "interactive": true, "x": 900, "y": 600, "w": 80, "h": 20},
+{"id": "mute_button", "kind": "button", "interactive": true, "x": 1000, "y": 600, "w": 10, "h": 10},
+{"id": "use_button", "kind": "button", "interactive": true, "x": 1300, "y": 600, "w": 120, "h": 56}
+]}
+]
+}
