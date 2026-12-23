@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.9.0.0] - 2026-12-23
+
 ### Added
 
 - E20: the Unreal exporter base, `exporters/unreal/` (`docs/exporters.md` 13): the pinned `gcc:16.2.0-trixie` image (index digest, doctest 2.5.3 by SHA-256, no network at test time, read-only root, all capabilities dropped, the host-independent uid 1000), the engine-free C++17 core (also built as C++20, `-fno-exceptions -fno-rtti`, every warning an error: model, an exact JSON reader with 64-bit integers, duplicate keys refused and a depth bound, the seven validators and canonical writers, file sink, SHA-256, messages) that writes the 13 byte vectors to the pinned hashes, the manifest as parsed content, refuses the 384 invalid cases with their codes, and has parity tests against the Godot 4.8 and Godot 3 messages, limits, file names and public names read as text; an own gate program over `gcov --json-format` (80% of lines, methods and classes by the class rule, with fault-injection tests); `make -C exporters test-unreal` and `unit-unreal`, run last by `make -C exporters test`; `make -C exporters version` writes the Unreal `Version.h`. Not an Unreal plugin yet and never run inside Unreal; no Clang with libc++ second compile (Debian trixie has Clang 19, Unreal wants 20.1 or later).

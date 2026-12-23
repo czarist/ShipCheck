@@ -64,4 +64,4 @@ Versions: JDK 27.0.1.1; everything else the latest stable release when introduce
 - Java runtime in the package: jlink'd JRE 27 + Quarkus JVM mode; backend port chosen by Electron at start
 - AI: RestClient to any OpenAI-compatible chat completions API (base URL, model and key set by the user; e.g. GLM)
 - Inputs: plain folders and zip in the MVP; more archive formats later
-- Engine exporters: a Godot 4.8 plugin (GDScript) and a Unity package (C#, netstandard2.1) in `exporters/`, released with the app since 0.7 (the Unity package not yet verified in Unity); a Godot 3.x port (GDScript, tested on Godot 3.6.3) in `exporters/godot3/`, attached to releases from 0.8.0.0
+- Engine exporters: a Godot 4.8 plugin (GDScript) and a Unity package (C#, netstandard2.1) in `exporters/`, released with the app since 0.7 (the Unity package not yet verified in Unity); a Godot 3.x port (GDScript, tested on Godot 3.6.3) in `exporters/godot3/`, attached to releases from 0.8.0.0; an Unreal Engine 5 plugin (C++, target 5.9, engine-free core tested in CI, not verified in Unreal) in `exporters/unreal/`, attached to releases from 0.9.0.0
