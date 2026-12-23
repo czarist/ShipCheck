@@ -124,6 +124,12 @@ class Notes(unittest.TestCase):
         self.assertIn("`shipcheck-godot3-0.2.0.0.zip`", out)  # X26: named, with the one version it is tested on
         self.assertIn("tested on Godot 3.6.3 only", out)
         self.assertEqual(out.count("shipcheck-godot3-"), 1)
+        # X27: the Unreal line carries the label and says it is source only, built with the reader's own engine
+        self.assertIn("`shipcheck-unreal-0.2.0.0.zip`", out)
+        self.assertIn("Unreal Engine 5.9 target; core tested in CI; not verified in Unreal", out)
+        self.assertIn("Source only", out)
+        self.assertIn("your own engine", out)
+        self.assertEqual(out.count("shipcheck-unreal-"), 1)
         self.assertEqual(out.count("shipcheck-godot-"), 1)
         self.assertEqual(out.count("shipcheck-unity-"), 1)
         self.assertIn("not verified in Unity", out)  # docs/exporters.md EX-4

@@ -306,7 +306,7 @@ def fake_backend(faults=frozenset(), calls=None, folder_name="exporters"):
 
 def run_flow(faults=frozenset(), expectations=MINI, calls=None, make_folders=True, tree="godot"):
     folder_name = smoke_ex.TREES[tree][0]
-    command = "exporters-godot3" if tree == "godot3" else "exporters"
+    command = {"godot": "exporters", "godot3": "exporters-godot3", "unreal": "exporters-unreal"}[tree]
     with tempfile.TemporaryDirectory() as folder, Server(fake_backend(faults, calls, folder_name)) as server:
         root = Path(folder) / folder_name
         root.mkdir()
@@ -354,6 +354,41 @@ class Flow(unittest.TestCase):
         self.assertNotRegex(out, r"(?m)^ok   ex\.")
         self.assertIn("/samples/exporters-godot3", out)
         self.assertEqual(calls[-1], f"DELETE {API}/projects/p1")
+
+    def test_the_unreal_tree_runs_the_scripted_round_trip_from_its_own_folder_and_says_scripted(self):
+        # X27: /samples/exporters-unreal, smoke.py exporters-unreal, exu.* checks, never the ex.* or ex3.* ones
+        calls = []
+        code, out, err = run_flow(calls=calls, tree="unreal")
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertEqual(len(re.findall(r"(?m)^ok   exu\.run\[", out)), 8)
+        for name in ("exu.fixture", "exu.project", "exu.cleanup", "exu.no_store", "exu.run[build_integrity/tampered]", "exu.run[layout_stress]"):
+            self.assertRegex(out, rf"(?m)^ok   {re.escape(name)}")
+        self.assertNotRegex(out, r"(?m)^ok   ex3?\.")
+        self.assertIn("/samples/exporters-unreal", out)
+        self.assertEqual(len(re.findall(r"(?m)^ok   exu\.run\[.*: the findings and the result of the scripted fixture", out)), 8)
+        self.assertIn("the scripted fixture of /samples/exporters-unreal", out)
+        self.assertEqual(calls[-1], f"DELETE {API}/projects/p1")
+
+    def test_the_unreal_tree_fails_on_a_wrong_finding_and_on_a_missing_fixture_and_never_reads_the_other_trees(self):
+        out = self.assert_fails({"missing_finding"}, "exu.run[performance_budget]", tree="unreal")
+        self.assertIn("missing:", out)
+        calls = []
+        out = self.assert_fails(set(), "exu.fixture", expectations=None, calls=calls, tree="unreal")
+        self.assertNotIn(f"POST {API}/projects", calls)
+        self.assertIn("/samples/exporters-unreal", out)
+        with tempfile.TemporaryDirectory() as folder:  # a volume that holds the two other trees only
+            for other in ("exporters", "exporters-godot3"):
+                root = Path(folder) / other
+                root.mkdir()
+                (root / "expectations.json").write_text(json.dumps(MINI), encoding="utf-8")
+                for run in exporter_fixture.plan_runs(MINI):
+                    (root / run["folder"]).mkdir()
+            with Server(fake_backend()) as server:
+                env = {"SHIPCHECK_SESSION_TOKEN": TOKEN, "SMOKE_BACKEND_URL": server.url, "SMOKE_SAMPLES_DIR": folder,
+                       "SMOKE_RUN_TIMEOUT_S": "30", "SMOKE_START_TIMEOUT_S": "0"}
+                out = io.StringIO()
+                self.assertEqual(smoke.main(["exporters-unreal"], env, io.StringIO(), out, io.StringIO(), sleep=lambda s: None), 1)
+                self.assertTrue(failed_names(out.getvalue())[0].startswith("exu.fixture"))
 
     def test_the_godot3_tree_fails_like_the_first_one_on_a_wrong_finding_and_on_a_missing_fixture(self):
         out = self.assert_fails({"missing_finding"}, "ex3.run[performance_budget]", tree="godot3")
@@ -478,27 +513,35 @@ class Wiring(unittest.TestCase):
         self.assertIn("include infra/exporters.mk\n", make)
         smoke = re.search(r"(?m)^smoke: up\n\t@\$\(MAKE\) -k --no-print-directory (.*)$", make).group(1)
         self.assertNotIn("exporters", smoke, "the default smoke needs no Godot image")
-        self.assertIn('if command in ("exporters", "exporters-godot3") and not flags:', (ROOT / "infra" / "scripts" / "smoke.py").read_text(encoding="utf-8"))
+        self.assertIn('if command in ("exporters", "exporters-godot3", "exporters-unreal") and not flags:', (ROOT / "infra" / "scripts" / "smoke.py").read_text(encoding="utf-8"))
 
     def test_the_targets_run_the_fixture_then_the_import_then_the_check_and_start_the_stack_first(self):
         text = (ROOT / "infra" / "exporters.mk").read_text(encoding="utf-8")
         self.assertRegex(text, r"(?m)^smoke-exporters: up\n\t@\$\(MAKE\) --no-print-directory exporters-fixture\n\t@\$\(MAKE\) --no-print-directory exporters-import\n"
                                r"\t@\$\(MAKE\) --no-print-directory exporters-fixture-godot3\n\t@\$\(MAKE\) --no-print-directory exporters-import-godot3\n"
-                               r"\t@status=0; \$\(MAKE\) --no-print-directory exporters-check \|\| status=1; \$\(MAKE\) --no-print-directory exporters-check-godot3 \|\| status=1; exit \$\$status$")
+                               r"\t@\$\(MAKE\) --no-print-directory exporters-fixture-unreal\n\t@\$\(MAKE\) --no-print-directory exporters-import-unreal\n"
+                               r"\t@status=0; \$\(MAKE\) --no-print-directory exporters-check \|\| status=1; \$\(MAKE\) --no-print-directory exporters-check-godot3 \|\| status=1; "
+                               r"\$\(MAKE\) --no-print-directory exporters-check-unreal \|\| status=1; exit \$\$status$")
         self.assertIn("-C exporters fixture", text)
         self.assertRegex(text, r"(?m)^exporters-check:\n\t@\$\(SMOKE\) exporters$")
         self.assertIn("--entrypoint python infra-samples -I -B /repo/infra/scripts/exporter_fixture.py", text)  # isolated, no bytecode
         self.assertIn("exporter_fixture.py import /samples/exporters", text)
-        self.assertIn(".PHONY: exporters-fixture exporters-import exporters-check exporters-fixture-godot3 exporters-import-godot3 exporters-check-godot3 smoke-exporters", text)
+        self.assertIn(".PHONY: exporters-fixture exporters-import exporters-check exporters-fixture-godot3 exporters-import-godot3 exporters-check-godot3 exporters-fixture-unreal exporters-import-unreal exporters-check-unreal smoke-exporters", text)
         # X26: the second tree has the same three steps, its own folder in the volume and its own smoke command
         self.assertIn("-C exporters fixture-godot3", text)
         self.assertRegex(text, r"(?m)^exporters-check-godot3:\n\t@\$\(SMOKE\) exporters-godot3$")
         self.assertIn("exporter_fixture.py import /samples/exporters-godot3", text)
+        # X27: the third tree, the scripted Unreal fixture
+        self.assertIn("-C exporters fixture-unreal", text)
+        self.assertRegex(text, r"(?m)^exporters-check-unreal:\n\t@\$\(SMOKE\) exporters-unreal$")
+        self.assertIn("exporter_fixture.py import /samples/exporters-unreal", text)
+        self.assertIn("SCRIPTED", text)
         self.assertNotRegex(text, r"docker (system|volume) prune|rm -rf|--remove-orphans| -v ")
 
     def test_a_failed_host_tar_cannot_pass_the_import(self):
         text = (ROOT / "infra" / "exporters.mk").read_text(encoding="utf-8")
         self.assertIn("{ tar cf - -C $(EXPORTERS_FIXTURE_GODOT3) . || { echo \"exporters-import-godot3: tar failed\" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE)", text)
+        self.assertIn("{ tar cf - -C $(EXPORTERS_FIXTURE_UNREAL) . || { echo \"exporters-import-unreal: tar failed\" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE)", text)
         self.assertIn("{ tar cf - -C $(EXPORTERS_FIXTURE) . || { echo \"exporters-import: tar failed\" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE)", text)
         self.assertIn('"TAR-FAILED"'.strip('"'), text)
 

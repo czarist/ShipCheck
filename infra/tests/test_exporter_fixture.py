@@ -148,8 +148,22 @@ class Import(unittest.TestCase):
         self.assertTrue(marker.is_file())
         self.assertTrue((other / "build_integrity-tampered").is_dir())
 
+    def test_the_unreal_destination_is_accepted_and_is_its_own_tree(self):
+        # X27: /samples/exporters-unreal next to the other two; importing it never touches them
+        other = Path(self.tmp.name) / "exporters-unreal"
+        godot3 = Path(self.tmp.name) / "exporters-godot3"
+        fixture.import_fixture(make_tar(mini_files()), self.dest)
+        fixture.import_fixture(make_tar(mini_files()), godot3)
+        marker = self.dest / "marker.txt"
+        marker.write_text("kept")
+        (godot3 / "marker.txt").write_text("kept")
+        self.assertEqual(fixture.import_fixture(make_tar(mini_files()), other), 8)
+        self.assertTrue(marker.is_file() and (godot3 / "marker.txt").is_file())
+        self.assertTrue((other / "build_integrity-tampered").is_dir())
+
     def test_the_destination_must_be_a_folder_named_exporters_and_never_the_root(self):
-        for dest in (Path(self.tmp.name) / "other", Path(Path(self.tmp.name).anchor) / "exporters", Path(self.tmp.name) / "exporters-godot4"):
+        for dest in (Path(self.tmp.name) / "other", Path(Path(self.tmp.name).anchor) / "exporters", Path(self.tmp.name) / "exporters-godot4",
+                     *(Path(self.tmp.name) / name for name in ("exporters-unrealx", "Exporters-Unreal", "exporters-unreal.", "exporters-godot3x"))):
             with self.subTest(dest=str(dest)):
                 with self.assertRaises(fixture.Refused):
                     fixture.import_fixture(make_tar(mini_files()), dest)

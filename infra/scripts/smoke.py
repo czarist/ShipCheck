@@ -14,6 +14,7 @@ read-only, on the project network only; no Docker socket):
   session-stability     the Session Stability flow of the sample logs through the real backend (smoke_ss.py, X18 stage 2)
   exporters             the round trip of the Godot exporter fixture through the real backend (smoke_ex.py, X20; `make smoke-exporters`)
   exporters-godot3      the same for the Godot 3.x exporter fixture (X26)
+  exporters-unreal      the same for the SCRIPTED Unreal exporter fixture, checks `exu.*` (X27)
   ports                 reads `docker compose ps --format json` on stdin: what is published, and where
   logs                  reads `docker compose logs` on stdin: no secret in the output (CP13)
   container             reads `docker inspect` of the running Electron `external` container on stdin: the flags
@@ -710,7 +711,7 @@ def main(argv, env, stdin, out, err, sleep=time.sleep, clock=time.monotonic):
             bad = [f"{what} HTTP {r.status}" for what, r in client.seen if r.headers.get("cache-control", "").lower() != "no-store"]
             report.check(f"ss.no_store: Cache-Control: no-store on all {len(client.seen)} responses", not bad, "; ".join(bad[:5]))
         return report.finish()
-    if command in ("exporters", "exporters-godot3") and not flags:
+    if command in ("exporters", "exporters-godot3", "exporters-unreal") and not flags:
         if not config.token:
             print("smoke: SHIPCHECK_SESSION_TOKEN is not set in the smoke container", file=err)
             return 2
@@ -720,7 +721,7 @@ def main(argv, env, stdin, out, err, sleep=time.sleep, clock=time.monotonic):
             # Imported here: `python -I` does not put this folder on the path, and the other commands do not need it.
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
             import smoke_ex
-            tree = "godot3" if command == "exporters-godot3" else "godot"
+            tree = {"exporters-godot3": "godot3", "exporters-unreal": "unreal"}.get(command, "godot")
             prefix = smoke_ex.TREES[tree][1]
             attempt(report, prefix, lambda: smoke_ex.exporters_checks(config, report, client, f"{LOOPBACK}:{config.backend_port}", sleep, clock, tree))
             bad = [f"{what} HTTP {r.status}" for what, r in client.seen if r.headers.get("cache-control", "").lower() != "no-store"]
@@ -746,7 +747,7 @@ def main(argv, env, stdin, out, err, sleep=time.sleep, clock=time.monotonic):
     if command == "logs" and not flags:
         scan_logs(stdin.read(), report, config.secrets)
         return report.finish()
-    print("usage: smoke.py checks [--frontend] [--external] | build-integrity | performance-budget | audio-cues | ui-contrast | layout-stress | session-stability | exporters | exporters-godot3 | ports | logs | container | output", file=err)
+    print("usage: smoke.py checks [--frontend] [--external] | build-integrity | performance-budget | audio-cues | ui-contrast | layout-stress | session-stability | exporters | exporters-godot3 | exporters-unreal | ports | logs | container | output", file=err)
     return 2
 
 

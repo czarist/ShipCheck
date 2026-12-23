@@ -1,9 +1,9 @@
 # X20: the exporter round trip. Included by the root Makefile.
 #
-#   make smoke-exporters           make up, then the fixtures of the Godot exporters (make -C exporters fixture and
-#                                  fixture-godot3, each in its own pinned image), their import into the volume `samples` and
+#   make smoke-exporters           make up, then the fixtures of the exporters (make -C exporters fixture, fixture-godot3 and
+#                                  fixture-unreal, each in its own pinned image), their import into the volume `samples` and
 #                                  the run of every module on each of them through the real backend (infra/scripts/smoke_ex.py);
-#                                  both checks always run, exit 0 only when every check of both passed (X26)
+#                                  all three checks always run, exit 0 only when every check of all three passed (X26, X27)
 #   make exporters-fixture         only the Godot 4 fixture: exporters/dist/fixture/ (git-ignored), about 15 s once the image is built
 #   make exporters-check           only the runs through the backend, on the fixture the volume holds now (exit 0 when all pass)
 #   make exporters-import          only the import: the fixture is streamed as a tar into the `infra-samples` container,
@@ -12,6 +12,10 @@
 #   make exporters-fixture-godot3, exporters-import-godot3, exporters-check-godot3
 #                                  the same three steps for the Godot 3.x fixture: exporters/dist/fixture-godot3/ into
 #                                  /samples/exporters-godot3/, checks named `ex3.*` (X26)
+#   make exporters-fixture-unreal, exporters-import-unreal, exporters-check-unreal
+#                                  the same three steps for the Unreal fixture, which is SCRIPTED (a scripted session through the
+#                                  engine-free core, engine label `unreal 5.9 scripted`, no Unreal Engine takes part):
+#                                  exporters/dist/fixture-unreal/ into /samples/exporters-unreal/, checks named `exu.*` (X27)
 #   make down                      as for every stack target (never -v)
 #
 # The import replaces /samples/exporters only: `make samples` and its verify never see it, and the volume is mounted read-only
@@ -19,8 +23,9 @@
 # Not part of `make smoke`: it needs the Godot image of lane E (a download the first time). docs/exporters.md EX-16.
 EXPORTERS_FIXTURE := exporters/dist/fixture
 EXPORTERS_FIXTURE_GODOT3 := exporters/dist/fixture-godot3
+EXPORTERS_FIXTURE_UNREAL := exporters/dist/fixture-unreal
 
-.PHONY: exporters-fixture exporters-import exporters-check exporters-fixture-godot3 exporters-import-godot3 exporters-check-godot3 smoke-exporters
+.PHONY: exporters-fixture exporters-import exporters-check exporters-fixture-godot3 exporters-import-godot3 exporters-check-godot3 exporters-fixture-unreal exporters-import-unreal exporters-check-unreal smoke-exporters
 
 exporters-fixture:
 	@$(MAKE) --no-print-directory -C exporters fixture
@@ -44,10 +49,23 @@ exporters-import-godot3:
 exporters-check-godot3:
 	@$(SMOKE) exporters-godot3
 
-# Both fixtures are built and imported first; then both checks run, whatever the first one says, so one red tree never hides the other.
+# X27: the SCRIPTED Unreal fixture, the same way into its own folder of the volume.
+exporters-fixture-unreal:
+	@$(MAKE) --no-print-directory -C exporters fixture-unreal
+
+exporters-import-unreal:
+	@test -s $(EXPORTERS_FIXTURE_UNREAL)/expectations.json || { echo "exporters-import-unreal: $(EXPORTERS_FIXTURE_UNREAL)/expectations.json does not exist, run make exporters-fixture-unreal first" >&2; exit 1; }
+	@{ tar cf - -C $(EXPORTERS_FIXTURE_UNREAL) . || { echo "exporters-import-unreal: tar failed" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE) --profile tools run --rm -T --entrypoint python infra-samples -I -B /repo/infra/scripts/exporter_fixture.py import /samples/exporters-unreal
+
+exporters-check-unreal:
+	@$(SMOKE) exporters-unreal
+
+# All three fixtures are built and imported first; then all three checks run, whatever an earlier one says, so one red tree never hides another.
 smoke-exporters: up
 	@$(MAKE) --no-print-directory exporters-fixture
 	@$(MAKE) --no-print-directory exporters-import
 	@$(MAKE) --no-print-directory exporters-fixture-godot3
 	@$(MAKE) --no-print-directory exporters-import-godot3
-	@status=0; $(MAKE) --no-print-directory exporters-check || status=1; $(MAKE) --no-print-directory exporters-check-godot3 || status=1; exit $$status
+	@$(MAKE) --no-print-directory exporters-fixture-unreal
+	@$(MAKE) --no-print-directory exporters-import-unreal
+	@status=0; $(MAKE) --no-print-directory exporters-check || status=1; $(MAKE) --no-print-directory exporters-check-godot3 || status=1; $(MAKE) --no-print-directory exporters-check-unreal || status=1; exit $$status

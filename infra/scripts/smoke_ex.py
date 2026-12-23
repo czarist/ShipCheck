@@ -16,6 +16,9 @@ expectations (`exporters/README.md`, "How X20 consumes the fixture"; `docs/expor
     `sequencesAnalyzed` and `sequences`; UI Contrast and Layout Stress give the facts of their file (`file`, and `rules` against
     `byRule`) instead of a result, worked out from the counts of the export entry.
 
+X27: and on the SCRIPTED Unreal fixture, /samples/exporters-unreal/ (`smoke.py exporters-unreal`, checks `exu.*`, its own project): a scripted
+session through the engine-free core, never Unreal itself; its contrast and layout expectations are hand-derived (`basis` `derived`).
+
 X26: the same checks run on the fixture of the Godot 3.x exporter, which `make smoke-exporters` writes into /samples/exporters-godot3/
 (`smoke.py exporters-godot3`, check names `ex3.*` instead of `ex.*`, its own project); a mismatch there is a difference between the
 backend and the hand-derived expectations of `exporters/godot3/fixture-project/expectations.json`, reported with its exact lines.
@@ -35,7 +38,11 @@ from smoke_bi import API, ODD_ANSWER, Flow, cleanup, short
 MODULES = exporter_fixture.MODULES
 # X26: the two fixtures, each in its own folder of the samples volume (see `exporter_fixture.DEST_NAMES`), with the prefix of its
 # check names and the name of its project. The expectations and the comparison are the same for both.
-TREES = {"godot": ("exporters", "ex", "shipcheck-smoke-exporters"), "godot3": ("exporters-godot3", "ex3", "shipcheck-smoke-exporters-godot3")}
+# X27: the third tree is the SCRIPTED Unreal fixture (a scripted session through the engine-free core, not Unreal: `unreal 5.9 scripted`),
+# so its check texts say "scripted" (the fourth member).
+TREES = {"godot": ("exporters", "ex", "shipcheck-smoke-exporters", "the fixture"),
+         "godot3": ("exporters-godot3", "ex3", "shipcheck-smoke-exporters-godot3", "the fixture"),
+         "unreal": ("exporters-unreal", "exu", "shipcheck-smoke-exporters-unreal", "the scripted fixture")}
 PAGE = 200
 # The objects that carry the labels of an entry of the result (docs/*: `capture`, `session`, `log`, `recording`, `export`).
 LABEL_OBJECTS = ("capture", "session", "log", "recording", "export")
@@ -270,8 +277,8 @@ def run_problems(flow, project_id, run, path):
 
 
 def exporters_checks(config, report, client, host, sleep=time.sleep, clock=time.monotonic, tree="godot"):
-    """`tree` is a key of TREES: the Godot 4 fixture (`/samples/exporters`, checks `ex.*`) or the Godot 3 one (`/samples/exporters-godot3`, `ex3.*`)."""
-    name, prefix, project = TREES[tree]
+    """`tree` is a key of TREES: the Godot 4 fixture (`/samples/exporters`, checks `ex.*`) the Godot 3 one (`/samples/exporters-godot3`, `ex3.*`) or the scripted Unreal one (`/samples/exporters-unreal`, `exu.*`)."""
+    name, prefix, project, what = TREES[tree]
     flow = Flow(config, report, client, host, sleep, clock)
     folder = os.path.join(config.samples_dir, name)
     try:
@@ -283,10 +290,10 @@ def exporters_checks(config, report, client, host, sleep=time.sleep, clock=time.
         if missing or not runs:
             raise ValueError(f"no folder for {missing}")
     except (exporter_fixture.Refused, OSError, ValueError, KeyError, TypeError) as error:
-        report.check(f"{prefix}.fixture: the exporter fixture is in /samples/{name} (run `make smoke-exporters`, which imports it)", False,
+        report.check(f"{prefix}.fixture: the exporter {what.replace('the ', '')} is in /samples/{name} (run `make smoke-exporters`, which imports it)", False,
                      f"{folder}: {type(error).__name__}: {error}")
         return
-    report.check(f"{prefix}.fixture: {len(runs)} runs in the fixture of /samples/{name}, {len(expectations['modules'])} modules", True)
+    report.check(f"{prefix}.fixture: {len(runs)} runs in {what} of /samples/{name}, {len(expectations['modules'])} modules", True)
     created = flow.call("POST", f"{API}/projects", {"name": project})
     project_id = (created.json() or {}).get("id")
     if not report.check(f"{prefix}.project: POST /api/v1/projects is 201 with an id", created.status == 201 and isinstance(project_id, str),
@@ -301,7 +308,7 @@ def exporters_checks(config, report, client, host, sleep=time.sleep, clock=time.
             except ODD_ANSWER as error:
                 problems = [f"unexpected answer: {type(error).__name__}: {error}"]
             basis = f" (basis {run['basis']}" + (", not yet backend-confirmed" if run["basis"] == "derived" else "") + ")"
-            report.check(f"{prefix}.run[{run['name']}]: the findings and the result of the fixture{basis}", not problems,
+            report.check(f"{prefix}.run[{run['name']}]: the findings and the result of {what}{basis}", not problems,
                          f"{len(problems)} mismatch(es)")
             if problems:
                 for line in problems:

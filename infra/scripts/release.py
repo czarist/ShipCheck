@@ -77,13 +77,16 @@ def check(env, root):
 
 
 def exporter_note(version):
-    """X21, X22, X26: plain lines naming the exporter assets. The Unity line claims no supported Unity version:
+    """X21, X22, X26, X27: plain lines naming the exporter assets. The Unity line claims no supported Unity version:
     docs/exporters.md EX-4 (the seam is unverified in Unity until a person has run the manual checklist).
-    The Godot 3 line says only what is tested: Godot 3.6.3 (EX-17, DECISIONS.md #55)."""
+    The Godot 3 line says only what is tested: Godot 3.6.3 (EX-17, DECISIONS.md #55).
+    The Unreal line carries the label of docs/exporters.md 13: source only, built with the reader's own engine."""
     return (f"Godot exporter plugin: `shipcheck-godot-{version}.zip` (unzip into a Godot project; "
             "checksum in `SHA256SUMS.txt`).\n\n"
             f"Godot 3 exporter plugin: `shipcheck-godot3-{version}.zip` (unzip into a Godot 3 project; tested on Godot 3.6.3 only, 3.0 to 3.5 and 3.7 are not tested; "
             "checksum in `SHA256SUMS.txt`).\n\n"
+            f"Unreal exporter plugin: `shipcheck-unreal-{version}.zip` (Unreal Engine 5.9 target; core tested in CI; not verified in Unreal. "
+            "Source only: copy it into your project's `Plugins` folder and build it with your own engine; checksum in `SHA256SUMS.txt`).\n\n"
             f"Unity exporter package: `shipcheck-unity-{version}.tgz` (Unity Package Manager tarball; checksum in "
             "`SHA256SUMS.txt`). Its Core is tested in CI; the Unity integration is not verified in Unity.")
 

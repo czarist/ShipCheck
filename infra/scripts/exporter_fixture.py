@@ -26,8 +26,8 @@ EXPECTATIONS = "expectations.json"
 MAX_MEMBERS = 2000
 MAX_BYTES = 64 * 1024 * 1024
 TAMPERED_SUFFIX = "-tampered"
-# The folders of the samples volume the import may replace: the Godot 4 fixture and, X26, the Godot 3 one (each its own tree).
-DEST_NAMES = ("exporters", "exporters-godot3")
+# The folders of the samples volume the import may replace: the Godot 4 fixture and, X26, the Godot 3 one and, X27, the scripted Unreal one (each its own tree).
+DEST_NAMES = ("exporters", "exporters-godot3", "exporters-unreal")
 # The module folders `make -C exporters fixture` writes (the module ids), in the order of docs/exporters.md.
 MODULES = ("build_integrity", "performance_budget", "session_stability", "input_sequence", "audio_cues", "ui_contrast", "layout_stress")
 

@@ -3,6 +3,7 @@
 # The lane reads the seven format documents (the conformance vectors are pinned to the sizes and
 # SHA-256 they print) and docs/exporters.md, so each of them is a trigger.
 # Path filters are not evaluated for tag pushes: a tag runs every workflow.
+# X27: `make test-exporters` also runs the Unreal core tests (exporters/unreal/**, covered by exporters/**); a cold runner builds four images.
 # Keep the push and pull_request path lists identical (checked by `make test-infra`).
 name: Exporters
 
@@ -54,7 +55,7 @@ jobs:
   test:
     name: make test-exporters
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,5 +63,5 @@ jobs:
           persist-credentials: false
       - name: Tool versions
         run: make info
-      - name: Exporters tests in Docker (Godot 4, Godot 3 and Unity Core)
+      - name: Exporters tests in Docker (Godot 4, Godot 3, Unity Core and Unreal Core)
         run: make test-exporters
