@@ -12,33 +12,36 @@ COMPOSE := docker compose -p shipcheck -f docker-compose.exporters.yml
 GODOT := $(COMPOSE) run --rm -T exporters-godot
 UNITY := $(COMPOSE) run --rm -T exporters-unity
 GODOT3 := $(COMPOSE) run --rm -T exporters-godot3
+UNREAL := $(COMPOSE) run --rm -T exporters-unreal
 HASH := \#
 
 EXPORTERS_UID := $(or $(shell id -u 2>/dev/null),1000)
 EXPORTERS_GID := $(or $(shell id -g 2>/dev/null),1000)
 export EXPORTERS_UID EXPORTERS_GID
 
-.PHONY: help build check-compose test unit unit-godot3 test-godot3 unit-unity test-unity seam-unity unity-meta package-unity licenses version package fixture package-godot3 fixture-godot3
+.PHONY: help build check-compose test unit unit-unreal test-unreal unit-godot3 test-godot3 unit-unity test-unity seam-unity unity-meta package-unity licenses version package fixture package-godot3 fixture-godot3
 
 help:
 	@echo Exporters lane targets:
-	@echo   test       the Godot 4 unit tests and the 80 percent gate on its core, then the Godot 3 ones, then the Unity Core tests and gate - called by make test-exporters
+	@echo   test       the Godot 4 unit tests and the 80 percent gate on its core, then the Godot 3 ones, then the Unity Core tests and gate, then the Unreal core tests and gate - called by make test-exporters
 	@echo   test-godot3 the Godot 3.6.3 port: unit tests, conformance, parity with the 4.8 core and the 80 percent gate on its core
 	@echo   unit-godot3 the Godot 3 unit tests only
 	@echo   test-unity the Unity Core (C#, netstandard2.1) unit tests, coverlet and the 80 percent gate on lines, methods and classes
 	@echo   unit-unity the Unity Core unit tests only
+	@echo   test-unreal the Unreal core (C++17 and C++20, gcc): unit tests, conformance, parity with the other engines and the 80 percent gate on lines, methods and classes
+	@echo   unit-unreal the Unreal core unit tests only (C++17)
 	@echo   unit       the Godot unit tests only
 	@echo   package    dist/shipcheck-godot-VERSION.zip, the plugin as a release asset (deterministic; SHIPCHECK_VERSION or the VERSION file)
 	@echo   fixture    dist/fixture/, the exports of the fixture game and its expectations, the input of the round trip (X20)
 	@echo   package-godot3 dist/shipcheck-godot3-VERSION.zip, the Godot 3.x plugin as a release asset (deterministic; SHIPCHECK_VERSION or the VERSION file)
 	@echo   fixture-godot3 dist/fixture-godot3/, the exports of the Godot 3 fixture game and its expectations, the input of the round trip (X26)
 	@echo   licenses   the shipped dependency inventory on stdout: empty by design - called by make inventory
-	@echo   version    writes SHIPCHECK_VERSION into the Godot version.gd (4.8 and 3.x), plugin.cfg and the Unity Core Version.cs - called by make version
-	@echo   build      builds the Godot 4, Godot 3 and .NET test images once
+	@echo   version    writes SHIPCHECK_VERSION into the Godot version.gd (4.8 and 3.x), plugin.cfg and the Unity Core Version.cs and the Unreal core Version.h - called by make version
+	@echo   build      builds the Godot 4, Godot 3, .NET and Unreal (gcc) test images once
 
 # Built once; later runs reuse the image (testing doctrine item 4).
 build:
-	@$(COMPOSE) build exporters-godot exporters-godot3 exporters-unity
+	@$(COMPOSE) build exporters-godot exporters-godot3 exporters-unity exporters-unreal
 
 # E11: every service on a locally built image carries its build source (a cold runner has no image to pull).
 check-compose:
@@ -49,6 +52,7 @@ test: check-compose
 	@$(GODOT)
 	@$(GODOT3)
 	@$(UNITY)
+	@$(UNREAL)
 
 # E15: the Godot 3.6.3 port alone (GDScript 1): the conformance vectors, the parity tests against the 4.8 core read as
 # text, then the instrumented core and the 80% gate (godot3/tools/run-tests.sh).
@@ -61,6 +65,7 @@ unit-godot3:
 # E8: the Unity Core alone (xunit on net11.0 over the netstandard2.1 Core, then coverlet and the gate).
 test-unity:
 	@$(UNITY)
+	@$(UNREAL)
 
 unit-unity:
 	@$(UNITY) unit
@@ -116,3 +121,10 @@ unity-meta:
 package-unity:
 	@mkdir -p dist
 	@$(COMPOSE) run --rm -T exporters-package-unity "$(SHIPCHECK_VERSION)"
+
+# E20: the Unreal engine-free core alone (gcc 16, C++17 and C++20, doctest, gcov and the 80% gate: unreal/tools/run-tests.sh).
+test-unreal:
+	@$(UNREAL)
+
+unit-unreal:
+	@$(UNREAL) unit

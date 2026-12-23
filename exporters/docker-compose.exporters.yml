@@ -273,6 +273,12 @@ services:
         target: /out/package.json
         bind:
           create_host_path: false
+      # The Unreal core's version header (E20), rewritten the same way.
+      - type: bind
+        source: ./unreal/ShipCheck/Source/ShipCheckCore/Public/Core/Version.h
+        target: /out/UnrealVersion.h
+        bind:
+          create_host_path: false
       # The version test reads the root VERSION file the way `version` does (the Core carries it as a constant).
       - type: bind
         source: ../VERSION
@@ -393,5 +399,68 @@ services:
       - type: bind
         source: ./dist
         target: /dist
+        bind:
+          create_host_path: false
+
+  # `make -C exporters test-unreal` (E20): the engine-free Unreal core (C++17, also built as C++20) and its tests, then the
+  # gcov run and the 80% gate (unreal/tools/run-tests.sh). No network: doctest was fetched into the image when it was
+  # built. The Godot 4.8 and 3.6 cores and their message files are mounted read-only: the parity tests read them as text.
+  exporters-unreal:
+    build:
+      context: ./unreal
+      dockerfile: Dockerfile
+    image: shipcheck-exporters-unreal:16.2.0
+    user: "1000:1000"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:mode=1777,exec
+      - /home/shipcheck:mode=1777
+    restart: "no"
+    entrypoint: ["/bin/sh", "/repo/exporters/unreal/tools/run-tests.sh"]
+    volumes:
+      - type: bind
+        source: ../docs
+        target: /repo/docs
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./conformance
+        target: /repo/exporters/conformance
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./unreal
+        target: /repo/exporters/unreal
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./godot/addons/shipcheck/core
+        target: /repo/exporters/godot/addons/shipcheck/core
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./godot3/addons/shipcheck/core
+        target: /repo/exporters/godot3/addons/shipcheck/core
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./unity/Packages/com.shipcheck.exporter/Core
+        target: /repo/exporters/unity/Packages/com.shipcheck.exporter/Core
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../VERSION
+        target: /repo/VERSION
+        read_only: true
         bind:
           create_host_path: false

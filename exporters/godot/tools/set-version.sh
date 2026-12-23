@@ -70,3 +70,23 @@ if [ -f /out/package.json ]; then
   cat /tmp/package.json > /out/package.json
   echo "exporters: version $three written to unity package.json"
 fi
+# The Unreal core's own version header (E20), when the service mounts it at /out/UnrealVersion.h.
+if [ -f /out/UnrealVersion.h ]; then
+  cat > /out/UnrealVersion.h <<EOU
+#pragma once
+
+namespace shipcheck {
+namespace exporters {
+
+// The exporter version: the root VERSION file, written here by \`make -C exporters version\`
+// (DECISIONS.md #12, #21, docs/exporters.md 7). Not edited by hand.
+class Version {
+ public:
+  static constexpr const char* Value = "$version";
+};
+
+}  // namespace exporters
+}  // namespace shipcheck
+EOU
+  echo "exporters: version $version written to unreal Core/Version.h"
+fi

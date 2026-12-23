@@ -18,6 +18,11 @@ exporters/
     Packages/com.shipcheck.exporter/Core/  the engine-free C# core (E8): the shipped source, netstandard2.1
     tests/                         the Core project, the xunit tests, the coverage gate (not shipped)
     tools/run-tests.sh             the in-container run
+  unreal/                          the Unreal Engine 5 exporter (E20 base): the engine-free C++17 core under ShipCheck/Source/ShipCheckCore, tests and the coverage gate, no Unreal code
+    Dockerfile                     the official gcc 16.2.0 image pinned by digest, doctest 2.5.3 fetched by SHA-256
+    ShipCheck/Source/ShipCheckCore/ Public/Core (headers) and Private/Core (sources): model, exact JSON reader, seven validators and writers, sink, SHA-256, messages
+    tests/core, tests/gate         doctest tests (conformance, parity, security) and the gcov coverage gate with its own tests
+    tools/run-tests.sh             the in-container run (C++17 and C++20, then the instrumented run and the gate)
   godot3/                          the Godot 3.6.3 port (E15 base, E16 captures, E17 editor part): GDScript 1, its own tree, the same conformance vectors
     Dockerfile                     Godot 3.6.3-stable headless, pinned by SHA-256 and SHA-512
     project.godot                  the test project (not shipped)
@@ -416,6 +421,17 @@ What is proved here is the engine-free core and the runtime captures in Godot 3.
 - **Fixture.** `godot3/fixture-project/` is the 4.8 fixture rebuilt for Godot 3 (`project.godot` in `config_version=4`, scenes in `.tscn` format 2, the same `builds/starfall`, the same replay harness over the shared conformance models). Output paths for X26: `make -C exporters fixture-godot3` writes `exporters/dist/fixture-godot3/<module>/...` as `dist/fixture/` does, and `exporters/dist/fixture-godot3/expectations.json` (source `godot3/fixture-project/expectations.json`). The five non-UI modules are byte-equal to the 4.8 fixture's files but for the `x-exporter` label's version when the two were made at different versions (and equal at the same version); the contrast screens are the section 8.4 sample element for element but for `sizePx` (14 and 28, not 16, 18, 24 and 32: the default font is a 14 px bitmap font and large text is a node scaled by 2), with the same findings; the layout export has the same boxes and findings as the 4.8 one (the two small buttons are `TextureButton`s, because a `Button` keeps a minimum size from its font and theme).
 - **Package.** `make -C exporters package-godot3` writes `dist/shipcheck-godot3-<version>.zip` with `godot3/tools/zipper.gd` (stored, fixed time, sorted names; the same bytes as the 4.8 writer for the same entries, pinned by a test) and `packager.gd` (only `gd`, `cfg`, `tres`, `md` and `txt`; a stray file is refused). A test reads the archive with an independent reader (`tests/support/zip_read.gd`: signatures, sizes, CRC-32 bit by bit), and the built file was also checked with Python's `zipfile`.
 - **Not proved.** A link to a file that points outside the build (undetectable in 3.6.3), a link to a folder whose real parent has the same entries and modification time as the folder it was found in (taken for a plain subfolder), other 3.x versions, the editor menu entry and the plugin settings page in a real editor window (the plugin is only loaded by `--editor --quit`), a real display and fonts (the default bitmap font only), a platform export other than a Linux/X11 or Windows Desktop pack, an executable export at the time of the hook, the GLES2 renderer.
+
+## The Unreal core (E20, `docs/exporters.md` 13)
+
+`make -C exporters test-unreal` (also the last step of `make -C exporters test`; `unit-unreal` runs the C++17 tests only) builds and tests the engine-free core in `exporters/unreal/ShipCheck/Source/ShipCheckCore/`:
+
+- C++17, also compiled as C++20, with `-fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic -Wconversion -Werror`. It includes no Unreal header and no Epic text (a source scan test), names no network, process, thread or clock API, and keeps 64-bit integers, duplicate-key refusal and a depth bound in its own JSON reader.
+- It writes the 13 byte vectors of the six module formats to the pinned SHA-256, the manifest as parsed content, and refuses the 384 invalid cases with the same codes. Parity tests read the Godot 4.8 and Godot 3 cores as text: the same `exporter.*` messages in the same order, the same limits, grammars, file names and public function names, with a reviewed allow-list for the differences.
+- The gate is an own program (`tests/gate`, no third-party code) over `gcov --json-format`: lines, methods and classes at least 80% by the class rule of `AGENTS.md`, with its own fault-injection tests (a report below the limit in each measure alone, an empty or unreadable report, an unmeasurable source).
+- Version: `make -C exporters version` writes `Public/Core/Version.h`.
+- Tools: gcc 16.2.0 (GPL-3.0 with the runtime exception, a never-shipped build tool, EX-29), doctest 2.5.3 (MIT, fetched by SHA-256, never vendored). A second compile with Clang and libc++ is not done: the Debian trixie package is Clang 19, below the 20.1 that `docs/exporters.md` 13 names for Unreal.
+- **Label: core tested in CI; the Unreal integration was never run inside Unreal.** No plugin, module, descriptor or capture exists yet (E21 to E24). A Windows path conversion branch (`Path.cpp`) is compiled only on Windows and is not tested.
 
 ## Conformance vectors
 
