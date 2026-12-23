@@ -1,0 +1,13 @@
+; The Godot 3.6.3 project of the lane's own tests (exporters/godot3): the plugin under addons/shipcheck and the
+; tests under tests. Not a game and not shipped; the release asset is the addons/shipcheck folder (E17).
+
+config_version=4
+
+[application]
+
+config/name="ShipCheck exporters for Godot 3 (tests)"
+
+[debug]
+
+; Integer division is the point of Text.millionths and of the row arithmetic; the warning is noise here.
+gdscript/warnings/integer_division=false

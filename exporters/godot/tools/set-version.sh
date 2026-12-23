@@ -28,6 +28,18 @@ EOF
 sed "s/^version=.*/version=\"$version\"/" /out/plugin.cfg > /tmp/plugin.cfg
 cat /tmp/plugin.cfg > /out/plugin.cfg
 echo "exporters: version $version written to addons/shipcheck/core/version.gd and addons/shipcheck/plugin.cfg"
+# The Godot 3 port's version script (E15, GDScript 1: `extends Reference`, `const VERSION = ...`), when the service mounts it
+# at /out/godot3-version.gd.
+if [ -f /out/godot3-version.gd ]; then
+  cat > /out/godot3-version.gd <<EOG
+extends Reference
+## The exporter version: the root VERSION file, written here by \`make -C exporters version\`
+## (DECISIONS.md #12, #21, docs/exporters.md 7). Not edited by hand.
+
+const VERSION = "$version"
+EOG
+  echo "exporters: version $version written to godot3 addons/shipcheck/core/version.gd"
+fi
 # The Unity Core's own version file (E8), when the service mounts it at /out/Version.cs.
 if [ -f /out/Version.cs ]; then
   cat > /out/Version.cs <<EOV

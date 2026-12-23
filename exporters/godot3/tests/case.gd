@@ -1,0 +1,118 @@
+extends Reference
+## The base of every test file of tests/unit: assertions that record a failure instead of stopping (GDScript
+## has no exceptions), read by tests/run.gd after each `test_*` method.
+##
+## Godot 3 compares a Dictionary by reference (`{"a": [1]} == {"a": [1]}` is false), so `equal` compares by
+## value with `same`, and a Pool array element by element.
+
+const REPO = "/repo"  # the read-only mounts of docker-compose.exporters.yml
+
+var failures := PoolStringArray()
+var assertions := 0
+
+
+func check(condition: bool, message: String) -> void:
+	assertions += 1
+	if not condition:
+		failures.append(message)
+
+
+func equal(actual, expected, message: String = "") -> void:
+	assertions += 1
+	if not same(actual, expected):
+		failures.append("%s: expected %s, got %s" % [message, _shown(expected), _shown(actual)])
+
+
+func _shown(value) -> String:
+	var text := str(value)
+	return text if text.length() <= 600 else text.left(600) + "..."
+
+
+## Equal by value and by type (1 is not 1.0), arrays and dictionaries deep.
+static func same(a, b) -> bool:
+	if typeof(a) != typeof(b):
+		return false
+	if typeof(a) == TYPE_DICTIONARY:
+		if a.size() != b.size():
+			return false
+		for key in a:
+			if not b.has(key) or not same(a[key], b[key]):
+				return false
+		return true
+	if typeof(a) == TYPE_ARRAY or typeof(a) == TYPE_RAW_ARRAY or typeof(a) == TYPE_STRING_ARRAY or typeof(a) == TYPE_INT_ARRAY:
+		if a.size() != b.size():
+			return false
+		for i in a.size():
+			if not same(a[i], b[i]):
+				return false
+		return true
+	return a == b
+
+
+## The problems of a validator as [problem, pointer] pairs, for comparing with a vector.
+static func pairs(problems: Array) -> Array:
+	var out := []
+	for problem in problems:
+		out.append([problem.get("problem", problem.get("code")), problem.get("pointer", "")])
+	return out
+
+
+static func read_bytes(path: String) -> PoolByteArray:
+	var file := File.new()
+	if file.open(path, File.READ) != OK:
+		return PoolByteArray()
+	var data := file.get_buffer(file.get_len())
+	file.close()
+	return data
+
+
+## The whole file as text, by its bytes (File.get_as_text re-splits lines).
+static func read_text(path: String) -> String:
+	return read_bytes(path).get_string_from_utf8()
+
+
+static func write_bytes(path: String, data: PoolByteArray) -> void:
+	var file := File.new()
+	file.open(path, File.WRITE)
+	file.store_buffer(data)
+	file.close()
+
+
+static func write_text(path: String, text: String) -> void:
+	write_bytes(path, text.to_utf8())
+
+
+static func file_exists(path: String) -> bool:
+	return File.new().file_exists(path)
+
+
+## The sorted names of the files (or, with `folders`, of the sub-folders) of a folder.
+static func names(folder: String, folders: bool = false) -> Array:
+	var found := []
+	var dir := Directory.new()
+	if dir.open(folder) != OK:
+		return found
+	dir.list_dir_begin(true, true)
+	var name := dir.get_next()
+	while name != "":
+		if dir.current_is_dir() == folders:
+			found.append(name)
+		name = dir.get_next()
+	dir.list_dir_end()
+	found.sort()
+	return found
+
+
+## A fresh empty folder under /tmp for one test.
+static func scratch(name: String) -> String:
+	var path := "/tmp/shipcheck-tests/" + name
+	if Directory.new().dir_exists(path):
+		OS.execute("rm", ["-rf", path], true)
+	Directory.new().make_dir_recursive(path)
+	return path
+
+
+static func regex(pattern: String) -> RegEx:
+	var compiled := RegEx.new()
+	compiled.compile(pattern)
+	return compiled

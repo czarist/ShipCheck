@@ -1,0 +1,5 @@
+extends Reference
+## The exporter version: the root VERSION file, written here by `make -C exporters version`
+## (DECISIONS.md #12, #21, docs/exporters.md 7). Not edited by hand.
+
+const VERSION = "0.7.0.2"

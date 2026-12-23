@@ -18,6 +18,22 @@ x-godot: &godot
     - /home/godot:mode=1777
   restart: "no"
 
+x-godot3: &godot3
+  build:
+    context: ./godot3
+    dockerfile: Dockerfile
+  image: shipcheck-exporters-godot3:3.6.3-stable
+  network_mode: none
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  user: "${EXPORTERS_UID:-1000}:${EXPORTERS_GID:-1000}"
+  tmpfs:
+    - /tmp:mode=1777
+    - /home/godot:mode=1777
+  restart: "no"
+
 x-dotnet:
   dotnet-build: &dotnet-build
     context: ./unity
@@ -50,6 +66,43 @@ services:
       - type: bind
         source: ../LICENSE
         target: /repo/LICENSE
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # `make -C exporters test-godot3` (E15): the Godot 3.6.3 port's tests (GDScript 1) and the 80% gate on its core. The
+  # 4.8 core and its message files are mounted read-only too: the parity tests read them as text (docs/exporters.md 12.4).
+  exporters-godot3:
+    <<: *godot3
+    entrypoint: ["/bin/sh", "/repo/exporters/godot3/tools/run-tests.sh"]
+    volumes:
+      - type: bind
+        source: ../docs
+        target: /repo/docs
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./conformance
+        target: /repo/exporters/conformance
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./godot3
+        target: /repo/exporters/godot3
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./godot/addons/shipcheck/core
+        target: /repo/exporters/godot/addons/shipcheck/core
         read_only: true
         bind:
           create_host_path: false
@@ -131,6 +184,12 @@ services:
       - type: bind
         source: ./godot/addons/shipcheck/plugin.cfg
         target: /out/plugin.cfg
+        bind:
+          create_host_path: false
+      # The Godot 3 port's version script (E15), rewritten the same way.
+      - type: bind
+        source: ./godot3/addons/shipcheck/core/version.gd
+        target: /out/godot3-version.gd
         bind:
           create_host_path: false
       # The Unity Core's version constant (E8), rewritten the same way.

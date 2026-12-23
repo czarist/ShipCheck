@@ -11,29 +11,32 @@ export MSYS_NO_PATHCONV := 1
 COMPOSE := docker compose -p shipcheck -f docker-compose.exporters.yml
 GODOT := $(COMPOSE) run --rm -T exporters-godot
 UNITY := $(COMPOSE) run --rm -T exporters-unity
+GODOT3 := $(COMPOSE) run --rm -T exporters-godot3
 HASH := \#
 
 EXPORTERS_UID := $(or $(shell id -u 2>/dev/null),1000)
 EXPORTERS_GID := $(or $(shell id -g 2>/dev/null),1000)
 export EXPORTERS_UID EXPORTERS_GID
 
-.PHONY: help build check-compose test unit unit-unity test-unity seam-unity unity-meta package-unity licenses version package fixture
+.PHONY: help build check-compose test unit unit-godot3 test-godot3 unit-unity test-unity seam-unity unity-meta package-unity licenses version package fixture
 
 help:
 	@echo Exporters lane targets:
-	@echo   test       the Godot unit tests and the 80 percent gate on its core, then the Unity Core tests and gate - called by make test-exporters
+	@echo   test       the Godot 4 unit tests and the 80 percent gate on its core, then the Godot 3 ones, then the Unity Core tests and gate - called by make test-exporters
+	@echo   test-godot3 the Godot 3.6.3 port: unit tests, conformance, parity with the 4.8 core and the 80 percent gate on its core
+	@echo   unit-godot3 the Godot 3 unit tests only
 	@echo   test-unity the Unity Core (C#, netstandard2.1) unit tests, coverlet and the 80 percent gate on lines, methods and classes
 	@echo   unit-unity the Unity Core unit tests only
 	@echo   unit       the Godot unit tests only
 	@echo   package    dist/shipcheck-godot-VERSION.zip, the plugin as a release asset (deterministic; SHIPCHECK_VERSION or the VERSION file)
 	@echo   fixture    dist/fixture/, the exports of the fixture game and its expectations, the input of the round trip (X20)
 	@echo   licenses   the shipped dependency inventory on stdout: empty by design - called by make inventory
-	@echo   version    writes SHIPCHECK_VERSION into the Godot version.gd, plugin.cfg and the Unity Core Version.cs - called by make version
-	@echo   build      builds the Godot and .NET test images once
+	@echo   version    writes SHIPCHECK_VERSION into the Godot version.gd (4.8 and 3.x), plugin.cfg and the Unity Core Version.cs - called by make version
+	@echo   build      builds the Godot 4, Godot 3 and .NET test images once
 
 # Built once; later runs reuse the image (testing doctrine item 4).
 build:
-	@$(COMPOSE) build exporters-godot exporters-unity
+	@$(COMPOSE) build exporters-godot exporters-godot3 exporters-unity
 
 # E11: every service on a locally built image carries its build source (a cold runner has no image to pull).
 check-compose:
@@ -42,7 +45,16 @@ check-compose:
 
 test: check-compose
 	@$(GODOT)
+	@$(GODOT3)
 	@$(UNITY)
+
+# E15: the Godot 3.6.3 port alone (GDScript 1): the conformance vectors, the parity tests against the 4.8 core read as
+# text, then the instrumented core and the 80% gate (godot3/tools/run-tests.sh).
+test-godot3:
+	@$(GODOT3)
+
+unit-godot3:
+	@$(GODOT3) unit
 
 # E8: the Unity Core alone (xunit on net11.0 over the netstandard2.1 Core, then coverlet and the gate).
 test-unity:

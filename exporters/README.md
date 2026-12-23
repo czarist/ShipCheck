@@ -18,6 +18,12 @@ exporters/
     Packages/com.shipcheck.exporter/Core/  the engine-free C# core (E8): the shipped source, netstandard2.1
     tests/                         the Core project, the xunit tests, the coverage gate (not shipped)
     tools/run-tests.sh             the in-container run
+  godot3/                          the Godot 3.6.3 port (E15 base): GDScript 1, its own tree, the same conformance vectors
+    Dockerfile                     Godot 3.6.3-stable headless, pinned by SHA-256 and SHA-512
+    project.godot                  the test project (not shipped)
+    addons/shipcheck/core/         the engine-free core: model, validator, writers, sink, messages, problems, the exact JSON reader
+    tests/                         runner, counter, unit tests, parity-allow.json (not shipped)
+    tools/                         run-tests.sh (the in-container run)
   godot/
     Dockerfile                     Godot 4.8-stable headless, pinned by SHA-256 and SHA-512
     project.godot                  the test project (not shipped)
@@ -39,11 +45,13 @@ Everything runs in Docker (Compose project `shipcheck`, no network, read-only mo
 | Command | What it does |
 | --- | --- |
 | `make -C exporters build` | Builds the image `shipcheck-exporters-godot:4.8-stable` once. `test` builds it on first use. |
-| `make -C exporters test` | Runs the unit tests, then runs the same tests again on an instrumented copy of the core and applies the coverage gate. Exit 0 only when both pass. |
+| `make -C exporters test` | Runs `check-compose`, then the Godot 4.8 unit tests and the coverage gate (the same tests again on an instrumented copy of the core), then the same for the Godot 3 port, then the Unity Core. Exit 0 only when all pass. |
+| `make -C exporters test-godot3` | The Godot 3.6.3 port alone: the unit tests, the conformance vectors, the parity tests against the 4.8 core and the 80% gate on `godot3/addons/shipcheck/core/`. |
+| `make -C exporters unit-godot3` | The Godot 3 unit tests only. |
 | `make -C exporters unit` | Runs the unit tests only. |
 | `make -C exporters test-unity` | The Unity Core only: xunit tests, coverlet and the 80% gate. `make test` runs the Godot half, then this. |
 | `make -C exporters unit-unity` | The Unity Core xunit tests only. |
-| `make -C exporters version SHIPCHECK_VERSION=0.6.0.0` | Writes the version into `godot/addons/shipcheck/core/version.gd`, `plugin.cfg` and `unity/.../Core/Version.cs`. It refuses a value that is not `MAJOR.MINOR.PATCH.BUILD`. The root `make version` passes the variable. |
+| `make -C exporters version SHIPCHECK_VERSION=0.6.0.0` | Writes the version into `godot/addons/shipcheck/core/version.gd`, `godot3/addons/shipcheck/core/version.gd`, `plugin.cfg` and `unity/.../Core/Version.cs`. It refuses a value that is not `MAJOR.MINOR.PATCH.BUILD`. The root `make version` passes the variable. |
 | `make -C exporters licenses` | Prints the shipped dependency inventory in the `DECISIONS.md` #24 format: only the header `# shipcheck-inventory v1`, because the lane ships no third-party code. It runs no container. |
 
 The root `Makefile` runs this lane (`make test-exporters`, `make version`, the licence check; X19), and `.github/workflows/exporters.yml` runs it on GitHub.
@@ -340,6 +348,35 @@ The image `shipcheck-exporters-dotnet:11.0.101` is pinned by digest and holds th
 
 Decisions taken here (and written into `docs/exporters.md` 0.1.7): no Unity version is claimed; draw calls are left out of the performance capture; handles and threads are not offered; input is polled once a frame from the legacy Input Manager, and the Input System is not subscribed to (feed `InputValue`); `themes` is not offered for Unity; a `ConstantPhysicalSize` scaler is refused.
 
+## The Godot 3 port (E15, `docs/exporters.md` 12)
+
+`godot3/` is a second tree for Godot **3.6.3-stable** (the only Godot 3 release claimed), written in GDScript 1 and shaped like `godot/`. It shares `exporters/conformance/` with the other engines and nothing else. E15 is its base: the image, the runner and the line counter, the exact JSON reader, and the engine-free core outside the captures and the UI (model, the seven validators and canonical writers, sink, hash, messages, problems). The captures (E16) and the build walk, the UI exports and the editor part (E17) are **not** in the tree yet, and nothing in it is a plugin yet (no `plugin.cfg`, no editor or runtime script, no package).
+
+- **Image.** `exporters/godot3/Dockerfile`: the official `Godot_v3.6.3-stable_linux_headless.64.zip`, SHA-256 `5164849c...ebe4` and SHA-512 checked, on the same pinned Debian base as the 4.8 image; local image `shipcheck-exporters-godot3:3.6.3-stable`. The 3.x headless build is the editor build with a dummy display, so the run needs no flag. The service `exporters-godot3` has no network, a read-only root, `cap_drop: ALL`, `no-new-privileges` and the host uid and gid, and passes `make -C exporters check-compose` in both modes.
+- **Runner.** `tests/run.gd` and `tests/case.gd` are the 4.8 runner ported. Godot 3 has no `OS.add_logger`, so `tools/run-tests.sh` reads the whole output of each step and fails on any line that starts with `ERROR:` or `SCRIPT ERROR:`, naming the last test that started. A test file that loads with a parse error fails by name.
+- **Coverage.** `tests/counting/` is the own line counter ported (source text, tabs, statements at bracket depth 0, a map file); only its hits holder changed (a constant Array, since GDScript 1 has no `static var`). The gate is at least 80% of lines, methods and classes of `godot3/addons/shipcheck/core/` (`DECISIONS.md` #52), measured on the instrumented copy in the container.
+- **JSON.** `core/json_reader.gd` is a strict reader: an integer literal in 64 bits is an `int` (no rounding), a number with a fraction or an exponent is a float (so a validator says `wrong_type`), a duplicate key, a trailing comma, a leading zero, a control character, text after the value and containers nested over 128 levels are errors (the formats need 6), and a `\u0000` escape and a byte order mark are errors (`char(0)` is the empty string in Godot 3, so a NUL would vanish), and a lone surrogate escape is kept so the validator can refuse the label. The runner reads its own coverage map with Godot's `JSON.parse`, because the core is instrumented at that point. One difference from the 4.8 reader, on purpose: `1.0` is a float here (the 4.8 test reader made it an int); no vector holds one.
+- **Conformance.** `tests/unit/test_conformance.gd` and `test_e1_acceptance.gd` feed the same vectors: the writers give each section 8.2 sample byte for byte (SHA-256 pinned in the documents), the manifest is compared as parsed content, and exactly 384 invalid cases give their codes.
+- **Parity (EX-19).** `tests/unit/test_parity.gd` reads the 4.8 core as text (mounted read-only at `/repo/exporters/godot/addons/shipcheck/core`) and fails when the `exporter.*` codes, their English texts or their order differ, when a constant of the core (a limit, a grammar, the version) differs, or when the core files or the public function names differ. A difference is allowed only in `tests/parity-allow.json`, each with its reason, and an entry that stops differing fails too. `make -C exporters version` writes both `version.gd` files.
+- **Traps hit** (`tests/unit/test_godot3_traps.gd`, `test_json_reader.gd`; each has a regression test named after it):
+
+  | Trap in Godot 3.6.3 | What the port does |
+  | --- | --- |
+  | `PoolIntArray` is 32 bits (5000000000 reads back 705032704) | no pool of 64-bit values in the core; times and sizes stay `int` and are written whole |
+  | `JSON.parse` makes every number a float, rounds above 2^53 and accepts a duplicate key | the exact reader |
+  | `String.to_int()` of 20 digits logs an engine error | the reader counts digits and makes a float before `to_int` |
+  | `Array.slice(a, b)` includes `b` | no `slice` in the core; the vector operations copy with a loop |
+  | `String.right(n)` is "from index n", not "the last n" | the alpha of a colour is read with `substr(7)` |
+  | a Dictionary is compared by reference (`{"a": [1]} == {"a": [1]}` is false) | `Case.same` compares by value and type; every `equal` goes through it |
+  | a built-in function name (`sign`, `log`, `range`, `min`, `max`, `abs`, `floor`, `hash`, `round`, `len`, `str`, `load`, `char`, `pow`, ...) or a keyword (`class`, `match`, `enum`, `self`, `is`, `as`) cannot name a variable | `text.gd` uses `prefix` for `sign`; a test scans the core |
+  | `var x := dictionary["a"]` (a Variant) is a parse error | an explicit type, `var x: String = ...` |
+  | no `static var`, `String.contains`, `unicode_at`, `rpad`, `path_join`, `is_absolute_path`, `FileAccess`, `DirAccess`, `is_empty`, `to_utf8_buffer`, `Array[T]` | `const _CACHE = [{}]` (a constant Array can be changed in place), `find`, `ord_at`, a loop, `plus_file`, `is_abs_path`, `File`, `Directory`, `empty`, `to_utf8`, `Array` |
+  | `OS.execute(path, args, blocking, output)` has another argument order; `File.get_as_text` re-splits lines | called in the 3.x order; text is read from the bytes |
+
+- **Network class names** (12.6): `test_security.gd` checks the 3.x names against `ClassDB`: `HTTPClient`, `HTTPRequest`, `StreamPeerTCP`, `StreamPeerSSL`, `TCP_Server`, `PacketPeerUDP`, `UDPServer`, `WebSocketClient`, `WebSocketServer`, `NetworkedMultiplayerENet`, `WebRTCPeerConnection` and `MultiplayerAPI` all exist in 3.6.3, and the source scan uses them.
+
+What is proved here is the engine-free core in Godot 3.6.3, headless, in a container. Not proved: other 3.x versions, a real display, a platform export, Windows, anything of the captures, the editor part or the UI exports (not in the tree yet), and a run through the backend (X26).
+
 ## Conformance vectors
 
 `conformance/` is the same for every engine (`docs/exporters.md` 4.4). The vectors were made like this:
@@ -411,6 +448,7 @@ Measured: `addons/shipcheck/core/**`, which is the shipped engine-free code. Not
 
 ## What is not proved here
 
+- **The Godot 3 port (E15) is only its base.** The captures are E16; the build walk, the UI exports, the editor plugin, the fixture and the package are E17. The core is proved in Godot 3.6.3 only, headless; the 3.x release templates, the GLES2 renderer and the other 3.x versions are not.
 - **The UI exports (E6) are proved only headless.** A `SubViewport` lays the scenes out with the engine's default font metrics; a real window, a real renderer, other fonts and the editor menu entry in a real editor window are not proved (the plugin is only loaded headless). Siblings drawn behind an element are not seen (declare `bg`); `CanvasLayer` order, `top_level`, hover and focus states, `visible_characters` and rich-text colours are not read; text overflow of a `Button` or a `RichTextLabel` is not reported; no locale matrix (text per language needs separate screens); content-scale stretch is not emulated; the platform safe area is deliberately not used.
 - **The Unity Core is not proved inside Unity.** It compiles as netstandard2.1 and passes the vectors and the limit tests in a plain .NET runtime; no Unity version has compiled or run it, and the seam of E9 is compiled only against stubs (`docs/manual-tests.md`). The Godot runtime node has not run inside a game with a window, a real renderer or a real scene switch: a headless child process and a fake `current_scene` prove the plumbing. Real draw-call numbers, real frame times, a real release export (the guard is proved with the debug-build flag as an argument; `OS.is_debug_build()` is true in the test binary) and Windows are not proved. The performance, stability, input and audio captures are built on the runtime core. E4 is proved only with synthetic events, `Input.parse_input_event` in a headless child and a synthetic clock: no real gamepad, no real renderer (GPU memory is 0 headless and refused), no real window focus or paused game, and `window_input` ordering is proved headless only. The manifest hook is proved only for a pack export; a platform export (an executable) needs export templates, which the image does not have, so whether the executable is final when the hook runs is not proved (use the command). The plugin has not been used from the editor window (only headless). Windows paths and a build folder on another file system are not proved. A build of exactly 100000 files is tested through the lowered limit (`max_files`), not with 100000 real files.
 - **Input events of a secondary window are not recorded.** The recording subscribes only to `window_input` of the root window, so an event that Godot delivers to another `Window` (a popup or a separate window of the game) is not recorded.
