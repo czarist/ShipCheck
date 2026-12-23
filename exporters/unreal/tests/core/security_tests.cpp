@@ -101,7 +101,7 @@ TEST_CASE("the include scan sees every spelling of an include") {
 
 TEST_CASE("the core includes only the standard library and its own headers") {
   const std::set<std::string> allowed = {"algorithm", "array",  "bitset",   "cerrno",        "charconv", "cstddef", "cstdint",
-                                         "filesystem", "fstream", "functional", "initializer_list", "limits",  "map",     "memory",
+                                         "cmath", "filesystem", "fstream", "functional", "initializer_list", "limits",  "map",     "memory", "set",
                                          "string",  "string_view", "system_error", "unordered_set", "utility", "vector"};
   std::size_t includes = 0;
   for (const std::string& path : Files(CoreRoot(), true)) {

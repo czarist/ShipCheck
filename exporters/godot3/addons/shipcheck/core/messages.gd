@@ -34,7 +34,7 @@ const TEXTS = {
 	"exporter.link_skipped": "{count} link(s) in the build folder were not followed and are not listed, the first is \"{path}\".",
 	"exporter.platform_omitted": "The platform \"{platform}\" is not a valid build.platform, so the member was left out.",
 	"exporter.sample_dropped": "{count} sample(s) were dropped, reason \"{reason}\": the format would refuse the row, and a row is never edited.",
-	"exporter.event_dropped": "{count} input row(s) were dropped, reason \"{reason}\": the format would refuse the row, and a row is never edited.",
+	"exporter.event_dropped": "{count} input row(s) were dropped, reason \"{reason}\": a row the format would refuse, or a call the full game-thread queue refused; neither is edited or kept.",
 	"exporter.counter_invalid": "The counter {position} (\"{id}\") is not valid: {reason}.",
 	"exporter.counter_unavailable": "The counter \"{id}\" reads \"{source}\", which Godot cannot measure here (the renderer is a dummy under the headless display server); nothing was started.",
 	"exporter.input_mapping_invalid": "The input mapping of the device \"{device}\", control \"{control}\" is not valid: {reason}.",

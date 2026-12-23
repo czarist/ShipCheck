@@ -28,6 +28,7 @@ struct Pair {
   const char* header;  // under kCore
   const char* klass;
   const char* script;  // under the Godot core
+  bool functions = true;  // false: the class is an object with instance methods, which this reader does not list
 };
 
 // The C++ classes that have a GDScript twin.
@@ -48,6 +49,17 @@ const Pair kPairs[] = {
     {"Formats/UiContrast.h", "UiContrast", "formats/ui_contrast.gd"},
     {"Formats/LayoutStress.h", "LayoutStress", "formats/layout_stress.gd"},
     {"Formats/SessionStability.h", "SessionStability", "formats/session_stability.gd"},
+    {"Capture/Rollover.h", "Rollover", "capture/rollover.gd"},
+    {"Capture/Guard.h", "Guard", "capture/guard.gd"},
+    {"Capture/Direction.h", "Direction", "capture/direction.gd"},
+    {"Capture/Session.h", "Session", "capture/session.gd", false},
+    {"Capture/Spool.h", "Spool", "capture/spool.gd", false},
+    {"Capture/Counters.h", "Counters", "capture/counters.gd"},
+    {"Capture/InputMapping.h", "InputMapping", "capture/input_mapping.gd"},
+    {"Capture/PerfCapture.h", "PerfCapture", "capture/perf_capture.gd", false},
+    {"Capture/StabilityCapture.h", "StabilityCapture", "capture/stability_capture.gd", false},
+    {"Capture/InputCapture.h", "InputCapture", "capture/input_capture.gd", false},
+    {"Capture/AudioCapture.h", "AudioCapture", "capture/audio_capture.gd", false},
 };
 
 struct Allowed {
@@ -56,6 +68,37 @@ struct Allowed {
   const char* name;  // the GDScript spelling
   const char* reason;
 };
+
+// A constant that has another name in C++ (its twin is looked up by the GDScript spelling in `gd`; the values must be equal).
+struct Alias {
+  const char* script;
+  const char* cpp;
+  const char* gd;
+  const char* reason;
+};
+
+const Alias kAliases[] = {
+    {"capture/guard.gd", "SESSION_ARG", "SESSION", "Session is a class of this core"},
+    {"capture/stability_capture.gd", "LIST_HEAD", "LIST", "named like the other heads of the captures"},
+    {"capture/input_capture.gd", "EVENTS_HEAD", "EVENTS", "Applied() is a method of the C++ class"},
+    {"capture/input_capture.gd", "APPLIED_HEAD", "APPLIED", "Applied() is a method of the C++ class"},
+    {"capture/audio_capture.gd", "AUDIO_HEAD", "AUDIO", "Audio is the name of this core's capture"},
+    {"capture/audio_capture.gd", "VISUAL_HEAD", "VISUAL", "named like AUDIO_HEAD"},
+};
+
+const Alias* AliasOf(const std::string& script, const std::string& cpp) {
+  for (const Alias& alias : kAliases) {
+    if (script == alias.script && cpp == alias.cpp) return &alias;
+  }
+  return nullptr;
+}
+
+bool IsAliasTarget(const std::string& script, const std::string& gd) {
+  for (const Alias& alias : kAliases) {
+    if (script == alias.script && gd == alias.gd) return true;
+  }
+  return false;
+}
 
 // What the C++ core and the 4.8 core may differ in, each with its reason.
 const Allowed kAllowed[] = {
@@ -93,6 +136,20 @@ const Allowed kAllowed[] = {
     {"function_only_in_cpp", "text.gd", "left", "GDScript has String.left()"},
     {"function_only_in_cpp", "text.gd", "lower", "GDScript has String.to_lower()"},
     {"function_only_in_cpp", "text.gd", "join", "GDScript has String.join()"},
+    {"constant_differs", "capture/rollover.gd", "SOFT_BYTES", "the same expression, spelled with the C++ constant (Bytes) instead of the GDScript one (BYTES)"},
+    {"constant_only_in_gd", "capture/rollover.gd", "SEGMENTS", "C++ has the table as Rollover::Segments(), a function over the format id"},
+    {"function_only_in_cpp", "capture/rollover.gd", "segments", "GDScript reads its SEGMENTS table directly"},
+    {"function_only_in_cpp", "capture/direction.gd", "from_forward_right", "the Unreal frame (forward is -Y, right is +X after the engine's own conversion); the GDScript and Unity cores take the vectors of their own engines"},
+    {"constant_only_in_gd", "capture/counters.gd", "RENDERER", "the C++ table of the renderer counters is in the .cpp file"},
+    {"constant_only_in_gd", "capture/counters.gd", "SOURCES", "the C++ table of the sources is in the .cpp file"},
+    {"constant_only_in_cpp", "capture/input_mapping.gd", "PAD", "GDScript writes the joypad device name where it uses it"},
+    {"constant_only_in_gd", "capture/input_mapping.gd", "ONE", "C++ has it as Conversion::One"},
+    {"constant_only_in_gd", "capture/input_mapping.gd", "UNREPRESENTABLE", "C++ has it as Conversion::Unrepresentable"},
+    {"constant_only_in_gd", "capture/input_mapping.gd", "SOURCE_KEYS", "the C++ table of the source members is in the .cpp file"},
+    {"constant_only_in_gd", "capture/input_mapping.gd", "SOURCE_KINDS", "the C++ table of the source kinds is in the .cpp file"},
+    {"constant_only_in_gd", "capture/input_mapping.gd", "SOURCE_TYPES", "the C++ table of the source types is in the .cpp file"},
+    {"function_only_in_gd", "capture/input_mapping.gd", "button", "C++ has it as Conversion::Button"},
+    {"function_only_in_gd", "capture/input_mapping.gd", "millionths", "C++ has it as Conversion::Millionths"},
 };
 
 // ---- reading source text -------------------------------------------------------------------------------------
@@ -314,11 +371,13 @@ TEST_CASE("the limits, grammars, file names and member lists are the same as the
     const std::map<std::string, std::string> gd = GdConstants(Env::Read(Env::Repo() + kGodot + pair.script));
     CHECK_MESSAGE((!cpp.constants.empty() || std::string(pair.klass) == "Messages" || std::string(pair.klass) == "Text" || std::string(pair.klass) == "Exporter"), std::string(pair.klass) << " constants found");
     for (const auto& constant : cpp.constants) {
-      const auto twin = gd.find(constant.first);
+      const Alias* alias = AliasOf(pair.script, constant.first);
+      const auto twin = gd.find(alias != nullptr ? alias->gd : constant.first);
       if (twin == gd.end()) {
         const Allowed* allowed = Find("constant_only_in_cpp", pair.script, constant.first);
         CHECK_MESSAGE(allowed != nullptr, std::string(pair.script) << ": " << constant.first << " is only in the C++ core");
       } else {
+        if (constant.second != twin->second && Find("constant_differs", pair.script, constant.first) != nullptr) continue;
         CHECK_MESSAGE(constant.second == twin->second,
                       std::string(pair.script) << ": " << constant.first << " is " << constant.second << " in C++ and " << twin->second << " in GDScript");
         compared++;
@@ -326,6 +385,7 @@ TEST_CASE("the limits, grammars, file names and member lists are the same as the
     }
     for (const auto& constant : gd) {
       if (cpp.constants.count(constant.first) != 0) continue;
+      if (IsAliasTarget(pair.script, constant.first)) continue;
       const Allowed* allowed = Find("constant_only_in_gd", pair.script, constant.first);
       CHECK_MESSAGE(allowed != nullptr, std::string(pair.script) << ": " << constant.first << " is only in the 4.8 core");
     }
@@ -337,6 +397,7 @@ TEST_CASE("the public functions are the same as the godot core's") {
   std::size_t compared = 0;
   for (const Pair& pair : kPairs) {
     const CppClass cpp = ReadClass(Env::Read(Env::Repo() + kCore + pair.header), pair.klass);
+    if (!pair.functions) continue;
     const std::vector<std::string> gd = GdFunctions(Env::Read(Env::Repo() + kGodot + pair.script));
     const std::set<std::string> ours(cpp.functions.begin(), cpp.functions.end());
     const std::set<std::string> theirs(gd.begin(), gd.end());
@@ -380,6 +441,7 @@ TEST_CASE("every allowed difference still exists, in the direction it says") {
     else if (kind == "constant_only_in_gd") CHECK_MESSAGE((!inCppConstant && inGdConstant), std::string(entry.script) << " " << name);
     else if (kind == "function_only_in_cpp") CHECK_MESSAGE((inCppFunction && !inGdFunction), std::string(entry.script) << " " << name);
     else if (kind == "function_only_in_gd") CHECK_MESSAGE((!inCppFunction && inGdFunction), std::string(entry.script) << " " << name);
+    else if (kind == "constant_differs") CHECK_MESSAGE((inCppConstant && inGdConstant && cpp.constants.at(name) != constants.at(name)), std::string(entry.script) << " " << name);
     else FAIL("unknown kind " << kind);
   }
 }

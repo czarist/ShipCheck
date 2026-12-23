@@ -68,6 +68,32 @@ run() {
   timeout 600 "$@"
 }
 
+# The live-bytes memory test (E21): its own program, the replaced allocation functions would disturb doctest. It
+# must pass clean and must FAIL with each injected fault (kept rows, a 16-byte leak per row): a test that cannot
+# fail proves nothing.
+mem_dir="$work/build-memory"
+mkdir -p "$mem_dir"
+build_core "$mem_dir" c++17 ""
+g++ -std=c++17 -Wall -Wextra -Wpedantic -Werror -O1 -I"$public" "$work/tests/memory/memory_main.cpp" "$mem_dir/libcore.a" -o "$mem_dir/memory"
+run "memory test (clean)" "$mem_dir/memory"
+# A red run counts only when the program itself says so: exit code 1 and one of its two failure texts. A crash (134,
+# 139), an OOM kill (137) or a timeout (124) is not a test that caught the fault.
+for driver in perf stability input audio; do
+  for fault in keep leak; do
+    echo "== memory test, $driver driver, injected fault: $fault (must fail with its own message)"
+    log="$mem_dir/inject-$driver-$fault.log"
+    set +e
+    timeout 600 "$mem_dir/memory" "--only=$driver" "--inject=$fault" > "$log" 2>&1
+    code=$?
+    set -e
+    if [ "$code" -ne 1 ] || ! grep -q 'MEMORY CEILING EXCEEDED\|LIVE HEAP GREW' "$log"; then
+      cat "$log" >&2
+      echo "memory test ($driver, $fault): exit code $code and no failure text of its own: not a proof" >&2
+      exit 1
+    fi
+  done
+done
+
 for std in c++17 c++20; do
   if [ "$mode" = unit ] && [ "$std" = c++20 ]; then
     break
@@ -85,6 +111,15 @@ done
 if [ "$mode" = unit ]; then
   exit 0
 fi
+
+# The undefined-behaviour run (E21 review): the core and its tests again under UBSan, every report fatal, so a signed
+# overflow or a bad shift in the core fails here and not only on some other compiler.
+ub="$work/ubsan"
+mkdir -p "$ub"
+echo "== core under UBSan"
+build_core "$ub" c++17 "-fsanitize=undefined -fno-sanitize-recover=all"
+compile_tests "$ub" c++17 "$ub/core-tests" "-fsanitize=undefined -fno-sanitize-recover=all" "$work"/tests/core/*.cpp
+run "core tests (UBSan)" "$ub/core-tests" "$@"
 
 # The coverage run: C++17, no optimisation, the core only (the tests are not measured).
 cov="$work/coverage"
