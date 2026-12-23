@@ -11,7 +11,7 @@ const Text = preload("res://addons/shipcheck/core/text.gd")
 
 const FORMAT := "shipcheck.perf-capture"
 const SUFFIX := ".perf-capture.json"
-const ID := "^[a-z][a-z0-9_]{0,31}$"
+const ID := "^[a-z][a-z0-9_]{0,31}\\z"
 const METRICS := {"drawCalls": 100000000, "memoryBytes": 1099511627775}
 const MAX_SCENES := 32
 const MAX_MARKERS := 10000

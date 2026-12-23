@@ -29,6 +29,7 @@ var session := Session.new()
 var samples_written := 0
 var _resources: Array = []
 var _spools: Array = []
+var _open_error := FAILED  # the error of the spool that could not be opened, kept past the discard
 var _counts := PackedInt64Array()
 var _last := PackedInt64Array()
 var _labels := {}
@@ -128,6 +129,7 @@ func _begin_segment(continued: bool) -> bool:
 		var spool := Spool.new()
 		_spools.append(spool)
 		if not spool.open(session.spool_path(KIND_PREFIX + resource["id"]), 2, BUFFER_ROWS):
+			_open_error = spool.error  # kept: the discard below empties the list that `_spool_error` would read
 			_discard_spools()
 			return false
 	return true
@@ -143,7 +145,7 @@ func _spool_error() -> int:
 	for spool in _spools:
 		if spool.failed:
 			return spool.error
-	return FAILED
+	return _open_error
 
 
 ## True once per interval (the first call always): the caller reads the counters and calls `sample` for each.

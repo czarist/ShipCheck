@@ -9,7 +9,7 @@ const Zipper = preload("res://tools/zipper.gd")
 const ROOT = "addons/shipcheck"
 ## The kinds of file the plugin has: scripts, the plugin descriptor, a Theme or Resource, text.
 const KINDS = ["gd", "cfg", "tres", "md", "txt"]
-const VERSION_FORMAT = "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$"
+const VERSION_FORMAT = "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+\\z"
 
 
 static func _bytes(path: String) -> PoolByteArray:

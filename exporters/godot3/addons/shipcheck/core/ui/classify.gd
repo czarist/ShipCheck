@@ -11,7 +11,7 @@ extends Reference
 const Check = preload("res://addons/shipcheck/core/check.gd")
 const Colour = preload("res://addons/shipcheck/core/ui/colour.gd")
 
-const ID = "^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}$"
+const ID = "^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}\\z"
 const ID_MAX = 64
 ## The marks, with the type of the value each takes (metadata `shipcheck_<name>`; `decor` and `skip` may
 ## also be a group of that name).

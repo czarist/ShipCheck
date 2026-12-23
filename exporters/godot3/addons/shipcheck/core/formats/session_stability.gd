@@ -10,7 +10,7 @@ const Text = preload("res://addons/shipcheck/core/text.gd")
 
 const FORMAT = "shipcheck.session-stability"
 const SUFFIX = ".session-stability.json"
-const ID = "^[a-z][a-z0-9_]{0,39}$"
+const ID = "^[a-z][a-z0-9_]{0,39}\\z"
 ## Each kind and the units it may have (2.5: `other` is either).
 const UNITS_OF = {
 	"memory": ["bytes"], "gpu_memory": ["bytes"], "handles": ["count"], "threads": ["count"],

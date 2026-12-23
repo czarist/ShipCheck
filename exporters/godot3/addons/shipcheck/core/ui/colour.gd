@@ -5,7 +5,7 @@ extends Reference
 
 const Check = preload("res://addons/shipcheck/core/check.gd")
 
-const HEX = "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+const HEX = "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?\\z"
 
 
 ## floor(n / 255) of a small non-negative int, exact: a float division of such ints never lands on the wrong

@@ -16,6 +16,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 - X25: `make check-builds` no longer decides by image name: a service without `build:` must use an image pinned by digest or from a repository on `infra/pulled-images.txt` (the images the project pulls), and `make check-builds-list` fails on a list entry no Compose file uses; the selftest injects an offender with a non-shipcheck name.
 - Docs: the seven READMEs name the engine exporters in the status line and the stack table, `docs/SPEC.md` and `docs/modules.md` describe them, `CONTRIBUTING.md` lists the `exporters/` folder, `docs/testing.md` gets the acceptance rows of E10 to E13, X23 and X24, and the project layout of `README.zh-TW.md` is in Traditional Chinese.
 
+### Fixed
+
+- E18: in both Godot trees every grammar of the shipped core anchored with `$` (ids, groups, platform, SHA-256, colours, stems, suffixes, scene and theme paths, the spool and count switches) accepted a trailing line feed (`"#aabbcc\n"` passed the colour grammar), because `$` also matches before a final line feed; they end with `\z` now, with a regression test per grammar for `\n`, `\r\n` and `\r` (`test_trailing_newline.gd`, the Unity Core already used `\z`). The 4.8 test runner can no longer read a runtime error in `_run` as success or hang on it (`_run` and its exit code are untyped, a non-integer is exit 2, a `timeout` surrounds each Godot step; an injected runtime error was shown red with exit 2 in 4 s and then removed). The 4.8 session stability capture keeps the engine's error of a spool that cannot be opened instead of the generic `FAILED` (regression test).
+
 ## [0.7.0.2] - 2026-12-21
 
 ### Added

@@ -301,6 +301,19 @@ func test_a_spool_that_cannot_be_created_refuses_the_start() -> void:
 	equal(problems[0]["error"], ERR_FILE_CANT_OPEN, "with the engine's own error, not a placeholder")
 
 
+func test_regression_a_failed_spool_open_keeps_the_real_error_not_failed() -> void:
+	# The spools of the file were discarded before `_spool_error` looked for the one that failed, so the start was
+	# refused with the generic FAILED (1) instead of the error of the open.
+	var folder = scratch("stab-spool-error")
+	Directory.new().make_dir(folder.plus_file("s.stab_nodes.shipcheck-spool"))
+	var cap = Stability.new()
+	var problems = cap.start(_config(folder))
+	equal(problems[0]["code"], "exporter.spool_failed", "refused")
+	equal(problems[0]["step"], "open", "at the open")
+	check(problems[0]["error"] != FAILED and problems[0]["error"] != OK, "with the engine's own error, not FAILED: " + str(problems[0]["error"]))
+	equal(problems[0]["error"], ERR_FILE_CANT_OPEN, "can't open the file")
+
+
 func test_a_failing_spool_stops_the_capture_and_says_why() -> void:
 	var cap = _started("stab-fail-put")
 	cap._spools[0].failed = true

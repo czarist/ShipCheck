@@ -33,9 +33,9 @@ const UiContrast = preload("res://addons/shipcheck/core/formats/ui_contrast.gd")
 const CONTRAST = "ui_contrast"
 const LAYOUT = "layout_stress"
 const KEYS = ["screens", "themes", "reference", "resolutions", "safe_area", "frames", "backdrop", "strict", "stem", "name", "engine", "build", "signature"]
-const NAME = "^[A-Za-z0-9_-]{1,24}$"
-const SCENE = "^res://[^\\\\:]{1,240}\\.(tscn|scn)$"
-const THEME = "^res://[^\\\\:]{1,240}\\.(tres|res)$"
+const NAME = "^[A-Za-z0-9_-]{1,24}\\z"
+const SCENE = "^res://[^\\\\:]{1,240}\\.(tscn|scn)\\z"
+const THEME = "^res://[^\\\\:]{1,240}\\.(tres|res)\\z"
 const MAX_VIEWPORT = 32768
 const INSETS = ["left", "top", "right", "bottom"]
 ## What `strict` refuses: the codes that name an omission or a half-finished layout.

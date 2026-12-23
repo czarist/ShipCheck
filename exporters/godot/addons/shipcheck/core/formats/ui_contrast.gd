@@ -11,8 +11,8 @@ const Text = preload("res://addons/shipcheck/core/text.gd")
 
 const FORMAT := "shipcheck.ui-contrast"
 const SUFFIX := ".ui-contrast.json"
-const ID := "^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}$"
-const COLOUR := "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"
+const ID := "^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}\\z"
+const COLOUR := "^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?\\z"
 const KINDS := ["text", "component", "exempt"]
 const MAX_SCREENS := 100
 const MAX_ELEMENTS := 5000

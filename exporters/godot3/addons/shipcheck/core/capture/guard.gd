@@ -13,7 +13,7 @@ const SEGMENTS = "--shipcheck-max-segments="
 const KINDS = "--shipcheck-kinds="
 ## The captures a session may run: the performance capture, the session stability series, the input sequence, the audio cue log.
 const KIND_NAMES = ["performance", "stability", "input", "audio"]
-const COUNT = "^[1-9][0-9]{0,2}$"
+const COUNT = "^[1-9][0-9]{0,2}\\z"
 
 
 ## The problems that stop a start, none when it may go ahead. `requested` is a call from game code, the

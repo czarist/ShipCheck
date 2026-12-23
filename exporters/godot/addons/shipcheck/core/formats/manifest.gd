@@ -11,9 +11,9 @@ const Text = preload("res://addons/shipcheck/core/text.gd")
 
 const FORMAT := "shipcheck.manifest"
 const NAME := "shipcheck.manifest.json"
-const GROUP := "^[a-z][a-z0-9_]{0,39}$"
-const PLATFORM := "^[a-z0-9][a-z0-9_.-]{0,39}$"
-const SHA256 := "^[0-9a-f]{64}$"
+const GROUP := "^[a-z][a-z0-9_]{0,39}\\z"
+const PLATFORM := "^[a-z0-9][a-z0-9_.-]{0,39}\\z"
+const SHA256 := "^[0-9a-f]{64}\\z"
 const MAX_FILES := 100000
 const MAX_REFERENCES := 1000
 const MAX_ALL_REFERENCES := 500000

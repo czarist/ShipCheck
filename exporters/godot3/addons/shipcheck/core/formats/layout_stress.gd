@@ -12,7 +12,7 @@ const Text = preload("res://addons/shipcheck/core/text.gd")
 
 const FORMAT = "shipcheck.layout-stress"
 const SUFFIX = ".layout-stress.json"
-const ID = "^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}$"
+const ID = "^[A-Za-z0-9][A-Za-z0-9_./:-]{0,63}\\z"
 const KINDS = ["button", "text", "image", "container", "decor"]
 const MAX_LAYOUTS = 120
 const MAX_ELEMENTS = 1000

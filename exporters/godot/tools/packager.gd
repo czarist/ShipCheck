@@ -10,7 +10,7 @@ const ROOT := "addons/shipcheck"
 ## The kinds of file the plugin has: scripts, the plugin descriptor, a Theme or Resource, text, the id files
 ## that Godot 4.4+ writes beside a script.
 const KINDS := ["gd", "cfg", "tres", "md", "txt", "uid"]
-const VERSION_FORMAT := "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$"
+const VERSION_FORMAT := "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+\\z"
 
 
 ## {"ok", "entries", "error"}: every file below `addon` as `addons/shipcheck/<path>`, plus the `extras` (a

@@ -11,7 +11,7 @@ const Text = preload("res://addons/shipcheck/core/text.gd")
 
 const FORMAT = "shipcheck.input-sequence"
 const SUFFIX = ".input-sequence.json"
-const ID = "^[a-z][a-z0-9_]{0,31}$"
+const ID = "^[a-z][a-z0-9_]{0,31}\\z"
 const KINDS = ["gamepad", "keyboard", "mouse"]
 const TYPES = ["axis", "trigger", "button"]
 const TYPES_OF = {"gamepad": ["axis", "trigger", "button"], "keyboard": ["button"], "mouse": ["axis", "button"]}

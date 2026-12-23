@@ -15,7 +15,7 @@ const RUNNING = "running"
 const STOPPED = "stopped"
 const EXHAUSTED = "exhausted"
 const FAILED = "failed"
-const STALE = "^[A-Za-z0-9_-]{1,64}\\.[a-z0-9_]{1,48}\\.shipcheck-spool$"
+const STALE = "^[A-Za-z0-9_-]{1,64}\\.[a-z0-9_]{1,48}\\.shipcheck-spool\\z"
 
 var state = IDLE
 var folder = ""

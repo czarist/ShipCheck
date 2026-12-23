@@ -25,7 +25,7 @@ class ErrorCount extends Logger:
 
 
 var errors := ErrorCount.new()
-var exit_code := 2
+var exit_code = 2  # untyped on purpose: a failed `_run` gives null, which a typed variable would refuse and then never quit
 var finished := false
 
 
@@ -39,11 +39,12 @@ func _process(_delta: float) -> bool:
 	if not finished:
 		finished = true
 		exit_code = _run(OS.get_cmdline_user_args())
-		quit(exit_code)
+		# A runtime error inside `_run` makes it return null: that is a broken runner, exit code 2, never a hang.
+		quit(exit_code if typeof(exit_code) == TYPE_INT else 2)
 	return true
 
 
-func _run(args: PackedStringArray) -> int:
+func _run(args: PackedStringArray):  # no `-> int`: after a runtime error a typed function returns 0, which would read as "all passed"
 	var filter := _option(args, "--filter")
 	var map_path := _option(args, "--coverage")
 	var map := {}

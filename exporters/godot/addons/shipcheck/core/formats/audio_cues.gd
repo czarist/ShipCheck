@@ -10,7 +10,7 @@ const Text = preload("res://addons/shipcheck/core/text.gd")
 
 const FORMAT := "shipcheck.audio-cues"
 const SUFFIX := ".audio-cues.json"
-const ID := "^[a-z][a-z0-9_]{0,39}$"
+const ID := "^[a-z][a-z0-9_]{0,39}\\z"
 const ROLES := ["gameplay", "flavor"]
 const MAX_CUES := 64
 const MAX_VISUALS := 64

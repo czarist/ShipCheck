@@ -19,7 +19,8 @@ cp -R /repo/exporters/godot "$work"
 
 run() {
   # The Linux build looks for fontconfig at start and says so on stderr; the headless tests need no font.
-  godot --headless --path "$work" --script res://tests/run.gd -- "$@"
+  # A hang fails the step (exit 124) instead of waiting for the CI job limit.
+  timeout 600 godot --headless --path "$work" --script res://tests/run.gd -- "$@"
 }
 
 echo "== unit tests (Godot $(godot --version 2>/dev/null))"
@@ -27,5 +28,5 @@ run "$@"
 [ "$mode" = unit ] && exit 0
 
 echo "== coverage of addons/shipcheck/core"
-godot --headless --path "$work" --script res://tests/counting/instrument.gd -- /tmp/coverage-map.json
+timeout 600 godot --headless --path "$work" --script res://tests/counting/instrument.gd -- /tmp/coverage-map.json
 run --coverage /tmp/coverage-map.json "$@"

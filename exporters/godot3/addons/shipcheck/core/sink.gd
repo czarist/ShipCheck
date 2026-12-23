@@ -12,8 +12,8 @@ extends Reference
 
 const MAX_BYTES = 8388608  # 8 MiB, the file limit of every format
 const MAX_SERIAL = 999
-const STEM = "^[A-Za-z0-9_-]{1,64}$"
-const SUFFIX = "^(\\.[a-z0-9-]+)+\\.json$"
+const STEM = "^[A-Za-z0-9_-]{1,64}\\z"
+const SUFFIX = "^(\\.[a-z0-9-]+)+\\.json\\z"
 const PARTIAL = ".partial"
 
 
