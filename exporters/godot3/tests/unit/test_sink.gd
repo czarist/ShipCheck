@@ -2,6 +2,7 @@ extends "res://tests/case.gd"
 ## The file sink (docs/exporters.md 4.1, 4.3): temporary file and rename, series names, never overwrite,
 ## the size limit, the folder checks, and no temporary file left after a failure.
 
+const Hash = preload("res://addons/shipcheck/core/hash.gd")
 const Sink = preload("res://addons/shipcheck/core/sink.gd")
 
 const SUFFIX = ".input-sequence.json"
@@ -129,3 +130,15 @@ func test_a_folder_that_cannot_be_written_fails_at_open() -> void:
 	equal(result["problems"][0]["step"], "open", "the step")
 	check(result["problems"][0]["error"] != OK, "an error code")
 	equal(_names(locked), [], "nothing written")
+
+
+func test_the_hash_of_a_file_an_empty_input_and_a_chunk_size_that_reads_nothing() -> void:
+	var folder := scratch("hash")
+	write_text(folder.plus_file("a.txt"), "abc")
+	var found := Hash.file_sha256(folder.plus_file("a.txt"))
+	equal(found["sha256"], "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "SHA-256 of abc")
+	equal(found["size"], 3, "its size")
+	equal(Hash.file_sha256(folder.plus_file("none.txt"))["ok"], false, "a file that is not there")
+	equal(Hash.bytes_sha256(PoolByteArray()), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "SHA-256 of nothing")
+	var stuck := Hash.file_sha256(folder.plus_file("a.txt"), 0)
+	equal([stuck["ok"], stuck["size"]], [true, 0], "a chunk that reads nothing ends the loop instead of spinning")

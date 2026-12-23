@@ -116,3 +116,31 @@ static func regex(pattern: String) -> RegEx:
 	var compiled := RegEx.new()
 	compiled.compile(pattern)
 	return compiled
+
+
+## Whether `text` holds `part` (Godot 3 has no `String.contains`).
+static func has(text: String, part: String) -> bool:
+	return text.find(part) != -1
+
+
+## Runs a script in a fresh Godot process on a pristine copy of the project (never the instrumented core):
+## {"code", "output"}. `args` go after `--`.
+static func child(script: String, args: Array, name: String = "child-project") -> Dictionary:
+	var project := scratch(name)
+	OS.execute("cp", ["-R", REPO.plus_file("exporters/godot3/."), project], true)
+	var output := []
+	var arguments := ["--path", project, "--script", script, "--"]
+	arguments.append_array(args)
+	var code := OS.execute(OS.get_executable_path(), arguments, true, output, true)
+	return {"code": code, "output": PoolStringArray(output).join("\n")}
+
+
+## How many times `part` occurs in `text`. Godot 3's `String.count` is quadratic (a 400 KB text takes 0.6 s, a 6 MB one
+## minutes), so a count of a large text is a split, which is linear.
+static func occurrences(text: String, part: String) -> int:
+	return text.split(part, true).size() - 1
+
+
+## The last `count` characters of `text` (Godot 3's `String.right` counts from the start).
+static func tail(text: String, count: int) -> String:
+	return text.substr(max(0, text.length() - count), count)

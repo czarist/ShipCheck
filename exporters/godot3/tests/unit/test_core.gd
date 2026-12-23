@@ -184,21 +184,15 @@ func test_the_format_table() -> void:
 
 
 ## The codes whose text is defined (the 4.8 file, byte for byte, for parity) but whose code is not in the Godot 3
-## tree yet: the captures (E16), the build walk and the UI part (E17). A code that starts to be used must leave
+## tree yet: the build walk and the UI part (E17). A code that starts to be used must leave
 ## this list, so the list shrinks to nothing when the port is complete.
 const PENDING = [
-	"exporter.capture_not_requested", "exporter.capture_release_blocked", "exporter.capture_already_running",
-	"exporter.config_invalid", "exporter.switch_invalid", "exporter.scene_id_invalid", "exporter.scene_unmapped",
-	"exporter.frame_dropped", "exporter.marker_dropped", "exporter.segment_empty", "exporter.segments_exhausted",
-	"exporter.spool_failed", "exporter.spool_discarded", "exporter.build_folder_missing", "exporter.path_invalid",
-	"exporter.limit_files", "exporter.file_unreadable", "exporter.reference_missing", "exporter.pattern_unmatched",
-	"exporter.link_skipped", "exporter.platform_omitted", "exporter.sample_dropped", "exporter.event_dropped",
-	"exporter.counter_invalid", "exporter.counter_unavailable", "exporter.input_mapping_invalid",
-	"exporter.input_action_missing", "exporter.hook_output_unsupported", "exporter.cue_role_missing",
-	"exporter.cue_event_dropped", "exporter.direction_mismatch", "exporter.mark_invalid", "exporter.id_too_long",
-	"exporter.id_invalid", "exporter.element_unmarked", "exporter.element_assumed", "exporter.background_unknown",
+	"exporter.build_folder_missing", "exporter.path_invalid", "exporter.limit_files", "exporter.file_unreadable",
+	"exporter.reference_missing", "exporter.pattern_unmatched", "exporter.link_skipped", "exporter.platform_omitted",
+	"exporter.hook_output_unsupported", "exporter.mark_invalid", "exporter.id_too_long", "exporter.id_invalid",
+	"exporter.element_unmarked", "exporter.element_assumed", "exporter.background_unknown",
 	"exporter.element_unresolved", "exporter.layout_unstable", "exporter.limit_elements", "exporter.limit_interactive",
-	"exporter.limit_exports", "exporter.strict_failed", "exporter.resource_unreadable", "exporter.rollover_forced",
+	"exporter.limit_exports", "exporter.strict_failed", "exporter.resource_unreadable",
 ]
 
 ## The parameters each code is given (a problem Dictionary or a counted note), the contract of its text.

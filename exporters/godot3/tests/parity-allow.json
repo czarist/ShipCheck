@@ -1,8 +1,7 @@
 {
   "about": "What the Godot 3 core and the Godot 4.8 core may differ in, each with its reason (docs/exporters.md 12.4). The parity test (tests/unit/test_parity.gd) fails on any other difference, and on an entry here that no longer differs. Paths are relative to addons/shipcheck/core.",
   "only_in_4_8": {
-    "_temporary": "the three prefixes below are TEMPORARY: each is removed when its task ports the folder (capture/ in E16; ui/ and build/ in E17), and the entry fails the run once a file of it exists in both trees",
-    "capture/": "the runtime captures are ported in E16",
+    "_temporary": "the two prefixes below are TEMPORARY: each is removed when its task ports the folder (ui/ and build/ in E17), and the entry fails the run once a file of it exists in both trees",
     "ui/": "the UI contrast and layout code is ported in E17",
     "build/": "the build walk and hashing walk move to E17, with the manifest hook and command"
   },
@@ -14,7 +13,11 @@
       "integers": "the 4.8 reader turns the floats of JSON.parse_string back into ints; the Godot 3 reader returns ints and floats as written"
     }
   },
-  "functions_only_in_3": {},
+  "functions_only_in_3": {
+    "capture/guard.gd": {
+      "user_args": "Godot 3 has no OS.get_cmdline_user_args: the user arguments are those after the first `--` of OS.get_cmdline_args (12.5)"
+    }
+  },
   "constants_only_in_4_8": {
     "model.gd": {
       "MAX_SAFE": "only integers() uses it, and the Godot 3 reader has no integers()"

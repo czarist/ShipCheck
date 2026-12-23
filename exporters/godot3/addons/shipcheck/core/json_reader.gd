@@ -33,7 +33,7 @@ func parse(text: String) -> Dictionary:
 	if _error_at < 0 and _at < _text.length():
 		_fail()
 	if _error_at >= 0:
-		return {"ok": false, "value": null, "line": _text.left(_error_at).count("\n") + 1}
+		return {"ok": false, "value": null, "line": _text.left(_error_at).split("\n").size()}
 	return {"ok": true, "value": value, "line": 0}
 
 

@@ -147,6 +147,12 @@ func _gate(map: Dictionary) -> bool:
 		totals["classes"][0] += 1 if covered else 0
 		totals["classes"][1] += 1
 		print("  %-60s %4d/%-4d %3d/%-3d %s" % [file["path"], lines[0], lines[1], methods[0], methods[1], "covered" if covered else "NOT covered (%d of %d methods fully executed)" % [full, methods[1]]])
+		if not covered:
+			var missed := []
+			for line in file["lines"]:
+				if not hit[int(line)]:
+					missed.append(int(line))
+			print("      lines never executed: " + str(missed))
 	var held := true
 	for measure in ["lines", "methods", "classes"]:
 		var pair: Array = totals[measure]

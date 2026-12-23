@@ -62,7 +62,7 @@ func test_the_exporter_label_comes_right_after_the_format_version() -> void:
 		var text: String = format.write(model).get_string_from_utf8()
 		var line := "\"formatVersion\": 1,\n" + ("  " if vector["format"] == "manifest" else "") + "\"x-exporter\": \"" + Exporter.signature() + "\",\n"
 		check(text.find(line) != -1, vector["model"] + ": the label after formatVersion")
-		equal(text.count("x-exporter"), 1, vector["model"] + ": one label")
+		equal(occurrences(text, "x-exporter"), 1, vector["model"] + ": one label")
 
 
 func test_a_colour_is_written_in_lower_case() -> void:

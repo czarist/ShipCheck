@@ -6,6 +6,8 @@ extends "res://tests/case.gd"
 
 const Exporter = preload("res://addons/shipcheck/core/exporter.gd")
 const Formats = preload("res://addons/shipcheck/core/formats.gd")
+const JsonReader = preload("res://addons/shipcheck/core/json_reader.gd")
+const Stability = preload("res://addons/shipcheck/core/capture/stability_capture.gd")
 const Hash = preload("res://addons/shipcheck/core/hash.gd")
 const Vectors = preload("res://tests/support/vectors.gd")
 const CaseScript = preload("res://tests/case.gd")
@@ -136,3 +138,98 @@ func _gd(folder: String, found: Array) -> void:
 			found.append(folder.plus_file(name))
 	for name in names(folder, true):
 		_gd(folder.plus_file(name), found)
+
+
+## E16. `String.count` is quadratic (a 400 KB text takes 0.6 s here): the JSON reader's error line used it, so a
+## document of megabytes with its error at the end took minutes. The line is now a split, which is linear.
+func test_string_count_is_quadratic_and_the_error_line_of_a_large_document_does_not_use_it() -> void:
+	var small := "x\n".repeat(50000)
+	var big := "x\n".repeat(200000)
+	var started := OS.get_ticks_msec()
+	small.count("\n")
+	var small_ms := OS.get_ticks_msec() - started
+	started = OS.get_ticks_msec()
+	big.count("\n")
+	var big_ms := OS.get_ticks_msec() - started
+	check(big_ms > small_ms * 4 or big_ms < 20, "count of 4 times the text takes about 16 times as long (%d ms, then %d ms)" % [small_ms, big_ms])
+	# The reader (instrumented in the coverage run, so no timing here) never calls `count`, and its error line is right.
+	check(not (".count(" in read_text("res://addons/shipcheck/core/json_reader.gd")), "the reader does not use String.count")
+	var parsed: Dictionary = JsonReader.new().parse("[\n" + "1,\n".repeat(20000) + "x")
+	equal(parsed["ok"], false, "refused")
+	equal(parsed["line"], 20002, "at its last line")
+	equal(occurrences(big, "\n"), 200000, "the count of the tests is a split")
+
+
+## E16. A PoolByteArray (like every Pool array) is passed by value: a function that appends to its parameter, or to
+## an element it took out of an Array, changes a copy. The captures keep the file under construction in a member (`_out`).
+class Holder:
+	var data := PoolByteArray()
+
+	func add() -> void:
+		data.append(1)
+
+
+func test_a_pool_array_is_passed_by_value_so_the_captures_keep_the_file_in_a_member() -> void:
+	var bytes := PoolByteArray()
+	_append(bytes)
+	equal(bytes.size(), 0, "the caller's array is unchanged")
+	var holder := [PoolByteArray()]
+	holder[0].append(1)
+	equal(holder[0].size(), 0, "an element taken out of an Array is a copy")
+	var member := Holder.new()
+	member.add()
+	equal(member.data.size(), 1, "an array in a member is changed in place")
+	equal(typeof(Stability.new()._out), TYPE_RAW_ARRAY, "the stability capture holds its file in a member")
+
+
+func _append(bytes: PoolByteArray) -> void:
+	bytes.append(1)
+
+
+## E16. The parser types `min`, `max`, `abs` and `sign` as returning a float, so `return min(a, b)` in a function declared
+## `-> int` is a parse error ("The returned value type (float) doesn't match the function return type (int)") although the
+## value at run time is an int. The capture core never returns one of them: it compares, or casts with `int()`.
+func test_min_max_abs_and_sign_are_ints_at_run_time_and_floats_to_the_parser_so_the_core_does_not_return_them() -> void:
+	equal(typeof(sign(-3)), TYPE_INT, "sign of an int is an int when it runs")
+	equal(typeof(abs(-3)), TYPE_INT, "abs of an int is an int when it runs")
+	equal(typeof(min(1, 2)), TYPE_INT, "min of ints is an int when it runs")
+	var files := []
+	_gd("res://addons/shipcheck/core/capture", files)
+	for path in files:
+		for line in read_text(path).split("\n"):
+			var code: String = line.strip_edges()
+			check(regex("^return (?:min|max|abs|sign)\\(").search(code) == null, "%s returns a min, max, abs or sign: %s" % [path, code])
+
+
+## E16. An Array of Arrays cannot be sorted (`bad comparison function; sorting will be broken`, which the runner
+## treats as a failure): a capture never sorts rows, and the synthetic sessions sort one integer key.
+func test_an_array_of_arrays_is_not_sortable_so_the_samples_sort_integer_keys() -> void:
+	var keys := [3, 1, 2]
+	keys.sort()
+	equal(keys, [1, 2, 3], "integers sort")
+
+
+## E16. `ProjectSettings.get_setting` of a setting that does not exist logs an engine error in Godot 3 (4.8 takes
+## a default): the runtime script asks `has_setting` first.
+func test_the_runtime_script_asks_has_setting_before_get_setting() -> void:
+	var text := read_text("res://addons/shipcheck/runtime/shipcheck.gd")
+	check("ProjectSettings.has_setting(prefix + name)" in text, "has_setting guards the read")
+	equal(occurrences(text, "ProjectSettings.get_setting("), 1, "one read, the guarded one")
+
+
+## E16. `Input.parse_input_event` only buffers the event under the dummy display driver of a headless run: nothing
+## reaches `_input` or the input state until `Input.flush_buffered_events()` (checked in 3.6.3). Every test that
+## injects an event flushes, and the poll of the runtime script sees the state after the flush.
+func test_a_parsed_input_event_waits_for_a_flush() -> void:
+	var motion := InputEventJoypadMotion.new()
+	motion.axis = 3
+	motion.axis_value = 0.5
+	Input.parse_input_event(motion)
+	equal(Input.get_joy_axis(0, 3), 0.0, "before the flush the engine has not seen it")
+	Input.flush_buffered_events()
+	equal(Input.get_joy_axis(0, 3), 0.5, "after the flush it has")
+	var rest := InputEventJoypadMotion.new()
+	rest.axis = 3
+	Input.parse_input_event(rest)
+	Input.flush_buffered_events()
+	equal(Input.get_joy_axis(0, 3), 0.0, "and back at rest")
