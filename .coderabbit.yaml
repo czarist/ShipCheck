@@ -15,6 +15,9 @@ reviews:
   auto_review:
     enabled: true
     drafts: false
+    # The default branch (main) is reviewed by default; task PRs go into dev first.
+    base_branches:
+      - "^dev$"
   path_filters:
     # Out of scope (AGENTS.md): a throwaway sample, never read.
     - "!site/**"
