@@ -161,3 +161,18 @@ TEST_CASE("inside refuses every way out of the chosen folder") {
   CHECK(Sink::Join("/a/", "b") == "/a/b");
   CHECK(Sink::Join("/a", "b") == "/a/b");
 }
+
+TEST_CASE("a temporary file that cannot be removed is said as cleanup_failed") {
+  // E31: the removal failed silently; a folder with content where the temporary file should be cannot be removed as a file
+  const std::string folder = Env::Scratch("sink");
+  std::filesystem::create_directory(folder + "/x.json.partial");
+  Env::Write(folder + "/x.json.partial/inside", "x");
+  const Result result = Sink::Failed("x.json", "rename", 5, folder + "/x.json.partial", true);
+  REQUIRE(result.problems.size() == 2);
+  CHECK(result.problems[0].Get("code").AsString() == "exporter.write_failed");
+  CHECK(result.problems[1].Get("code").AsString() == "exporter.cleanup_failed");
+  CHECK(result.problems[1].Get("name").AsString() == "x.json.partial");
+  CHECK(result.problems[1].Get("error").AsInt() != 0);
+  CHECK(Sink::Failed("x.json", "open", 5, folder + "/none", false).problems.size() == 1);
+  Env::Remove(folder);
+}

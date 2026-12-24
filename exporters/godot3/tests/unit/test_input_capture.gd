@@ -4,6 +4,8 @@ extends "res://tests/case.gd"
 ## rolls over before the caps into files that stand alone, stops at the segment cap, and drops and counts
 ## what the format would refuse.
 
+const FailingWriter = preload("res://tests/support/failing_writer.gd")
+const Messages = preload("res://addons/shipcheck/core/messages.gd")
 const Exporter = preload("res://addons/shipcheck/core/exporter.gd")
 const Format = preload("res://addons/shipcheck/core/formats/input_sequence.gd")
 const InputCapture = preload("res://addons/shipcheck/core/capture/input_capture.gd")
@@ -322,7 +324,7 @@ func test_a_failing_spool_stops_the_recording_and_says_why() -> void:
 	cap._events.failed = true
 	cap.begin(1)
 	equal(cap.session.state, "failed", "failed")
-	equal(cap.session.notes(), [{"code": "exporter.spool_failed", "count": 1, "step": "write"}], "said")
+	equal(cap.session.notes(), [{"code": "exporter.spool_failed", "count": 1, "error": 0, "step": "write"}], "said")
 	equal(Array(names(cap.session.folder)), [], "the spool files are deleted")
 	check(not cap.event(2, 0, 0, 1000), "later rows are ignored")
 	equal(cap.session.ignored, 1, "and counted")
@@ -335,7 +337,7 @@ func test_a_failing_spool_stops_the_recording_and_says_why() -> void:
 	cap._events.failed = true
 	var summary = cap.stop()
 	equal(summary["state"], "failed", "the spool cannot be read back")
-	equal(summary["notes"], [{"code": "exporter.spool_failed", "count": 1, "step": "read"}], "said")
+	equal(summary["notes"], [{"code": "exporter.spool_failed", "count": 1, "error": 0, "step": "read"}], "said")
 	equal(summary["files"], [], "no file")
 
 
@@ -358,3 +360,18 @@ func test_a_write_that_fails_at_a_rollover_stops_the_recording() -> void:
 	equal(cap.session.state, "failed", "failed")
 	equal(cap.session.ignored, 1, "counted")
 	equal(cap.stop()["files"], [], "no file")
+
+
+func test_regression_a_failed_commit_keeps_both_problems_of_the_sink_with_their_parameters() -> void:
+	# E31 review: the capture forwarded only the first problem of the sink and its note kept only `step`, so the
+	# leftover temporary file and the removal error never reached the summary
+	var cap = _started("input-cleanup")
+	cap.begin(100)
+	cap.event(200, 0, 0, 500000)
+	cap.session.writer = FailingWriter.new()
+	var summary = cap.stop()
+	equal(summary["state"], "failed", "failed")
+	equal(summary["files"], [], "no file")
+	equal(summary["notes"], FailingWriter.NOTES, "both problems, the write failure first, with their parameters")
+	for note in summary["notes"]:
+		check(Messages.text(note).find("{") == -1, note["code"] + " renders no placeholder")

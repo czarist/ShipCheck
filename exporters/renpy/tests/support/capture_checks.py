@@ -1154,9 +1154,10 @@ def check_the_engine_host_reads_the_engine_and_the_machine():
 
 
 def check_the_engine_only_messages_have_texts():
-    for code in ["exporter.release_blocked", "exporter.out_missing", "exporter.cue_file_unmapped", "exporter.source_unavailable", "exporter.cleanup_failed", "exporter.internal_error"]:
+    for code in ["exporter.release_blocked", "exporter.out_missing", "exporter.cue_file_unmapped", "exporter.source_unavailable", "exporter.internal_error"]:
         ok(code in messages.codes() and code in messages.ENGINE_TEXTS and code not in messages.TEXTS, code + " is the Ren'Py exporter's own")
         ok(not messages.text({"code": code, "count": 2, "file": "x.ogg", "id": "m", "source": "s"}).endswith("Unknown problem."), code + " has a text")
+    ok(not messages.text({"code": "exporter.cleanup_failed", "name": "a.partial", "error": 13}).endswith("Unknown problem.") and "exporter.cleanup_failed" in messages.TEXTS, "exporter.cleanup_failed is shared by every tree (E31)")
     ok("x.ogg" in messages.text({"code": "exporter.cue_file_unmapped", "count": 2, "file": "x.ogg"}), "parameters fill")
 
 

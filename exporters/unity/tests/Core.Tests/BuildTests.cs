@@ -441,6 +441,36 @@ namespace ShipCheck.Exporters.Tests
             Assert.Equal(32L * 1048576, ((Obj)((List<object>)built.Model["files"])[0])["size"]);
         }
 
+        [Fact]
+        public void A_folder_of_ignored_or_unlisted_files_keeps_no_name_and_a_listed_one_at_most_the_limit_plus_one()
+        {
+            // E31: the walk kept every name of a folder and filtered afterwards; a million ignored files held a million names.
+            var root = Env.Scratch("walk-names");
+            Directory.CreateDirectory(root + "/ignored");
+            for (var i = 0; i < 3000; i++) File.WriteAllBytes(root + "/ignored/f" + i.ToString("D5") + ".bin", new byte[0]);
+            for (var i = 0; i < 40; i++) File.WriteAllBytes(root + "/k" + i.ToString("D3") + ".bin", new byte[0]);
+            var result = new WalkResult();
+            List<string> files, folders;
+            Walk.PeakNames = 0;
+            Assert.True(Walk.FolderNames(root, "ignored", new Notes(), new[] { "ignored" }, new string[0], new HashSet<string>(), 5, result, out files, out folders));
+            Assert.Empty(files);
+            Assert.Equal(3000L, result.Ignored);
+            Assert.Equal(0, Walk.PeakNames);
+            result = new WalkResult { Hits = new bool[1] };
+            Assert.True(Walk.FolderNames(root, "ignored", new Notes(), new string[0], new[] { "nothing" }, new HashSet<string>(), 5, result, out files, out folders));
+            Assert.Empty(files);
+            Assert.Equal(3000L, result.Unlisted);
+            result = new WalkResult();
+            Assert.True(Walk.FolderNames(root, "", new Notes(), new string[0], new string[0], new HashSet<string>(), 5, result, out files, out folders));
+            Assert.Equal(new[] { "k000.bin", "k001.bin", "k002.bin", "k003.bin", "k004.bin", "k005.bin" }, files);
+            Assert.Equal(new[] { "ignored" }, folders);
+            Assert.Equal(40L, result.Walked);
+            Assert.True(Walk.PeakNames <= 2 * (5 + 1), "names held at once: " + Walk.PeakNames);
+            var built = Builder.Build(new Obj().Set("root", root).Set("ignore", L("ignored")).Set("max_files", 40L));
+            Assert.Empty(built.Problems);
+            Assert.Equal(40, ((List<object>)built.Model["files"]).Count);
+        }
+
         // ------------------------------------------------------------------------------------------------ patterns
 
         [Fact]

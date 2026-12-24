@@ -96,6 +96,18 @@ namespace ShipCheck.Exporters.Core.Capture
         }
 
         /// <summary>
+        /// The sink the captures write their files through. A test sets it to make the sink fail in ways a file system
+        /// cannot, such as a removal that fails after a write (E31); null means Sink.WriteSeries.
+        /// </summary>
+        public Func<string, string, string, byte[], Result> Writer;
+
+        /// <summary>The file of a series, written through the sink.</summary>
+        public Result WriteSeries(string suffix, byte[] data)
+        {
+            return Writer != null ? Writer(Folder, Stem, suffix, data) : Sink.WriteSeries(Folder, Stem, suffix, data);
+        }
+
+        /// <summary>
         /// Counts one occurrence of `code`; the first of each (code, value) keeps its parameter. Allocates only the
         /// first time, so a stream of dropped rows costs no memory.
         /// </summary>
@@ -138,8 +150,42 @@ namespace ShipCheck.Exporters.Core.Capture
         /// <summary>The capture cannot go on: a failed write or spool.</summary>
         public void Fail(Obj problem)
         {
+            FailAll(new List<Obj> { problem });
+        }
+
+        /// <summary>
+        /// The same with every problem of one failure, in order and with all their parameters: a commit that failed and
+        /// whose temporary file then could not be removed is exporter.write_failed then exporter.cleanup_failed (E31);
+        /// the summary keeps both, so the file left behind is named.
+        /// </summary>
+        public void FailAll(List<Obj> problems)
+        {
             State = Failed;
-            Note(Text.Str(problem["code"]), "step", Text.Str(problem.Get("step")));
+            foreach (var problem in problems) Record(problem);
+        }
+
+        private void Record(Obj problem)
+        {
+            var code = Text.Str(problem["code"]);
+            if (!_notes.Has(code)) _notes[code] = new Obj();
+            var group = (Obj)_notes[code];
+            var names = new List<string>();
+            foreach (var name in problem.Keys)
+            {
+                if (name != "code") names.Add(name);
+            }
+            names.Sort(string.CompareOrdinal);
+            var key = "";
+            foreach (var name in names) key += name + "=" + Text.Str(problem[name]) + ";";
+            if (group.Has(key))
+            {
+                var seen = (Obj)group[key];
+                seen["count"] = (long)seen["count"] + 1;
+                return;
+            }
+            var entry = new Obj().Set("code", code).Set("count", 1L);
+            foreach (var name in names) entry[name] = problem[name];
+            group[key] = entry;
         }
 
         public Summary Summarize()

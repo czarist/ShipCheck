@@ -138,5 +138,22 @@ namespace ShipCheck.Exporters.Tests
             Assert.Equal("/a/b", Sink.Join("/a/", "b"));
             Assert.Equal("/a/b", Sink.Join("/a", "b"));
         }
+
+        [Fact]
+        public void A_temporary_file_that_cannot_be_removed_is_said_as_cleanup_failed()
+        {
+            // E31: the removal failed silently; a folder where the temporary file should be cannot be deleted as a file
+            var folder = Env.Scratch("sink-cleanup");
+            Directory.CreateDirectory(folder + "/x.json.partial");
+            var result = Sink.Failed("x.json", "rename", 5, folder + "/x.json.partial", true);
+            Assert.False(result.Ok);
+            Assert.Equal(2, result.Problems.Count);
+            Assert.Equal("exporter.write_failed", result.Problems[0]["code"]);
+            Assert.Equal("exporter.cleanup_failed", result.Problems[1]["code"]);
+            Assert.Equal("x.json.partial", result.Problems[1]["name"]);
+            Assert.NotEqual(0L, result.Problems[1]["error"]);
+            Assert.Single(Sink.Failed("x.json", "open", 5, folder + "/none", false).Problems);
+            Directory.Delete(folder, true);
+        }
     }
 }

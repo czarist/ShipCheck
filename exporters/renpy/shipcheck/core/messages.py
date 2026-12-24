@@ -13,7 +13,7 @@ TEXTS = {
     "exporter.destination_missing": "The destination folder \"{folder}\" does not exist.",
     "exporter.names_exhausted": "Every name from {first} to {last} is taken; nothing was overwritten.",
     "exporter.file_exists": "\"{name}\" already exists; it is never overwritten.",
-    "exporter.write_failed": "Writing \"{name}\" failed at the step \"{step}\" (error {error}); no partial file is left.",
+    "exporter.write_failed": "Writing \"{name}\" failed at the step \"{step}\" (error {error}); the file was not published. The temporary file is removed; if that fails too, exporter.cleanup_failed follows.",
     "exporter.capture_not_requested": "No capture was asked for: start one with a call, the --shipcheck-capture switch or the autostart setting.",
     # Never emitted by the Ren'Py seam, which says `exporter.release_blocked` (ENGINE_TEXTS) with its own wording: the shared table
     # must keep the codes and texts of the other cores in the same order (the parity test), so the entry stays.
@@ -38,7 +38,7 @@ TEXTS = {
     "exporter.link_skipped": "{count} link(s) in the build folder were not followed and are not listed, the first is \"{path}\".",
     "exporter.platform_omitted": "The platform \"{platform}\" is not a valid build.platform, so the member was left out.",
     "exporter.sample_dropped": "{count} sample(s) were dropped, reason \"{reason}\": the format would refuse the row, and a row is never edited.",
-    "exporter.event_dropped": "{count} input row(s) were dropped, reason \"{reason}\": a row the format would refuse, or a call the full game-thread queue refused; neither is edited or kept.",
+    "exporter.event_dropped": "{count} record(s) were dropped, reason \"{reason}\": an input row the format would refuse, or an input call or a sound or visual record that the full game-thread queue refused (queue_full); a dropped record is never edited or kept.",
     "exporter.counter_invalid": "The counter {position} (\"{id}\") is not valid: {reason}.",
     "exporter.counter_unavailable": "The counter \"{id}\" reads \"{source}\", which Godot cannot measure here (the renderer is a dummy under the headless display server); nothing was started.",
     "exporter.input_mapping_invalid": "The input mapping of the device \"{device}\", control \"{control}\" is not valid: {reason}.",
@@ -61,6 +61,7 @@ TEXTS = {
     "exporter.strict_failed": "Strict mode: {count} omission(s) or unstable element(s) were counted, so nothing was written.",
     "exporter.resource_unreadable": "\"{path}\" could not be loaded as a scene or theme; nothing was written.",
     "exporter.rollover_forced": "{count} file(s) ended at a cap (\"{reason}\"), not at a quiet moment: a sound and its visual may be in two files, so the backend may report a gap at the seam.",
+    "exporter.cleanup_failed": "The temporary file \"{name}\" could not be removed (error {error}); remove it by hand.",
 }
 
 # The codes only the Ren'Py exporter has (docs/exporters.md 14.5): kept apart from TEXTS, whose codes and order a test compares
@@ -70,7 +71,6 @@ ENGINE_TEXTS = {
     "exporter.out_missing": "No output folder was given and this is not a developer build: give one with --out or the setting out_dir; nothing was written.",
     "exporter.cue_file_unmapped": "{count} sound file(s) with no entry in the cue table were not written, the first is \"{file}\"; add them to the settings \"files\" or \"prefixes\", or call shipcheck.cue.",
     "exporter.internal_error": "The capture stopped after an unexpected error ({error}); the game goes on and nothing more is recorded.",
-    "exporter.cleanup_failed": "The temporary file \"{name}\" could not be removed (error {error}); remove it by hand.",
     "exporter.source_unavailable": "The counter \"{id}\" reads \"{source}\", which this platform cannot measure; nothing was started.",
 }
 
