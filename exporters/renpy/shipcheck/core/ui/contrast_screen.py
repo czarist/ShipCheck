@@ -21,6 +21,7 @@ def screen(nodes, backdrop, ledger, classes_table):
     """{"elements", "problems", "counts"}. `backdrop` is the declared colour behind the root ([r, g, b] or []); `ledger` collects
     what was assumed, left out or unresolved."""
     elements = []
+    seen = {}
     problems = []
     counts = {"hidden": 0, "skipped": 0, "structure": 0, "omitted": 0, "assumed": 0}
     dead = [0] * len(nodes)
@@ -48,7 +49,7 @@ def screen(nodes, backdrop, ledger, classes_table):
             ledger.add("exporter.element_unmarked", node["classes"][0], {"element": node["path"], "class": node["classes"][0]})
             counts["omitted"] += 1
         else:
-            _export(nodes, i, verdict, backdrop, ledger, {"elements": elements, "problems": problems, "counts": counts})
+            _export(nodes, i, verdict, backdrop, ledger, {"elements": elements, "problems": problems, "counts": counts, "seen": seen})
         if len(problems) >= MAX_PROBLEMS:
             break
     return {"elements": elements, "problems": problems, "counts": counts}
@@ -71,6 +72,10 @@ def _export(nodes, i, verdict, backdrop, ledger, into):
     if verdict["assumed"]:
         ledger.add("exporter.element_assumed", node["classes"][0] + "|" + verdict["kind"], {"class": node["classes"][0], "kind": verdict["kind"]})
         into["counts"]["assumed"] += 1
+    taken = marks_module.claim(into["seen"], named["id"], node)
+    if "problem" in taken:
+        into["problems"].append(taken["problem"])
+        return
     into["elements"].append(element)
 
 

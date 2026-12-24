@@ -109,14 +109,24 @@ def _mark_ok(key, value, marks):
 
 
 def element_id(record):
-    """The id of an exported element: the mark `id`, else the node's own (the widget id of the screen, else the path). {"id"} or
-    {"problem"}; an id that does not fit the grammar of the formats is refused, never shortened or rewritten."""
-    identity = record["marks"].get("id", record["path"])
+    """The id of an exported element: the mark `id`, else the node's own (the widget id of the screen, else its `ident`: the compact id
+    the walk derived from the path without the structure-only segments, EX-54; a record without one, the path). {"id"} or {"problem"};
+    an id that does not fit the grammar of the formats is refused, never shortened or rewritten."""
+    identity = record["marks"].get("id", record.get("ident", record["path"]))
     if len(identity) > ID_MAX:
         return {"problem": {"code": "exporter.id_too_long", "path": record["path"], "length": len(identity), "limit": ID_MAX}}
     if not check.matches(ID, identity):
         return {"problem": {"code": "exporter.id_invalid", "path": record["path"]}}
     return {"id": identity}
+
+
+def claim(seen, identity, record):
+    """Two elements of one screen and one file with the same id are refused, never merged or numbered (EX-54): `seen` maps the ids
+    taken so far to the path of the node that took them. {"problem"} for the second, else {}."""
+    if identity in seen:
+        return {"problem": {"code": "exporter.id_collision", "id": identity, "path": record["path"], "other": seen[identity]}}
+    seen[identity] = record["path"]
+    return {}
 
 
 def contrast(record, classes_table):

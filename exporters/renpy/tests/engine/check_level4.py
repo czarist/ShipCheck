@@ -10,7 +10,7 @@ import sys
 # command that refuses its arguments, or a game that returns). A status of 124 (the `timeout` of the runner) or 128 and more (a
 # signal) is never a pass, whatever the log says: a run that hung after printing the refusal is not a refusal.
 EXPECTED_STATUS = {"audio": 0, "reload": 0, "command": 0, "command_auto": 0, "wrong": 0, "auto": 0, "release": 0, "release_set": 0, "ui": 0, "ui_size": 0, "ui_refused": 1, "tags": 0, "window": 0, "package": 0,
-                   "package_again": 1, "package_refused": 1, "template_preferences": 1, "template_preferences_skip": 0, "template_confirm": 0}
+                   "package_again": 1, "package_refused": 1, "template_preferences": 0, "template_preferences_skip": 0, "template_confirm": 0}
 
 
 def status_problem(status, scenario):
@@ -110,17 +110,21 @@ def checks_ui(folder, out, expect, log, result, size):
 
 
 def checks_template(scenario, out, expect, log):
-    """E32 (R9): the SDK's own template screens, copied into the project at run time, exported by the plugin's testcase. `preferences` keeps
-    its texts in a viewport, whose path ids are over the limit of 64 characters: the export is refused whole and says why, and one `skip`
-    mark on the viewport writes the rest. `confirm` is modal: a timed pause holds while a modal screen is shown, and the export hung."""
+    """E32 (R9), E33: the SDK's own template screens, copied into the project at run time, exported by the plugin's testcase. `preferences` keeps
+    its texts in a viewport, whose full path ids are over the limit of 64 characters (117): since E33 (EX-54) the ids drop the structure-only
+    segments, so it exports with no marks at all; one `skip` mark on the viewport still leaves its texts out. `confirm` is modal: a timed
+    pause holds while a modal screen is shown, and the export hung."""
     from shipcheck.core import exporter
     from tests.support import vectors
     expect("exporter.internal_error" not in log and "QuitException" not in log, "no internal error and no QuitException in the log")
+    expect("exporter.id_too_long" not in log and "exporter.id_collision" not in log, "no id was refused")
     if scenario == "template_preferences":
-        expect("exporter.id_too_long" in log, "the refusal names exporter.id_too_long")
-        expect("Viewport.0/" in log, "and the ids are the viewport's")
-        expect(os.listdir(out) == [], "nothing was written: %s" % os.listdir(out))
-        return
+        with open(out + "/ui-001.ui-contrast.json", "rb") as stream:
+            contrast = vectors.parse(stream.read().decode("utf-8"))
+        texts = [element["id"] for screen in contrast["screens"] for element in screen["elements"]]
+        print("  measured: contrast element ids %s" % texts)
+        # the template's texts sit on Frame backgrounds the exporter cannot read: they are left out as background_unknown, so the contrast file has no element
+        expect(texts == [] and "exporter.background_unknown" in log, "the contrast file has no element: the texts are left out as background_unknown: %r" % texts)
     names = sorted(os.listdir(out))
     expect("ui-001.layout-stress.json" in names, "a layout file was written: %s" % names)
     if "ui-001.layout-stress.json" not in names:
@@ -134,12 +138,16 @@ def checks_template(scenario, out, expect, log):
     ids = [element["id"] for element in elements]
     print("  measured: layout elements %s" % ids)
     expect(all(len(identity) <= 64 for identity in ids), "every id fits the limit of 64")
+    expect(len(ids) > 0, "the layout has elements: %d" % len(ids))
+    expect(len(set(ids)) == len(ids), "no two layout ids are the same")
+    structure = ("MultiBox", "Window", "Side", "Viewport", "Fixed", "Grid")
+    expect(not any(segment.split(".")[0] in structure for identity in ids for segment in identity.split("/")[:-1]), "no structure-only segment in the ancestor part of an id (an exported box keeps its own, last one)")
     buttons = [element for element in elements if element["kind"] == "button" and element["interactive"]]
     if scenario == "template_confirm":
         expect(model["layouts"][0]["screen"] == "confirm", "the layout is of the modal confirm screen")
         expect(len(buttons) == 2, "its two buttons (Yes and No) are interactive elements: %d" % len(buttons))
         expect(not any("Frame" in identity or "DynamicImage" in identity for identity in ids), "the pieces of a Frame background are not elements")
-    else:
+    elif scenario == "template_preferences_skip":
         expect(not any("Viewport.0/" in identity for identity in ids), "nothing below the skipped viewport is exported")
         expect("scrolled" not in log, "and nothing below it was counted as scrolled, it was skipped")
 
