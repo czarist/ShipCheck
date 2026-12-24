@@ -425,7 +425,12 @@ class Flow(unittest.TestCase):
         short = self.five_modules()
         del short["notFed"]
         out = self.assert_fails(set(), "exr.fixture", expectations=short, tree="renpy")
-        self.assertIn("not exactly", out)
+        self.assertIn("may leave out exactly", out)
+        # X28 review: the smoke enforces the tree's own policy as well, so a Godot fixture with notFed fails exr.fixture's twin ex.fixture
+        out = self.assert_fails(set(), "ex.fixture", expectations=self.five_modules(), tree="godot")
+        self.assertIn("may leave out exactly []", out)
+        out = self.assert_fails(set(), "exr.fixture", expectations=dict(self.five_modules(), notFed={"audio_cues": "x", "input_sequence": "y"}), tree="renpy")
+        self.assertIn("may leave out exactly", out)
 
     def test_the_godot3_tree_fails_like_the_first_one_on_a_wrong_finding_and_on_a_missing_fixture(self):
         out = self.assert_fails({"missing_finding"}, "ex3.run[performance_budget]", tree="godot3")
@@ -554,12 +559,10 @@ class Wiring(unittest.TestCase):
 
     def test_the_targets_run_the_fixture_then_the_import_then_the_check_and_start_the_stack_first(self):
         text = (ROOT / "infra" / "exporters.mk").read_text(encoding="utf-8")
-        self.assertRegex(text, r"(?m)^smoke-exporters: up\n\t@\$\(MAKE\) --no-print-directory exporters-fixture\n\t@\$\(MAKE\) --no-print-directory exporters-import\n"
-                               r"\t@\$\(MAKE\) --no-print-directory exporters-fixture-godot3\n\t@\$\(MAKE\) --no-print-directory exporters-import-godot3\n"
-                               r"\t@\$\(MAKE\) --no-print-directory exporters-fixture-unreal\n\t@\$\(MAKE\) --no-print-directory exporters-import-unreal\n"
-                               r"\t@\$\(MAKE\) --no-print-directory exporters-fixture-renpy\n\t@\$\(MAKE\) --no-print-directory exporters-import-renpy\n"
-                               r"\t@status=0; \$\(MAKE\) --no-print-directory exporters-check \|\| status=1; \$\(MAKE\) --no-print-directory exporters-check-godot3 \|\| status=1; "
-                               r"\$\(MAKE\) --no-print-directory exporters-check-unreal \|\| status=1; \$\(MAKE\) --no-print-directory exporters-check-renpy \|\| status=1; exit \$\$status$")
+        self.assertRegex(text, r"(?m)^smoke-exporters: up\n\t@status=0; checks=\"\"; \\\n\tfor tree in \"\" -godot3 -unreal -renpy; do \\\n"
+                               r"\t\tif \$\(MAKE\) --no-print-directory exporters-fixture\$\$tree && \$\(MAKE\) --no-print-directory exporters-import\$\$tree; then checks=\"\$\$checks exporters-check\$\$tree\"; else status=1; fi; \\\n"
+                               r"\tdone; \\\n\tfor check in \$\$checks; do \$\(MAKE\) --no-print-directory \$\$check \|\| status=1; done; \\\n\texit \$\$status$")
+        self.assertNotRegex(text, r"(?m)^\t@\$\(MAKE\) --no-print-directory exporters-(fixture|import)\S*$")  # a bare step would end the smoke before the other trees are checked
         self.assertIn("-C exporters fixture", text)
         self.assertRegex(text, r"(?m)^exporters-check:\n\t@\$\(SMOKE\) exporters$")
         self.assertIn("--entrypoint python infra-samples -I -B /repo/infra/scripts/exporter_fixture.py", text)  # isolated, no bytecode

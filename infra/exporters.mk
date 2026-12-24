@@ -76,14 +76,12 @@ exporters-import-renpy:
 exporters-check-renpy:
 	@$(SMOKE) exporters-renpy
 
-# All four fixtures are built and imported first; then all four checks run, whatever an earlier one says, so one red tree never hides another.
+# Every tree is built and imported in turn and a failed build or import is only counted (status=1), never an exit: the check of every tree whose
+# import succeeded still runs, so one red tree never hides another. Exit 0 only when every build, import and check passed.
 smoke-exporters: up
-	@$(MAKE) --no-print-directory exporters-fixture
-	@$(MAKE) --no-print-directory exporters-import
-	@$(MAKE) --no-print-directory exporters-fixture-godot3
-	@$(MAKE) --no-print-directory exporters-import-godot3
-	@$(MAKE) --no-print-directory exporters-fixture-unreal
-	@$(MAKE) --no-print-directory exporters-import-unreal
-	@$(MAKE) --no-print-directory exporters-fixture-renpy
-	@$(MAKE) --no-print-directory exporters-import-renpy
-	@status=0; $(MAKE) --no-print-directory exporters-check || status=1; $(MAKE) --no-print-directory exporters-check-godot3 || status=1; $(MAKE) --no-print-directory exporters-check-unreal || status=1; $(MAKE) --no-print-directory exporters-check-renpy || status=1; exit $$status
+	@status=0; checks=""; \
+	for tree in "" -godot3 -unreal -renpy; do \
+		if $(MAKE) --no-print-directory exporters-fixture$$tree && $(MAKE) --no-print-directory exporters-import$$tree; then checks="$$checks exporters-check$$tree"; else status=1; fi; \
+	done; \
+	for check in $$checks; do $(MAKE) --no-print-directory $$check || status=1; done; \
+	exit $$status

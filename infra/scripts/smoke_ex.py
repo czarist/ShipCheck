@@ -287,7 +287,7 @@ def exporters_checks(config, report, client, host, sleep=time.sleep, clock=time.
     flow = Flow(config, report, client, host, sleep, clock)
     folder = os.path.join(config.samples_dir, name)
     try:
-        expectations = exporter_fixture.load_expectations(os.path.join(folder, exporter_fixture.EXPECTATIONS))
+        expectations = exporter_fixture.load_expectations(os.path.join(folder, exporter_fixture.EXPECTATIONS), name)
         runs = exporter_fixture.plan_runs(expectations)
         missing = [r["folder"] for r in runs if not os.path.isdir(os.path.join(folder, r["folder"]))]
         if len(runs) != exporter_fixture.expected_runs(expectations):

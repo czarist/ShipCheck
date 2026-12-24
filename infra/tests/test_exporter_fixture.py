@@ -167,7 +167,7 @@ class Import(unittest.TestCase):
         unreal = Path(self.tmp.name) / "exporters-unreal"
         fixture.import_fixture(make_tar(mini_files()), unreal)
         (unreal / "marker.txt").write_text("kept")
-        self.assertEqual(fixture.import_fixture(make_tar(mini_files()), other), 8)
+        self.assertEqual(fixture.import_fixture(make_tar(mini_files(self.fed_five())), other), 6)
         self.assertTrue((unreal / "marker.txt").is_file())
         self.assertTrue((other / "build_integrity-tampered").is_dir())
 
@@ -199,12 +199,51 @@ class Import(unittest.TestCase):
         for name, data in cases.items():
             with self.subTest(name):
                 with self.assertRaises(fixture.Refused):
-                    fixture.validate_expectations(json.loads(json.dumps(data)))
+                    fixture.validate_expectations(json.loads(json.dumps(data)), "exporters-renpy")
         # without notFed the seven are still required, as before
         data = self.fed_five()
         del data["notFed"]
         with self.assertRaises(fixture.Refused):
-            fixture.validate_expectations(data)
+            fixture.validate_expectations(data, "exporters-renpy")
+
+    def test_the_coverage_policy_is_the_trees_not_the_fixtures(self):
+        # X28 review: a fixture cannot shrink its own coverage. Godot 4, Godot 3 and Unreal feed all seven (no notFed at all);
+        # Ren'Py leaves out exactly performance_budget and input_sequence (EX-43), whatever reason a fixture gives.
+        self.assertEqual(fixture.ALLOWED_NOT_FED, {"exporters": (), "exporters-godot3": (), "exporters-unreal": (),
+                                                   "exporters-renpy": ("input_sequence", "performance_budget")})
+        for tree in ("exporters", "exporters-godot3", "exporters-unreal"):
+            with self.subTest(tree=tree):
+                with self.assertRaises(fixture.Refused) as caught:  # a five-module fixture dressed with notFed
+                    fixture.import_fixture(make_tar(mini_files(self.fed_five())), Path(self.tmp.name) / tree)
+                self.assertIn("may leave out exactly []", str(caught.exception))
+                self.assertFalse((Path(self.tmp.name) / tree).exists(), "nothing is left behind")
+                data = json.loads(json.dumps(MINI))  # seven modules with an empty notFed is the same as none
+                data["notFed"] = {}
+                fixture.validate_expectations(data, tree)
+                data["notFed"] = {"audio_cues": "not wanted"}
+                data["modules"].pop("audio_cues")
+                with self.assertRaises(fixture.Refused):
+                    fixture.validate_expectations(data, tree)
+        renpy = "exporters-renpy"
+        fixture.validate_expectations(self.fed_five(), renpy)  # the one accepted shape
+        omits_other = self.fed_five()  # a different module left out
+        omits_other["modules"]["performance_budget"] = json.loads(json.dumps(MINI["modules"]["performance_budget"]))
+        omits_other["modules"].pop("audio_cues")
+        omits_other["notFed"] = {"audio_cues": "x", "input_sequence": "y"}
+        fewer = self.fed_five({"performance_budget": "x"})  # a different number
+        fewer["modules"]["input_sequence"] = json.loads(json.dumps(MINI["modules"]["input_sequence"]))
+        more = self.fed_five()
+        more["modules"].pop("audio_cues")
+        more["notFed"]["audio_cues"] = "z"
+        for name, data in {"another module": omits_other, "fewer": fewer, "more": more}.items():
+            with self.subTest(name):
+                with self.assertRaises(fixture.Refused) as caught:
+                    fixture.validate_expectations(json.loads(json.dumps(data)), renpy)
+                self.assertIn("may leave out exactly ['input_sequence', 'performance_budget']", str(caught.exception))
+        with self.assertRaises(fixture.Refused):  # and no seven-module fixture in the Ren'Py folder
+            fixture.import_fixture(make_tar(mini_files()), Path(self.tmp.name) / renpy)
+        with self.assertRaises(fixture.Refused):  # a name that is no tree
+            fixture.validate_expectations(self.fed_five(), "exporters-other")
 
     def test_the_destination_must_be_a_folder_named_exporters_and_never_the_root(self):
         for dest in (Path(self.tmp.name) / "other", Path(Path(self.tmp.name).anchor) / "exporters", Path(self.tmp.name) / "exporters-godot4",
