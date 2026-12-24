@@ -42,7 +42,7 @@ help:
 	@echo Targets: test test-all ci-test check-infra test-infra config lint-workflows version info
 	@echo Integrated environment: env up smoke down - the dev server is included, FRONTEND=0 for the backend only
 	@echo Electron external run: frontend-build desktop-image, then make up smoke smoke-external EXTERNAL=1
-	@echo Exporter round trip: smoke-exporters, the Godot 4, Godot 3 and scripted Unreal fixtures of lane E through the real backend (exporters-fixture, exporters-import, exporters-check, each also as -godot3 and -unreal)
+	@echo Exporter round trip: smoke-exporters, the Godot 4, Godot 3, scripted Unreal and Ren'Py fixtures of lane E through the real backend (exporters-fixture, exporters-import, exporters-check, each also as -godot3, -unreal and -renpy)
 	@echo Sample builds and Input Sequence recordings: samples samples-verify samples-clean, generated into the Docker volume samples and never committed. samples-export DEST=folder copies them to the host
 	@echo End to end: e2e, the real Electron app drives every screen against the real backend. make env samples frontend-build desktop-image, then make up EXTERNAL=1, then make e2e. E2E_SLOWMO=0 skips the pauses of the video
 	@echo Release: release-check release-build release-exporters release-notes - what .github/workflows/release.yml runs for a v-tag, never run it to publish

@@ -1,11 +1,11 @@
 #!/bin/sh
 # X21: puts the exporter assets next to the installers of the release and adds their lines to
 # desktop/release/SHA256SUMS.txt (docs/exporters.md section 8). Run by `make release-exporters`, after
-# `make release-build` has written the sums file and after `make -C exporters package package-godot3 package-unreal package-unity` have written the assets.
+# `make release-build` has written the sums file and after `make -C exporters package package-godot3 package-unreal package-renpy package-unity` have written the assets.
 #
 #   release-exporters.sh <version> [<dist folder>]
 #
-# The assets are shipcheck-godot-<version>.zip, shipcheck-godot3-<version>.zip (X26), shipcheck-unreal-<version>.zip (X27, source only) and shipcheck-unity-<version>.tgz (X22); nothing here publishes
+# The assets are shipcheck-godot-<version>.zip, shipcheck-godot3-<version>.zip (X26), shipcheck-unreal-<version>.zip (X27, source only), shipcheck-renpy-<version>.zip (X28) and shipcheck-unity-<version>.tgz (X22); nothing here publishes
 # anywhere (the release is a draft, GitHub only).
 # Idempotent: a line for the same file name is replaced, never repeated. Lines stay sorted by name, as the
 # packaging step writes them ("<sha256>  <name>").
@@ -36,12 +36,12 @@ if [ ! -f "$sums" ]; then
 	exit 1
 fi
 
-assets="shipcheck-godot-$version.zip shipcheck-godot3-$version.zip shipcheck-unreal-$version.zip shipcheck-unity-$version.tgz"
+assets="shipcheck-godot-$version.zip shipcheck-godot3-$version.zip shipcheck-unreal-$version.zip shipcheck-renpy-$version.zip shipcheck-unity-$version.tgz"
 
 # Every asset must exist before anything is copied or summed: never half a release.
 for name in $assets; do
 	if [ ! -f "$dist/$name" ]; then
-		echo "release-exporters: $dist/$name is missing; make -C exporters package package-godot3 package-unreal package-unity writes it" >&2
+		echo "release-exporters: $dist/$name is missing; make -C exporters package package-godot3 package-unreal package-renpy package-unity writes it" >&2
 		exit 1
 	fi
 done
