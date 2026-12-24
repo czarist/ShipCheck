@@ -897,6 +897,21 @@ def check_regression_two_elements_with_one_compact_id_are_refused_never_merged_o
     ok("Text.1" in said and "Window.0/Text.0" in said and "never merged or numbered" in said, "the text names both elements")
 
 
+def check_regression_a_mark_id_that_is_not_a_string_is_no_anchor_and_stays_a_mark_invalid():
+    """`ui_marks={"s/MultiBox.0": {"id": 7}}` passes the shape check; the child of that box then raised TypeError in the join of its id and the export
+    ended as `exporter.internal_error`. The walk takes only a string as an anchor, so the validation says `exporter.mark_invalid`, naming the path and `id`."""
+    inner, inner_render = text_render("deep", 0, 0, 50.0, 20.0)
+    root = Render([ScreenDisplayable()], [child(Render([MultiBox()], [inner_render], 100.0, 100.0))], 100.0, 100.0)
+    for bad in [7, True, None, ["a"], ""]:
+        found = uiwalk.walk(root, Render, {}, "s", {"s/MultiBox.0": {"id": bad}})
+        eq(idents(found), ["", "MultiBox.0", "Text.1"], "no anchor from %r" % (bad,))
+    found = uiwalk.walk(root, Render, {}, "s", {"s/MultiBox.0": {"id": 7}})
+    built, _ = build(found["nodes"], (0, 0, 0))
+    eq(built["problems"], [{"code": "exporter.mark_invalid", "path": "MultiBox.0", "key": "id"}], "the mark is refused by name, as before E33")
+    built, _ = laid(found["nodes"])
+    eq(built["problems"], [{"code": "exporter.mark_invalid", "path": "MultiBox.0", "key": "id"}], "and by the layout builder")
+
+
 def check_a_viewport_clips_by_its_class_and_everything_below_it_is_cropped():
     inner, inner_render = text_render("one", 0, 0, 200.0, 60.0)
     beside, beside_render = text_render("beside", 0, 0, 60.0, 27.0)

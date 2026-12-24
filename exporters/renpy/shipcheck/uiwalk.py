@@ -189,7 +189,7 @@ def _ident(node, classes, above, parent):
     segment = classes[0] + "." + str(count[0])
     count[0] += 1
     own = node["marks"].get("id", "")
-    if own != "":
+    if type(own) is str and own != "":  # a mark that is not a string is left to the validation (exporter.mark_invalid), never an anchor
         node["ident"] = own
         return [own, (), [0]]
     node["ident"] = "/".join(([anchor] if anchor != "" else []) + list(kept) + [segment])

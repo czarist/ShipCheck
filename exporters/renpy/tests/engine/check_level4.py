@@ -123,9 +123,8 @@ def checks_template(scenario, out, expect, log):
             contrast = vectors.parse(stream.read().decode("utf-8"))
         texts = [element["id"] for screen in contrast["screens"] for element in screen["elements"]]
         print("  measured: contrast element ids %s" % texts)
-        expect(all(len(identity) <= 64 for identity in texts), "every contrast id fits the limit of 64: %d ids (the template's texts sit on Frame backgrounds, which are left out as background_unknown, but each id was derived and checked first)" % len(texts))
-        expect(len(set(texts)) == len(texts), "and no two are the same")
-        expect(not any("MultiBox" in identity or "Viewport" in identity for identity in texts), "no id carries a structure-only segment")
+        # the template's texts sit on Frame backgrounds the exporter cannot read: they are left out as background_unknown, so the contrast file has no element
+        expect(texts == [] and "exporter.background_unknown" in log, "the contrast file has no element: the texts are left out as background_unknown: %r" % texts)
     names = sorted(os.listdir(out))
     expect("ui-001.layout-stress.json" in names, "a layout file was written: %s" % names)
     if "ui-001.layout-stress.json" not in names:
@@ -139,6 +138,10 @@ def checks_template(scenario, out, expect, log):
     ids = [element["id"] for element in elements]
     print("  measured: layout elements %s" % ids)
     expect(all(len(identity) <= 64 for identity in ids), "every id fits the limit of 64")
+    expect(len(ids) > 0, "the layout has elements: %d" % len(ids))
+    expect(len(set(ids)) == len(ids), "no two layout ids are the same")
+    structure = ("MultiBox", "Window", "Side", "Viewport", "Fixed", "Grid")
+    expect(not any(segment.split(".")[0] in structure for identity in ids for segment in identity.split("/")[:-1]), "no structure-only segment in the ancestor part of an id (an exported box keeps its own, last one)")
     buttons = [element for element in elements if element["kind"] == "button" and element["interactive"]]
     if scenario == "template_confirm":
         expect(model["layouts"][0]["screen"] == "confirm", "the layout is of the modal confirm screen")
