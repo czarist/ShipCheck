@@ -3,9 +3,12 @@ engine's `config` and `renpy` objects come in as arguments, so this module impor
 Everything here is safe to run twice: a reload of the script (Shift+R) runs the init blocks again with the configuration
 restored, and the runtime itself survives in `shipcheck.runtime`."""
 
+from . import engine as engine_module
 from . import host as host_module
+from . import manifest_command
 from . import runtime as runtime_module
 from . import settings as settings_module
+from . import ui as ui_module
 
 
 def chain(runtime, previous):
@@ -35,8 +38,26 @@ def command(runtime, renpy):
     return run
 
 
+def manifest(host, settings, renpy):
+    """The function of `shipcheck_manifest`: writes the manifest of `--folder` and ends the run (false), with the exit status 0
+    when it was written and 1 when it was refused, so the developer's CI sees the failure (`SystemExit` carried the status in
+    the engine: measured in E29)."""
+    def run():
+        parser = renpy.arguments.ArgumentParser(description="Writes the ShipCheck build manifest of a folder made by `launcher distribute`.")
+        parser.add_argument("--folder", default=None, help="The absolute folder of the built game; the manifest is written into it.")
+        args = parser.parse_args()
+        result = manifest_command.run(host, settings, {manifest_command.FOLDER: args.folder})
+        if not result["ok"]:
+            raise SystemExit(1)
+        return False
+
+    return run
+
+
 def install(config, renpy, settings=settings_module):
-    runtime = runtime_module.install(host_module.EngineHost(config, renpy.version_only), settings)
+    host = host_module.EngineHost(config, renpy.version_only)
+    runtime = runtime_module.install(host, settings)
+    ui_module.install(host, settings, engine_module.Engine(renpy, config))
     if not getattr(config.audio_filename_callback, "shipcheck", False):
         config.audio_filename_callback = chain(runtime, config.audio_filename_callback)
     if runtime.periodic not in config.periodic_callbacks:
@@ -44,5 +65,6 @@ def install(config, renpy, settings=settings_module):
     if runtime.stop not in config.quit_callbacks:
         config.quit_callbacks.append(runtime.stop)
     renpy.arguments.register_command("shipcheck_capture", command(runtime, renpy), uses_display=True)
+    renpy.arguments.register_command("shipcheck_manifest", manifest(host, settings, renpy), uses_display=False)
     runtime.auto_start()
     return runtime

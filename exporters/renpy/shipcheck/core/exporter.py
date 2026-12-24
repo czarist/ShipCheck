@@ -37,3 +37,14 @@ def write(id, model, folder, stem=""):
     if id == "manifest":
         return sink.write_fixed(folder, formats.Manifest.NAME, encoded["bytes"])
     return sink.write_series(folder, stem, formats.suffix(id), encoded["bytes"])
+
+
+def stage(id, model, folder, stem=""):
+    """The first half of `write`: the temporary file is written and checked, nothing is published. {"ok", "problems", "name", "temp", "final"};
+    `sink.publish` or `sink.discard` finishes it."""
+    encoded = encode(id, model)
+    if not encoded["ok"]:
+        return {"ok": False, "problems": encoded["problems"], "name": "", "temp": "", "final": ""}
+    if id == "manifest":
+        return sink.stage_fixed(folder, formats.Manifest.NAME, encoded["bytes"])
+    return sink.stage_series(folder, stem, formats.suffix(id), encoded["bytes"])

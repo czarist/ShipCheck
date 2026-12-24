@@ -29,6 +29,14 @@ init python:
         {"id": "rollback", "kind": "other", "unit": "count"},
     ]
     shipcheck_settings.interval_ms = 100
+    shipcheck_settings.ui_screens = [{"id": "hud", "screen": "l4_hud", "set": {"l4_label": "Ready"}}]
+    shipcheck_settings.ui_marks = {"hud/state": {"weight": 300}}
+    shipcheck_settings.ui_strict = os.environ.get("L4_STRICT") == "1"
+    shipcheck_settings.ui_safe_area = {"left": 16, "top": 9, "right": 16, "bottom": 9}
+    if os.environ.get("L4_SIZE"):
+        config.screen_width, config.screen_height = [int(part) for part in os.environ["L4_SIZE"].split("x")]
+    shipcheck_settings.manifest = {"build": {"name": "Level4", "version": "1.0", "platform": "linux-x64"},
+                                   "rules": [{"match": "game/audio", "group": "audio"}]}
     if os.environ.get("L4_DEV") == "0":
         config.developer = False
 
@@ -49,6 +57,10 @@ label start:
         jump l4_audio
     if scenario == "reload":
         jump l4_reload
+    if scenario == "window":
+        jump l4_window
+    if scenario == "tags":
+        jump l4_tags
     if scenario == "release":
         $ l4_note("start=%r" % (shipcheck.start(),))
     $ renpy.music.play("audio/a.wav", channel="sound")
@@ -95,3 +107,77 @@ label l4_reload:
     $ l4_note("stop=%r" % (shipcheck.stop(),))
     $ l4_done = True
     $ renpy.pause(60, hard=True)
+
+# E29, docs/exporters.md 14.6: does `render(screen, w, h)` at another size equal a real window of that size? Measured: no. The engine
+# lays a screen out at the virtual size (`config.screen_width` by `config.screen_height`) whatever the window is, and only scales
+# and letterboxes it, so the walk offers the virtual size and a window resize changes nothing the walk can read.
+init python:
+    import renpy.display.render as l4_render
+
+    def l4_texts(render, x=0, y=0, found=None):
+        found = [] if found is None else found
+        for shown in render.render_of:
+            if type(shown).__name__ == "Text":
+                found.append((shown.text[0], int(x), int(y)))
+        for item in render.children:
+            if isinstance(item[0], l4_render.Render):
+                l4_texts(item[0], x + item[1], y + item[2], found)
+        return found
+
+    def l4_real():
+        tree = renpy.display.interface.surftree
+        return "size=(%d,%d) texts=%r" % (tree.width, tree.height, l4_texts(tree))
+
+    def l4_offered(width, height):
+        return "size=(%d,%d) texts=%r" % (width, height, l4_texts(l4_render.render(renpy.get_screen("l4_hud"), width, height, 0.0, 0.0)))
+
+label l4_window:
+    show screen l4_hud
+    $ renpy.pause(0.5, hard=True)
+    $ l4_note("physical_before=%r" % (renpy.get_physical_size(),))
+    $ l4_note("real_before %s" % l4_real())
+    $ l4_note("offered_virtual %s" % l4_offered(config.screen_width, config.screen_height))
+    $ renpy.set_physical_size((1600, 600))
+    $ renpy.pause(1.0, hard=True)
+    $ l4_note("physical_after=%r" % (renpy.get_physical_size(),))
+    $ l4_note("real_after %s" % l4_real())
+    $ l4_note("offered_other %s" % l4_offered(1600, 600))
+    $ l4_done = True
+    $ renpy.quit()
+
+# E29 review: the allow-list of text tags that leave the size alone. A text with `{i}`, `{u}` or `{s}` renders at the height of the
+# plain text; a size tag does not (so the measure can tell), and every other tag is left to the plugin's `tagged_text` rule.
+label l4_tags:
+    python:
+        def l4_height(markup):
+            return int(l4_render.render(Text(markup), 800, 600, 0.0, 0.0).height)
+        for l4_name, l4_markup in [("plain", "Word"), ("italic", "{i}Word{/i}"), ("underline", "{u}Word{/u}"), ("strike", "{s}Word{/s}"), ("size", "{size=+20}Word{/size}")]:
+            l4_note("height %s %d" % (l4_name, l4_height(l4_markup)))
+    $ renpy.quit()
+
+# E29, layout stress: what the plugin walk reports must be what the engine drew. At every capture of the export the last drawn frame
+# (`renpy.display.interface.surftree`) is walked here by an own, separate function, and the Text boxes (in the engine's floats) go to the
+# result file; tests/engine/check_level4.py compares them with the elements of the layout file.
+init 2000 python:
+    def l4_boxes(render, x=0.0, y=0.0, found=None):
+        found = [] if found is None else found
+        for shown in render.render_of:
+            if type(shown).__name__ == "Text":
+                found.append((shown.text[0], x, y, float(render.width), float(render.height)))
+        for item in render.children:
+            if isinstance(item[0], l4_render.Render):
+                l4_boxes(item[0], x + item[1], y + item[2], found)
+        return found
+
+    def l4_wrap_capture():
+        engine = shipcheck.ui.instance.engine
+        original = engine.capture
+
+        def capture(declared, width, height):
+            l4_note("surftree size=%r boxes=%r" % ((width, height), l4_boxes(renpy.display.interface.surftree)))
+            return original(declared, width, height)
+        engine.capture = capture
+
+    if shipcheck.ui.instance is not None and os.environ.get("L4_SCENARIO") == "ui":
+        l4_wrap_capture()
+
