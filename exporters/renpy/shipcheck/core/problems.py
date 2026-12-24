@@ -28,5 +28,8 @@ class Problems:
 
 def at(base, key):
     """The pointer of `key` under `base`, escaped as RFC 6901 says (`~` is `~0`, `/` is `~1`)."""
-    text = str(key)
+    try:
+        text = str(key)
+    except ValueError:
+        return base  # an integer too long to write (Python's 4300 digit limit): name the container instead
     return base + "/" + text.replace("~", "~0").replace("/", "~1")

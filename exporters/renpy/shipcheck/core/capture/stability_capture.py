@@ -67,7 +67,7 @@ class StabilityCapture:
         self._next_due = 0
         self._last = [-1] * len(self._resources)
         if not self._begin_segment(False):
-            return self._refuse([{"code": "exporter.spool_failed", "step": "open", "error": self._spool_error()}])
+            return self._refuse([{"code": "exporter.spool_failed", "step": "open", "error": self._open_error}])
         return []
 
     def _refuse(self, problems):
@@ -127,7 +127,7 @@ class StabilityCapture:
             row = spool.Spool()
             self._spools.append(row)
             if not row.open(self.session.spool_path(KIND_PREFIX + str(resource.get("id", ""))), 2, BUFFER_ROWS):
-                self._open_error = row.error  # kept: the discard below empties the list that `_spool_error` would read
+                self._open_error = row.error  # kept: the discard below empties the list of spools
                 self._discard_spools()
                 return False
         return True
@@ -136,12 +136,6 @@ class StabilityCapture:
         for row in self._spools:
             row.discard()
         self._spools = []
-
-    def _spool_error(self):
-        for row in self._spools:
-            if row.failed:
-                return row.error
-        return self._open_error
 
     def tick_due(self, t):
         """True once per interval (the first call always): the caller reads the counters and calls `sample` for each. The
@@ -198,7 +192,7 @@ class StabilityCapture:
             self.session.exhaust()
             return False
         if not self._begin_segment(True):
-            self.session.fail({"code": "exporter.spool_failed", "step": "open", "error": self._spool_error()})
+            self.session.fail({"code": "exporter.spool_failed", "step": "open", "error": self._open_error})
             return False
         return True
 

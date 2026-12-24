@@ -91,10 +91,16 @@ def _members(report, file, at, groups):
     for key in ["required", "critical"]:
         if key in file:
             check.boolean(report, file[key], at + "/" + key)
-    if "group" in file and check.token(report, file["group"], at + "/group", GROUP):
-        groups[file["group"]] = True
+    if "group" not in file:
+        name = "default"  # a file without a group is in `default` (docs/manifest.md 3.5), and that group counts
+    elif check.token(report, file["group"], at + "/group", GROUP):
+        name = file["group"]
+    else:
+        return
+    if name not in groups:
+        groups[name] = True
         if len(groups) == MAX_GROUPS + 1:
-            report.add("too_many_items", at + "/group")
+            report.add("too_many_items", at + ("/group" if "group" in file else ""))
 
 
 def _references(report, references, pointer, prefix, total):

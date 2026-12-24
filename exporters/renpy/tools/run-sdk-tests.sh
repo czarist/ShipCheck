@@ -5,7 +5,7 @@
 #   level 2  the core's checks on the interpreter inside the SDK (tools/run_level2.py), and the proof that the runner fails
 #            when a check fails
 #   level 3  `lint` and `compile` of an empty project that holds the plugin folder: they must pass, and a planted syntax error
-#            and a planted import error in the seam must fail them (the engine really loads the seam)
+#            and a planted import error in the seam must fail each of them, on that error (not on a timeout or a signal) (the engine really loads the seam)
 set -eu
 
 src=/repo/exporters/renpy
@@ -72,28 +72,34 @@ if [ ! -f /tmp/project/game/shipcheck/seam.rpyc ]; then
   exit 1
 fi
 
-echo "== level 3: a planted syntax error in the seam must fail the lint"
+echo "== level 3: a planted syntax error in the seam must fail the lint and the compile"
+# expect_failure <label> <log name> <text the log must hold> <command...>: the command must fail on the planted error itself. A
+# status of 0 is a pass of a broken seam; 124 is the `timeout`, 137 and 143 (and any status from 128 up) a killed process: none of
+# those says the engine rejected the error, so they are refused; and the log must hold the engine's own message for it.
+expect_failure() {
+  label=$1
+  log=/tmp/$2.log
+  text=$3
+  shift 3
+  status=0
+  timeout 600 "$@" > "$log" 2>&1 || status=$?
+  if [ "$status" -eq 0 ] || [ "$status" -eq 124 ] || [ "$status" -eq 137 ] || [ "$status" -eq 143 ] || [ "$status" -ge 128 ]; then
+    cat "$log"
+    echo "$label: the engine ended with status $status, not a failure on the planted error" >&2
+    exit 1
+  fi
+  grep -q -- "$text" "$log" || { cat "$log"; echo "$label: it failed (status $status), but not on the planted error" >&2; exit 1; }
+}
+
 project /tmp/project-syntax
 printf '\ninit python in shipcheck_seam:\n    this is not python (\n' >> /tmp/project-syntax/game/shipcheck/seam.rpy
-if timeout 600 "$sdk/renpy.sh" /tmp/project-syntax lint > /tmp/lint-syntax.log 2>&1; then
-  cat /tmp/lint-syntax.log
-  echo "lint passed a syntax error in the seam" >&2
-  exit 1
-fi
-grep -q 'game/shipcheck/seam.rpy", line .*was never closed' /tmp/lint-syntax.log || { cat /tmp/lint-syntax.log; echo "lint failed, but not on the planted syntax error" >&2; exit 1; }
+expect_failure "lint, syntax error" lint-syntax 'game/shipcheck/seam.rpy", line .*was never closed' "$sdk/renpy.sh" /tmp/project-syntax lint
+expect_failure "compile, syntax error" compile-syntax 'game/shipcheck/seam.rpy", line .*was never closed' "$sdk/renpy.sh" /tmp/project-syntax compile
 
-echo "== level 3: a planted import error in the seam must fail the lint (the engine runs the seam's init block)"
+echo "== level 3: a planted import error in the seam must fail the lint and the compile (the engine runs the seam's init block)"
 project /tmp/project-import
 printf '\ninit -99 python in shipcheck_seam:\n    import shipcheck.core.nothing_like_this\n' >> /tmp/project-import/game/shipcheck/seam.rpy
-if timeout 600 "$sdk/renpy.sh" /tmp/project-import lint > /tmp/lint-import.log 2>&1; then
-  cat /tmp/lint-import.log
-  echo "lint passed an import error in the seam" >&2
-  exit 1
-fi
-grep -q "No module named 'shipcheck.core.nothing_like_this'" /tmp/lint-import.log || { cat /tmp/lint-import.log; echo "lint failed, but not on the planted import error" >&2; exit 1; }
-if timeout 600 "$sdk/renpy.sh" /tmp/project-import compile > /tmp/compile-import.log 2>&1; then
-  echo "compile passed an import error in the seam" >&2
-  exit 1
-fi
+expect_failure "lint, import error" lint-import "No module named 'shipcheck.core.nothing_like_this'" "$sdk/renpy.sh" /tmp/project-import lint
+expect_failure "compile, import error" compile-import "No module named 'shipcheck.core.nothing_like_this'" "$sdk/renpy.sh" /tmp/project-import compile
 RENPY_WORK="$work" sh "$work/tools/run-engine-tests.sh"
 echo "== levels 2, 3 and 4: ok"

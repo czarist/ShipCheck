@@ -52,9 +52,12 @@ python -m coverage run --source="$core" -m unittest tests.unit.test_scans > /tmp
   exit 1
 }
 python -m coverage json -q -o /tmp/coverage-fault.json
-if python "$work/tools/gate.py" /tmp/coverage-fault.json --prefix shipcheck/core/ --minimum 80 > /tmp/gate-fault.log 2>&1; then
+status=0
+python "$work/tools/gate.py" /tmp/coverage-fault.json --prefix shipcheck/core/ --minimum 80 > /tmp/gate-fault.log 2>&1 || status=$?
+# Exactly 1 is "the rule is not met"; 2 is a report the gate could not read, and any other status is a crash or a signal.
+if [ "$status" != 1 ] || ! grep -q "gate: FAILED on" /tmp/gate-fault.log; then
   cat /tmp/gate-fault.log
-  echo "the gate passed a run that leaves the core unexecuted" >&2
+  echo "the gate did not fail the sparse report the way it must (exit status $status, expected 1 with \"gate: FAILED on\")" >&2
   exit 1
 fi
 tail -n 3 /tmp/gate-fault.log

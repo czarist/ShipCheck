@@ -67,6 +67,7 @@ ENGINE_TEXTS = {
     "exporter.release_blocked": "This build is not a developer build (config.developer is false): a capture starts only when the setting release_capture is on; nothing was started.",
     "exporter.out_missing": "No output folder was given and this is not a developer build: give one with --out or the setting out_dir; nothing was written.",
     "exporter.cue_file_unmapped": "{count} sound file(s) with no entry in the cue table were not written, the first is \"{file}\"; add them to the settings \"files\" or \"prefixes\", or call shipcheck.cue.",
+    "exporter.cleanup_failed": "The temporary file \"{name}\" could not be removed (error {error}); remove it by hand.",
     "exporter.source_unavailable": "The counter \"{id}\" reads \"{source}\", which this platform cannot measure; nothing was started.",
 }
 

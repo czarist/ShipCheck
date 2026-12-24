@@ -698,6 +698,140 @@ def check_an_audio_capture_that_loses_its_spool_fails_cleanly():
     ok("exporter.spool_failed" in codes(capture.session.summary()), "and says so")
 
 
+# ---------------------------------------------------------------- the failure paths of the two file captures (class rule)
+
+class Patched:
+    """Replaces attributes of modules or classes for the length of a `with` block and puts them back, whatever happens."""
+
+    def __init__(self, *changes):
+        self.changes = changes
+        self.saved = []
+
+    def __enter__(self):
+        for owner, name, value in self.changes:
+            self.saved.append((owner, name, getattr(owner, name)))
+            setattr(owner, name, value)
+        return self
+
+    def __exit__(self, *failure):
+        for owner, name, value in reversed(self.saved):
+            setattr(owner, name, value)
+        return False
+
+
+def _lost_folder(self, kind):
+    return "/nowhere-at-all/x"
+
+
+def check_a_session_that_cannot_remove_a_stale_spool_does_not_say_it_discarded_it():
+    folder = scratch("stale2")
+    put(folder, "old.audio_ev.shipcheck-spool", b"1234")
+
+    def refusing(path):
+        raise OSError(13, "Permission denied")
+
+    with Patched((os, "remove", refusing)):
+        session, problems = begin(folder)
+    eq(problems, [], "starts anyway")
+    eq(session.notes(), [], "the file that stayed is not reported as deleted")
+    ok("old.audio_ev.shipcheck-spool" in names(folder), "and it is still there")
+
+
+def check_a_spool_whose_file_goes_away_after_the_rows_are_written_cannot_be_rewound():
+    folder = scratch("spool4")
+    row = spool.Spool()
+    ok(row.open(folder + "/a.shipcheck-spool", 2, 4), "opens")
+    ok(row.put(1, 1), "a row")
+    ok(row.rewind(), "rewinds once, the buffer is written")
+    row._file.close()
+    ok(not row.rewind(), "a closed file cannot be rewound")
+    ok(row.failed and row.error != 0, "and the error is kept")
+
+
+def check_the_file_captures_say_a_first_spool_that_cannot_open_and_start_nothing():
+    folder = scratch("lost1")
+    with Patched((session_module.Session, "spool_path", _lost_folder)):
+        capture, problems = audio(folder)
+        eq([problem["code"] + ":" + problem["step"] for problem in problems], ["exporter.spool_failed:open"], "audio says the open failed")
+        eq(capture.session.state, session_module.IDLE, "and is idle")
+        capture, problems = stability(folder)
+        eq([problem["code"] + ":" + problem["step"] for problem in problems], ["exporter.spool_failed:open"], "stability says the open failed")
+        ok(problems[0]["error"] != 0, "with the error of the spool that failed")
+
+
+def check_a_spool_that_refuses_a_row_fails_the_capture_and_leaves_no_file():
+    folder = scratch("lost2")
+    capture, problems = audio(folder)
+    eq(problems, [], "audio starts")
+    capture._audio.put = lambda t, k, direction: False
+    capture._audio.error = 28
+    ok(not capture.cue(10, "door"), "the row is not taken")
+    eq(capture.session.state, session_module.FAILED, "failed")
+    ok({"code": "exporter.spool_failed", "step": "write", "error": 28} in capture.session.summary()["notes"] or "exporter.spool_failed" in codes(capture.session.summary()), "with the code")
+    capture, problems = stability(folder)
+    eq(problems, [], "stability starts")
+    capture._spools[0].put = lambda t, v: False
+    capture._spools[0].error = 28
+    ok(not capture.sample(0, 10, 1), "the sample is not taken")
+    eq(capture.session.state, session_module.FAILED, "failed")
+    ok("exporter.spool_failed" in codes(capture.session.summary()), "with the code")
+    eq([name for name in names(folder) if name.endswith(".json")], [], "no file")
+
+
+def check_a_file_that_cannot_be_written_ends_the_session_and_stops_the_roll():
+    folder = scratch("lost3")
+
+    def refusing(folder, stem, suffix, data):
+        return {"ok": False, "path": "", "problems": [{"code": "exporter.write_failed", "name": "x", "step": "write", "error": 28}]}
+
+    with Patched((sink, "write_series", refusing)):
+        capture, problems = audio(folder, max_audio=1, window_ms=1)
+        eq(problems, [], "audio starts")
+        ok(capture.cue(10, "door"), "the first cue")
+        ok(not capture.cue(20000000, "door"), "the roll fails: the file cannot be written")
+        eq(capture.session.state, session_module.FAILED, "audio failed")
+        ok("exporter.write_failed" in codes(capture.session.summary()), "with the sink's problem")
+        capture, problems = stability(folder, max_samples=1)
+        eq(problems, [], "stability starts")
+        ok(capture.sample(0, 1, 1), "the first sample")
+        ok(not capture.sample(0, 2, 2), "the roll fails: the file cannot be written")
+        eq(capture.session.state, session_module.FAILED, "stability failed")
+        ok("exporter.write_failed" in codes(capture.session.summary()), "with the sink's problem")
+
+
+def check_a_header_that_cannot_be_written_or_has_no_place_for_the_rows_fails_the_capture():
+    folder = scratch("lost4")
+    refused = {"ok": False, "bytes": b"", "problems": [{"code": "exporter.model_invalid", "problem": "wrong_type", "pointer": ""}]}
+    no_place = {"ok": True, "bytes": b"{}", "problems": []}
+    for label, answer in [("a refused header", refused), ("a header without the place of the rows", no_place)]:
+        capture, problems = audio(folder)
+        capture.cue(10, "door")
+        with Patched((exporter, "encode", lambda format_id, model, answer=answer: answer)):
+            capture.stop()
+        eq(capture.session.state, session_module.FAILED, "audio: " + label)
+        capture, problems = stability(folder)
+        capture.sample(0, 10, 1)
+        with Patched((exporter, "encode", lambda format_id, model, answer=answer: answer)):
+            capture.stop()
+        eq(capture.session.state, session_module.FAILED, "stability: " + label)
+        eq([name for name in names(folder) if name.endswith(".json") or name.endswith(".shipcheck-spool")], [], "nothing is left after " + label)
+
+
+def check_a_spool_that_gives_no_row_back_fails_the_capture_instead_of_looping():
+    folder = scratch("lost5")
+    capture, problems = audio(folder)
+    capture.cue(10, "door")
+    capture._audio.chunk = lambda count: []
+    capture.stop()
+    eq(capture.session.state, session_module.FAILED, "audio failed")
+    capture, problems = stability(folder)
+    capture.sample(0, 10, 1)
+    capture._spools[0].chunk = lambda count: []
+    capture.stop()
+    eq(capture.session.state, session_module.FAILED, "stability failed")
+    eq([name for name in names(folder) if name.endswith(".json")], [], "no file")
+
+
 # ---------------------------------------------------------------- the runtime
 
 def runtime_for(host, **settings):
@@ -1020,7 +1154,7 @@ def check_the_engine_host_reads_the_engine_and_the_machine():
 
 
 def check_the_engine_only_messages_have_texts():
-    for code in ["exporter.release_blocked", "exporter.out_missing", "exporter.cue_file_unmapped", "exporter.source_unavailable"]:
+    for code in ["exporter.release_blocked", "exporter.out_missing", "exporter.cue_file_unmapped", "exporter.source_unavailable", "exporter.cleanup_failed"]:
         ok(code in messages.codes() and code in messages.ENGINE_TEXTS and code not in messages.TEXTS, code + " is the Ren'Py exporter's own")
         ok(not messages.text({"code": code, "count": 2, "file": "x.ogg", "id": "m", "source": "s"}).endswith("Unknown problem."), code + " has a text")
     ok("x.ogg" in messages.text({"code": "exporter.cue_file_unmapped", "count": 2, "file": "x.ogg"}), "parameters fill")

@@ -31,7 +31,7 @@ make -C exporters test-renpy         levels 1 to 3, coverage and the gate
    sink tests, parity of messages, limits and public names with the other trees, the source scans, then `coverage` 7.18.0 and the
    gate of `tools/gate.py` (80% of lines, methods and classes of `core/`; a class is covered when one method ran and 80% of its
    methods ran every statement), shown red on a run that executes little.
-2. **Level 2** (`exporters-renpy-sdk`): the same checks on the interpreter inside the SDK, whose standard library has no `unittest`.
+2. **Level 2** (`exporters-renpy-sdk`): the shared core and conformance checks (the `check_*` functions) and the source scans, on the interpreter inside the SDK, whose standard library has no `unittest`. The parity, version-script and gate tests run at level 1 only.
 3. **Level 3**: `lint` and `compile` of an empty project that holds the plugin folder; a planted syntax error and a planted import
    error in the seam must fail them.
 

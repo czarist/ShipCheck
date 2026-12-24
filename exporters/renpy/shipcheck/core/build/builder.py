@@ -41,7 +41,7 @@ def build(config):
     """Builds the model of the manifest of the folder `config["root"]`, or says why not. Nothing is written."""
     notes = notes_module.Notes()
     bad = _check(config)
-    if bad != "":
+    if bad is not None:
         return _failed([{"code": "exporter.config_invalid", "key": bad}], notes)
     root = config["root"]
     if not os.path.isdir(root):
@@ -99,10 +99,10 @@ def _failed(problems, notes):
 
 
 def _check(config):
-    """The first member of the config that is wrong, "" when it is right."""
+    """The first member of the config that is wrong (it can be the empty string), `None` when it is right."""
     for key in config.keys():
         if key not in KEYS:
-            return str(key)
+            return _name(key)
     if type(config.get("root")) is not str or not sink.is_absolute(config["root"]):
         return "root"
     for key in ["build", "signature", "max_files", "chunk", "unexpected_report"]:
@@ -125,7 +125,14 @@ def _check(config):
     for rule in config.get("references", []):
         if not _reference(rule):
             return "references"
-    return ""
+    return None
+
+
+def _name(key):
+    try:
+        return str(key)
+    except ValueError:  # an integer too long to write
+        return ""
 
 
 def _typed(key, value):

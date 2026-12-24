@@ -5,8 +5,8 @@
   lines    executed statements over statements, all files together
   methods  functions and methods that ran every statement, over all of them
   classes  a class counts when at least one of its methods ran and at least 80% of its methods ran every statement. A Python
-           class is one; so is a module that holds functions (the module is the class of its functions, as a script is in the
-           Godot trees), and a file with no function at all (a table of constants, `__init__`) is not a class.
+           class is one (the report's own `classes` key names them); so is a module that holds top-level functions (the module is the
+           class of those, as a script is in the Godot trees; a function nested in another is neither), and a file with no function at all (a table of constants, `__init__`) is not a class.
 
 Each of the three must reach --minimum percent. Exit 0 when all do, 1 when one does not, 2 for a report that cannot be read.
 No third-party code: the standard library only, so it runs on any interpreter that has `json`."""
@@ -29,6 +29,7 @@ def units(report, prefix):
         statements += entry["summary"]["num_statements"]
         covered += entry["summary"]["covered_lines"]
         module = []
+        owners = sorted((name for name in entry.get("classes", {}) if name != ""), key=len, reverse=True)
         for name in sorted(entry.get("functions", {})):
             if name == "":
                 continue
@@ -36,12 +37,24 @@ def units(report, prefix):
             ran = len(function["executed_lines"]) > 0
             full = len(function["missing_lines"]) == 0
             methods.append((path + ":" + name, ran, full))
-            module.append((ran, full))
-            if "." in name:
-                classes.setdefault(path + ":" + name.rsplit(".", 1)[0], []).append((ran, full))
+            owner = _owner(name, owners)
+            if owner != "":
+                classes.setdefault(path + ":" + owner, []).append((ran, full))
+            elif "." not in name:
+                module.append((ran, full))  # only a top-level function; a nested one belongs to the function around it
         if module:
             classes.setdefault(path, []).extend(module)
     return {"statements": statements, "covered": covered, "methods": methods, "classes": classes}
+
+
+def _owner(name, owners):
+    """The class a function is a direct method of, "" when it is not: the report's own `classes` names decide (a function
+    `outer.inner` is nested in `outer`, not a method of a class `outer`), the longest first, and what is left of the name after
+    the class must be one plain name."""
+    for owner in owners:
+        if name.startswith(owner + ".") and "." not in name[len(owner) + 1:]:
+            return owner
+    return ""
 
 
 def class_counts(members):
@@ -82,7 +95,13 @@ def main(argv):
             prefix = argv[at + 1]
             at += 2
         elif argv[at] == "--minimum" and at + 1 < len(argv):
-            minimum = int(argv[at + 1])
+            try:
+                minimum = int(argv[at + 1])
+            except ValueError:
+                minimum = -1
+            if minimum < 0 or minimum > 100:
+                print("gate: --minimum needs a whole number from 0 to 100, not \"%s\"" % argv[at + 1], file=sys.stderr)
+                return 2
             at += 2
         elif path is None:
             path = argv[at]

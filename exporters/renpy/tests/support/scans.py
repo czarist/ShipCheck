@@ -249,6 +249,19 @@ def rpy_import_violations(text, name):
     return found
 
 
+def rpy_security_violations(text, name):
+    """The AST scan of `security_violations`, aliases included, over every Python block and `$` line of an `.rpy` file (a block
+    that does not parse is reported by `rpy_import_violations`)."""
+    found = []
+    for line, source in rpy_python_blocks(text):
+        try:
+            tree = ast.parse(source)
+        except SyntaxError:
+            continue
+        found.extend(security_violations(tree, name))
+    return found
+
+
 def text_violations(text, name):
     """The names of 14.7 in a text that is not Python (an `.rpy` file): the Ren'Py functions and the calls that run a string."""
     found = []
@@ -282,5 +295,8 @@ def scan_tree(folder, core_folder):
             text = stream.read().decode("utf-8")
         label = os.path.relpath(path, folder).replace(os.sep, "/")
         result["security"].extend(text_violations(text, label))
+        for violation in rpy_security_violations(text, label):
+            if violation not in result["security"]:  # a name both scans see is told once
+                result["security"].append(violation)
         result["imports"].extend(rpy_import_violations(text, label))
     return result

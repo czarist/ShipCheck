@@ -11,6 +11,7 @@ import socket
 import stat
 import sys
 import tempfile
+import tracemalloc
 
 from shipcheck.core import check as check_module
 from shipcheck.core import exporter
@@ -524,6 +525,29 @@ def check_the_sink_cleans_up_after_each_failed_step():
     eq(sink.commit(folder, "f.json", b"fine")["ok"], True, "and a normal commit still works")
 
 
+def check_a_temporary_file_that_cannot_be_removed_is_reported_beside_the_first_failure():
+    """Regression (E27 review): the cleanup error was swallowed, so a failed write could leave `x.partial` and say nothing."""
+    folder = scratch("cleanup")
+    real_replace, real_remove = os.replace, os.remove
+
+    def failing_replace(source, target):
+        raise OSError(18, "Invalid cross-device link")
+
+    def failing_remove(path):
+        raise OSError(13, "Permission denied")
+
+    os.replace, os.remove = failing_replace, failing_remove
+    try:
+        result = sink.commit(folder, "g.json", b"x")
+    finally:
+        os.replace, os.remove = real_replace, real_remove
+    eq(result["ok"], False, "refused")
+    eq(result["problems"], [{"code": "exporter.write_failed", "name": "g.json", "step": "rename", "error": 18}, {"code": "exporter.cleanup_failed", "name": "g.json.partial", "error": 13}], "the first failure first, the leftover named")
+    ok(os.path.lexists(folder + "/g.json.partial"), "the leftover is really there")
+    ok("remove it by hand" in messages.text(result["problems"][1]), "and the text says what to do")
+    os.remove(folder + "/g.json.partial")
+
+
 def check_the_sink_cannot_write_into_a_folder_that_refuses_it():
     if is_root():
         return
@@ -668,6 +692,55 @@ def check_the_walk_lists_files_in_code_point_order_and_counts_what_it_skips():
     eq(result["hits"], [True, True], "each pattern hit")
     limited = walk.run(root, [], [], {}, 3, notes_module.Notes())
     eq(limited["problems"], [{"code": "exporter.limit_files", "limit": 3}], "the limit")
+
+
+def check_a_huge_integer_key_is_a_validation_problem_not_a_value_error():
+    """Regression (E27 review): `str(10 ** 5000)` raises ValueError in Python 3.12 (4300 digit limit), and the pointer of an
+    unknown member was built from `str(key)`."""
+    huge = 10 ** 5000
+    eq(problems_module.at("/x", huge), "/x", "a key that cannot be written is reported at its container")
+    eq(problems_module.at("/x", -huge), "/x", "negative too")
+    eq(problems_module.at("/x", 12), "/x/12", "an ordinary int key is written")
+    for id in formats.ids():
+        result = exporter.encode(id, {huge: 1})
+        eq(result["ok"], False, id + " refuses it")
+        ok(any(problem["problem"] == "unknown_member" and problem["pointer"] == "" for problem in result["problems"]), id + " names the container: " + str(result["problems"][:2]))
+    result = exporter.encode("audio_cues", {"cues": {huge: 1}, "visuals": [], "audioEvents": [], "visualEvents": []})
+    eq(result["ok"], False, "nested too")
+    ok(any(problem["pointer"] == "/cues" for problem in result["problems"]), "the nested container is named: " + str(result["problems"][:3]))
+
+
+def check_the_walk_keeps_only_the_names_the_result_needs_in_bounded_memory():
+    """Regression (E27 review): a folder of many ignored files held every name until the folder was done."""
+    root = scratch("walkmem")
+    os.makedirs(root + "/ignored")
+    for i in range(40000):
+        with open(root + "/ignored/file-with-a-longer-name-%06d.dat" % i, "wb"):
+            pass
+    put(root, "kept.txt", b"x")
+    put(root, "unlisted.txt", b"x")
+    tracemalloc.start()
+    try:
+        result = walk.run(root, ["ignored"], ["kept.txt"], {}, 100, notes_module.Notes())
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    eq(result["paths"], ["kept.txt"], "the one file the manifest lists")
+    eq([result["walked"], result["ignored"], result["unlisted"]], [40002, 40000, 1], "every file counted")
+    ok(peak < 512 * 1024, "the peak is %d bytes: ignored names are counted, never kept" % peak)
+    many = walk.run(root, [], [], {}, 50, notes_module.Notes())
+    eq(many["problems"], [{"code": "exporter.limit_files", "limit": 50}], "the limit still holds")
+    kept = tracemalloc_peak_of_limit(root)
+    ok(kept < 512 * 1024, "a folder over the limit holds at most limit + 1 names: peak %d" % kept)
+
+
+def tracemalloc_peak_of_limit(root):
+    tracemalloc.start()
+    try:
+        walk.run(root, [], [], {}, 50, notes_module.Notes())
+        return tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
 
 
 def check_the_walk_orders_non_bmp_names_by_code_point_not_by_utf16():
@@ -840,6 +913,15 @@ def check_the_builder_refuses_a_wrong_setting_by_its_name():
     eq(builder.build({"root": root, "signature": ""})["model"].get("x-exporter"), None, "an empty signature leaves the member out")
     result = builder.write({"root": "relative"})
     eq([result["ok"], result["path"]], [False, ""], "write refuses too")
+
+
+def check_a_setting_named_by_the_empty_string_is_refused_not_taken_for_success():
+    """Regression (E27 review): `_check` answered "" for success, so the key "" looked like success and `build({"": 1})` went on."""
+    root = tempfile.mkdtemp()
+    for config in [{"root": root, "": 1}, {"root": root, 10 ** 5000: 1}]:
+        result = builder.build(config)
+        eq(result["ok"], False, "refused")
+        eq(result["problems"], [{"code": "exporter.config_invalid", "key": ""}], "named by the empty string")
 
 
 def check_the_builder_notes_what_matched_nothing_and_what_it_left_out():
@@ -1036,6 +1118,15 @@ def check_a_manifest_with_too_many_references_in_all_is_refused_by_the_validator
     finally:
         manifest.MAX_ALL_REFERENCES = old
     eq(found, [["too_many_items", "/files/2/references"]], "the third list passes the total")
+
+
+def check_the_default_group_of_an_ungrouped_file_counts_among_the_64_groups():
+    """Regression (E27 review): a file without `group` is in `default` (docs/manifest.md 3.5), which is a 65th group beside 64 named ones."""
+    files = [{"path": "g%d" % i, "group": "g%d" % i} for i in range(64)]
+    eq(manifest.validate({"files": files}), [], "64 named groups pass")
+    eq(vectors.pairs(manifest.validate({"files": files + [{"path": "z"}]})), [["too_many_items", "/files/64"]], "one ungrouped file is a 65th")
+    eq(manifest.validate({"files": files[:63] + [{"path": "z"}]}), [], "63 named and the default make 64")
+    eq(manifest.validate({"files": files[:63] + [{"path": "z"}, {"path": "y"}, {"path": "x", "group": "default"}]}), [], "default counted once")
 
 
 def check_the_largest_safe_integer_is_the_same_everywhere():

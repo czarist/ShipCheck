@@ -17,8 +17,13 @@ def function(ran, full):
     return {"executed_lines": [1] if ran else [], "missing_lines": [] if full else [2]}
 
 
-def module(path, functions, statements=10, covered=10):
-    return path, {"summary": {"num_statements": statements, "covered_lines": covered}, "functions": functions}
+def module(path, functions, statements=10, covered=10, classes=None):
+    """A file entry. `classes` are the class names of the report's own `classes` key (coverage lists them there); by default the
+    prefixes of the one-dot function names, which is what a file of plain classes gives."""
+    if classes is None:
+        classes = sorted(set(name.split(".")[0] for name in functions if name.count(".") == 1))
+    return path, {"summary": {"num_statements": statements, "covered_lines": covered}, "functions": functions,
+                  "classes": dict([("", function(True, True))] + [(name, function(True, True)) for name in classes])}
 
 
 def report(*files):
@@ -59,12 +64,12 @@ class TheRule(unittest.TestCase):
     def test_a_class_needs_80_percent_of_its_methods_whole(self):
         good = {"K.m%d" % i: function(True, True) for i in range(4)}
         good["K.n"] = function(True, False)
-        self.assertEqual(gate.evaluate(report(module("shipcheck/core/a.py", good)), PREFIX, 80)["classes"], (2, 2, 100.0))
+        self.assertEqual(gate.evaluate(report(module("shipcheck/core/a.py", good)), PREFIX, 80)["classes"], (1, 1, 100.0))
         bad = {"K.m%d" % i: function(True, True) for i in range(3)}
         bad["K.n"] = function(True, False)
         bad["K.o"] = function(True, False)
         result = gate.evaluate(report(module("shipcheck/core/a.py", bad)), PREFIX, 80)
-        self.assertEqual(result["uncovered"], ["shipcheck/core/a.py", "shipcheck/core/a.py:K"])
+        self.assertEqual(result["uncovered"], ["shipcheck/core/a.py:K"])
         self.assertIn("classes", result["failed"])
 
     def test_a_file_with_no_function_is_not_a_class_and_the_module_level_code_is_not_a_method(self):
@@ -72,6 +77,19 @@ class TheRule(unittest.TestCase):
         result = gate.evaluate(report(constants, module("shipcheck/core/a.py", {"f": function(True, True)})), PREFIX, 80)
         self.assertEqual(result["classes"][1], 1)
         self.assertEqual(result["methods"][1], 1)
+
+    def test_a_nested_function_makes_no_class_and_only_top_level_functions_join_the_module(self):
+        """Regression: `outer.inner` was read as a method of a class `outer`."""
+        functions = {"outer": function(True, True), "outer.inner": function(False, False), "K.m": function(True, True), "K.m.deep": function(False, False)}
+        result = gate.evaluate(report(module("shipcheck/core/a.py", functions, classes=["K"])), PREFIX, 80)
+        self.assertEqual(result["classes"][1], 2, "the module and K, no class `outer` and no class `K.m`")
+        self.assertEqual(result["uncovered"], [])
+        self.assertEqual(result["methods"][1], 4, "a nested function is still a measured function")
+
+    def test_a_nested_class_owns_its_methods(self):
+        functions = {"Outer.Inner.m": function(True, True), "Outer.Inner.n": function(False, False), "Outer.k": function(True, True)}
+        result = gate.evaluate(report(module("shipcheck/core/a.py", functions, classes=["Outer", "Outer.Inner"])), PREFIX, 80)
+        self.assertEqual(result["uncovered"], ["shipcheck/core/a.py:Outer.Inner"])
 
     def test_files_outside_the_prefix_are_not_measured(self):
         outside = module("shipcheck/seam.py", {"f": function(False, False)}, 100, 0)
@@ -125,6 +143,14 @@ class TheCommand(unittest.TestCase):
         good = self.write(json.dumps(report(module("shipcheck/core/a.py", {"f": function(True, True)}))))
         self.assertEqual(self.run_gate(good, "--surprise")[0], 2)
         self.assertEqual(self.run_gate(good, good)[0], 2)
+
+    def test_a_minimum_that_is_not_a_number_is_exit_2_with_a_diagnostic(self):
+        good = self.write(json.dumps(report(module("shipcheck/core/a.py", {"f": function(True, True)}))))
+        for value in ["eighty", "", "80.5", "-1", "101"]:
+            code, out, err = self.run_gate(good, "--minimum", value)
+            self.assertEqual(code, 2, value)
+            self.assertIn("--minimum", err, value)
+        self.assertEqual(self.run_gate(good, "--minimum", "100")[0], 0)
 
 
 if __name__ == "__main__":

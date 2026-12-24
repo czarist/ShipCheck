@@ -176,6 +176,36 @@ class TheSeamImports(unittest.TestCase):
             shutil.rmtree(folder, ignore_errors=True)
 
 
+class TheRpyAstScan(unittest.TestCase):
+    """Regression (E27 review): the python blocks of an `.rpy` file were held only to the import list and a text search, so an
+    alias (`import renpy as r; r.fetch()`) or `from os import fork` passed."""
+
+    def found(self, text):
+        import shutil
+        import tempfile
+        folder = tempfile.mkdtemp(prefix="shipcheck-scan-")
+        try:
+            os.makedirs(folder + "/core")
+            with open(folder + "/seam.rpy", "w", encoding="utf-8") as stream:
+                stream.write(text)
+            return scans.scan_tree(folder, folder + "/core")["security"]
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    def test_a_forbidden_os_member_imported_in_a_block_is_found(self):
+        self.assertEqual(len(self.found("init python:\n    from os import fork\n")), 1)
+
+    def test_an_aliased_renpy_function_in_a_block_is_found(self):
+        self.assertEqual(len(self.found("init python:\n    import renpy as r\n    r.fetch('x')\n")), 1)
+
+    def test_a_dollar_line_is_scanned_too(self):
+        self.assertEqual(len(self.found("label a:\n    $ from os import fork\n")), 1)
+
+    def test_a_clean_block_and_a_name_both_scans_see_are_quiet_or_told_once(self):
+        self.assertEqual(self.found("init python:\n    import os\n    x = os.path.join('a', 'b')\n"), [])
+        self.assertEqual(len(self.found("init python:\n    renpy.open_url('x')\n")), 1)
+
+
 class TheTreeScan(unittest.TestCase):
     def test_a_planted_fault_is_found_in_the_core_and_in_a_seam_file(self):
         import shutil

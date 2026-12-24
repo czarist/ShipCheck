@@ -101,7 +101,7 @@ def _taken(path):
 
 
 def commit(folder, name, data):
-    """Writes `<name>.partial`, checks its size, renames it to `name`; on any failure the temporary file is removed. The
+    """Writes `<name>.partial`, checks its size, renames it to `name`; on a failure the temporary file is removed (when that fails too, `exporter.cleanup_failed` names it after the first problem). The
     low-level step of `write_series` and `write_fixed`, which choose a free name first."""
     final = join(folder, name)
     temp = final + PARTIAL
@@ -128,11 +128,13 @@ def commit(folder, name, data):
             step = "rename"
             error = failure.errno or 0
     if step != "":
+        failed = _problem("exporter.write_failed", {"name": name, "step": step, "error": error})
         try:
             os.remove(temp)
-        except OSError:
-            pass
-        return _result("", _problem("exporter.write_failed", {"name": name, "step": step, "error": error}))
+        except OSError as failure:
+            # the first failure stays the first problem; the file that could not be removed is named, never hidden
+            failed = failed + _problem("exporter.cleanup_failed", {"name": name + PARTIAL, "error": failure.errno or 0})
+        return _result("", failed)
     return _result(final, [])
 
 
