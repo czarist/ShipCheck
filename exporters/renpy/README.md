@@ -51,7 +51,10 @@ explicitly (`exporter.release_blocked` otherwise).
   `max_segments` are the other members; each is described in `shipcheck/settings.py`.
 - Calls: `shipcheck.cue(id, direction)`, `shipcheck.visual(id, direction)` (a sector 1 to 8 from `shipcheck.sector(degrees)`, or 0),
   `shipcheck.counter(id, value)`, `shipcheck.stop()`.
-- Limits: a sound file is reported when the engine opens it, not when it is audible, and a looped file once per repeat; a reload
+- Limits: a sound file is reported when the engine opens it, not when it is audible, and a looped file once per repeat, **one repeat
+  ahead and twice at its first play**: the engine queues the next repeat while the first one plays (a second row 20 to 50 ms after the
+  first, measured on Linux and on Windows), so a looped file's rows are one more than its repeats and each later row stands for the repeat
+  after the one that is starting (`docs/exporters.md` 14.11 item 6); a reload
   (Shift+R) finalises the running session, and with `auto_start` a new one begins, otherwise the game must call `shipcheck.start()`
   again; the sampler runs only while an interaction runs.
 
@@ -59,8 +62,9 @@ explicitly (`exporter.release_blocked` otherwise).
 
 After `launcher distribute <project> --package pc --format directory --destination <dir>`, run
 `renpy.sh <project> shipcheck_manifest --folder <the folder it made>` (absolute, no `..`, never under the project's `game/`). It walks
-and hashes the folder and writes `shipcheck.manifest.json` into it; a second run refuses (`exporter.file_exists`) and the exit status
-is 1 on any refusal. The rules, `list`, `ignore`, `references` and the build labels are `shipcheck_settings.manifest` (the members of
+and hashes the folder and writes `shipcheck.manifest.json` into it, saying one log line (`exporter.manifest_written`: the file, the folder
+and the counts); a second run refuses (`exporter.file_exists`), a folder in `game/` is refused (`exporter.destination_in_game`) and the
+exit status is 1 on any refusal. The rules, `list`, `ignore`, `references` and the build labels are `shipcheck_settings.manifest` (the members of
 `core/build/builder.py` but `root`). The command only reads bytes: it never runs the build.
 
 ## UI exports: contrast and layout stress
@@ -84,7 +88,14 @@ interactive, scrolls, skip, decor}`) is the only way to give what the engine can
   file is removed again, and a removal that fails is said as `exporter.cleanup_failed` (the file is named). A crash between the two renames
   can leave one file without its pair. After any of those, look in the output folder and remove a leftover `.partial` file or a file without
   its pair by hand.
-- A `Viewport` clips and scrolls and its contents are left out (`exporter.element_unresolved`, reason `scrolled`); no text overflow is
+- **A scrolling list and the ids of its texts.** A node's id is its path (`MultiBox.0/Window.1/.../Text.1`) unless you give it an `id`
+  (a screen-language `id` or the mark `id`), and an id is never shortened: over 64 characters the whole export is refused with
+  `exporter.id_too_long` and nothing is written. The default template's `preferences` screen keeps its texts in a `Viewport` and its ids
+  are 117 characters. One mark does it for the whole list: `ui_marks["preferences/<path of the Viewport>"] = {"skip": True}` (the path
+  is the prefix every refused id shares, up to `Viewport.0`) skips the list and everything below it, which also leaves its texts out of
+  the contrast file; to judge them, give each text an `id`. The template's modal `confirm` screen is exported as any other (give its
+  arguments in `args`: `["Are you sure?", None, None]`).
+- A `Viewport` clips and scrolls and its contents are left out of the **layout** (`exporter.element_unresolved`, reason `scrolled`; the contrast file still judges their texts); no text overflow is
   reported (Ren'Py wraps text and gives no truncation flag); the seam reads one settled frame, so an animation that moves a box for longer
   is read where it stood. Not read: a rotation, a matrix colour, an ATL animation, the disabled state of a button, images with words baked in.
 

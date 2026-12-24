@@ -157,7 +157,8 @@ def walk(root, render_type, widgets, screen_id, declared):
             counter[0] += 1
             node = _node(render, xo, yo, displayable, classes, path, tint, parent, names, screen_id, declared, used)
             node["cropped"] = cropped
-            node["background"] = parent >= 0 and _is_background(shown_by[parent], displayable)
+            # a `Frame` background draws its pieces (a `DynamicImage` of an `Image` for each of the nine) as children: they are part of the layer too (E32, R9)
+            node["background"] = parent >= 0 and (nodes[parent]["background"] or _is_background(shown_by[parent], displayable))
             nodes.append(node)
             shown_by.append(displayable)
             parent, parent_path, counter, tint = len(nodes) - 1, path, [0], node["tint"][3]

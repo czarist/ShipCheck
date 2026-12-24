@@ -9,6 +9,20 @@ class Engine:
         self._renpy = renpy
         self._config = config
 
+    # The exceptions the engine itself raises to move the game (a quit, a jump, a call, a restart, the end of a replay). They derive
+    # from `Exception`, so a broad `except Exception` swallows them: a `renpy.pause` that ends in one of them is the engine at work, not a bug
+    # of the plugin (E32: a quit during the export was reported as `exporter.internal_error`, "QuitException").
+    CONTROL = ("QuitException", "JumpException", "JumpOutException", "CallException", "FullRestartException", "UtterRestartException", "EndReplay")
+
+    def is_control(self, failure):
+        """Whether `failure` is one of the engine's own control-flow exceptions, which must go on to the engine."""
+        game = getattr(self._renpy, "game", None)
+        for name in self.CONTROL:
+            kind = getattr(game, name, None)
+            if isinstance(kind, type) and isinstance(failure, kind):
+                return True
+        return False
+
     def size(self):
         """The game's virtual size, `config.screen_width` by `config.screen_height`: the size the engine lays a screen out at
         whatever the window is (measured in E29: a resized window is only scaled and letterboxed)."""

@@ -12,7 +12,9 @@ testcase shipcheck_export_ui:
 
 label shipcheck_export_ui:
     python:
-        shipcheck.ui.run(lambda: renpy.pause(0.5, hard=True))
+        ## `modal=False`: a timed pause holds while a modal screen is shown (the template's `confirm` is one), so the one interaction
+        ## that lets a screen settle never ended and the export hung (E32, R9).
+        shipcheck.ui.run(lambda: renpy.pause(0.5, hard=True, modal=False))
         if not shipcheck.ui.succeeded():
             raise SystemExit(1)
-    $ renpy.pause(60, hard=True)
+    $ renpy.pause(60, hard=True, modal=False)
