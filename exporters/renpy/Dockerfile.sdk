@@ -1,0 +1,40 @@
+# Exporters lane (E27): the pinned Ren'Py 8.6.2 SDK that runs levels 2 and 3 of the Ren'Py exporter tests, the core on the
+# engine's own Python and `lint` / `compile` of the seam (docs/exporters.md 14.3, EX-45), with Xvfb and the software renderer
+# packages for the testcase runs of E28 and later. Built once (testing doctrine item 4); nothing of it ships.
+#
+# Ren'Py: `renpy-8.6.2-sdk.tar.bz2` from renpy.org (MIT, with LGPL-derived parts, docs/exporters.md 14.8), fetched here and
+# checked against the SHA-256 of 14.1 (equal to the line of the release's own checksums.txt). The SDK stays in this image and
+# is never copied into the repository, a package or a release asset. The test run has no network and mounts nothing writable
+# over the SDK: the project under test is copied into /tmp first.
+# Base: the same Debian 13 (trixie) slim, tag and digest, as the Godot images.
+
+ARG DEBIAN_IMAGE=debian:trixie-20261218-slim@sha256:00c35bfc1a290d7051b4578277483e0d386a7e89d18490173875d510fb2688cb
+
+FROM ${DEBIAN_IMAGE} AS download
+ARG RENPY_VERSION=8.6.2
+ARG RENPY_SHA256=7a687929dc1db3672c92f2f2d950629ea0651dd72677d2e2fd1b59bfdbec7406
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl bzip2 \
+ && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL --retry 3 -o /tmp/sdk.tar.bz2 \
+      "https://www.renpy.org/dl/${RENPY_VERSION}/renpy-${RENPY_VERSION}-sdk.tar.bz2" \
+ && echo "${RENPY_SHA256}  /tmp/sdk.tar.bz2" | sha256sum -c - \
+ && mkdir -p /opt/renpy \
+ && tar -xjf /tmp/sdk.tar.bz2 -C /opt/renpy --strip-components=1 \
+ && rm /tmp/sdk.tar.bz2
+
+FROM ${DEBIAN_IMAGE}
+# Xvfb and the packages the probe of docs/exporters.md 14.3 needed for the software renderer; `file` and `procps` are not
+# needed by the SDK's launcher script and are left out.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      xvfb xauth libgl1 libegl1 libgl1-mesa-dri libx11-6 libxext6 libxrandr2 libxcursor1 libxi6 libxss1 libglib2.0-0 \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=download /opt/renpy /opt/renpy
+RUN chmod -R a+rX /opt/renpy
+ENV HOME=/home/shipcheck \
+    LC_ALL=C.UTF-8 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    RENPY_RENDERER=sw \
+    RENPY_SKIP_SPLASHSCREEN=1
+WORKDIR /tmp

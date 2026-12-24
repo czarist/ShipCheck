@@ -50,6 +50,39 @@ x-unreal: &unreal
     - /home/shipcheck:mode=1777
   restart: "no"
 
+# E27: the Ren'Py core tests (CPython 3.12.8, level 1) and the Ren'Py 8.6.2 SDK (levels 2 and 3), docs/exporters.md 14.3.
+x-renpy: &renpy
+  build:
+    context: ./renpy
+    dockerfile: Dockerfile
+  image: shipcheck-exporters-renpy:py3.12.8
+  user: "${EXPORTERS_UID:-1000}:${EXPORTERS_GID:-1000}"
+  network_mode: none
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /tmp:mode=1777,exec
+    - /home/shipcheck:mode=1777
+  restart: "no"
+
+x-renpy-sdk: &renpy-sdk
+  build:
+    context: ./renpy
+    dockerfile: Dockerfile.sdk
+  image: shipcheck-exporters-renpy-sdk:8.6.2
+  user: "${EXPORTERS_UID:-1000}:${EXPORTERS_GID:-1000}"
+  network_mode: none
+  read_only: true
+  cap_drop: [ALL]
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /tmp:mode=1777,exec
+    - /home/shipcheck:mode=1777
+  restart: "no"
+
 x-dotnet:
   dotnet-build: &dotnet-build
     context: ./unity
@@ -299,6 +332,12 @@ services:
       - type: bind
         source: ./unreal/ShipCheck/ShipCheck.uplugin
         target: /out/ShipCheck.uplugin
+        bind:
+          create_host_path: false
+      # The Ren'Py core's version module (E27), rewritten the same way.
+      - type: bind
+        source: ./renpy/shipcheck/core/version.py
+        target: /out/RenpyVersion.py
         bind:
           create_host_path: false
       # The version test reads the root VERSION file the way `version` does (the Core carries it as a constant).
@@ -561,3 +600,91 @@ services:
       - type: bind
         source: ./dist
         target: /dist
+
+  # `make -C exporters test-renpy` and `unit-renpy` (E27): the pure-Python Ren'Py core on CPython 3.12.8, level 1: unit,
+  # conformance, parity with the other trees (their cores are mounted read-only and read as text), the source scans, then
+  # `coverage` 7.18.0 and the 80% class-rule gate (renpy/tools/run-tests.sh). No network, nothing written outside /tmp.
+  exporters-renpy:
+    <<: *renpy
+    entrypoint: ["/bin/sh", "/repo/exporters/renpy/tools/run-tests.sh"]
+    volumes:
+      - type: bind
+        source: ../docs
+        target: /repo/docs
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./conformance
+        target: /repo/exporters/conformance
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./renpy
+        target: /repo/exporters/renpy
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./godot/addons/shipcheck/core
+        target: /repo/exporters/godot/addons/shipcheck/core
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./godot3/addons/shipcheck/core
+        target: /repo/exporters/godot3/addons/shipcheck/core
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./unreal/ShipCheck/Source/ShipCheckCore
+        target: /repo/exporters/unreal/ShipCheck/Source/ShipCheckCore
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./godot/tools/set-version.sh
+        target: /repo/exporters/godot/tools/set-version.sh
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # `make -C exporters test-renpy` (E27), levels 2 and 3: the same core tests on the engine's own Python and `lint` and
+  # `compile` of an empty seam, in the pinned SDK image (renpy/tools/run-sdk-tests.sh). The SDK is read-only; the project
+  # under test is copied into /tmp first.
+  exporters-renpy-sdk:
+    <<: *renpy-sdk
+    entrypoint: ["/bin/sh", "/repo/exporters/renpy/tools/run-sdk-tests.sh"]
+    volumes:
+      - type: bind
+        source: ../docs
+        target: /repo/docs
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./conformance
+        target: /repo/exporters/conformance
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./renpy
+        target: /repo/exporters/renpy
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
