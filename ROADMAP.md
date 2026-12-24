@@ -114,5 +114,16 @@ macOS is a non-goal today (`docs/SPEC.md`, `AGENTS.md` "Linux and Windows only")
 - [ ] macOS smoke of the installed app (like D5: install, start, loopback only, clean stop) on the runner
 - [ ] Release workflow attaches the macOS assets and their checksums
 
+## Candidate – FreeBSD (not approved)
+
+FreeBSD is a non-goal today (`docs/SPEC.md`, `AGENTS.md` "Linux and Windows only"); taking it on first changes those decisions. There is no official Electron or electron-builder target, no Temurin JDK and no bundled PostgreSQL binary for FreeBSD, Docker does not run there, and GitHub has no FreeBSD runner. A design document comes first (a desktop task), with probes in a FreeBSD VM, before any code.
+
+- [ ] Decision: FreeBSD in scope, as a native port (`ports/` Makefile on the FreeBSD Electron, OpenJDK and PostgreSQL ports) or not at all (running the Linux AppImage through the Linux compatibility layer is not called support)
+- [ ] Design: the Electron, OpenJDK and PostgreSQL versions the ports offer, checked in a VM; the gap to the pinned versions
+- [ ] Backend on the system OpenJDK and PostgreSQL instead of the jlink'd JRE and the embedded binaries
+- [ ] CI in a FreeBSD VM (QEMU on a Linux runner), its run time against `timeout-minutes`
+- [ ] FreeBSD smoke of the installed app (like D5: install, start, loopback only, clean stop)
+- [ ] Release workflow attaches the FreeBSD package and its checksum
+
 **Internal MVP**: Phase 2 complete
 **Public MVP**: Phase 4 complete
