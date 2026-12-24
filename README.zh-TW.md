@@ -41,7 +41,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="後端測試" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="前端測試" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="桌面端測試" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="版本 0.9.0.0" src="https://img.shields.io/badge/version-0.9.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="版本 0.10.0.0" src="https://img.shields.io/badge/version-0.10.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="冒煙測試（Linux 與 Windows）" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -60,7 +60,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **狀態：早期開發中。** 0.9.0.0 版已發行，提供 Windows 與 Linux 安裝程式，Build Integrity、Input Sequence、效能預算、音訊提示、介面對比度、版面壓力測試與工作階段穩定性模組皆可運作。1.0 之前請預期會有變動；`ROADMAP.md` 記錄了已完成的項目。Godot 4.8 與 Unity 的匯出器也隨版本提供（Unity 套件尚未在 Unity 中驗證）；Godot 3.x 移植版已在 Godot 3.6.3 上測試，自 0.8.0.0 起隨版本提供；Unreal Engine 5 外掛（目標 5.9，核心在 CI 中測試，尚未在 Unreal 中驗證）自 0.9.0.0 起隨版本提供。
+> **狀態：早期開發中。** 0.10.0.0 版已發行，提供 Windows 與 Linux 安裝程式，Build Integrity、Input Sequence、效能預算、音訊提示、介面對比度、版面壓力測試與工作階段穩定性模組皆可運作。1.0 之前請預期會有變動；`ROADMAP.md` 記錄了已完成的項目。Godot 4.8 與 Unity 的匯出器也隨版本提供（Unity 套件尚未在 Unity 中驗證）；Godot 3.x 移植版已在 Godot 3.6.3 上測試，自 0.8.0.0 起隨版本提供；Unreal Engine 5 外掛（目標 5.9，核心在 CI 中測試，尚未在 Unreal 中驗證）自 0.9.0.0 起隨版本提供；Ren'Py 外掛（在 Ren'Py 8.6.2 上測試，僅在 Linux 上以無介面方式執行）自 0.10.0.0 起隨版本提供。
 
 ## 功能特色
 
@@ -110,9 +110,10 @@
 - **Godot 3.x 外掛，在 Godot 3.6.3 上測試。** Godot 4.8 外掛的 GDScript 移植版（`shipcheck-godot3-<version>.zip`），寫出同樣的七個輸入檔：建置清單，從你的場景產生 UI 與版面匯出，從擷取產生效能、輸入、音效提示與工作階段記錄。它只在 Docker 中的 Godot 3.6.3 上測試（Godot 3.0 至 3.5 與 3.7 未測試），它自己的帶有已知缺陷的範例專案會在 CI 中經過真正的後端（`make smoke-exporters`）。Godot 3.6.3 無法分辨指向檔案的連結與檔案本身，因此清單走訪會對指向建置之外的檔案連結計算雜湊（Godot 4 外掛會略過所有連結）。
 - **Unity 套件，尚未在 Unity 中驗證。** 一個 Unity Package Manager tarball（`shipcheck-unity-<version>.tgz`），提供同樣的七種輸出。其 C# 核心在 CI 中對照相同的向量測試，編輯器與執行階段程式碼可對照 stub 編譯，但尚未在 Unity 中執行過，因此目前不支援任何 Unity 版本；相應的檢查清單見 [docs/manual-tests.md](docs/manual-tests.md)。
 - **Unreal Engine 5 外掛，尚未在 Unreal 中驗證。** 一個針對 Unreal Engine 5.9 的 C++ 外掛（`shipcheck-unreal-<version>.zip`，僅原始碼：需用你自己的引擎編譯），寫出同樣的七個輸入檔。其不依賴引擎的 C++ 核心在 CI 中對照同樣的向量進行測試，一個腳本化的範例會經過真正的後端（`make smoke-exporters`）；引擎部分只針對 ShipCheck 自己的樁程式碼編譯，尚未在 Unreal 中建置或執行，因此目前不支援任何 Unreal 版本；相應的檢查清單見 [docs/manual-tests.md](docs/manual-tests.md)。
+- **Ren'Py 外掛，已在 Linux 上以無介面方式測試。** 一個針對 Ren'Py 8.6.2 的 Python 外掛（`shipcheck-renpy-<version>.zip`，解壓縮到你專案的 `game/` 資料夾中），寫出七個輸入檔中的五個：建置清單、音訊提示記錄、工作階段穩定性序列，以及用於對比度與版面配置的兩種畫面匯出（版面配置僅依遊戲的虛擬尺寸計算）；依設計，視覺小說不提供效能擷取與輸入序列。它在 CI 中於真正的 Ren'Py 8.6.2 引擎內測試，在 Linux x86_64 上以無介面方式執行，其範例專案會經過真正的後端（`make smoke-exporters`）；Windows、macOS、真實的 GPU 或音訊裝置以及其他 Ren'Py 版本皆未測試，相應的檢查清單見 [docs/manual-tests.md](docs/manual-tests.md)。
 - **僅限本機。** 匯出器把檔案寫到你選擇的資料夾，從不使用網路，除非你允許，否則不會在發行建置中啟動擷取。
 
-Godot 4.8 與 Unity 套件都在 Docker 中建置（`make -C exporters package package-unity`），從 0.7.0.1 起連同校驗碼附加到每個發行版中；Godot 3 套件（`make -C exporters package-godot3`）從 0.8.0.0 起以同樣方式附加，Unreal 外掛（`make -C exporters package-unreal`）從 0.9.0.0 起附加。詳情見 [docs/exporters.md](docs/exporters.md) 與 [exporters/README.md](exporters/README.md)。
+Godot 4.8 與 Unity 套件都在 Docker 中建置（`make -C exporters package package-unity`），從 0.7.0.1 起連同校驗碼附加到每個發行版中；Godot 3 套件（`make -C exporters package-godot3`）從 0.8.0.0 起以同樣方式附加，Unreal 外掛（`make -C exporters package-unreal`）從 0.9.0.0 起附加，Ren'Py 外掛（`make -C exporters package-renpy`）從 0.10.0.0 起附加。詳情見 [docs/exporters.md](docs/exporters.md) 與 [exporters/README.md](exporters/README.md)。
 
 ### 選用的 AI，使用你自己的訂閱
 
@@ -140,7 +141,7 @@ Godot 4.8 與 Unity 套件都在 Docker 中建置（`make -C exporters package p
 | 安裝程式中的 Java 執行環境 | 以 jlink 精簡的 JRE 27 + Quarkus JVM 模式 |
 | 資料庫 | PostgreSQL：開發時使用 Docker，安裝後的應用程式使用內嵌的二進位檔 |
 | AI | 任何與 OpenAI 相容的 chat completions API（選用，使用者自己的金鑰） |
-| 引擎匯出器 | 以 GDScript 撰寫的 Godot 4.8 外掛；以 GDScript 撰寫的 Godot 3.x 外掛（在 3.6.3 上測試）；以 C# 撰寫的 Unity 套件（netstandard2.1，Unity Package Manager）；以 C++ 撰寫的 Unreal Engine 5 外掛（目標 5.9，尚未在 Unreal 中驗證） |
+| 引擎匯出器 | 以 GDScript 撰寫的 Godot 4.8 外掛；以 GDScript 撰寫的 Godot 3.x 外掛（在 3.6.3 上測試）；以 C# 撰寫的 Unity 套件（netstandard2.1，Unity Package Manager）；以 C++ 撰寫的 Unreal Engine 5 外掛（目標 5.9，尚未在 Unreal 中驗證）；以 Python 撰寫的 Ren'Py 外掛（在 Ren'Py 8.6.2 上測試，Linux 無介面環境） |
 | 測試 | JUnit 5、REST Assured、JaCoCo；Angular 與 Electron 單元測試；以 Playwright 進行 Electron 端對端與無障礙（axe）測試 |
 | 開發 | 僅需 Docker 與 Docker Compose；以 GitHub Actions 進行 CI |
 
@@ -159,7 +160,7 @@ make env     # once: a local .env with a generated session token (never printed)
 make up      # database, backend and frontend dev server in Docker (FRONTEND=0: backend only)
 make samples   # 產生所有模組的範例（在 `make smoke` 之前執行一次；`make samples-export DEST=<folder>` 會複製到主機）
 make smoke   # 對執行中的環境檢查 HTTP、每個模組在其範例上的流程、已發布的連接埠與記錄
-make smoke-exporters   # 將 Godot 4 與 Godot 3 範例專案以及腳本化 Unreal 範例的匯出器輸出送進執行中環境的每個模組，並與預期結果比較
+make smoke-exporters   # 將 Godot 4、Godot 3 與 Ren'Py 範例專案以及腳本化 Unreal 範例的匯出器輸出送進執行中環境的每個模組，並與預期結果比較
 make test    # fast tests of every part
 make smoke-external EXTERNAL=1   # the real Electron app against the stack (after `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # every screen of the real app against the real backend and a throwaway database, with screenshots and a video (after `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; then `make down EXTERNAL=1 E2E_DB=1`)
@@ -206,7 +207,7 @@ backend/    Quarkus：REST API、匯入、分析器模組、AI 用戶端、遷�
 frontend/   Angular：畫面、i18n 語言檔、Tailwind 主題
 desktop/    Electron：外殼、後端與資料庫生命週期、打包
 infra/      Docker Compose、Makefile 目標、CI 工作流程、範例建置
-exporters/  寫出模組輸入檔的 Godot 4 與 Godot 3 外掛、Unity 套件及 Unreal 外掛
+exporters/  寫出模組輸入檔的 Godot 4 與 Godot 3 外掛、Unity 套件及 Unreal 與 Ren'Py 外掛
 docs/       規格、契約（API、模組介面、格式、i18n）、測試
 logos/      品牌素材
 ```
