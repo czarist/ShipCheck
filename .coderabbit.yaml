@@ -1,0 +1,72 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit review settings for ShipCheck. The reviews are advice: the rules that bind are
+# AGENTS.md and DECISIONS.md, and the gate is the CI of every lane.
+language: en-US
+early_access: false
+
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: true
+  poem: false
+  review_status: true
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    # Out of scope (AGENTS.md): a throwaway sample, never read.
+    - "!site/**"
+    # Brand assets, read-only.
+    - "!logos/**"
+    # Vendored skills, pinned by commit in skills-lock.json.
+    - "!.claude/skills/**"
+    - "!skills-lock.json"
+    # Lockfiles and generated notices (`make notices`).
+    - "!**/package-lock.json"
+    - "!THIRD_PARTY_NOTICES.md"
+    # Shared conformance vectors, pinned by SHA-256 in the exporter tests.
+    - "!exporters/conformance/**"
+    - "!**/dist/**"
+  path_instructions:
+    - path: "**"
+      instructions: |
+        ShipCheck is a single-user local desktop app (Electron + Angular + Quarkus). Check against AGENTS.md:
+        no key or secret in a versioned file or a log; no GPL or AGPL dependency (LGPL, MPL, EPL only with a
+        DECISIONS.md entry); the backend binds to 127.0.0.1 only; analyzing a build never executes its binaries;
+        AI calls stay optional with a deterministic result without them; a behavior change comes with tests and a
+        bug fix with a regression test named after the bug. Do not suggest accounts, cloud services, JWT/OIDC,
+        roles or messaging.
+    - path: "backend/**"
+      instructions: |
+        Quarkus with JDBC (no Panache). The backend sends error and finding codes with parameters, never display
+        text. Watch input handling of build folders and zips (paths, links, limits, memory bounds).
+    - path: "frontend/**"
+      instructions: |
+        Angular with signals, Tailwind CSS only, Font Awesome Free `fas fa-*`, AOS; nothing from a CDN. Every
+        user-facing string is an i18n key present in every locale file of frontend/src/locales/ (en, es, ja, ko,
+        pt-BR, zh-CN, zh-TW). The production build must pass the strict CSP of docs/desktop.md.
+    - path: "desktop/**"
+      instructions: |
+        Electron shell: the preload API is a frozen allowlist (docs/desktop.md); IPC handlers check the sender;
+        the session token is never printed or logged.
+    - path: "exporters/**"
+      instructions: |
+        Engine exporter plugins (Godot 4.8 and 3.x GDScript, Unity C#, Unreal C++). They never use the network or
+        start a process, write only below the chosen folder, never capture in a release build without opt-in, and
+        their text is English. The Unreal tree holds no Epic code or text (DECISIONS.md #56). Formats follow the
+        approved module documents in docs/.
+    - path: "infra/**"
+      instructions: |
+        Everything runs in Docker. Never prune volumes or touch other Compose projects. Ports are published only
+        on 127.0.0.1 and PostgreSQL never.
+    - path: ".github/workflows/**"
+      instructions: |
+        Read-only GITHUB_TOKEN, actions pinned by commit SHA, no secrets, `run:` lines that only call `make`.
+    - path: "**/*.md"
+      instructions: |
+        Documents claim only what code and tests prove. README.md and its six translations say the same thing.
+
+chat:
+  auto_reply: true
