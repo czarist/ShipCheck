@@ -100,7 +100,7 @@ Each engine first gets a design document shown to the owner, the way `docs/expor
 - [ ] Construct (visual / JavaScript, browser)
 - [ ] GDevelop (visual / JavaScript, browser)
 - [ ] RPG Maker MZ / MV (JavaScript on NW.js)
-- [ ] Ren'Py 8.6.2 (Python; design approved, E26, `DECISIONS.md` #57: five of the seven formats, the real engine tested headless in CI on Linux): base and core (E27), captures (E28), manifest and UI (E29), fixture and package (E30), CI and release (X28)
+- [x] Ren'Py 8.6.2 (Python; design approved, E26, `DECISIONS.md` #57: five of the seven formats, the real engine tested headless in CI on Linux; layout at the game's virtual size only, #58): base and core (E27), captures (E28), manifest and UI (E29), fixture and package (E30), CI and release (X28)
 - [ ] O3DE (C++ / Lua)
 - [ ] Roblox (Luau; no exported build and no disk access: a Roblox Studio plugin sending play-test data to a local receiver, Build Integrity does not apply)
 

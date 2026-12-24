@@ -4,6 +4,7 @@
 # SHA-256 they print) and docs/exporters.md, so each of them is a trigger.
 # Path filters are not evaluated for tag pushes: a tag runs every workflow.
 # X27: `make test-exporters` also runs the Unreal core tests (exporters/unreal/**, covered by exporters/**); a cold runner builds four images.
+# X28: and the Ren'Py tests (exporters/renpy/**, covered by exporters/**): two more images, the Ren'Py 8.6.2 SDK download (155 MB, pinned by SHA-256) and about 4 minutes of tests.
 # Keep the push and pull_request path lists identical (checked by `make test-infra`).
 name: Exporters
 
@@ -63,5 +64,5 @@ jobs:
           persist-credentials: false
       - name: Tool versions
         run: make info
-      - name: Exporters tests in Docker (Godot 4, Godot 3, Unity Core and Unreal Core)
+      - name: Exporters tests in Docker (Godot 4, Godot 3, Unity Core, Unreal Core and Ren'Py)
         run: make test-exporters

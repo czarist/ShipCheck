@@ -12,7 +12,7 @@
 #            creates the draft Release. It uses no secret but the job's GITHUB_TOKEN.
 # A tag also starts every other workflow (path filters do not apply to tags): this one does not wait for them, so
 # publish the draft only when Backend, Frontend, Desktop, Infra, Licenses, Security and Stack are green on the tag.
-# Tasks X21, X22, X26, X27: the Godot exporter zips (shipcheck-godot-<version>.zip, shipcheck-godot3-<version>.zip), the Unreal source zip (shipcheck-unreal-<version>.zip) and the Unity tarball (shipcheck-unity-<version>.tgz) are attached beside the installers, with their lines in SHA256SUMS.txt.
+# Tasks X21, X22, X26, X27, X28: the Godot exporter zips (shipcheck-godot-<version>.zip, shipcheck-godot3-<version>.zip), the Unreal source zip (shipcheck-unreal-<version>.zip), the Ren'Py zip (shipcheck-renpy-<version>.zip) and the Unity tarball (shipcheck-unity-<version>.tgz) are attached beside the installers, with their lines in SHA256SUMS.txt.
 # Linux and Windows installers only, unsigned, no auto-update (docs/desktop.md section 14).
 name: Release
 
@@ -64,7 +64,7 @@ jobs:
       - name: Installers, checksums and the checks of the packages
         run: make release-build
       # X21: the engine exporter assets (docs/exporters.md section 8) travel with the installers: the Godot 4 zip, the Godot 3 zip,
-      # the Unreal source zip and the Unity tgz are built in Docker by `make -C exporters package package-godot3 package-unreal package-unity`, copied to desktop/release/ and their lines are added to SHA256SUMS.txt.
+      # the Unreal source zip, the Ren'Py zip and the Unity tgz are built in Docker by `make -C exporters package package-godot3 package-unreal package-renpy package-unity`, copied to desktop/release/ and their lines are added to SHA256SUMS.txt.
       # GitHub release assets only: no Asset Library, no registry.
       - name: Exporter assets and their checksums
         run: make release-exporters
@@ -100,6 +100,7 @@ jobs:
             desktop/release/shipcheck-godot-*.zip
             desktop/release/shipcheck-godot3-*.zip
             desktop/release/shipcheck-unreal-*.zip
+            desktop/release/shipcheck-renpy-*.zip
             desktop/release/shipcheck-unity-*.tgz
             desktop/release/SHA256SUMS.txt
             desktop/release/RELEASE_NOTES.md
@@ -167,5 +168,6 @@ jobs:
             release-files/shipcheck-godot-*.zip
             release-files/shipcheck-godot3-*.zip
             release-files/shipcheck-unreal-*.zip
+            release-files/shipcheck-renpy-*.zip
             release-files/shipcheck-unity-*.tgz
             release-files/SHA256SUMS.txt

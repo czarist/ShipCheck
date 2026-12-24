@@ -16,6 +16,10 @@ expectations (`exporters/README.md`, "How X20 consumes the fixture"; `docs/expor
     `sequencesAnalyzed` and `sequences`; UI Contrast and Layout Stress give the facts of their file (`file`, and `rules` against
     `byRule`) instead of a result, worked out from the counts of the export entry.
 
+X28: and on the Ren'Py fixture, /samples/exporters-renpy/ (`smoke.py exporters-renpy`, checks `exr.*`, its own project): written by the plugin in the
+real Ren'Py 8.6.2 engine, it feeds five modules (`notFed` names the other two, EX-43), so its plan has 6 runs; the contrast and layout expectations are
+`derived` and this run confirms them against the backend or reports the exact difference.
+
 X27: and on the SCRIPTED Unreal fixture, /samples/exporters-unreal/ (`smoke.py exporters-unreal`, checks `exu.*`, its own project): a scripted
 session through the engine-free core, never Unreal itself; its contrast and layout expectations are hand-derived (`basis` `derived`).
 
@@ -42,7 +46,8 @@ MODULES = exporter_fixture.MODULES
 # so its check texts say "scripted" (the fourth member).
 TREES = {"godot": ("exporters", "ex", "shipcheck-smoke-exporters", "the fixture"),
          "godot3": ("exporters-godot3", "ex3", "shipcheck-smoke-exporters-godot3", "the fixture"),
-         "unreal": ("exporters-unreal", "exu", "shipcheck-smoke-exporters-unreal", "the scripted fixture")}
+         "unreal": ("exporters-unreal", "exu", "shipcheck-smoke-exporters-unreal", "the scripted fixture"),
+         "renpy": ("exporters-renpy", "exr", "shipcheck-smoke-exporters-renpy", "the Ren'Py fixture")}
 PAGE = 200
 # The objects that carry the labels of an entry of the result (docs/*: `capture`, `session`, `log`, `recording`, `export`).
 LABEL_OBJECTS = ("capture", "session", "log", "recording", "export")
@@ -277,16 +282,16 @@ def run_problems(flow, project_id, run, path):
 
 
 def exporters_checks(config, report, client, host, sleep=time.sleep, clock=time.monotonic, tree="godot"):
-    """`tree` is a key of TREES: the Godot 4 fixture (`/samples/exporters`, checks `ex.*`) the Godot 3 one (`/samples/exporters-godot3`, `ex3.*`) or the scripted Unreal one (`/samples/exporters-unreal`, `exu.*`)."""
+    """`tree` is a key of TREES: the Godot 4 fixture (`/samples/exporters`, checks `ex.*`) the Godot 3 one (`/samples/exporters-godot3`, `ex3.*`) the scripted Unreal one (`/samples/exporters-unreal`, `exu.*`) or the Ren'Py one (`/samples/exporters-renpy`, `exr.*`)."""
     name, prefix, project, what = TREES[tree]
     flow = Flow(config, report, client, host, sleep, clock)
     folder = os.path.join(config.samples_dir, name)
     try:
-        expectations = exporter_fixture.load_expectations(os.path.join(folder, exporter_fixture.EXPECTATIONS))
+        expectations = exporter_fixture.load_expectations(os.path.join(folder, exporter_fixture.EXPECTATIONS), name)
         runs = exporter_fixture.plan_runs(expectations)
         missing = [r["folder"] for r in runs if not os.path.isdir(os.path.join(folder, r["folder"]))]
-        if len(runs) != exporter_fixture.RUNS:
-            raise ValueError(f"{len(runs)} runs in the plan, not {exporter_fixture.RUNS}")
+        if len(runs) != exporter_fixture.expected_runs(expectations):
+            raise ValueError(f"{len(runs)} runs in the plan, not {exporter_fixture.expected_runs(expectations)}")
         if missing or not runs:
             raise ValueError(f"no folder for {missing}")
     except (exporter_fixture.Refused, OSError, ValueError, KeyError, TypeError) as error:
