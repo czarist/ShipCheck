@@ -58,3 +58,28 @@ The audio cue log and the session stability series, in the real engine (Ren'Py 8
   finalises the running session; with `auto_start` a new one begins, without it nothing restarts and the game must call
   `shipcheck.start()` again; the sampler runs only while an interaction runs.
 - Tests: `make -C exporters test-renpy` (levels 1 to 4; level 4 drives the real engine under Xvfb with the dummy audio driver).
+
+## Manifest command and UI contrast export (E29)
+
+Both are tested in the real engine (Ren'Py 8.6.2, Linux x86_64) and neither executes a build.
+
+- **Manifest**: after `launcher distribute <project> --package pc --format directory --destination <dir>`, run
+  `renpy.sh <project> shipcheck_manifest --folder <the folder it made>` (absolute, no `..`, never under the project's `game/`). It walks
+  and hashes the folder and writes `shipcheck.manifest.json` into it; a second run refuses (`exporter.file_exists`) and the exit status
+  is 1 on any refusal. The rules, `list`, `ignore`, `references` and the build labels are `shipcheck.settings.manifest` (the members of
+  `core/build/builder.py` but `root`). The plugin is not in the distribution (`seam.rpy` excludes it; 1550 files listed, none of them
+  under `game/shipcheck/`, measured on the level 5 fixture project only).
+- **UI contrast**: `renpy.sh <project> test shipcheck_export_ui` under a display (Xvfb). It shows each screen of
+  `shipcheck.settings.ui_screens` (`{"id", "screen", "args", "kwargs", "set", "backdrop"}`), renders it at the game's **virtual size**
+  (`config.screen_width` by `config.screen_height`), walks the render and writes `ui-001.ui-contrast.json` into `out_dir` (never inside
+  `game/`; a release build needs `release_capture`). The class table is data (`ui_classes`, the most specific class first); `ui_marks`
+  (`"<screen id>/<widget id or path>": {fg, bg, weight, id, contrast, skip, decor}`) is the only way to give what the engine cannot
+  (a text over an image). A text on anything but a flat `Solid` background is left out and counted (`exporter.background_unknown`),
+  a text whose markup has any text tag other than `{i}`, `{u}` and `{s}` (a colour or size tag, `{=style}`, a hyperlink, ruby, a custom tag)
+  is left out and counted (`exporter.element_unresolved`, reason `tagged_text`) unless `fg` is declared; `{{` is a literal brace. No pixel is read. Anything left out is said in the log; `ui_strict` refuses the whole file
+  instead. A refusal or failure (a wrong table, `ui_strict`, the release guard, an internal error) ends the testcase with exit status 1.
+  `ui_marks` accepts only the marks the contrast builder reads (`contrast`, `fg`, `bg`, `weight`, `id`, `skip`, `decor`).
+- **Layout stress is not fed yet.** A resized real window is only scaled and letterboxed by the engine (measured, level 4 `window`):
+  the screen is always laid out at the virtual size, so `render` at another size is a view the player never sees. The resolution
+  matrix is waiting for the owner's decision (`docs/exporters.md` 14.6).
+- Not read: a Transform's rotation, a matrix colour, an ATL animation, the disabled state of a button, images with words baked in.

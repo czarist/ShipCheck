@@ -37,3 +37,17 @@ interval_ms = 1000
 warmup_ms = None
 # The most sound-file reports the audio thread may leave undrained.
 queue_max = 4096
+# The build manifest (`shipcheck_manifest --folder <dir>`, docs/exporters.md 14.2): the members of the builder's config but `root`
+# (`build` labels, `rules`, `list`, `ignore`, `unexpected_report`, `references`, `signature`; core/build/builder.py).
+manifest = {}
+# The UI contrast export (testcase `shipcheck_export_ui`, docs/exporters.md 14.6): the screens to show, each
+# `{"id", "screen", ["args"], ["kwargs"], ["set"], ["backdrop"]}` (`set` is the store variables to set first); `ui_marks` is the
+# marks of `<screen id>/<widget id or path>` (`contrast`, `fg`, `bg`, `weight`, `id`, `skip`, `decor`), the only way to give a
+# colour the engine cannot (a text over an image); `ui_classes` extends the class table (`{"Class": {"contrast": "text"}}`);
+# `ui_backdrop` is the colour behind every screen that declares none; `ui_strict` refuses the whole export on any omission.
+ui_screens = []
+ui_marks = {}
+ui_classes = {}
+ui_backdrop = ""
+ui_strict = False
+ui_stem = ""

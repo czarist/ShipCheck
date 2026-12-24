@@ -11,6 +11,14 @@
 #   wrong       a wrong argument starts nothing
 #   auto        `auto_start` in developer mode
 #   release     config.developer false: no capture and no file, then the same with release_capture set
+#   ui          the testcase `shipcheck_export_ui` (E29): a declared screen shown, rendered at the virtual size, walked, written
+#   ui_refused  the same testcase with `ui_strict`: the engine must end with a non-zero status and write nothing
+#   tags        the text tags that leave the size alone ({i}, {u}, {s}) against one that does not
+#   window      the question of 14.6 (E29): the real frame stays at the virtual size when the window is resized, and `render` at
+#               another size is not what the window shows
+#   package     level 5 (E29): `launcher distribute --format directory`, then `shipcheck_manifest --folder <the build>` run by the
+#               project's engine; the second run and a folder under game/ are refused with the exit status 1
+# L4_ONLY="ui package" runs only the named scenarios (a way to repeat one while working on it; the full run leaves it unset).
 set -eu
 
 sdk=/opt/renpy
@@ -36,7 +44,7 @@ engine() {
   seconds=$2
   shift 2
   status=0
-  L4_OUT="$base/$name/out" L4_RESULT="$base/$name/result.txt" timeout "$seconds" xvfb-run -a -s "-screen 0 1280x720x24" \
+  L4_OUT="$base/$name/out" L4_RESULT="$base/$name/result.txt" timeout "$seconds" xvfb-run -a -s "-screen 0 ${L4_SCREEN:-1280x720}x24" \
     "$sdk/renpy.sh" "$base/$name/project" "$@" > "$base/$name/engine.log" 2>&1 || status=$?
   echo "$status" > "$base/$name/status"
 }
@@ -49,37 +57,119 @@ check() {
   }
 }
 
+want() {
+  [ -z "${L4_ONLY:-}" ] || case " $L4_ONLY " in *" $1 "*) return 0 ;; *) return 1 ;; esac
+}
+
 echo "== level 4: the seam in the real engine"
-prepare audio
-L4_SCENARIO=audio engine audio 150 test l4_audio
-check audio
+if want audio; then
+  prepare audio
+  L4_SCENARIO=audio engine audio 150 test l4_audio
+  check audio
+fi
 
-prepare reload
-L4_SCENARIO=reload L4_AUTO=1 engine reload 150 test l4_reload
-check reload
+if want reload; then
+  prepare reload
+  L4_SCENARIO=reload L4_AUTO=1 engine reload 150 test l4_reload
+  check reload
+fi
 
-prepare command
-L4_SCENARIO=command engine command 100 shipcheck_capture --out "$base/command/out" --kinds audio --session ci_run
-check command
+if want command; then
+  prepare command
+  L4_SCENARIO=command engine command 100 shipcheck_capture --out "$base/command/out" --kinds audio --session ci_run
+  check command
+fi
 
-prepare command_auto
-mkdir -p "$base/command_auto/cmdout"
-L4_SCENARIO=command L4_AUTO=1 engine command_auto 100 shipcheck_capture --out "$base/command_auto/cmdout" --kinds audio --session ci_run
-check command_auto
+if want command_auto; then
+  prepare command_auto
+  mkdir -p "$base/command_auto/cmdout"
+  L4_SCENARIO=command L4_AUTO=1 engine command_auto 100 shipcheck_capture --out "$base/command_auto/cmdout" --kinds audio --session ci_run
+  check command_auto
+fi
 
-prepare wrong
-L4_SCENARIO=command engine wrong 100 shipcheck_capture --out "$base/wrong/out" --kinds performance
-check wrong
+if want wrong; then
+  prepare wrong
+  L4_SCENARIO=command engine wrong 100 shipcheck_capture --out "$base/wrong/out" --kinds performance
+  check wrong
+fi
 
-prepare auto
-L4_SCENARIO=command L4_AUTO=1 engine auto 100 run
-check auto
+if want auto; then
+  prepare auto
+  L4_SCENARIO=command L4_AUTO=1 engine auto 100 run
+  check auto
+fi
 
-prepare release
-L4_SCENARIO=release L4_DEV=0 L4_AUTO=1 engine release 100 run
-check release
+if want release; then
+  prepare release
+  L4_SCENARIO=release L4_DEV=0 L4_AUTO=1 engine release 100 run
+  check release
+fi
 
-prepare release_set
-L4_SCENARIO=release L4_DEV=0 L4_RELEASE=1 engine release_set 100 run
-check release_set
+if want release_set; then
+  prepare release_set
+  L4_SCENARIO=release L4_DEV=0 L4_RELEASE=1 engine release_set 100 run
+  check release_set
+fi
+
+if want ui; then
+  prepare ui
+  L4_SCENARIO=ui engine ui 150 test shipcheck_export_ui
+  check ui
+fi
+
+# The testcase must end non-zero when the export is refused (E29 review): `ui_strict` refuses this screen's omissions.
+if want ui_refused; then
+  prepare ui_refused
+  L4_STRICT=1 L4_SCENARIO=ui engine ui_refused 150 test shipcheck_export_ui
+  check ui_refused
+fi
+
+if want tags; then
+  prepare tags
+  L4_SCENARIO=tags engine tags 100 run
+  check tags
+fi
+
+if want window; then
+  prepare window
+  L4_SCREEN=1920x1080 L4_SCENARIO=window engine window 150 run
+  check window
+fi
+
+# Level 5: a real distribution of the project (the engine's own launcher, no network), then the manifest command of the plugin run
+# by the project's engine over the folder it made (a distribution never contains the plugin: the command is the project's).
+if want package; then
+  prepare package
+  status=0
+  timeout 400 "$sdk/renpy.sh" "$sdk/launcher" distribute "$base/package/project" --package pc --format directory --destination "$base/package/dist" \
+    > "$base/package/distribute.log" 2>&1 || status=$?
+  if [ "$status" != 0 ]; then
+    tail -n 20 "$base/package/distribute.log" >&2
+    echo "distribute failed with status $status" >&2
+    exit 1
+  fi
+  built=$(find "$base/package/dist" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+  echo "== level 5: distribute made $(find "$built" -type f | wc -l) files in $(basename "$built")"
+  # package_run <scenario> <folder>: the command under the project's engine, no display (the command asks for none).
+  package_run() {
+    mkdir -p "$base/$1"
+    status=0
+    L4_OUT="$base/package/out" L4_RESULT="$base/$1/result.txt" timeout 200 "$sdk/renpy.sh" "$base/package/project" shipcheck_manifest --folder "$2" \
+      > "$base/$1/engine.log" 2>&1 || status=$?
+    echo "$status" > "$base/$1/status"
+  }
+  package_run package "$built"
+
+  check package
+  mkdir -p "$base/package_again" "$base/package_refused"
+  ln -sfn "$base/package/dist" "$base/package_again/dist"
+  ln -sfn "$base/package/dist" "$base/package_refused/dist"
+  ln -sfn "$base/package/project" "$base/package_again/project"
+  ln -sfn "$base/package/project" "$base/package_refused/project"
+  mkdir -p "$base/package_again/out" "$base/package_refused/out"
+  package_run package_again "$built"
+  check package_again
+  package_run package_refused "$base/package/project/game/inside"
+  check package_refused
+fi
 echo "== level 4: ok"

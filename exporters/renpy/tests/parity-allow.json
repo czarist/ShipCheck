@@ -1,7 +1,12 @@
 {
   "about": "What the Python core may differ in from the Godot 4.8 core (and, through the same list, the Godot 3 core), each with its reason (docs/exporters.md 14.3, EX-44). An entry that no longer describes a real difference fails the parity test, so this list cannot rot.",
   "files_only_in_4_8": {
-    "ui/": "the UI computations of the Ren'Py exporter are E29 (docs/exporters.md 14.13); until then the Python core has none",
+    "ui/classify.gd": "the marks and the class table are `ui/marks.py`: Ren'Py has no node metadata, so the marks are declared by `<screen id>/<widget id or path>`, and the class table is Ren'Py's (docs/exporters.md 14.6)",
+    "ui/colour.gd": "`ui/colours.py`: the Python name; Ren'Py gives integer channels, so there is no float `pack`",
+    "ui/background.gd": "`ui/backdrop.py`: the Python name of the same flat-layer resolution",
+    "ui/contrast.gd": "`ui/contrast_screen.py`: the Python name of the same builder, over Ren'Py render records (docs/exporters.md 14.6)",
+    "ui/export.gd": "`ui/contrast_export.py`: contrast only for now, over the game's `ui_screens` table (no scenes, no themes); the layout builder waits for the owner's decision on 14.6",
+    "ui/layout.gd": "layout stress is not fed yet: the resolution matrix of 14.6 is with the owner",
     "build/platform.gd": "a Godot export feature set maps to build.platform; in Ren'Py the developer declares the platform in the settings (docs/exporters.md 14.2)",
     "capture/input_capture.gd": "the input sequence is not fed by the Ren'Py seam (docs/exporters.md 14.2, EX-43): Ren'Py has no gamepad axes in a visual novel and no `applied` rows",
     "capture/input_mapping.gd": "the input sequence is not fed by the Ren'Py seam (docs/exporters.md 14.2, EX-43)",
@@ -9,7 +14,12 @@
   },
   "files_only_in_python": {
     "capture/memory.py": "live resident memory from the text of /proc/self/statm: Godot reads its own monitors (docs/exporters.md 14.11 item 7)",
-    "capture/clock.py": "the injected monotonic clock as a class; the Godot capture takes `t` from its node"
+    "capture/clock.py": "the injected monotonic clock as a class; the Godot capture takes `t` from its node",
+    "ui/colours.py": "the twin of ui/colour.gd under its Python name (the allowed list of files only in 4.8 names the Godot file)",
+    "ui/backdrop.py": "the twin of ui/background.gd under its Python name",
+    "ui/marks.py": "the twin of ui/classify.gd: marks and the class table of Ren'Py classes (docs/exporters.md 14.6)",
+    "ui/contrast_screen.py": "the twin of ui/contrast.gd under its Python name",
+    "ui/contrast_export.py": "the twin of ui/export.gd, contrast only for now (docs/exporters.md 14.6)"
   },
   "functions_only_in_4_8": {
     "model.gd": {

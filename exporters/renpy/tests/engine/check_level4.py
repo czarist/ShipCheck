@@ -9,7 +9,8 @@ import sys
 # The exit status the engine must end with, per scenario (measured in the engine, E28; every scenario ends by `renpy.quit()`, a
 # command that refuses its arguments, or a game that returns). A status of 124 (the `timeout` of the runner) or 128 and more (a
 # signal) is never a pass, whatever the log says: a run that hung after printing the refusal is not a refusal.
-EXPECTED_STATUS = {"audio": 0, "reload": 0, "command": 0, "command_auto": 0, "wrong": 0, "auto": 0, "release": 0, "release_set": 0}
+EXPECTED_STATUS = {"audio": 0, "reload": 0, "command": 0, "command_auto": 0, "wrong": 0, "auto": 0, "release": 0, "release_set": 0, "ui": 0, "ui_refused": 1, "tags": 0, "window": 0, "package": 0,
+                   "package_again": 1, "package_refused": 1}
 
 
 def status_problem(status, scenario):
@@ -25,6 +26,101 @@ def status_problem(status, scenario):
     if code != EXPECTED_STATUS.get(scenario, 0):
         return "the engine ended with status %d, expected %d" % (code, EXPECTED_STATUS.get(scenario, 0))
     return ""
+
+
+def checks_ui(folder, out, expect, log):
+    """The UI export of the real engine (E29): the testcase `shipcheck_export_ui` showed the declared screen at the virtual size,
+    walked it and wrote the contrast file; no file went into `game/`."""
+    from shipcheck.core import exporter
+    from tests.support import vectors
+    names = sorted(os.listdir(out))
+    expect(names == ["ui-001.ui-contrast.json"], "one contrast file in the output folder: %s" % names)
+    if names != ["ui-001.ui-contrast.json"]:
+        return
+    with open(out + "/" + names[0], "rb") as stream:
+        data = stream.read()
+    model = vectors.parse(data.decode("utf-8"))
+    encoded = exporter.encode("ui_contrast", model)
+    expect(encoded["ok"] and encoded["bytes"] == data, "the file is the canonical bytes of its format")
+    elements = {element["id"]: element for element in model["screens"][0]["elements"]}
+    print("  measured: elements %s" % sorted(elements))
+    expect(model["screens"][0]["id"] == "hud", "the screen id of the table")
+    expect(elements.get("score") == {"id": "score", "kind": "text", "sizePx": 24, "fg": "#808080", "bg": "#202020"},
+           "a text with a style colour over a flat fill: %r" % elements.get("score"))
+    expect(elements.get("start", {}).get("sizePx") == 22 and elements.get("start", {}).get("bg") == "#202020",
+           "the id of a textbutton is its inner Text, over the frame's fill: %r" % elements.get("start"))
+    expect(elements.get("state", {}).get("weight") == 300, "a declared weight mark: %r" % elements.get("state"))
+    expect("tagged" not in elements and "tagged_text" in log, "a text with a colour tag is left out and said as tagged_text")
+    expect("framed" not in elements and "exporter.background_unknown" in log, "a text on a Frame is left out and said as background_unknown")
+    expect("exporter.element_assumed" in log, "the class table's assumption is said")
+    leftovers = []
+    for base, folders, files in os.walk(folder + "/project/game"):
+        leftovers += [name for name in files if name.endswith(".json")]
+    expect(leftovers == [], "nothing was written inside game/: %s" % leftovers)
+
+
+def checks_window(result, expect):
+    """The question of docs/exporters.md 14.6 (E29): does `render(screen, w, h)` at another size equal a real window of that size?
+    Measured: no. The engine lays out at the virtual size whatever the window is; a window resize changes nothing it draws."""
+    import re
+    all_lines = [line for line in result.split("\n") if line]
+    print("  " + "\n  ".join(all_lines))
+    lines = {line.split(" ")[0].split("=")[0]: line for line in all_lines}
+    expect("physical_before" in lines and "physical_after" in lines and lines["physical_before"].split("=")[1] != lines["physical_after"].split("=")[1],
+           "the real window did change size: %s then %s" % (lines.get("physical_before"), lines.get("physical_after")))
+    edge = {}
+    for key in ["real_before", "offered_virtual", "real_after", "offered_other"]:
+        found = re.search(r"\('edge', (-?\d+), (-?\d+)\)", lines.get(key, ""))
+        edge[key] = (int(found.group(1)), int(found.group(2))) if found else None
+    print("  measured: the right-aligned text is at %r" % edge)
+    size = lambda key: lines.get(key, "").split(" texts=")[0].split(" ")[1]
+    expect(size("real_before") == size("offered_virtual"), "the real frame is the virtual size, config.screen_width by config.screen_height: %s" % size("real_before"))
+    expect(lines.get("real_after", "").split(" texts=")[1:] == lines.get("real_before", "").split(" texts=")[1:] and size("real_after") == size("real_before"),
+           "after the window was resized the real frame did not change: still laid out at the virtual size")
+    expect(edge["real_before"] == edge["offered_virtual"] and edge["real_before"] is not None, "render at the virtual size equals the real frame")
+    expect(edge["offered_other"] is not None and edge["offered_other"] != edge["real_after"], "render at another size differs from what the real window shows")
+
+
+def checks_package(folder, scenario, expect, log):
+    """Level 5 (E29): `shipcheck_manifest` over a folder that `launcher distribute --format directory` made, run by the project's
+    engine; the second run and a folder under game/ are refused with the exit status 1."""
+    import hashlib
+    from shipcheck.core import exporter
+    from tests.support import vectors
+    dist = folder + "/dist"
+    built = [dist + "/" + name for name in sorted(os.listdir(dist))] if os.path.isdir(dist) else []
+    expect(len(built) == 1 and os.path.isdir(built[0]), "the distribution made one folder: %s" % built)
+    if scenario == "package_again":
+        expect("exporter.file_exists" in log, "a second run is refused, nothing is overwritten")
+        return
+    if scenario == "package_refused":
+        expect("exporter.destination_refused" in log, "a folder under the project's game/ is refused")
+        return
+    if len(built) != 1:
+        return
+    path = built[0] + "/shipcheck.manifest.json"
+    expect(os.path.isfile(path), "the manifest is in the built folder")
+    if not os.path.isfile(path):
+        return
+    with open(path, "rb") as stream:
+        data = stream.read()
+    model = vectors.parse(data.decode("utf-8"))
+    encoded = exporter.encode("manifest", model)
+    expect(encoded["ok"] and encoded["bytes"] == data, "the manifest is the canonical bytes of its format")
+    paths = [entry["path"] for entry in model["files"]]
+    print("  measured: %d files listed, %d under game/, %d under game/shipcheck/ (the plugin)" % (
+        len(paths), len([p for p in paths if p.startswith("game/")]), len([p for p in paths if p.startswith("game/shipcheck/")])))
+    expect(len(paths) > 1000, "the engine's own files are listed (%d)" % len(paths))
+    expect(paths == sorted(paths), "in code point order")
+    expect("game/audio/a.wav" in paths, "the project's own files are listed")
+    entry = [entry for entry in model["files"] if entry["path"] == "game/audio/a.wav"]
+    with open(folder + "/project/game/audio/a.wav", "rb") as stream:
+        source = stream.read()
+    expect(bool(entry) and entry[0]["sha256"] == hashlib.sha256(source).hexdigest() and entry[0]["size"] == len(source),
+           "its size and SHA-256 are the file's")
+    expect(bool(entry) and entry[0].get("group") == "audio", "the rule of the settings set its group")
+    expect(model.get("build") == {"name": "Level4", "version": "1.0", "platform": "linux-x64"}, "the labels of the settings")
+    expect(model.get("x-exporter", "").startswith("shipcheck-renpy "), "the exporter label")
 
 
 def main(argv):
@@ -151,6 +247,21 @@ def main(argv):
     elif scenario == "release_set":
         expect("start=[]" in result, "release_capture opens it")
         expect(len(audio) == 1 and len(rows(audio, "audioEvents")) >= 1, "and it records")
+    elif scenario == "ui":
+        checks_ui(folder, out, expect, log)
+    elif scenario == "ui_refused":
+        expect("exporter.strict_failed" in log, "ui_strict refused the file and said so")
+        expect(os.listdir(out) == [], "and nothing was written: %s" % os.listdir(out))
+    elif scenario == "tags":
+        heights = {line.split(" ")[1]: int(line.split(" ")[2]) for line in result.split("\n") if line.startswith("height ")}
+        print("  measured: rendered heights %r" % heights)
+        expect(len(heights) == 5, "five texts were measured")
+        expect(heights.get("italic") == heights.get("plain") == heights.get("underline") == heights.get("strike"), "{i}, {u} and {s} leave the height of the text alone")
+        expect(heights.get("size", 0) > heights.get("plain", 0), "a size tag does change it, so the measure can tell")
+    elif scenario == "window":
+        checks_window(result, expect)
+    elif scenario.startswith("package"):
+        checks_package(folder, scenario, expect, log)
     else:
         expect(False, "unknown scenario " + scenario)
     print("level 4 %s: %d failure(s)" % (scenario, len(failures)))
