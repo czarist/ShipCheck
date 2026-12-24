@@ -306,7 +306,7 @@ def fake_backend(faults=frozenset(), calls=None, folder_name="exporters"):
 
 def run_flow(faults=frozenset(), expectations=MINI, calls=None, make_folders=True, tree="godot"):
     folder_name = smoke_ex.TREES[tree][0]
-    command = {"godot": "exporters", "godot3": "exporters-godot3", "unreal": "exporters-unreal"}[tree]
+    command = {"godot": "exporters", "godot3": "exporters-godot3", "unreal": "exporters-unreal", "renpy": "exporters-renpy"}[tree]
     with tempfile.TemporaryDirectory() as folder, Server(fake_backend(faults, calls, folder_name)) as server:
         root = Path(folder) / folder_name
         root.mkdir()
@@ -389,6 +389,43 @@ class Flow(unittest.TestCase):
                 out = io.StringIO()
                 self.assertEqual(smoke.main(["exporters-unreal"], env, io.StringIO(), out, io.StringIO(), sleep=lambda s: None), 1)
                 self.assertTrue(failed_names(out.getvalue())[0].startswith("exu.fixture"))
+
+    @staticmethod
+    def five_modules():
+        """X28: the shape of the Ren'Py fixture, five fed modules and `notFed` for the other two (EX-43)."""
+        data = copy.deepcopy(MINI)
+        for left in ("performance_budget", "input_sequence"):
+            data["modules"].pop(left)
+        data["notFed"] = {"performance_budget": "no frame cost (EX-43)", "input_sequence": "no gamepad axes (EX-43)"}
+        return data
+
+    def test_the_renpy_tree_runs_six_runs_from_its_own_folder_with_exr_checks_and_says_its_name(self):
+        # X28: /samples/exporters-renpy, smoke.py exporters-renpy, exr.* checks; five modules fed, so 6 runs and not 8
+        calls = []
+        code, out, err = run_flow(calls=calls, expectations=self.five_modules(), tree="renpy")
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertEqual(len(re.findall(r"(?m)^ok   exr\.run\[", out)), 6)
+        for name in ("exr.fixture", "exr.project", "exr.cleanup", "exr.no_store", "exr.run[build_integrity/clean]", "exr.run[build_integrity/tampered]", "exr.run[layout_stress]"):
+            self.assertRegex(out, rf"(?m)^ok   {re.escape(name)}")
+        self.assertNotRegex(out, r"(?m)^ok   ex[0-9u]?\.")
+        self.assertNotIn("exr.run[performance_budget]", out)
+        self.assertNotIn("exr.run[input_sequence]", out)
+        self.assertIn("6 runs in the Ren'Py fixture of /samples/exporters-renpy, 5 modules", out)
+        self.assertEqual(calls.count(f"POST {API}/projects/p1/runs"), 6)
+        self.assertEqual(calls[-1], f"DELETE {API}/projects/p1")
+
+    def test_the_renpy_tree_fails_on_a_wrong_finding_a_wrong_plan_and_a_missing_fixture(self):
+        out = self.assert_fails({"extra_finding"}, "exr.run[audio_cues]", expectations=self.five_modules(), tree="renpy")
+        self.assertIn("unexpected:", out)
+        calls = []
+        out = self.assert_fails(set(), "exr.fixture", expectations=None, calls=calls, tree="renpy")
+        self.assertNotIn(f"POST {API}/projects", calls)
+        self.assertIn("/samples/exporters-renpy", out)
+        # the seven modules with no notFed are not a Ren'Py fixture shape that shrank by accident: a missing module is refused
+        short = self.five_modules()
+        del short["notFed"]
+        out = self.assert_fails(set(), "exr.fixture", expectations=short, tree="renpy")
+        self.assertIn("not exactly", out)
 
     def test_the_godot3_tree_fails_like_the_first_one_on_a_wrong_finding_and_on_a_missing_fixture(self):
         out = self.assert_fails({"missing_finding"}, "ex3.run[performance_budget]", tree="godot3")
@@ -513,20 +550,21 @@ class Wiring(unittest.TestCase):
         self.assertIn("include infra/exporters.mk\n", make)
         smoke = re.search(r"(?m)^smoke: up\n\t@\$\(MAKE\) -k --no-print-directory (.*)$", make).group(1)
         self.assertNotIn("exporters", smoke, "the default smoke needs no Godot image")
-        self.assertIn('if command in ("exporters", "exporters-godot3", "exporters-unreal") and not flags:', (ROOT / "infra" / "scripts" / "smoke.py").read_text(encoding="utf-8"))
+        self.assertIn('if command in ("exporters", "exporters-godot3", "exporters-unreal", "exporters-renpy") and not flags:', (ROOT / "infra" / "scripts" / "smoke.py").read_text(encoding="utf-8"))
 
     def test_the_targets_run_the_fixture_then_the_import_then_the_check_and_start_the_stack_first(self):
         text = (ROOT / "infra" / "exporters.mk").read_text(encoding="utf-8")
         self.assertRegex(text, r"(?m)^smoke-exporters: up\n\t@\$\(MAKE\) --no-print-directory exporters-fixture\n\t@\$\(MAKE\) --no-print-directory exporters-import\n"
                                r"\t@\$\(MAKE\) --no-print-directory exporters-fixture-godot3\n\t@\$\(MAKE\) --no-print-directory exporters-import-godot3\n"
                                r"\t@\$\(MAKE\) --no-print-directory exporters-fixture-unreal\n\t@\$\(MAKE\) --no-print-directory exporters-import-unreal\n"
+                               r"\t@\$\(MAKE\) --no-print-directory exporters-fixture-renpy\n\t@\$\(MAKE\) --no-print-directory exporters-import-renpy\n"
                                r"\t@status=0; \$\(MAKE\) --no-print-directory exporters-check \|\| status=1; \$\(MAKE\) --no-print-directory exporters-check-godot3 \|\| status=1; "
-                               r"\$\(MAKE\) --no-print-directory exporters-check-unreal \|\| status=1; exit \$\$status$")
+                               r"\$\(MAKE\) --no-print-directory exporters-check-unreal \|\| status=1; \$\(MAKE\) --no-print-directory exporters-check-renpy \|\| status=1; exit \$\$status$")
         self.assertIn("-C exporters fixture", text)
         self.assertRegex(text, r"(?m)^exporters-check:\n\t@\$\(SMOKE\) exporters$")
         self.assertIn("--entrypoint python infra-samples -I -B /repo/infra/scripts/exporter_fixture.py", text)  # isolated, no bytecode
         self.assertIn("exporter_fixture.py import /samples/exporters", text)
-        self.assertIn(".PHONY: exporters-fixture exporters-import exporters-check exporters-fixture-godot3 exporters-import-godot3 exporters-check-godot3 exporters-fixture-unreal exporters-import-unreal exporters-check-unreal smoke-exporters", text)
+        self.assertIn(".PHONY: exporters-fixture exporters-import exporters-check exporters-fixture-godot3 exporters-import-godot3 exporters-check-godot3 exporters-fixture-unreal exporters-import-unreal exporters-check-unreal exporters-fixture-renpy exporters-import-renpy exporters-check-renpy smoke-exporters", text)
         # X26: the second tree has the same three steps, its own folder in the volume and its own smoke command
         self.assertIn("-C exporters fixture-godot3", text)
         self.assertRegex(text, r"(?m)^exporters-check-godot3:\n\t@\$\(SMOKE\) exporters-godot3$")
@@ -536,11 +574,16 @@ class Wiring(unittest.TestCase):
         self.assertRegex(text, r"(?m)^exporters-check-unreal:\n\t@\$\(SMOKE\) exporters-unreal$")
         self.assertIn("exporter_fixture.py import /samples/exporters-unreal", text)
         self.assertIn("SCRIPTED", text)
+        # X28: the fourth tree, the Ren'Py fixture written in the real engine
+        self.assertIn("-C exporters fixture-renpy", text)
+        self.assertRegex(text, r"(?m)^exporters-check-renpy:\n\t@\$\(SMOKE\) exporters-renpy$")
+        self.assertIn("exporter_fixture.py import /samples/exporters-renpy", text)
         self.assertNotRegex(text, r"docker (system|volume) prune|rm -rf|--remove-orphans| -v ")
 
     def test_a_failed_host_tar_cannot_pass_the_import(self):
         text = (ROOT / "infra" / "exporters.mk").read_text(encoding="utf-8")
         self.assertIn("{ tar cf - -C $(EXPORTERS_FIXTURE_GODOT3) . || { echo \"exporters-import-godot3: tar failed\" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE)", text)
+        self.assertIn("{ tar cf - -C $(EXPORTERS_FIXTURE_RENPY) . || { echo \"exporters-import-renpy: tar failed\" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE)", text)
         self.assertIn("{ tar cf - -C $(EXPORTERS_FIXTURE_UNREAL) . || { echo \"exporters-import-unreal: tar failed\" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE)", text)
         self.assertIn("{ tar cf - -C $(EXPORTERS_FIXTURE) . || { echo \"exporters-import: tar failed\" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE)", text)
         self.assertIn('"TAR-FAILED"'.strip('"'), text)

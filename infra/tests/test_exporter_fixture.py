@@ -161,9 +161,54 @@ class Import(unittest.TestCase):
         self.assertTrue(marker.is_file() and (godot3 / "marker.txt").is_file())
         self.assertTrue((other / "build_integrity-tampered").is_dir())
 
+    def test_the_renpy_destination_is_accepted_and_is_its_own_tree(self):
+        # X28: /samples/exporters-renpy next to the other three; importing it never touches them
+        other = Path(self.tmp.name) / "exporters-renpy"
+        unreal = Path(self.tmp.name) / "exporters-unreal"
+        fixture.import_fixture(make_tar(mini_files()), unreal)
+        (unreal / "marker.txt").write_text("kept")
+        self.assertEqual(fixture.import_fixture(make_tar(mini_files()), other), 8)
+        self.assertTrue((unreal / "marker.txt").is_file())
+        self.assertTrue((other / "build_integrity-tampered").is_dir())
+
+    def fed_five(self, not_fed=None):
+        """The Ren'Py shape (X28): five fed modules, performance_budget and input_sequence named in `notFed`, 6 runs."""
+        data = json.loads(json.dumps(MINI))
+        for left in ("performance_budget", "input_sequence"):
+            data["modules"].pop(left)
+        data["notFed"] = {"performance_budget": "no frame cost", "input_sequence": "no gamepad"} if not_fed is None else not_fed
+        return data
+
+    def test_a_fixture_that_names_the_modules_it_does_not_feed_is_accepted_with_six_runs(self):
+        data = self.fed_five()
+        runs = fixture.import_fixture(make_tar(mini_files(data)), Path(self.tmp.name) / "exporters-renpy")
+        self.assertEqual(runs, 6)
+        self.assertEqual(fixture.expected_runs(data), 6)
+        self.assertEqual(len(fixture.plan_runs(data)), 6)
+
+    def test_not_fed_must_complete_the_seven_exactly_with_no_overlap_and_a_reason(self):
+        cases = {
+            "a module missing from both": self.fed_five({"performance_budget": "no frame cost"}),
+            "a module in both": dict(self.fed_five(), notFed={"performance_budget": "x", "input_sequence": "y", "audio_cues": "z"}),
+            "an unknown module": self.fed_five({"performance_budget": "x", "input_sequence": "y", "nothing": "z"}),
+            "the build manifest": self.fed_five({"performance_budget": "x", "input_sequence": "y", "build_integrity": "z"}),
+            "an empty reason": self.fed_five({"performance_budget": "", "input_sequence": "y"}),
+            "a reason that is not text": self.fed_five({"performance_budget": 5, "input_sequence": "y"}),
+            "not an object": self.fed_five(["performance_budget", "input_sequence"]),
+        }
+        for name, data in cases.items():
+            with self.subTest(name):
+                with self.assertRaises(fixture.Refused):
+                    fixture.validate_expectations(json.loads(json.dumps(data)))
+        # without notFed the seven are still required, as before
+        data = self.fed_five()
+        del data["notFed"]
+        with self.assertRaises(fixture.Refused):
+            fixture.validate_expectations(data)
+
     def test_the_destination_must_be_a_folder_named_exporters_and_never_the_root(self):
         for dest in (Path(self.tmp.name) / "other", Path(Path(self.tmp.name).anchor) / "exporters", Path(self.tmp.name) / "exporters-godot4",
-                     *(Path(self.tmp.name) / name for name in ("exporters-unrealx", "Exporters-Unreal", "exporters-unreal.", "exporters-godot3x"))):
+                     *(Path(self.tmp.name) / name for name in ("exporters-unrealx", "Exporters-Unreal", "exporters-unreal.", "exporters-godot3x", "exporters-renpyx", "Exporters-Renpy", "exporters-renpy."))):
             with self.subTest(dest=str(dest)):
                 with self.assertRaises(fixture.Refused):
                     fixture.import_fixture(make_tar(mini_files()), dest)

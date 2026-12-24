@@ -26,8 +26,8 @@ EXPECTATIONS = "expectations.json"
 MAX_MEMBERS = 2000
 MAX_BYTES = 64 * 1024 * 1024
 TAMPERED_SUFFIX = "-tampered"
-# The folders of the samples volume the import may replace: the Godot 4 fixture and, X26, the Godot 3 one and, X27, the scripted Unreal one (each its own tree).
-DEST_NAMES = ("exporters", "exporters-godot3", "exporters-unreal")
+# The folders of the samples volume the import may replace: the Godot 4 fixture and, X26, the Godot 3 one and, X27, the scripted Unreal one and, X28, the Ren'Py one (each its own tree).
+DEST_NAMES = ("exporters", "exporters-godot3", "exporters-unreal", "exporters-renpy")
 # The module folders `make -C exporters fixture` writes (the module ids), in the order of docs/exporters.md.
 MODULES = ("build_integrity", "performance_budget", "session_stability", "input_sequence", "audio_cues", "ui_contrast", "layout_stress")
 
@@ -95,7 +95,25 @@ NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 # What each module's expectations must state: a result document (or, for the two UI exports, the facts of the file).
 REQUIRED = {"build_integrity": (), "performance_budget": ("result",), "session_stability": ("result",), "input_sequence": ("result",),
             "audio_cues": ("result",), "ui_contrast": ("file",), "layout_stress": ("file", "rules")}
-RUNS = 8  # build_integrity clean and tampered, then the six other modules
+RUNS = 8  # build_integrity clean and tampered, then the six other modules (a fixture that feeds fewer modules says so in `notFed`, see expected_runs)
+
+
+def not_fed(data):
+    """X28: the modules a fixture does not feed (`notFed`: module id -> reason, EX-43 for Ren'Py), or Refused. Absent means none."""
+    listed = data.get("notFed", {})
+    if not isinstance(listed, dict):
+        raise Refused("notFed is not an object")
+    for module_id, reason in listed.items():
+        if module_id not in MODULES or module_id == "build_integrity":
+            raise Refused(f"notFed names {module_id!r}, which is not a module a fixture may leave out")
+        if not isinstance(reason, str) or not reason.strip():
+            raise Refused(f"notFed.{module_id} has no reason")
+    return listed
+
+
+def expected_runs(data):
+    """The runs of a fixture: one per fed module and the build manifest twice (clean and tampered)."""
+    return len(data["modules"]) + 1
 
 
 def validate_findings(where, findings):
@@ -110,8 +128,11 @@ def validate_findings(where, findings):
 def validate_expectations(data):
     """The expectations are the oracle: refuse any that would let a run pass for nothing or name a place outside the fixture."""
     modules = data["modules"]
-    if sorted(modules) != sorted(MODULES):
-        raise Refused(f"the modules are {sorted(modules)}, not exactly {sorted(MODULES)}")
+    left_out = not_fed(data)
+    if set(modules) & set(left_out):
+        raise Refused(f"a module is both fed and in notFed: {sorted(set(modules) & set(left_out))}")
+    if sorted(set(modules) | set(left_out)) != sorted(MODULES) or len(modules) + len(left_out) != len(MODULES):
+        raise Refused(f"the modules are {sorted(modules)} and notFed {sorted(left_out)}, not exactly {sorted(MODULES)} together")
     folders = set()
     for module_id, entry in modules.items():
         if not isinstance(entry, dict):
@@ -144,8 +165,8 @@ def validate_expectations(data):
                 raise Refused(f"{module_id}: no {key}, so nothing would be compared")
     if folders & {f + TAMPERED_SUFFIX for f in folders}:
         raise Refused("a folder is named like the tampered copy")
-    if len(plan_runs(data)) != RUNS:
-        raise Refused(f"the plan has {len(plan_runs(data))} runs, not {RUNS}")
+    if len(plan_runs(data)) != expected_runs(data):
+        raise Refused(f"the plan has {len(plan_runs(data))} runs, not {expected_runs(data)}")
     return data
 
 

@@ -130,6 +130,10 @@ class Notes(unittest.TestCase):
         self.assertIn("Source only", out)
         self.assertIn("your own engine", out)
         self.assertEqual(out.count("shipcheck-unreal-"), 1)
+        # X28: the Ren'Py line carries the EX-47 label word for word
+        self.assertIn("`shipcheck-renpy-0.2.0.0.zip`", out)
+        self.assertIn("Ren'Py 8.6.2 tested in CI on Linux x86_64 (headless); Windows, macOS, a real GPU or audio device and other versions not tested", out)
+        self.assertEqual(out.count("shipcheck-renpy-"), 1)
         self.assertEqual(out.count("shipcheck-godot-"), 1)
         self.assertEqual(out.count("shipcheck-unity-"), 1)
         self.assertIn("not verified in Unity", out)  # docs/exporters.md EX-4
