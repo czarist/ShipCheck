@@ -1,12 +1,14 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "Core/Model.h"
+#include "Core/Sink.h"
 
 namespace shipcheck {
 namespace exporters {
@@ -49,6 +51,10 @@ class Session {
   // none) and `discard_stale` (optional, default true). Returns the problems, none when the session may run.
   std::vector<Value> Begin(const Value& config, int defaultSegments);
   std::string SpoolPath(std::string_view kind) const;
+  // The file of a series, written through the sink. A test sets `writer` to make the sink fail in ways a file system
+  // cannot, such as a removal that fails after a write (E31); empty means Sink::WriteSeries.
+  Result WriteSeries(std::string_view suffix, std::string_view data) const;
+  std::function<Result(std::string_view folder, std::string_view stem, std::string_view suffix, std::string_view data)> writer;
   // Counts one occurrence of `code`; the first of each (code, value) keeps its parameter.
   void Note(std::string_view code, std::string_view name = "", std::string_view value = "", std::int64_t times = 1);
   // Every noted problem as {code, count, ...its parameter}, in the order first seen (by code, then by value).
@@ -59,6 +65,10 @@ class Session {
   void Exhaust();
   // The capture cannot go on: a failed write or spool.
   void Fail(const Value& problem);
+  // The same with every problem of one failure, in order and with all their parameters: a commit that failed and whose
+  // temporary file then could not be removed is `exporter.write_failed` then `exporter.cleanup_failed` (E31); the summary
+  // keeps both, so the file left behind is named.
+  void FailAll(const std::vector<Value>& problems);
   // Calls pushed from another thread that a full queue refused (docs/exporters.md 13.7): counted, never silent.
   void NoteQueueFull(std::int64_t dropped);
   Summary Summarize() const;
@@ -77,6 +87,7 @@ class Session {
     std::vector<std::pair<std::string, Value>> entries;  // by value
   };
   void DiscardStale();
+  void Record(const Value& problem);
 
   std::vector<Group> notes_;
 };

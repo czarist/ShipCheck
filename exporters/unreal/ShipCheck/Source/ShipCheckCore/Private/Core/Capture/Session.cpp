@@ -97,6 +97,10 @@ void Session::DiscardStale() {
 
 std::string Session::SpoolPath(std::string_view kind) const { return Sink::Join(folder, stem + "." + std::string(kind) + Spool::Suffix); }
 
+Result Session::WriteSeries(std::string_view suffix, std::string_view data) const {
+  return writer ? writer(folder, stem, suffix, data) : Sink::WriteSeries(folder, stem, suffix, data);
+}
+
 void Session::Note(std::string_view code, std::string_view name, std::string_view value, std::int64_t times) {
   auto group = std::find_if(notes_.begin(), notes_.end(), [&](const Group& g) { return g.code == code; });
   if (group == notes_.end()) {
@@ -132,9 +136,39 @@ void Session::Exhaust() {
   Note("exporter.segments_exhausted", "max", std::to_string(maxSegments));
 }
 
-void Session::Fail(const Value& problem) {
+void Session::Fail(const Value& problem) { FailAll({problem}); }
+
+void Session::FailAll(const std::vector<Value>& problems) {
   state = Failed;
-  Note(problem.Get("code").AsString(), "step", problem.Has("step") ? Text::Str(problem.Get("step")) : "");
+  for (const Value& problem : problems) Record(problem);
+}
+
+void Session::Record(const Value& problem) {
+  const std::string code = problem.Get("code").AsString();
+  auto group = std::find_if(notes_.begin(), notes_.end(), [&](const Group& g) { return g.code == code; });
+  if (group == notes_.end()) {
+    notes_.push_back({code, {}});
+    group = notes_.end() - 1;
+  }
+  std::vector<std::string> names;
+  for (const std::string& name : problem.Keys()) {
+    if (name != "code") names.push_back(name);
+  }
+  std::sort(names.begin(), names.end());
+  std::string key;
+  for (const std::string& name : names) key += name + "=" + Text::Str(problem.Get(name)) + ";";
+  for (auto& entry : group->entries) {
+    if (entry.first == key) {
+      Value* count = entry.second.Find("count");
+      *count = Value::Int(count->AsInt() + 1);
+      return;
+    }
+  }
+  Value entry = Value::Object();
+  entry.Set("code", Value::String(code));
+  entry.Set("count", Value::Int(1));
+  for (const std::string& name : names) entry.Set(name, problem.Get(name));
+  group->entries.emplace_back(key, std::move(entry));
 }
 
 void Session::NoteQueueFull(std::int64_t dropped) {

@@ -293,10 +293,10 @@ namespace ShipCheck.Exporters.Core.Capture
             }
             Append(output, pieces[_resources.Count]);
             DiscardSpools();
-            var result = Sink.WriteSeries(Session.Folder, Session.Stem, SessionStability.Suffix, output.ToArray());
+            var result = Session.WriteSeries(SessionStability.Suffix, output.ToArray());
             if (!result.Ok)
             {
-                Session.Fail(result.Problems[0]);
+                Session.FailAll(result.Problems);
                 return;
             }
             Session.Files.Add(result.Path);

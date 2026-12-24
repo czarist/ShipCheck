@@ -111,9 +111,18 @@ static func commit(folder: String, name: String, data: PoolByteArray) -> Diction
 		error = Directory.new().rename(temp, final)
 		step = "rename" if error != OK else ""
 	if step != "":
-		Directory.new().remove(temp)
-		return _result("", _problem("exporter.write_failed", {"name": name, "step": step, "error": error}))
+		return _result("", _failure(name, step, error, temp))
 	return _result(final, [])
+
+
+## The failure of a commit: `exporter.write_failed`, then the temporary file is removed; a removal that fails is said
+## as `exporter.cleanup_failed` after it, naming the file, never hidden (E31).
+static func _failure(name: String, step: String, error: int, temp: String) -> Array:
+	var problems := _problem("exporter.write_failed", {"name": name, "step": step, "error": error})
+	var removed: int = Directory.new().remove(temp)
+	if removed != OK:
+		problems.append({"code": "exporter.cleanup_failed", "name": name + PARTIAL, "error": removed})
+	return problems
 
 
 static func _length(path: String) -> int:

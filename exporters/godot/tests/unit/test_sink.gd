@@ -131,3 +131,14 @@ func test_a_folder_that_cannot_be_written_fails_at_open() -> void:
 	equal(result["problems"][0]["step"], "open", "the step")
 	check(result["problems"][0]["error"] != OK, "an error code")
 	equal(_names(locked), [], "nothing written")
+
+
+func test_a_temporary_file_that_cannot_be_removed_is_said_as_cleanup_failed() -> void:
+	# E31: a failed cleanup was silent in this tree; the removal of a file that is not there fails the same way
+	var folder := scratch("sink-cleanup")
+	var problems: Array = Sink._failure("x" + SUFFIX, "rename", 5, folder.path_join("gone.partial"))
+	equal(problems.size(), 2, "the failure, then the file that could not be removed")
+	equal(problems[0], {"code": "exporter.write_failed", "name": "x" + SUFFIX, "step": "rename", "error": 5}, "the write failure first")
+	equal(problems[1]["code"], "exporter.cleanup_failed", "the cleanup failure")
+	equal(problems[1]["name"], "x" + SUFFIX + ".partial", "it names the temporary file")
+	check(problems[1]["error"] != OK, "an error code")

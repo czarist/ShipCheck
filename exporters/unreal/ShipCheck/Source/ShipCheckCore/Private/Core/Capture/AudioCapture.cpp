@@ -245,9 +245,9 @@ void AudioCapture::Finish() {
   }
   output += Tail;
   DiscardSpools();
-  const Result result = Sink::WriteSeries(session.folder, session.stem, AudioCues::Suffix, output);
+  const Result result = session.WriteSeries(AudioCues::Suffix, output);
   if (!result.ok) {
-    session.Fail(result.problems[0]);
+    session.FailAll(result.problems);
     return;
   }
   session.files.push_back(result.path);

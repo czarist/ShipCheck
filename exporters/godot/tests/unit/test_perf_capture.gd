@@ -3,6 +3,8 @@ extends "res://tests/case.gd"
 ## the sample sessions played with a synthetic clock give the section 8.2 files byte for byte, a capture
 ## rolls over before the caps, stops at the segment cap, and drops and counts what the format would refuse.
 
+const FailingWriter = preload("res://tests/support/failing_writer.gd")
+const Messages = preload("res://addons/shipcheck/core/messages.gd")
 const Exporter = preload("res://addons/shipcheck/core/exporter.gd")
 const Format = preload("res://addons/shipcheck/core/formats/performance_budget.gd")
 const Model = preload("res://addons/shipcheck/core/model.gd")
@@ -355,7 +357,7 @@ func test_a_failing_spool_stops_the_capture_and_says_why() -> void:
 	cap._spool.failed = true
 	check(not cap.frame(1, 1000, 1, 1), "the row is lost")
 	equal(cap.session.state, "failed", "failed")
-	equal(cap.session.notes(), [{"code": "exporter.spool_failed", "count": 1, "step": "write"}], "said")
+	equal(cap.session.notes(), [{"code": "exporter.spool_failed", "count": 1, "error": 0, "step": "write"}], "said")
 	equal(Array(DirAccess.get_files_at(cap.session.folder)), [], "the spool file is deleted")
 	check(not cap.frame(2, 1000, 1, 1), "later frames are ignored")
 	equal(cap.session.ignored, 1, "and counted")
@@ -364,7 +366,7 @@ func test_a_failing_spool_stops_the_capture_and_says_why() -> void:
 	cap._spool.failed = true
 	var summary := cap.stop()
 	equal(summary["state"], "failed", "the spool cannot be read back")
-	equal(summary["notes"], [{"code": "exporter.spool_failed", "count": 1, "step": "read"}], "said")
+	equal(summary["notes"], [{"code": "exporter.spool_failed", "count": 1, "error": 0, "step": "read"}], "said")
 	equal(summary["files"], [], "no file")
 
 
@@ -380,7 +382,7 @@ func test_a_header_the_writer_refuses_or_a_short_spool_writes_no_file() -> void:
 	cap.frame(1, 1000, 1, 1)
 	cap._frames = 5
 	summary = cap.stop()
-	equal(summary["notes"], [{"code": "exporter.spool_failed", "count": 1, "step": "short"}], "the spool holds fewer rows than were counted")
+	equal(summary["notes"], [{"code": "exporter.spool_failed", "count": 1, "error": 0, "step": "short"}], "the spool holds fewer rows than were counted")
 	equal(summary["files"], [], "no file is written from a damaged spool")
 
 
@@ -396,3 +398,17 @@ func test_a_write_that_fails_at_a_rollover_stops_the_capture() -> void:
 	equal(cap.session.ignored, 1, "counted")
 	equal(cap.session.notes()[0]["code"], "exporter.names_exhausted", "the sink's reason")
 	equal(cap.stop()["files"], [], "no file")
+
+
+func test_regression_a_failed_commit_keeps_both_problems_of_the_sink_with_their_parameters() -> void:
+	# E31 review: the capture forwarded only the first problem of the sink and its note kept only `step`, so the
+	# leftover temporary file and the removal error never reached the summary
+	var cap := _started("perf-cleanup")
+	cap.frame(1, 1000, 1, 1)
+	cap.session.writer = FailingWriter.new()
+	var summary := cap.stop()
+	equal(summary["state"], "failed", "failed")
+	equal(summary["files"], [], "no file")
+	equal(summary["notes"], FailingWriter.NOTES, "both problems, the write failure first, with their parameters")
+	for note in summary["notes"]:
+		check(not Messages.text(note).contains("{"), note["code"] + " renders no placeholder")

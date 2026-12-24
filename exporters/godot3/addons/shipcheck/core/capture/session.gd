@@ -83,6 +83,16 @@ func spool_path(kind: String) -> String:
 	return folder.plus_file(stem + "." + kind + Spool.SUFFIX)
 
 
+## The file of a series, written through the sink. A test sets `writer` (an object with `write_series(folder, stem,
+## suffix, data)`) to make the sink fail in ways a file system cannot, such as a removal that fails after a write (E31).
+var writer = null
+
+
+func write_series(suffix, data):
+	if writer != null:
+		return writer.write_series(folder, stem, suffix, data)
+	return Sink.write_series(folder, stem, suffix, data)
+
 ## Counts one occurrence of `code`; the first of each (code, value) keeps its parameter. Allocates only
 ## the first time, so a stream of dropped rows costs no memory.
 func note(code: String, name: String = "", value: String = "", times: int = 1) -> void:
@@ -120,8 +130,37 @@ func exhaust() -> void:
 
 ## The capture cannot go on: a failed write or spool.
 func fail(problem: Dictionary) -> void:
+	fail_all([problem])
+
+
+## The same with every problem of one failure, in order and with all their parameters: a commit that failed and whose
+## temporary file then could not be removed is `exporter.write_failed` then `exporter.cleanup_failed` (E31); the summary
+## keeps both, so the file left behind is named.
+func fail_all(problems: Array) -> void:
 	state = FAILED
-	note(problem["code"], "step", str(problem.get("step", "")))
+	for problem in problems:
+		_record(problem)
+
+
+func _record(problem: Dictionary) -> void:
+	var code: String = problem["code"]
+	if not _notes.has(code):
+		_notes[code] = {}
+	var group: Dictionary = _notes[code]
+	var names: Array = problem.keys()
+	names.sort()
+	var key := ""
+	for name in names:
+		if name != "code":
+			key += str(name) + "=" + str(problem[name]) + ";"
+	if group.has(key):
+		group[key]["count"] += 1
+		return
+	var entry := {"code": code, "count": 1}
+	for name in names:
+		if name != "code":
+			entry[name] = problem[name]
+	group[key] = entry
 
 
 func summary() -> Dictionary:

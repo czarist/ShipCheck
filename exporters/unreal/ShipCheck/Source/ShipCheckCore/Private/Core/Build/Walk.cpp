@@ -66,42 +66,12 @@ std::string Shown(const std::string& name) {
   return out;
 }
 
-// The sorted file names and folder names of one folder of the build; links are left out and listed for a note.
-Entries List(std::string_view root, const std::string& folder) {
-  Entries entries;
-  std::error_code ec;
-  fs::directory_iterator it(Path::From(folder.empty() ? std::string(root) : Sink::Join(root, folder)), ec);
-  if (ec) return entries;
-  for (; it != fs::directory_iterator(); it.increment(ec)) {
-    if (ec) return entries;
-    const std::string name = Path::ToUtf8(it->path().filename());
-    const fs::file_status status = it->symlink_status(ec);
-    if (ec) return entries;
-    if (IsLink(status)) {
-      entries.links.push_back(Below(folder, name));
-    } else if (fs::is_directory(status)) {
-      entries.folders.push_back(name);
-    } else if (fs::is_regular_file(status)) {
-      entries.files.push_back(name);
-    } else if (!entries.special) {
-      entries.special = true;
-      entries.specialPath = Below(folder, name);
-    }
-  }
-  if (ec) return entries;
-  std::sort(entries.files.begin(), entries.files.end());
-  std::sort(entries.folders.begin(), entries.folders.end());
-  std::sort(entries.links.begin(), entries.links.end());
-  entries.ok = true;
-  return entries;
-}
-
 Value Problem(std::string_view code, std::string_view name, Value value) { return Conf::Problem(code, {{std::string(name), std::move(value)}}); }
 
-// One file: counted, looked up as a reference target, then ignored, left out of the subset, or kept. Returns true and
-// sets `problem` when the walk must stop.
-bool Keep(const std::string& path, const std::vector<std::string>& ignore, const std::vector<std::string>& list, const std::set<std::string>& targets,
-          std::int64_t limit, WalkResult& result, Value& problem) {
+// One file: counted, looked up as a reference target, then ignored, left out of the subset, or kept. Returns whether the
+// manifest will list it (the walk then keeps its name; any other file is only counted).
+bool Count(const std::string& path, const std::vector<std::string>& ignore, const std::vector<std::string>& list,
+           const std::set<std::string>& targets, WalkResult& result) {
   if (path == Manifest::Name) {
     result.found.insert(path);
     return false;
@@ -126,6 +96,12 @@ bool Keep(const std::string& path, const std::vector<std::string>& ignore, const
       return false;
     }
   }
+  return true;
+}
+
+// A file the manifest will list: its path must be listable and the limit not passed. Returns true and sets `problem` when
+// the walk must stop.
+bool Admit(const std::string& path, std::int64_t limit, WalkResult& result, Value& problem) {
   if (!Manifest::Normalized(path) || Text::Length(path) > static_cast<std::size_t>(Manifest::MaxPath)) {
     problem = Problem("exporter.path_invalid", "path", Value::String(Text::Left(Shown(path), 200)));
     return true;
@@ -136,6 +112,47 @@ bool Keep(const std::string& path, const std::vector<std::string>& ignore, const
     return true;
   }
   return false;
+}
+
+// The sorted names of the files of one folder that the manifest will list (at most `limit` + 1, the smallest by code point:
+// the walk cannot go past the limit) and the sorted folder names; links are left out and listed for a note. Every other
+// file is counted as it is met and its name is not kept, so a folder of a million ignored files holds none (E31).
+Entries List(std::string_view root, const std::string& folder, const std::vector<std::string>& ignore, const std::vector<std::string>& list,
+             const std::set<std::string>& targets, std::int64_t limit, WalkResult& result) {
+  Entries entries;
+  const std::size_t room = static_cast<std::size_t>(limit) + 1;
+  std::error_code ec;
+  fs::directory_iterator it(Path::From(folder.empty() ? std::string(root) : Sink::Join(root, folder)), ec);
+  if (ec) return entries;
+  for (; it != fs::directory_iterator(); it.increment(ec)) {
+    if (ec) return entries;
+    const std::string name = Path::ToUtf8(it->path().filename());
+    const fs::file_status status = it->symlink_status(ec);
+    if (ec) return entries;
+    if (IsLink(status)) {
+      entries.links.push_back(Below(folder, name));
+    } else if (fs::is_directory(status)) {
+      entries.folders.push_back(name);
+    } else if (fs::is_regular_file(status)) {
+      if (Count(Below(folder, name), ignore, list, targets, result)) {
+        entries.files.push_back(name);
+        if (entries.files.size() >= 2 * room) {
+          std::sort(entries.files.begin(), entries.files.end());
+          entries.files.resize(room);
+        }
+      }
+    } else if (!entries.special) {
+      entries.special = true;
+      entries.specialPath = Below(folder, name);
+    }
+  }
+  if (ec) return entries;
+  std::sort(entries.files.begin(), entries.files.end());
+  if (entries.files.size() > room) entries.files.resize(room);
+  std::sort(entries.folders.begin(), entries.folders.end());
+  std::sort(entries.links.begin(), entries.links.end());
+  entries.ok = true;
+  return entries;
 }
 
 }  // namespace
@@ -149,7 +166,7 @@ WalkResult Walk::Run(std::string_view root, const std::vector<std::string>& igno
   while (!stack.empty()) {
     const std::string folder = stack.back();
     stack.pop_back();
-    const Entries entries = List(root, folder);
+    const Entries entries = List(root, folder, ignore, list, targets, limit, result);
     for (const std::string& link : entries.links) notes.Note("exporter.link_skipped", "path", Shown(link));
     if (!entries.ok || entries.special) {
       const std::string where = Shown(entries.special ? entries.specialPath : (folder.empty() ? "." : folder));
@@ -158,7 +175,7 @@ WalkResult Walk::Run(std::string_view root, const std::vector<std::string>& igno
     }
     for (const std::string& name : entries.files) {
       Value problem;
-      if (Keep(Below(folder, name), ignore, list, targets, limit, result, problem)) {
+      if (Admit(Below(folder, name), limit, result, problem)) {
         result.problems = {problem};
         return result;
       }

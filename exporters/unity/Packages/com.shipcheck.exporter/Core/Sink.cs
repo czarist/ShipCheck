@@ -154,16 +154,31 @@ namespace ShipCheck.Exporters.Core
             {
                 error = e.HResult;
             }
-            if (step != "" && created) DeleteQuietly(temp);
-            if (step != "") return Done("", Problem("exporter.write_failed", "name", name, "step", step, "error", error));
+            if (step != "") return Failed(name, step, error, temp, created);
             return Done(final, new List<Obj>());
         }
 
-        private static void DeleteQuietly(string path)
+        /// <summary>
+        /// The failure of a commit: `exporter.write_failed`, then the temporary file is removed when it was created; a
+        /// removal that fails is said as `exporter.cleanup_failed` after it, naming the file, never hidden (E31).
+        /// </summary>
+        public static Result Failed(string name, string step, long error, string temp, bool created)
+        {
+            var problems = Problem("exporter.write_failed", "name", name, "step", step, "error", error);
+            if (created)
+            {
+                var removed = TryDelete(temp);
+                if (removed != 0) problems.AddRange(Problem("exporter.cleanup_failed", "name", name + Partial, "error", removed));
+            }
+            return Done("", problems);
+        }
+
+        private static long TryDelete(string path)
         {
             try { File.Delete(path); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            catch (IOException e) { return e.HResult; }
+            catch (UnauthorizedAccessException e) { return e.HResult; }
+            return 0;
         }
     }
 }

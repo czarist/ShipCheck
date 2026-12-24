@@ -3,7 +3,8 @@ extends Reference
 ## normalised relative paths, in a fixed order (names sorted in each folder, depth first), and keeps only
 ## what the manifest will list: never the manifest itself at the root, never a file that `ignore` covers,
 ## and, when `list` names a subset, only the files it matches. Memory is bounded: at most `limit` + 1 paths
-## are held, and a file that is only counted (ignored, outside the subset) is never kept. Reference targets
+## are held, a file that is only counted (ignored, outside the subset) is counted as it is met and its name is never kept,
+## and the names of one folder that the manifest will list are cut to `limit` + 1 as they come (E31). Reference targets
 ## are looked up as the walk goes (`targets`), so the check of a reference needs no list of every file.
 ##
 ## Godot 3.6.3 cannot tell a link from a file or a folder (`Directory` has no `is_link`, 12.3), but it can tell where a
@@ -13,8 +14,9 @@ extends Reference
 ## to a folder inside the build, still followed). Any other folder, a link that leaves the build or loops back over
 ## the root, is refused and counted as `exporter.link_skipped`: the build's own files are listed, never a foreign one.
 ## A link to a **file** cannot be told in Godot 3.6.3 (nothing resolves a file), so it is read as the file it names
-## (docs/exporters.md 12.3, the README "What is not proved"). The identity of a folder is its sorted entry names and
-## its modification time, not an inode, which the engine does not give. What still stops a loop that stays inside the
+## (docs/exporters.md 12.3, the README "What is not proved"). The identity of a folder is its modification time, its
+## number of entries and two sums over the names of its entries (kept as numbers, so a folder of a million names holds none of
+## them, E31), not an inode, which the engine does not give. What still stops a loop that stays inside the
 ## build is the walk's own bounds: a path past 1024 characters is `exporter.path_invalid`, more than `limit` files is
 ## `exporter.limit_files`, and a folder that cannot be opened is `exporter.file_unreadable`. An entry that is no folder and no
 ## regular file (a FIFO, a socket, a device; `File.file_exists` is false for it, and a link to one is read as what it names) is
@@ -37,13 +39,13 @@ static func run(root: String, ignore: Array, list: Array, targets: Dictionary, l
 	while not stack.empty():
 		var top: Array = stack.pop_back()
 		var folder: String = top[0]
-		var entries := _entries(root, folder)
+		var entries := _entries(root, folder, ignore, list, targets, limit, result)
 		if not entries["ok"] or entries["special"] != "":
 			result["problems"] = [{"code": "exporter.file_unreadable", "path": entries["special"] if entries["ok"] else (folder if folder != "" else ".")}]
 			return result
 		for name in entries["files"]:
 			var path: String = name if folder == "" else folder + "/" + name
-			var problem := _file(path, ignore, list, targets, limit, result)
+			var problem := _admit(path, limit, result)
 			if not problem.empty():
 				result["problems"] = [problem]
 				return result
@@ -64,19 +66,19 @@ static func run(root: String, ignore: Array, list: Array, targets: Dictionary, l
 	return result
 
 
-## One file: counted, looked up as a reference target, then ignored, left out of the subset, or kept.
-## Returns the problem that stops the walk, none otherwise.
-static func _file(path: String, ignore: Array, list: Array, targets: Dictionary, limit: int, result: Dictionary) -> Dictionary:
+## One file: counted, looked up as a reference target, then ignored, left out of the subset, or kept. Returns whether the
+## manifest will list it (the walk then keeps its name; any other file is only counted).
+static func _count(path: String, ignore: Array, list: Array, targets: Dictionary, result: Dictionary) -> bool:
 	if path == Manifest.NAME:
 		result["found"][path] = true
-		return {}
+		return false
 	result["walked"] += 1
 	if targets.has(path):
 		result["found"][path] = true
 	for base in ignore:
 		if Pattern.covers(base, path):
 			result["ignored"] += 1
-			return {}
+			return false
 	if not list.empty():
 		var chosen := false
 		for i in list.size():
@@ -85,7 +87,13 @@ static func _file(path: String, ignore: Array, list: Array, targets: Dictionary,
 				chosen = true
 		if not chosen:
 			result["unlisted"] += 1
-			return {}
+			return false
+	return true
+
+
+## A file the manifest will list: its path must be listable and the limit not passed. Returns the problem that stops the
+## walk, none otherwise.
+static func _admit(path: String, limit: int, result: Dictionary) -> Dictionary:
 	if not Manifest.normalized(path) or path.length() > Manifest.MAX_PATH:
 		return {"code": "exporter.path_invalid", "path": path.left(200)}
 	result["paths"].append(path)
@@ -94,49 +102,65 @@ static func _file(path: String, ignore: Array, list: Array, targets: Dictionary,
 	return {}
 
 
-## The sorted file names and folder names of one folder of the build. Hidden files are listed.
-static func _entries(root: String, folder: String) -> Dictionary:
+## The sorted names of the files of one folder that the manifest will list (at most `limit` + 1, the smallest: the walk
+## cannot go past the limit), the sorted folder names and the smallest special entry. Every other file is counted as it is
+## met and its name is not kept, so a folder of a million ignored files holds none. Hidden files are listed.
+static func _entries(root: String, folder: String, ignore: Array, list: Array, targets: Dictionary, limit: int, result: Dictionary) -> Dictionary:
 	var base := root if folder == "" else root.plus_file(folder)
 	var dir := Directory.new()
 	if dir.open(base) != OK:
 		return {"ok": false, "files": [], "folders": [], "special": ""}
 	var probe := File.new()
+	var room := limit + 1
 	var files := []
 	var folders := []
-	var special := []
+	var special := ""
 	dir.list_dir_begin(true, false)
 	var name := dir.get_next()
 	while name != "":
+		var relative: String = name if folder == "" else folder + "/" + name
 		if dir.current_is_dir():
 			folders.append(name)
 		elif probe.file_exists(base.plus_file(name)):
-			files.append(name)
+			if _count(relative, ignore, list, targets, result):
+				files.append(name)
+				if files.size() >= 2 * room:
+					files.sort()
+					files.resize(room)
 		else:
 			# Neither a folder nor a regular file (a FIFO, a socket, a device): `File.file_exists` is a stat that never opens
 			# the entry, which could block forever when hashed. It is only named, never read.
-			special.append(name if folder == "" else folder + "/" + name)
+			if special == "" or relative < special:
+				special = relative
 		name = dir.get_next()
 	dir.list_dir_end()
 	files.sort()
+	if files.size() > room:
+		files.resize(room)
 	folders.sort()
-	special.sort()
-	return {"ok": true, "files": files, "folders": folders, "special": special[0] if not special.empty() else ""}
+	return {"ok": true, "files": files, "folders": folders, "special": special}
 
 
-## What identifies a folder: its modification time and its sorted entry names (hidden ones too); "" when it cannot be read.
+## What identifies a folder: its modification time, the number of its entries (hidden ones too) and two sums over the names
+## (the hash of each name, and the hash weighted by the length of the name; the sums do not depend on the order, so no
+## sorted list of names is held); "" when it cannot be read.
 static func _sig(path: String) -> String:
 	var dir := Directory.new()
 	if dir.open(path) != OK:
 		return ""
-	var names := []
+	var count := 0
+	var plain := 0
+	var weighted := 0
 	dir.list_dir_begin(true, false)
 	var name := dir.get_next()
 	while name != "":
-		names.append(name)
+		count += 1
+		var hashed := name.hash()
+		plain += hashed
+		weighted += hashed * (name.length() + 1)
 		name = dir.get_next()
 	dir.list_dir_end()
-	names.sort()
-	return str(File.new().get_modified_time(path)) + "|" + PoolStringArray(names).join("\n")
+	return "%s|%d|%d|%d" % [File.new().get_modified_time(path), count, plain, weighted]
 
 
 ## True when the folder at `path` really lies inside the build: its real parent is the folder the walk came from

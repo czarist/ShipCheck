@@ -20,12 +20,15 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <limits>
 #include <new>
 #include <string>
 #include <vector>
 
+#include "Core/Build/Notes.h"
+#include "Core/Build/Walk.h"
 #include "Core/Capture/AudioCapture.h"
 #include "Core/Capture/InputCapture.h"
 #include "Core/Capture/PerfCapture.h"
@@ -468,6 +471,38 @@ void Probe() {
   if (!thrown) Fail("an overflowing size did not throw bad_alloc");
 }
 
+
+// E31: the manifest walk over a folder of 100000 files that `ignore` covers. The walk kept every name of a folder before it
+// looked at `ignore`; it now counts them as they come and keeps none, so the peak above the start is a few KiB, not the names.
+void WalkIgnored() {
+  constexpr int kFiles = 100000;
+  constexpr std::size_t kWalkCeiling = 2u * 1024u * 1024u;
+  const std::string root = Folder("walk");
+  std::filesystem::create_directories(root + "/ignored");
+  char name[160];
+  for (int i = 0; i < kFiles; i++) {
+    std::snprintf(name, sizeof(name), "%s/ignored/ignored-file-with-a-long-enough-name-%08d.bin", root.c_str(), i);
+    std::ofstream(name).close();
+  }
+  std::ofstream(root + "/keep.bin") << "k";
+  Notes notes;
+  Meter meter;
+  meter.Begin();
+  // `--inject=keep`: the fault of the old walk, every name of the folder kept before `ignore` is looked at.
+  std::vector<std::string> kept;
+  if (g_inject == Inject::Keep) {
+    for (const auto& entry : std::filesystem::directory_iterator(root + "/ignored")) kept.push_back(entry.path().filename().string());
+  }
+  const WalkResult result = Walk::Run(root, {"ignored"}, {}, {}, 100000, notes);
+  const std::size_t peak = meter.Peak();
+  std::printf("memory: walk      %d ignored files, peak %7.2f KiB above the start\n", kFiles, static_cast<double>(peak) / 1024.0);
+  if (!result.ok || result.paths != std::vector<std::string>{"keep.bin"}) Fail("walk: the walk did not list only keep.bin");
+  if (result.ignored != kFiles) Fail("walk: " + std::to_string(result.ignored) + " ignored files counted of " + std::to_string(kFiles));
+  if (peak > kWalkCeiling) Fail("walk: MEMORY CEILING EXCEEDED, peak " + std::to_string(peak) + " bytes above the start for ignored names");
+  std::error_code ignored;
+  std::filesystem::remove_all(root, ignored);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -491,6 +526,7 @@ int main(int argc, char** argv) {
   kept.clear();
   kept.shrink_to_fit();
   if (wanted("audio")) Audio();
+  if (wanted("walk")) WalkIgnored();
   std::printf("memory: %s\n", g_failed ? "FAILED" : "ok");
   return g_failed ? 1 : 0;
 }

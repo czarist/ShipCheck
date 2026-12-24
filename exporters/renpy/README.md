@@ -107,7 +107,7 @@ and one silent sound written at run time). `make -C exporters fixture-renpy` run
 `ui_contrast`, `layout_stress`) and `expectations.json`. The sessions are scripted with a synthetic clock, so the bytes are the same on
 every run; the audio session sends two cues through the engine's real audio callback. The non-UI files equal the section 8.2 samples byte
 for byte (but the signature line and the engine label) and the non-UI expectations are the Godot 4.8 fixture's, entry for entry; the UI
-expectations are the fixture's own and `derived` (worked by hand, to be confirmed by the round trip of X28).
+expectations are the fixture's own and `confirmed` (worked by hand, then confirmed figure by figure against the real backend by the round trip of X28).
 A green round trip over it proves that the exporter and the backend agree through the real engine; it proves nothing about another game.
 
 ## Package

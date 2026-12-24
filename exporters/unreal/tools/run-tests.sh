@@ -96,6 +96,19 @@ for driver in perf stability input audio; do
     fi
   done
 done
+# E31: the manifest walk over 100000 ignored files holds no name; the fault of the old walk (every name kept) must make
+# the walk driver fail with the ceiling text.
+echo "== memory test, walk driver, injected fault: keep (must fail with its own message)"
+log="$mem_dir/inject-walk-keep.log"
+set +e
+timeout 600 "$mem_dir/memory" "--only=walk" "--inject=keep" > "$log" 2>&1
+code=$?
+set -e
+if [ "$code" -ne 1 ] || ! grep -q 'MEMORY CEILING EXCEEDED' "$log"; then
+  cat "$log" >&2
+  echo "memory test (walk, keep): exit code $code and no failure text of its own: not a proof" >&2
+  exit 1
+fi
 fi
 
 runtime="$work/ShipCheck/Source/ShipCheckRuntime"

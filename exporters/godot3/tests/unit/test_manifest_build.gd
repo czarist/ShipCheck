@@ -402,6 +402,23 @@ func test_hashing_a_file_far_over_the_chunk_holds_a_chunk_not_the_file() -> void
 	print("manifest memory: 64 MiB file, peak +%d KiB" % [int(result["growth"]) / 1024])
 
 
+func test_a_large_ignored_tree_is_counted_never_kept_in_memory() -> void:
+	# E31: the walk kept every name of a folder before it looked at `ignore` (and the identity of a folder held every name
+	# too); 100000 ignored files are now only counted.
+	var root := scratch("e31-ignored-tree")
+	var run := child("res://tests/support/big_tree_main.gd", [root, "100000"], "child-big-tree", 300)
+	var found := regex("RESULT (\\{.*\\})").search(run["output"])
+	check(run["code"] == 0 and found != null, "the child ran: " + tail(run["output"], 500))
+	if found == null:
+		return
+	var result: Dictionary = Model.from_json(found.get_string(1))["value"]
+	equal(result["problems"], 0, "built")
+	equal(result["listed"], 1, "only the file outside the ignored folder is listed")
+	equal(result["ignored"], 100000, "every ignored file was counted")
+	check(int(result["growth"]) < 10 * 1048576, "the process peak grew by %d bytes for 100000 ignored names" % int(result["growth"]))
+	print("manifest memory: 100000 ignored names, peak +%d KiB" % [int(result["growth"]) / 1024])
+
+
 func _special_run(root: String, name: String) -> Dictionary:
 	# A fresh process under `timeout`: a walk that opens a FIFO to hash it blocks forever, and that must show as code 124.
 	var run := child("res://tests/support/walk_special.gd", [root], name, 30)

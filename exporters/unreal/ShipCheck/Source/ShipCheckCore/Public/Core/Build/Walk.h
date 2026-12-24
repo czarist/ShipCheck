@@ -33,7 +33,8 @@ struct WalkResult {
 // (a reparse point of another kind) counts as a link too (that branch is compiled only there and is not proved in
 // CI). An entry that is neither a folder, a link nor a regular file (a FIFO, a socket, a device) cannot be hashed
 // safely and refuses the walk as `exporter.file_unreadable` for its path. Memory is bounded: at most `limit` + 1
-// paths are held, and a file that is only counted is never kept. Reference targets are looked up as the walk goes,
+// paths are held, a file that is only counted is counted as it is met and its name is never kept, and the names of one
+// folder that the manifest will list are cut to `limit` + 1 as they come (E31). Reference targets are looked up as the walk goes,
 // so the check of a reference needs no list of every file.
 class Walk {
  public:
