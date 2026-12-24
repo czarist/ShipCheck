@@ -21,6 +21,7 @@ def screen(nodes, ledger, classes_table):
              "counts": {"hidden": 0, "skipped": 0, "structure": 0, "omitted": 0, "assumed": 0}}
     dead = [0] * len(nodes)
     exported = {}
+    seen = {}
     for i in range(len(nodes)):
         node = nodes[i]
         bad = marks_module.bad_mark(node, MARK_KEYS)
@@ -50,13 +51,13 @@ def screen(nodes, ledger, classes_table):
             ledger.add("exporter.element_unmarked", node["classes"][0], {"element": node["path"], "class": node["classes"][0]})
             counts["omitted"] += 1
         else:
-            _export(nodes, i, verdict, exported, ledger, found)
+            _export(nodes, i, verdict, exported, ledger, found, seen)
         if len(found["problems"]) >= MAX_PROBLEMS:
             break
     return found
 
 
-def _export(nodes, i, verdict, exported, ledger, found):
+def _export(nodes, i, verdict, exported, ledger, found, seen):
     node = nodes[i]
     named = marks_module.element_id(node)
     if "problem" in named:
@@ -89,6 +90,10 @@ def _export(nodes, i, verdict, exported, ledger, found):
         found["counts"]["assumed"] += 1
     if verdict["interactive"]:
         found["interactive"] += 1
+    taken = marks_module.claim(seen, named["id"], node)
+    if "problem" in taken:
+        found["problems"].append(taken["problem"])
+        return
     exported[i] = named["id"]
     found["elements"].append(element)
 

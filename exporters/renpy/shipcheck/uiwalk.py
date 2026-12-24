@@ -33,6 +33,11 @@ PLAIN_TAGS = re.compile(r"\{/?(?:i|u|s)\}")
 # the format wants one size and one weight for an element (docs/ui-contrast.md), so such a text stays left out whatever `fg` says.
 COLOUR_TAGS = re.compile(r"\{/?(?:i|u|s)\}|\{/?(?:color|alpha)(?:=[^{}]*)?\}")
 OPAQUE = [255, 255, 255, 255]
+# The classes whose segment is left out of a derived id (EX-54, docs/exporters.md 14.6): the layout boxes that carry no id of their
+# own and only group their children (`vbox` and `hbox` are a `MultiBox`, `frame` and `window` a `Window`; `side`, `viewport`, `fixed`
+# and `grid` have their own class). The first class of the displayable's chain decides, so a `Button` (a `Window`) keeps its segment, and
+# so does a `Text`. A box that is itself exported still has its own segment in its own id; only its descendants' ids skip it.
+STRUCTURE_SEGMENTS = ("MultiBox", "Window", "Side", "Viewport", "Fixed", "Grid")
 
 
 def tagged(strings):
@@ -131,7 +136,10 @@ def walk(root, render_type, widgets, screen_id, declared):
     """The node records of the render `root` of the screen `screen_id`, in tree order, with the marks of `declared` (a dictionary
     of `<screen id>/<widget id or path>` to marks) put on them. Returns {"nodes", "used" (the keys of `declared` that matched),
     "problems"}. A node's path is the classes and positions down from the first node (`Window.0/MultiBox.0/Text.1`); the first
-    node, the screen's own displayable, has none."""
+    node, the screen's own displayable, has none. The path is what `declared` is keyed by and what a message names. A node's `ident`
+    is the id it gets when nothing gives it one (EX-54): the nearest id above it (a widget id or a mark `id`, an anchor), then the
+    segments of its ancestors that are not structure-only (`STRUCTURE_SEGMENTS`), then its own segment, whose position counts the
+    nodes under the same kept ancestor in tree order, whatever boxes lie between (so two texts in two boxes never share one)."""
     names = {}
     for name in widgets:
         names[id(widgets[name])] = name
@@ -141,9 +149,10 @@ def walk(root, render_type, widgets, screen_id, declared):
     # Each entry: the render, its offsets, the index and path of the nearest node above, that node's count of children so far, the
     # alpha (0 to 255) in force above.
     shown_by = []
-    stack = [(root, 0, 0, -1, "", [0], 255, False)]
+    # `frame` is what a node's children inherit: [the anchor id above, the kept segments below it, the count of the kept ancestor's nodes].
+    stack = [(root, 0, 0, -1, "", [0], 255, False, ["", (), [0]])]
     while stack:
-        render, xo, yo, parent, parent_path, counter, tint, cropped = stack.pop()
+        render, xo, yo, parent, parent_path, counter, tint, cropped, frame = stack.pop()
         shown = list(render.render_of)
         if shown:
             if len(nodes) >= MAX_NODES:
@@ -157,6 +166,7 @@ def walk(root, render_type, widgets, screen_id, declared):
             counter[0] += 1
             node = _node(render, xo, yo, displayable, classes, path, tint, parent, names, screen_id, declared, used)
             node["cropped"] = cropped
+            frame = _ident(node, classes, frame, parent)
             # a `Frame` background draws its pieces (a `DynamicImage` of an `Image` for each of the nine) as children: they are part of the layer too (E32, R9)
             node["background"] = parent >= 0 and (nodes[parent]["background"] or _is_background(shown_by[parent], displayable))
             nodes.append(node)
@@ -165,8 +175,27 @@ def walk(root, render_type, widgets, screen_id, declared):
             cropped = cropped or "Viewport" in classes
         children = [c for c in render.children if isinstance(c[0], render_type)]
         for child in reversed(children):
-            stack.append((child[0], xo + child[1], yo + child[2], parent, parent_path, counter, tint, cropped))
+            stack.append((child[0], xo + child[1], yo + child[2], parent, parent_path, counter, tint, cropped, frame))
     return {"nodes": nodes, "used": used, "problems": problems}
+
+
+def _ident(node, classes, above, parent):
+    """Sets `node["ident"]` and returns the frame its children inherit (see `walk`). The screen's own first node has no ident and passes
+    its frame on; a node with an id of its own (a widget id or a mark `id`) is the new anchor, with its own count."""
+    if parent < 0:
+        node["ident"] = ""
+        return above
+    anchor, kept, count = above
+    segment = classes[0] + "." + str(count[0])
+    count[0] += 1
+    own = node["marks"].get("id", "")
+    if own != "":
+        node["ident"] = own
+        return [own, (), [0]]
+    node["ident"] = "/".join(([anchor] if anchor != "" else []) + list(kept) + [segment])
+    if classes[0] in STRUCTURE_SEGMENTS:
+        return [anchor, kept, count]
+    return [anchor, kept + (segment,), [0]]
 
 
 def _node(render, xo, yo, displayable, classes, path, tint, parent, names, screen_id, declared, used):

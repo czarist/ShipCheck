@@ -12,6 +12,7 @@ from shipcheck import ui as ui_module
 from shipcheck import uiwalk
 from shipcheck import wire
 from shipcheck.core import exporter
+from shipcheck.core import messages
 from shipcheck.core.formats import layout_stress
 from shipcheck.core.formats import ui_contrast
 from shipcheck.core.ui import backdrop
@@ -789,6 +790,113 @@ class Frame(Displayable):
     pass
 
 
+class Side(Displayable):
+    pass
+
+
+class Grid(Displayable):
+    pass
+
+
+class Fixed(Displayable):
+    pass
+
+
+def idents(found):
+    return [node["ident"] for node in found["nodes"]]
+
+
+def check_a_derived_id_leaves_out_the_structure_only_segments_and_keeps_the_rest():
+    """EX-54: `MultiBox`, `Window`, `Side`, `Viewport`, `Fixed` and `Grid` carry no id of their own, so a descendant's id does not repeat them; the
+    position of a node counts the nodes under the same kept ancestor in tree order, so the id stays unique through the boxes."""
+    found = walked()
+    eq(idents(found), ["", "MultiBox.0", "Window.1", "Solid.2", "MultiBox.3", "score", "Button.5", "go", "Solid.6", "tagged"],
+       "a widget id is kept, the rest are the node's class and its position under the kept ancestor, with no box in front")
+    eq(found["nodes"][5]["path"], "MultiBox.0/Window.0/MultiBox.1/Text.0", "the path is what it was: the key of a mark and the name in a message")
+    names = [Side(), Grid(), Fixed(), Viewport(), Window(), MultiBox()]
+    leaf, leaf_render = text_render("deep", 0, 0, 50.0, 20.0)
+    render = Render([names[5]], [leaf_render], 100.0, 100.0)
+    for box in names[0:5]:
+        render = Render([box], [child(render)], 100.0, 100.0)
+    found = uiwalk.walk(Render([ScreenDisplayable()], [child(render)], 100.0, 100.0), Render, {}, "s", {})
+    eq(idents(found)[-1], "Text.6", "six boxes of the structure set, and the id of the text is its class and its position")
+    ok(len(found["nodes"][-1]["path"]) > len(idents(found)[-1]) * 4, "the path is much longer")
+    eq(len(found["nodes"][-1]["path"].split("/")), 7, "and still has every segment")
+    button = Button()
+    inner, inner_render = text_render("x", 0, 0, 20.0, 10.0)
+    found = uiwalk.walk(Render([ScreenDisplayable()], [child(Render([button], [inner_render], 20.0, 10.0))], 100.0, 100.0), Render, {}, "s", {})
+    eq(idents(found), ["", "Button.0", "Button.0/Text.0"], "a Button is not structure-only (its class is first): its segment stays in the ids below it")
+
+
+def check_a_node_with_an_id_is_the_anchor_of_the_ids_below_it():
+    """The id of the screen language or the mark `id` of an ancestor stays at the front of its descendants' ids."""
+    inner, inner_render = text_render("deep", 0, 0, 50.0, 20.0)
+    other, other_render = text_render("deeper", 0, 20, 50.0, 20.0)
+    box, nested = MultiBox(), MultiBox()
+    nested_render = Render([nested], [other_render], 50.0, 20.0)
+    root = Render([ScreenDisplayable()], [child(Render([box], [inner_render, child(nested_render, 0, 20)], 100.0, 100.0))], 100.0, 100.0)
+    found = uiwalk.walk(root, Render, {"panel": box}, "s", {})
+    eq(idents(found), ["", "panel", "panel/Text.0", "panel/MultiBox.1", "panel/Text.2"], "a widget id on the box: the texts below it are numbered from it")
+    found = uiwalk.walk(root, Render, {}, "s", {"s/MultiBox.0": {"id": "pane"}})
+    eq(idents(found), ["", "pane", "pane/Text.0", "pane/MultiBox.1", "pane/Text.2"], "the mark id on the box does the same")
+    eq(found["used"], ["s/MultiBox.0"], "and the mark was found by the full path")
+    found = uiwalk.walk(root, Render, {"panel": box}, "s", {"s/MultiBox.0": {"id": "pane"}})
+    eq(idents(found)[1], "pane", "the mark id wins over the widget id, as it did")
+    labelled = uiwalk.walk(root, Render, {"inner": other}, "s", {})
+    eq(idents(labelled), ["", "MultiBox.0", "Text.1", "MultiBox.2", "inner"], "a widget id on a text below boxes is the id as it is")
+
+
+def check_the_key_of_a_mark_is_still_the_full_path_and_a_mark_id_changes_only_the_id():
+    found = walked({"hud/MultiBox.0/Window.0/MultiBox.1/Button.1": {"id": "play", "layout": "button"}})
+    eq(found["used"], ["hud/MultiBox.0/Window.0/MultiBox.1/Button.1"], "the compact id is not a key: a mark keyed by the path is found")
+    node = node_named(found, "MultiBox.0/Window.0/MultiBox.1/Button.1")
+    eq((node["ident"], node["marks"]["id"], node["path"]), ("play", "play", "MultiBox.0/Window.0/MultiBox.1/Button.1"), "the id changed, the path did not")
+    missing = walked({"hud/Button.5": {"id": "play"}})
+    eq(missing["used"], [], "a key made from the compact id matches nothing: the run says so with exporter.mark_invalid")
+
+
+def check_the_derived_id_is_the_same_on_every_walk_of_the_same_tree():
+    eq(idents(walked()), idents(walked()), "two walks, the same ids")
+
+
+def check_a_derived_id_over_the_limit_is_still_refused_and_never_cut():
+    long_id = "/".join(["Button.%d" % i for i in range(9)])
+    ok(len(long_id) > 64, "the id is over 64 characters")
+    got = marks.element_id({"marks": {}, "path": "p", "ident": long_id})
+    eq(got["problem"], {"code": "exporter.id_too_long", "path": "p", "length": len(long_id), "limit": 64}, "refused with the same code, naming the path")
+    eq(marks.element_id({"marks": {}, "path": "a/b", "ident": "short"}), {"id": "short"}, "a short ident is the id")
+    eq(marks.element_id({"marks": {"id": "own"}, "path": "a/b", "ident": "short"}), {"id": "own"}, "the mark wins")
+
+
+def check_regression_two_texts_in_two_boxes_do_not_get_the_same_compact_id():
+    """Dropping the boxes and keeping each box's own count would give both texts `Text.0`; the count runs through the boxes."""
+    first, first_render = text_render("a", 0, 0, 20.0, 10.0)
+    second, second_render = text_render("b", 0, 0, 20.0, 10.0)
+    boxes = [child(Render([MultiBox()], [first_render], 20.0, 10.0)), child(Render([MultiBox()], [second_render], 20.0, 10.0), 0, 10)]
+    found = uiwalk.walk(Render([ScreenDisplayable()], boxes, 100.0, 100.0), Render, {}, "s", {})
+    eq(idents(found), ["", "MultiBox.0", "Text.1", "MultiBox.2", "Text.3"], "no two ids are the same")
+    eq(len(set(idents(found))), len(idents(found)), "all different")
+
+
+def check_regression_two_elements_with_one_compact_id_are_refused_never_merged_or_numbered():
+    """Two elements of one screen with the same id are `exporter.id_collision` (EX-54), in both files; a collision between a widget id and a
+    derived id is the likely one. Nothing is renumbered."""
+    first = contrast_node("A.0", text=text_of(), marks={"id": "same"})
+    second = contrast_node("B.0", text=text_of(), marks={"id": "same"})
+    built, _ = build([first, second], (0, 0, 0))
+    eq(built["problems"], [{"code": "exporter.id_collision", "id": "same", "path": "B.0", "other": "A.0"}], "contrast: the second is refused, naming the first")
+    eq(len(built["elements"]), 1, "and nothing was numbered or merged")
+    built, _ = laid([layout_node("A.0", marks={"id": "same"}), layout_node("B.0", marks={"id": "same"})])
+    eq(built["problems"], [{"code": "exporter.id_collision", "id": "same", "path": "B.0", "other": "A.0"}], "layout: the same")
+    clash = contrast_node("Window.0/Text.0", ident="Text.1", text=text_of())
+    again = contrast_node("Text.1", ident="Text.1", text=text_of())
+    built, _ = build([clash, again], (0, 0, 0))
+    eq([p["code"] for p in built["problems"]], ["exporter.id_collision"], "a derived id equal to another is refused as well")
+    ok("exporter.id_collision" in messages.ENGINE_TEXTS and "exporter.id_collision" not in messages.TEXTS, "a code of the Ren'Py exporter's own")
+    said = messages.text(built["problems"][0])
+    ok("Text.1" in said and "Window.0/Text.0" in said and "never merged or numbered" in said, "the text names both elements")
+
+
 def check_a_viewport_clips_by_its_class_and_everything_below_it_is_cropped():
     inner, inner_render = text_render("one", 0, 0, 200.0, 60.0)
     beside, beside_render = text_render("beside", 0, 0, 60.0, 27.0)
@@ -815,10 +923,10 @@ def check_the_background_a_window_draws_is_marked_so_and_a_layout_leaves_it_out(
     eq([(node["path"], node["background"]) for node in found["nodes"]], [("", False), ("Window.0", False), ("Window.0/Frame.0", True), ("Window.0/Text.1", False)],
        "only the style's background of the window is marked")
     built, ledger = laid(found["nodes"])
-    eq([element["id"] for element in built["elements"]], ["Window.0/Text.1"], "the text is the element; the Frame behind it is a layer")
+    eq([element["id"] for element in built["elements"]], ["Text.2"], "the text is the element; the Frame behind it is a layer")
     eq(built["counts"]["structure"], 3, "the screen, the window and its background are structure")
     declared = laid([dict(node, marks={"layout": "image"}) if node["path"] == "Window.0/Frame.0" else node for node in found["nodes"]])[0]
-    eq("Window.0/Frame.0" in [element["id"] for element in declared["elements"]], True, "a layout mark still makes it an element")
+    eq("Frame.1" in [element["id"] for element in declared["elements"]], True, "a layout mark still makes it an element")
 
 
 def check_what_a_frame_background_draws_inside_itself_is_part_of_the_layer_too():
@@ -836,7 +944,7 @@ def check_what_a_frame_background_draws_inside_itself_is_part_of_the_layer_too()
        [("", False), ("Window.0", False), ("Window.0/Frame.0", True), ("Window.0/Frame.0/Image.0", True), ("Window.0/Frame.0/Image.1", True),
         ("Window.0/Frame.0/Image.1/Image.0", True), ("Window.0/Text.1", False)], "the layer's pieces are the layer, the text is not")
     built, _ = laid(found["nodes"])
-    eq([element["id"] for element in built["elements"]], ["Window.0/Text.1"], "only the text is an element: no image element per piece")
+    eq([element["id"] for element in built["elements"]], ["Text.2"], "only the text is an element: no image element per piece")
 
 
 def check_a_layout_leaves_out_what_is_below_a_viewport_and_says_scrolled():
@@ -1133,10 +1241,10 @@ def check_the_ui_export_writes_the_layout_beside_the_contrast_at_the_virtual_siz
     eq(layout["viewport"], {"width": 1280, "height": 720}, "the virtual size the engine gave, no other")
     eq(layout["safeArea"], {"x": 16, "y": 9, "w": 1248, "h": 702}, "the declared insets")
     elements = {element["id"]: element for element in layout["elements"]}
-    eq(sorted(elements), ["MultiBox.0/Window.0/MultiBox.1/Button.1", "go", "score", "tagged"], "the elements the table decides; the textbutton's text keeps its widget id")
+    eq(sorted(elements), ["Button.5", "go", "score", "tagged"], "the elements the table decides; the textbutton's text keeps its widget id")
     eq(elements["score"], {"id": "score", "kind": "text", "interactive": False, "x": 20, "y": 20, "w": 120, "h": 29}, "the box of the walk, the offsets summed down the tree")
-    eq((elements["MultiBox.0/Window.0/MultiBox.1/Button.1"]["kind"], elements["MultiBox.0/Window.0/MultiBox.1/Button.1"]["interactive"]), ("button", True), "a button is interactive")
-    eq(elements["go"]["parent"], "MultiBox.0/Window.0/MultiBox.1/Button.1", "the text is the button's child")
+    eq((elements["Button.5"]["kind"], elements["Button.5"]["interactive"]), ("button", True), "a button is interactive")
+    eq(elements["go"]["parent"], "Button.5", "the text is the button's child")
     eq("parent" in elements["score"], False, "a root element has no parent")
     eq(elements["tagged"]["kind"], "text", "a tagged text is a box all the same: only its colour is unresolvable")
     eq(export.engine.events, ["show hud", "capture 1280x720", "hide hud"], "one capture serves both exports")
@@ -1178,7 +1286,7 @@ def check_the_game_class_table_decides_the_layout_kinds_of_its_own_classes():
     result = ui_for(Host(), out_dir=out, ui_classes=classes, ui_marks={"hud/score": {"layout": "text", "interactive": False}}).run(lambda: None)
     eq(result["state"], "written", "written")
     ids = sorted(element["id"] for element in layout_model(result)["layouts"][0]["elements"])
-    eq(ids, ["MultiBox.0", "MultiBox.0/Window.0/MultiBox.1", "MultiBox.0/Window.0/MultiBox.1/Button.1", "score"], "the box class is now a container, the button stays one, and the texts are unmarked but the declared one")
+    eq(ids, ["Button.5", "MultiBox.0", "MultiBox.3", "score"], "the box class is now a container, the button stays one, and the texts are unmarked but the declared one")
 
 
 def check_a_screen_that_is_not_shown_and_an_engine_failure_are_reported_and_the_screen_is_hidden():
