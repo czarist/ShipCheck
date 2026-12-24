@@ -231,7 +231,7 @@ class StabilityCapture:
         self._discard_spools()
         result = sink.write_series(self.session.folder, self.session.stem, FORMAT.SUFFIX, out)  # the bytearray as it is: a `bytes(out)` copy would double the peak
         if not result["ok"]:
-            self.session.fail(result["problems"][0])
+            self.session.fail(*result["problems"])
             return
         self.session.files.append(result["path"])
 

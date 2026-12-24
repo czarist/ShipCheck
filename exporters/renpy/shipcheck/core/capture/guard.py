@@ -37,7 +37,7 @@ def parse_switch(values):
     folder = values.get(OUT)
     if folder is not None:
         found["folder"] = folder
-        if folder == "" or not sink.is_absolute(folder) or not _plain(folder):
+        if folder == "" or not sink.is_native_absolute(folder) or not _plain(folder):
             _refuse(found, OUT, folder)
     stem = values.get(SESSION)
     if stem is not None:

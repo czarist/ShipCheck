@@ -32,6 +32,9 @@ DEFAULT_COUNTERS = [{"id": "memory", "source": "memory_resident"}, {"id": "objec
 instance = None
 
 
+_RANK = {"stopped": 0, "exhausted": 2, "failed": 3}
+
+
 def plain(value):
     """`value` with every list, tuple and dictionary (and subclass of them) rebuilt as a plain `list` or `dict`; other values,
     functions included, are kept as they are."""
@@ -129,6 +132,7 @@ class Runtime:
         problems = guard.decide(True, developer, release)
         if problems:
             return problems
+        kinds = plain(kinds)  # a list written in a script arrives as Ren'Py's RevertableList; a string stays a string
         if kinds and not guard.valid_kinds(kinds):
             return [guard.kinds_problem(kinds)]
         chosen = self._kinds(kinds)
@@ -156,41 +160,55 @@ class Runtime:
         limit = max_segments or self._get("max_segments", 0)
         if limit:
             base["max_segments"] = limit
-        problems = self._start_captures(base, chosen)
-        if problems and created:
+        try:
+            problems = self._start_captures(base, chosen)
+        except Exception:
+            self._abandon(folder, created)  # a bug in a setup step: nothing the start made stays, then the guard says it
+            raise
+        if problems:
+            self._abandon(folder, created)
+        return problems
+
+    def _abandon(self, folder, created):
+        """A start that did not complete: the spool files of the captures it began are deleted, and the folder it made is removed
+        (`rmdir` only removes an empty one). Never raises."""
+        for capture in (self._audio, self._stability):
+            if capture is not None:
+                try:
+                    capture._discard_spools()
+                except Exception:  # noqa: BLE001
+                    pass
+        self._audio = None
+        self._stability = None
+        if created:
             try:
-                os.rmdir(folder)  # a refused start leaves no folder it made (rmdir only removes an empty one)
+                os.rmdir(folder)
             except OSError:
                 pass
-        return problems
 
     def _start_captures(self, base, chosen):
         self._clock = Clock(self.host.monotonic_ns)
         self._queue = []
         self._dropped = 0
         self._fed = {}
-        audio = None
-        stability = None
+        self._audio = None
+        self._stability = None
         later = True
         if "audio" in chosen:
-            audio = audio_capture.AudioCapture()
-            problems = audio.start(self._audio_config(base))
+            self._audio = audio_capture.AudioCapture()  # held as soon as it exists, so a failure below can clean it up
+            problems = self._audio.start(self._audio_config(base))
             if problems:
                 return problems
             later = False
         if "stability" in chosen:
-            stability = stability_capture.StabilityCapture()
+            self._stability = stability_capture.StabilityCapture()
             problems = self._stability_config(base, later)
             if not problems:
-                problems = stability.start(self._stability_dict)
+                problems = self._stability.start(self._stability_dict)
             if problems:
-                if audio is not None:
-                    audio.stop()
                 return problems
-        self._audio = audio
-        self._stability = stability
         with self._lock:
-            self._listening = audio is not None
+            self._listening = self._audio is not None
         self._running = True
         self.sessions += 1
         return []
@@ -305,8 +323,12 @@ class Runtime:
             return False
         t = self._clock.micros()
         batch = self._drain()
-        batch.append((t, kind, id, direction))
-        return self._audio.feed(batch) > 0
+        own = (t, kind, id, direction)
+        batch.append(own)
+        for event, written in self._audio.feed_each(batch):
+            if event is own:
+                return written
+        return False
 
     @_guarded(None)
     def counter(self, id, value):
@@ -371,8 +393,8 @@ class Runtime:
             files += summary["files"]
             notes += summary["notes"]
             ignored += summary["ignored"]
-            if summary["state"] != "stopped":
-                state = summary["state"]
+            if _RANK.get(summary["state"], 1) > _RANK[state]:
+                state = summary["state"]  # failed wins over exhausted, which wins over stopped
         self._audio = None
         self._stability = None
         self.last = {"state": state, "files": files, "ignored": ignored, "notes": notes}

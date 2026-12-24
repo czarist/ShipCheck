@@ -6,6 +6,27 @@ import os
 import sys
 
 
+# The exit status the engine must end with, per scenario (measured in the engine, E28; every scenario ends by `renpy.quit()`, a
+# command that refuses its arguments, or a game that returns). A status of 124 (the `timeout` of the runner) or 128 and more (a
+# signal) is never a pass, whatever the log says: a run that hung after printing the refusal is not a refusal.
+EXPECTED_STATUS = {"audio": 0, "reload": 0, "command": 0, "command_auto": 0, "wrong": 0, "auto": 0, "release": 0, "release_set": 0}
+
+
+def status_problem(status, scenario):
+    """Why the exit status of a run cannot be accepted, "" when it can."""
+    try:
+        code = int(status)
+    except ValueError:
+        return "the engine's exit status is missing or not a number: %r" % (status,)
+    if code == 124:
+        return "the engine run timed out (status 124)"
+    if code >= 128:
+        return "the engine run was ended by a signal (status %d)" % code
+    if code != EXPECTED_STATUS.get(scenario, 0):
+        return "the engine ended with status %d, expected %d" % (code, EXPECTED_STATUS.get(scenario, 0))
+    return ""
+
+
 def main(argv):
     tree, base, scenario = argv[1], argv[2], argv[3]
     sys.path.insert(0, tree)
@@ -48,6 +69,11 @@ def main(argv):
     result = read("result.txt")
     log = read("engine.log")
     status = read("status").strip()
+    reason = status_problem(status, scenario)
+    if reason != "":
+        print("  FAIL  " + reason)
+        print("level 4 %s: 1 failure(s)" % scenario)
+        return 1
     spools = [name for name in os.listdir(out) if name.endswith(".shipcheck-spool")]
     audio = models(".audio-cues.json", "audio_cues")
     stability = models(".session-stability.json", "session_stability")

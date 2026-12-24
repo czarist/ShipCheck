@@ -35,11 +35,13 @@
     },
     "sink.gd": {
       "is_absolute": "GDScript calls String.is_absolute_path; Python decides on the text so that it means the same on every host",
+      "is_native_absolute": "the text rule and also os.path.isabs of the host: a drive-letter path is relative on Linux (E27 review)",
       "join": "GDScript calls String.path_join"
     },
     "capture/audio_capture.gd": {
       "cue_of": "the file-name table of the cue catalogue (Ren'Py reports files, not cues)",
-      "feed": "takes a batch and enters it in timestamp order (14.5)"
+      "feed": "takes a batch and enters it in timestamp order (14.5)",
+      "feed_each": "`feed` with the outcome of each event, so that a call answers for its own event (14.5)"
     },
     "capture/guard.gd": {
       "inside": "the destination is never under game/ (14.5)",

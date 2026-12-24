@@ -37,6 +37,12 @@ def is_absolute(path):
     return len(path) >= 3 and path[0].isalpha() and path[0].isascii() and path[1] == ":" and path[2] in "/\\"
 
 
+def is_native_absolute(path):
+    """`is_absolute` and also absolute for the host the code runs on: `C:/captures` passes the text check on Linux, where
+    `os.path` would take it as a relative path under the current folder. A destination is used only when both agree."""
+    return is_absolute(path) and os.path.isabs(path)
+
+
 def join(base, name):
     if base.endswith("/") or base.endswith("\\"):
         return base + name
@@ -90,7 +96,7 @@ def _refuse(folder, data):
     """The checks made before anything is written: the size and the folder."""
     if len(data) > MAX_BYTES:
         return _problem("exporter.file_too_large", {"size": len(data), "limit": MAX_BYTES})
-    if not is_absolute(folder) or not os.path.isdir(folder):
+    if not is_native_absolute(folder) or not os.path.isdir(folder):
         return _problem("exporter.destination_missing", {"folder": folder})
     return []
 

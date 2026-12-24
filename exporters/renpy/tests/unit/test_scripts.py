@@ -44,6 +44,47 @@ class TheLevelThreeRunner(unittest.TestCase):
         self.assertEqual(self.part.count("No module named 'shipcheck.core.nothing_like_this'"), 2, "and the import error")
 
 
+class TheLevelFourChecker(unittest.TestCase):
+    """E27/E28 review: an engine run that timed out or was killed was judged by its log alone."""
+
+    def run_check(self, scenario, status, log):
+        import contextlib
+        import importlib.util
+        import io
+        import shutil
+        import tempfile
+        spec = importlib.util.spec_from_file_location("check_level4", os.path.join(HERE, "..", "engine", "check_level4.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        base = tempfile.mkdtemp(prefix="shipcheck-l4-")
+        try:
+            os.makedirs(os.path.join(base, scenario, "out"))
+            for name, text in [("status", status), ("engine.log", log), ("result.txt", "")]:
+                with open(os.path.join(base, scenario, name), "w", encoding="utf-8") as stream:
+                    stream.write(text)
+            tree = os.path.normpath(os.path.join(HERE, "..", ".."))
+            sink = io.StringIO()
+            with contextlib.redirect_stdout(sink):
+                code = module.main(["check_level4.py", tree, base, scenario])
+            return code, sink.getvalue()
+        finally:
+            shutil.rmtree(base, ignore_errors=True)
+
+    def test_a_refusal_in_the_log_of_a_run_that_timed_out_is_a_failure(self):
+        code, output = self.run_check("wrong", "124", "exporter.switch_invalid: --kinds=performance\n")
+        self.assertEqual(code, 1)
+        self.assertIn("timed out", output)
+
+    def test_a_run_ended_by_a_signal_is_a_failure(self):
+        for status in ["137", "143", "130"]:
+            self.assertEqual(self.run_check("wrong", status, "exporter.switch_invalid\n")[0], 1, status)
+
+    def test_a_missing_or_unexpected_status_is_a_failure_and_the_expected_one_passes(self):
+        self.assertEqual(self.run_check("wrong", "", "exporter.switch_invalid\n")[0], 1)
+        self.assertEqual(self.run_check("wrong", "1", "exporter.switch_invalid\n")[0], 1)
+        self.assertEqual(self.run_check("wrong", "0", "exporter.switch_invalid\n")[0], 0)
+
+
 class TheReadme(unittest.TestCase):
     def test_level_2_is_said_to_run_the_shared_checks_and_the_scans_and_not_the_rest(self):
         from tests.support import vectors

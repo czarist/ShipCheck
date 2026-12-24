@@ -196,6 +196,14 @@ class AudioCapture:
         table: a name with no entry is counted as `exporter.cue_file_unmapped`, never written), `cue` or `visual`. Returns
         the number of rows written."""
         written = 0
+        for event, wrote in self.feed_each(events):
+            written += 1 if wrote else 0
+        return written
+
+    def feed_each(self, events):
+        """`feed` with the outcome of every event: [(event, written)] in the order the events were entered (the stable sort by
+        `t`), the very tuples that were given."""
+        outcomes = []
         for event in sorted(events, key=_time):
             t, kind, name, direction = event
             if kind == EVENT_FILE:
@@ -205,11 +213,12 @@ class AudioCapture:
                         self.session.note("exporter.cue_file_unmapped", "file", str(name)[:FILE_NAME_MAX], first_only=True)
                     else:
                         self.session.ignored += 1
+                    outcomes.append((event, False))
                     continue
-                written += 1 if self._take(False, t, cue, 0) else 0
+                outcomes.append((event, self._take(False, t, cue, 0)))
             else:
-                written += 1 if self._take(kind == EVENT_VISUAL, t, name, direction) else 0
-        return written
+                outcomes.append((event, self._take(kind == EVENT_VISUAL, t, name, direction)))
+        return outcomes
 
     def cue(self, t, id, direction=0):
         """The sound of the cue `id` started at `t` (microseconds) and came from `direction` (0 to 8). A row the format would
@@ -336,7 +345,7 @@ class AudioCapture:
         self._discard_spools()
         result = sink.write_series(self.session.folder, self.session.stem, FORMAT.SUFFIX, out)  # the bytearray as it is: a `bytes(out)` copy would double the peak
         if not result["ok"]:
-            self.session.fail(result["problems"][0])
+            self.session.fail(*result["problems"])
             return
         self.session.files.append(result["path"])
 

@@ -1428,7 +1428,7 @@ def check_an_exception_in_a_capture_becomes_a_failed_session_at_every_entry_poin
     `start`, `command` and `auto_start` let a capture bug fly into the game, the quit callback or the command."""
     for entry in ["cue", "visual"]:
         runtime, host = _runtime_that_runs("boom-" + entry)
-        runtime._audio.feed = _boom
+        runtime._audio.feed_each = _boom
         eq(getattr(runtime, entry)("door"), False, entry + " answers false")
         _crashed_cleanly(runtime, host, entry)
     runtime, host = _runtime_that_runs("boom-periodic")
@@ -1570,6 +1570,158 @@ def check_the_problem_of_a_wrong_kinds_value_names_it_and_never_raises():
 
     eq(guard.kinds_problem(Hostile())["argument"], "kinds", "a value whose text cannot be made")
     eq(len(guard.kinds_problem(["x" * 500])["argument"]), guard.ARGUMENT_MAX, "cut")
+
+
+def check_a_drive_letter_path_is_a_destination_only_where_the_host_takes_it_as_absolute():
+    """Regression (E27 review): `C:/captures` passed the text check on Linux and `os.path.isdir` then resolved it under the current
+    folder, so a relative folder was used as the destination."""
+    if os.path.isabs("C:/captures"):
+        return  # a Windows host: the path is absolute there
+    root = scratch("drive")
+    here = os.getcwd()
+    os.makedirs(root + "/C:/captures")
+    os.chdir(root)
+    try:
+        eq(sink.is_absolute("C:/captures"), True, "the text rule alone says yes")
+        eq(sink.is_native_absolute("C:/captures"), False, "the host says no")
+        eq(sink.is_native_absolute(root), True, "a real absolute path passes both")
+        ok(os.path.isdir("C:/captures"), "the relative folder exists, which is the trap")
+        session, problems = begin("C:/captures")
+        eq(problems, [{"code": "exporter.destination_missing", "folder": "C:/captures"}], "the session refuses it")
+        eq(sink.write_series("C:/captures", "a", ".x.json", b"x")["problems"][0]["code"], "exporter.destination_missing", "and so does the sink")
+        eq(guard.parse_switch({"--out": "C:/captures"})["problems"][0]["code"], "exporter.switch_invalid", "and the command")
+    finally:
+        os.chdir(here)
+
+
+def _failing_commit_notes(make):
+    """Runs a capture whose file cannot be renamed and whose temporary file cannot be removed; returns its summary notes."""
+    folder = scratch("notes")
+    real_replace, real_remove = os.replace, os.remove
+
+    def failing_replace(source, target):
+        raise OSError(18, "Invalid cross-device link")
+
+    def failing_remove(path):
+        raise OSError(13, "Permission denied")
+
+    capture = make(folder)
+    os.replace, os.remove = failing_replace, failing_remove
+    try:
+        summary = capture.stop()
+    finally:
+        os.replace, os.remove = real_replace, real_remove
+    for name in names(folder):
+        if name.endswith(".partial"):
+            os.remove(folder + "/" + name)
+    return capture, summary
+
+
+def check_a_failed_write_keeps_every_problem_the_sink_returned_in_both_captures():
+    """Regression (E27 review): the note of a failed write kept only the step (its text then showed `{name}` and `{error}`), and the
+    `cleanup_failed` problem that followed was dropped."""
+    def audio_capture_with_a_row(folder):
+        capture, problems = audio(folder)
+        capture.cue(10, "door")
+        return capture
+
+    def stability_capture_with_a_sample(folder):
+        capture, problems = stability(folder)
+        capture.sample(0, 10, 1)
+        return capture
+
+    for label, make in [("audio", audio_capture_with_a_row), ("stability", stability_capture_with_a_sample)]:
+        capture, summary = _failing_commit_notes(make)
+        eq(summary["state"], "failed", label + " is failed")
+        written = [note for note in summary["notes"] if note["code"] == "exporter.write_failed"]
+        cleanup = [note for note in summary["notes"] if note["code"] == "exporter.cleanup_failed"]
+        eq(len(written), 1, label + ": the write failure is kept")
+        eq((written[0]["step"], written[0]["error"]), ("rename", 18), label + ": with its step and error")
+        ok(written[0]["name"].endswith(".json"), label + ": and its name")
+        eq(len(cleanup), 1, label + ": the cleanup failure is kept")
+        eq((cleanup[0]["error"], cleanup[0]["name"] == written[0]["name"] + ".partial"), (13, True), label + ": with its error and the leftover's name")
+        codes_in_order = [note["code"] for note in summary["notes"] if note["code"] in ("exporter.write_failed", "exporter.cleanup_failed")]
+        eq(codes_in_order, ["exporter.write_failed", "exporter.cleanup_failed"], label + ": the write failure first")
+        for note in summary["notes"]:
+            ok("{" not in messages.text(note), label + ": " + note["code"] + " renders no placeholder: " + messages.text(note))
+
+
+def check_kinds_that_arrive_as_a_renpy_list_are_accepted_and_a_string_is_not():
+    """Regression (E27 review): `kinds` was checked before `plain()`, and a script list arrives as a RevertableList."""
+    class RevertableList(list):
+        pass
+
+    out = scratch("kinds2")
+    runtime = runtime_for(Host(), out_dir=out, cues=CUES, visuals=VISUALS)
+    eq(runtime.start(kinds=RevertableList(["audio"])), [], "a RevertableList of names starts")
+    runtime.stop()
+    runtime = runtime_for(Host(), out_dir=out, cues=CUES, visuals=VISUALS)
+    eq([problem["code"] for problem in runtime.start(kinds="audio")], ["exporter.switch_invalid"], "a string stays refused")
+    eq([problem["code"] for problem in runtime.start(kinds=RevertableList(["nothing"]))], ["exporter.switch_invalid"], "an unknown name stays refused")
+
+
+def check_a_start_that_fails_after_the_audio_capture_started_leaves_no_spool_and_no_folder():
+    """Regression (E27 review): a bug in the stability setup (here `counters = None`) left the audio capture's spool files and the
+    folder the start had made."""
+    base = scratch("partial")
+    host = Host(basedir=base, gamedir=base + "/game")
+    runtime = runtime_for(host, cues=CUES, visuals=VISUALS, counters=None)
+    problems = runtime.start()
+    eq([problem["code"] for problem in problems], ["exporter.internal_error"], "the start says it crashed")
+    ok(not runtime.running(), "nothing runs")
+    ok(not os.path.exists(base + "/shipcheck-out"), "the folder the start made is gone, so the spool files are too: " + str(names(base)))
+    out = scratch("partial2")
+    runtime = runtime_for(Host(), out_dir=out, cues=CUES, visuals=VISUALS, counters=None)
+    runtime.start()
+    eq([name for name in names(out) if name.endswith(".shipcheck-spool")], [], "a folder that was there keeps no spool file")
+    runtime = runtime_for(Host(), out_dir=out, cues=CUES, visuals=VISUALS, counters=[{"id": "x"}])
+    ok(runtime.start() != [], "a refused stability setup after audio is refused as before")
+    eq([name for name in names(out) if name.endswith(".shipcheck-spool")], [], "and leaves no spool file")
+
+
+def check_the_same_failure_twice_is_one_note_with_a_count():
+    session, problems = begin(scratch("twice"))
+    problem = {"code": "exporter.write_failed", "name": "a.json", "step": "write", "error": 28}
+    session.fail(problem)
+    session.fail(dict(problem))
+    session.fail(dict(problem, error=5))
+    eq(session.state, session_module.FAILED, "failed")
+    eq([(note["error"], note["count"]) for note in session.notes()], [(28, 2), (5, 1)], "the same problem is counted, another is kept apart")
+
+
+def check_a_call_answers_whether_its_own_event_was_written_not_whether_a_drained_row_was():
+    """Regression (E27 review): `_event` returned `feed(batch) > 0`, so a refused cue passed when a file row had been drained."""
+    out = scratch("own")
+    host = Host()
+    runtime = runtime_for(host, out_dir=out, cues=CUES, visuals=VISUALS, files={"door.ogg": "door"})
+    eq(runtime.start(kinds=["audio"]), [], "starts")
+    host.now += MS
+    runtime.audio_file("door.ogg")
+    host.now += MS
+    eq(runtime.cue("not_declared"), False, "an undeclared cue is not written, though a drained file row was")
+    host.now += MS
+    runtime.audio_file("nothing.ogg")
+    host.now += MS
+    eq(runtime.cue("door"), True, "a declared cue is written, though a drained file was not")
+    host.now += MS
+    eq(runtime.visual("door_open"), True, "a visual too")
+    summary = runtime.stop()
+    eq(len(canonical(summary["files"][0], "audio_cues")["audioEvents"]), 2, "the file row and the cue are in the file")
+
+
+def check_failed_wins_over_exhausted_and_stopped_when_the_captures_end_in_mixed_states():
+    """Regression (E27 review): the last capture that was not `stopped` decided the state."""
+    for first, second, expected in [("failed", "exhausted", "failed"), ("exhausted", "failed", "failed"), ("stopped", "exhausted", "exhausted"),
+                                    ("exhausted", "stopped", "exhausted"), ("failed", "stopped", "failed"), ("stopped", "failed", "failed"),
+                                    ("stopped", "stopped", "stopped"), ("exhausted", "exhausted", "exhausted")]:
+        out = scratch("mixed")
+        runtime = runtime_for(Host(), out_dir=out, cues=CUES, visuals=VISUALS)
+        eq(runtime.start(), [], "starts both")
+        runtime._audio.session.state = first
+        runtime._stability.session.state = second
+        eq(runtime.stop()["state"], expected, "%s and %s end %s" % (first, second, expected))
+        for name in names(out):
+            os.remove(out + "/" + name)
 
 
 CHECKS = sorted(name for name in dir(sys.modules[__name__]) if name.startswith("check_") and callable(globals()[name]))

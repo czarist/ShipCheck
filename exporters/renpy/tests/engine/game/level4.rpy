@@ -86,6 +86,11 @@ label l4_reload:
         $ os.environ["L4_RELOADED"] = "1"
         $ renpy.reload_script()
     $ renpy.pause(0.6, hard=True)
+    # the second session must have sampled before the stop, or it writes no file: wait for it (at most 10 s), never a fixed time
+    $ l4_wait = 0
+    while shipcheck.runtime.instance._stability.samples_written == 0 and l4_wait < 40:
+        $ renpy.pause(0.25, hard=True)
+        $ l4_wait += 1
     $ l4_note("after_reload running=%r samples=%d sessions=%d" % (shipcheck.running(), shipcheck.runtime.instance._stability.samples_written, shipcheck.runtime.instance.sessions))
     $ l4_note("stop=%r" % (shipcheck.stop(),))
     $ l4_done = True

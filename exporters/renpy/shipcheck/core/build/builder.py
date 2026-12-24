@@ -103,7 +103,7 @@ def _check(config):
     for key in config.keys():
         if key not in KEYS:
             return _name(key)
-    if type(config.get("root")) is not str or not sink.is_absolute(config["root"]):
+    if type(config.get("root")) is not str or not sink.is_native_absolute(config["root"]):
         return "root"
     for key in ["build", "signature", "max_files", "chunk", "unexpected_report"]:
         if key in config and not _typed(key, config[key]):

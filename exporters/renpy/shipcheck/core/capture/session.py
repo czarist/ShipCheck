@@ -42,7 +42,7 @@ class Session:
             return problems
         folder = config.get("folder", "")
         stem = config.get("stem", "")
-        if not sink.is_absolute(folder) or not os.path.isdir(folder):
+        if not sink.is_native_absolute(folder) or not os.path.isdir(folder):
             return [{"code": "exporter.destination_missing", "folder": folder}]
         game_dir = config.get("game_dir", "")
         if game_dir != "" and guard.inside(folder, game_dir):
@@ -116,10 +116,27 @@ class Session:
         self.state = EXHAUSTED
         self.note("exporter.segments_exhausted", "max", str(self.max_segments))
 
-    def fail(self, problem):
-        """The capture cannot go on: a failed write or spool."""
+    def fail(self, problem, *more):
+        """The capture cannot go on: a failed write or spool. The state is FAILED and every problem given is recorded as it
+        came, with all its parameters (the first one first, the cleanup that failed after it next), so that its text renders no
+        placeholder: `exporter.write_failed` keeps its `name`, `step` and `error`."""
         self.state = FAILED
-        self.note(problem["code"], "step", str(problem.get("step", "")))
+        for one in (problem,) + more:
+            self._record(one)
+
+    def _record(self, problem):
+        code = problem["code"]
+        group = self._notes.setdefault(code, {})
+        parameters = sorted((key, str(problem[key])) for key in problem if key != "code")
+        key = repr(parameters)
+        if key in group:
+            group[key]["count"] += 1
+            return
+        entry = {"code": code, "count": 1}
+        for name in problem:
+            if name != "code":
+                entry[name] = problem[name]
+        group[key] = entry
 
     def summary(self):
         return {"state": self.state, "files": list(self.files), "ignored": self.ignored, "notes": self.notes()}
