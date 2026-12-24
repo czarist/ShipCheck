@@ -5,9 +5,11 @@ formats, the file sink, the manifest walk and the capture logic. The glue that r
 `host`, `settings` and `seam.rpy`) and is outside the coverage gate. Nothing here opens a network connection or starts a process.
 
 The calls a game makes: `shipcheck.start(...)`, `stop()`, `cue(id, direction)`, `visual(id, direction)`, `counter(id, value)`,
-`running()` and `sector(degrees)`."""
+`running()` and `sector(degrees)`. The UI export is the testcase `shipcheck_export_ui` (`ui.rpy`) and the manifest the command
+`shipcheck_manifest --folder <dir>`."""
 
 from .core.capture.direction import sector
+from . import ui
 from .runtime import counter, cue, running, start, stop, visual
 
-__all__ = ["counter", "cue", "running", "sector", "start", "stop", "visual"]
+__all__ = ["counter", "cue", "running", "sector", "start", "stop", "ui", "visual"]
