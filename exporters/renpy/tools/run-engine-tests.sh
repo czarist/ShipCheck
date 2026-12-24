@@ -7,6 +7,7 @@
 #   audio       a testcase: sounds played once, looped and queued reach the callback; visual and cue calls; the stability sampler
 #   reload      a testcase: a rollback and a reload (Shift+R) neither rewind the capture nor start a second session
 #   command     `shipcheck_capture --out <dir> --kinds audio` registered with uses_display=True: the true path starts the game
+#   command_auto  the same command in a developer build with `auto_start`: the command wins, the auto session is finalised first
 #   wrong       a wrong argument starts nothing
 #   auto        `auto_start` in developer mode
 #   release     config.developer false: no capture and no file, then the same with release_capture set
@@ -60,6 +61,11 @@ check reload
 prepare command
 L4_SCENARIO=command engine command 100 shipcheck_capture --out "$base/command/out" --kinds audio --session ci_run
 check command
+
+prepare command_auto
+mkdir -p "$base/command_auto/cmdout"
+L4_SCENARIO=command L4_AUTO=1 engine command_auto 100 shipcheck_capture --out "$base/command_auto/cmdout" --kinds audio --session ci_run
+check command_auto
 
 prepare wrong
 L4_SCENARIO=command engine wrong 100 shipcheck_capture --out "$base/wrong/out" --kinds performance

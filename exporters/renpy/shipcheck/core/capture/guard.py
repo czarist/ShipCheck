@@ -53,15 +53,31 @@ def parse_switch(values):
     kinds = values.get(KINDS)
     if kinds is not None:
         names = kinds.split(",")
-        valid = True
-        for name in names:
-            if name not in KIND_NAMES or names.count(name) > 1:
-                valid = False
-        if valid:
+        if valid_kinds(names):
             found["kinds"] = names
         else:
             _refuse(found, KINDS, kinds)
     return found
+
+
+def valid_kinds(names):
+    """Whether `names` is a list or tuple of capture names the seam runs, each at most once (one place for the command and for
+    a call from game code, so a string or an unknown kind is refused the same way)."""
+    if type(names) not in (list, tuple):
+        return False
+    for name in names:
+        if type(name) is not str or name not in KIND_NAMES or list(names).count(name) > 1:
+            return False
+    return True
+
+
+def kinds_problem(kinds):
+    """The `exporter.switch_invalid` problem of kinds that `valid_kinds` refuses."""
+    try:
+        text = "kinds=" + (",".join(kinds) if type(kinds) in (list, tuple) and all(type(name) is str for name in kinds) else str(kinds))
+    except Exception:  # noqa: BLE001 - a value whose text cannot be made is still refused
+        text = "kinds"
+    return {"code": "exporter.switch_invalid", "argument": text[:ARGUMENT_MAX]}
 
 
 def _plain(folder):
@@ -88,9 +104,10 @@ def out_folder(explicit, developer, basedir):
 
 def inside(folder, game_dir):
     """Whether `folder`, resolved, is the game folder or lies below it: a capture never writes there (the folder is packed into
-    a distribution and may be read-only)."""
+    a distribution and may be read-only). With no game folder known it cannot be shown that `folder` lies outside, so the answer
+    is yes: the start is refused."""
     if game_dir == "":
-        return False
+        return True
     root = os.path.normcase(os.path.realpath(game_dir))
     path = os.path.normcase(os.path.realpath(folder))
     return path == root or path.startswith(root.rstrip(os.sep) + os.sep)

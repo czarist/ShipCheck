@@ -42,6 +42,22 @@ def plain(value):
     return value
 
 
+def _guarded(default):
+    """The entry points the engine or the game calls: a bug anywhere below becomes a failed session with a code in the log, never
+    an exception in the game, in the quit callback or in the command. `default` is what the entry point answers then."""
+    def wrap(function):
+        def run(self, *arguments, **keywords):
+            try:
+                return function(self, *arguments, **keywords)
+            except Exception as failure:  # noqa: BLE001 - nothing may escape into the game
+                self._crashed(failure)
+                return default
+        run.__name__ = function.__name__
+        run.__doc__ = function.__doc__
+        return run
+    return wrap
+
+
 class Runtime:
     def __init__(self, host, settings):
         self.host = host
@@ -70,6 +86,28 @@ class Runtime:
     def running(self):
         return self._running
 
+    def _crashed(self, failure):
+        """A capture bug: stop recording, delete the spool files, keep what was already written, say it once. Never raises."""
+        problem = {"code": "exporter.internal_error", "error": type(failure).__name__}
+        try:
+            with self._lock:
+                self._listening = False
+            self._running = False
+            for capture in (self._audio, self._stability):
+                if capture is not None:
+                    try:
+                        capture.session.fail(problem)
+                        capture._discard_spools()
+                    except Exception:  # noqa: BLE001
+                        pass
+            self._audio = None
+            self._stability = None
+            self.last = {"state": "failed", "files": [], "ignored": 0, "notes": [dict(problem, count=1)]}
+            self.host.log(messages.text(problem))
+        except Exception:  # noqa: BLE001
+            pass
+        return [problem]
+
     # ------------------------------------------------------------------------------------------ start
 
     def start(self, out="", kinds=None, session="", max_segments=0):
@@ -77,17 +115,22 @@ class Runtime:
         one runs is refused and changes nothing."""
         if self._running:
             return [{"code": "exporter.capture_already_running"}]
-        problems = self._begin(out, kinds, session, max_segments)
-        for problem in problems:
-            self.host.log(messages.text(problem))
+        try:
+            problems = self._begin(out, kinds, session, max_segments)
+            for problem in problems:
+                self.host.log(messages.text(problem))
+        except Exception as failure:  # noqa: BLE001 - a start that crashes is a refused start, never an exception in the game
+            return self._crashed(failure)
         return problems
 
     def _begin(self, out, kinds, session, max_segments):
-        settings = self.settings
         developer = bool(self.host.developer())
-        problems = guard.decide(True, developer, bool(self._get("release_capture", False)))
+        release = self._get("release_capture", False) is True  # only the boolean: the string "false" and 1 do not open a release build
+        problems = guard.decide(True, developer, release)
         if problems:
             return problems
+        if kinds and not guard.valid_kinds(kinds):
+            return [guard.kinds_problem(kinds)]
         chosen = self._kinds(kinds)
         if not chosen:
             return [{"code": "exporter.config_invalid", "key": "kinds"}]
@@ -99,18 +142,29 @@ class Runtime:
         game = self.host.gamedir()
         if guard.inside(folder, game):
             return [{"code": "exporter.destination_refused", "destination": folder}]
+        created = False
         if not explicit:
+            created = not os.path.isdir(folder)
             try:
                 os.makedirs(folder, exist_ok=True)
             except OSError as failure:
                 return [{"code": "exporter.destination_missing", "folder": folder, "error": failure.errno or 0}]
-        base = {"requested": True, "developer": developer, "release_capture": bool(self._get("release_capture", False)),
+        base = {"requested": True, "developer": developer, "release_capture": release,
                 "folder": folder, "game_dir": game, "stem": session or self._get("session", "") or STEM,
                 "signature": exporter.signature(), "name": self._get("name", ""), "build": self._get("build", ""),
                 "engine": self._get("engine", "") or self.host.engine()}
         limit = max_segments or self._get("max_segments", 0)
         if limit:
             base["max_segments"] = limit
+        problems = self._start_captures(base, chosen)
+        if problems and created:
+            try:
+                os.rmdir(folder)  # a refused start leaves no folder it made (rmdir only removes an empty one)
+            except OSError:
+                pass
+        return problems
+
+    def _start_captures(self, base, chosen):
         self._clock = Clock(self.host.monotonic_ns)
         self._queue = []
         self._dropped = 0
@@ -236,10 +290,12 @@ class Runtime:
 
     # ------------------------------------------------------------------------------------------ the main thread
 
+    @_guarded(False)
     def cue(self, id, direction=0):
         """The game reports a cue now, from `direction` (a sector 1 to 8, or 0). Drains the queue first, then records."""
         return self._event(audio_capture.EVENT_CUE, id, direction)
 
+    @_guarded(False)
     def visual(self, id, direction=0):
         """The game reports a visual event now."""
         return self._event(audio_capture.EVENT_VISUAL, id, direction)
@@ -252,11 +308,13 @@ class Runtime:
         batch.append((t, kind, id, direction))
         return self._audio.feed(batch) > 0
 
+    @_guarded(None)
     def counter(self, id, value):
         """The game feeds a counter it declared without a callable; read at the next sample."""
         if self._running and type(id) is str and id in self._ids:
             self._fed[id] = value
 
+    @_guarded(None)
     def periodic(self):
         """The engine's periodic callback (main thread, only while an interaction runs): drain the audio list, then sample
         the counters when one interval has passed."""
@@ -285,7 +343,15 @@ class Runtime:
 
     def stop(self):
         """Ends the capture: sets the closed flag under the lock, drains the audio list, then finalises the files (best
-        effort). Safe to call twice, when nothing runs and from the quit callback. Returns the summary."""
+        effort). Safe to call twice, when nothing runs and from the quit callback. Returns the summary; a bug below it gives the
+        failed summary, never an exception."""
+        try:
+            return self._stop()
+        except Exception as failure:  # noqa: BLE001 - the quit callback must never raise
+            self._crashed(failure)
+            return self.last
+
+    def _stop(self):
         if not self._running:
             return self.last
         with self._lock:
@@ -316,6 +382,7 @@ class Runtime:
 
     # ------------------------------------------------------------------------------------------ the command
 
+    @_guarded(False)
     def command(self, values):
         """The `shipcheck_capture` command's arguments (the option names of `guard` to the text given, or None). A wrong
         argument starts nothing. True lets the game start normally with the capture running; False ends the run."""
@@ -324,8 +391,11 @@ class Runtime:
             for problem in parsed["problems"]:
                 self.host.log(messages.text(problem))
             return False
+        if self._running:
+            self.stop()  # an `auto_start` session is running: the explicit command wins, the first session is finalised cleanly
         return len(self.start(parsed["folder"], parsed["kinds"], parsed["stem"], parsed["max_segments"])) == 0
 
+    @_guarded(False)
     def auto_start(self):
         """Starts a capture when the setting `auto_start` is on and the build is a developer build, once (a reload that runs
         the init blocks again does not start a second one). Returns whether it started."""

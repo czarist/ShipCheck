@@ -43,7 +43,9 @@
     },
     "capture/guard.gd": {
       "inside": "the destination is never under game/ (14.5)",
-      "out_folder": "the default output folder rule (14.5)"
+      "kinds_problem": "the problem of a `kinds` value that a call from game code gets wrong (14.5)",
+      "out_folder": "the default output folder rule (14.5)",
+      "valid_kinds": "the one check of the capture names, for the command and for a call from game code (14.5)"
     }
   },
   "constants_only_in_4_8": {

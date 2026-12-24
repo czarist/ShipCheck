@@ -44,7 +44,8 @@ class Session:
         stem = config.get("stem", "")
         if not sink.is_absolute(folder) or not os.path.isdir(folder):
             return [{"code": "exporter.destination_missing", "folder": folder}]
-        if guard.inside(folder, config.get("game_dir", "")):
+        game_dir = config.get("game_dir", "")
+        if game_dir != "" and guard.inside(folder, game_dir):
             return [{"code": "exporter.destination_refused", "destination": folder}]
         if not check.matches(sink.STEM, stem):
             return [{"code": "exporter.name_invalid", "stem": stem, "suffix": ""}]
@@ -69,7 +70,11 @@ class Session:
     def _discard_stale(self):
         """The documented rule for what a killed process leaves: every spool file of ours in the capture folder is deleted at
         the next start, and said (`exporter.spool_discarded`). One capture runs per folder at a time."""
-        for name in sorted(os.listdir(self.folder)):
+        try:
+            found = sorted(os.listdir(self.folder))
+        except OSError:
+            return  # a folder that cannot be listed has nothing we can delete; the capture goes on
+        for name in found:
             if name.endswith(spool.SUFFIX) and check.matches(STALE, name):
                 try:
                     os.remove(sink.join(self.folder, name))

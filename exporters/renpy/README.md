@@ -55,5 +55,6 @@ The audio cue log and the session stability series, in the real engine (Ren'Py 8
 - Calls: `shipcheck.cue(id, direction)`, `shipcheck.visual(id, direction)` (a sector 1 to 8 from `shipcheck.sector(degrees)`, or 0),
   `shipcheck.counter(id, value)`, `shipcheck.stop()`.
 - Limits: a file is reported when the engine opens it, not when it is audible, and a looped file once per repeat; a reload (Shift+R)
-  finalises the running session and `auto_start` begins a new one; the sampler runs only while an interaction runs.
+  finalises the running session; with `auto_start` a new one begins, without it nothing restarts and the game must call
+  `shipcheck.start()` again; the sampler runs only while an interaction runs.
 - Tests: `make -C exporters test-renpy` (levels 1 to 4; level 4 drives the real engine under Xvfb with the dummy audio driver).

@@ -89,7 +89,12 @@ class Spool:
 
     def chunk(self, count):
         """The next `count` rows at most, as a flat array of `cols` ints per row; empty at the end."""
-        data = self._file.read(count * self.cols * CELL)
+        try:
+            data = self._file.read(count * self.cols * CELL)
+        except (OSError, ValueError) as failure:  # a read that fails ends the rows: the caller sees an empty answer
+            self.error = getattr(failure, "errno", None) or -1
+            self.failed = True
+            return array.array("q")
         whole = len(data) // (self.cols * CELL) * (self.cols * CELL)
         rows = array.array("q")
         rows.frombytes(data[:whole])
@@ -98,7 +103,10 @@ class Spool:
     def discard(self):
         """Closes the file and deletes it."""
         if self._file is not None:
-            self._file.close()
+            try:
+                self._file.close()  # closing a file whose last write failed flushes again and can raise: never into the game
+            except (OSError, ValueError):
+                pass
             self._file = None
             try:
                 os.remove(self.path)

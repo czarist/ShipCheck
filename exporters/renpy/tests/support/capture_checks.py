@@ -31,7 +31,7 @@ MS = 1000000  # nanoseconds in a millisecond
 class Host:
     """A synthetic engine: the clock is `now` (nanoseconds) and moves only when the test says so."""
 
-    def __init__(self, developer=True, basedir="", gamedir="", statm="1 2500 3\n", page=4096):
+    def __init__(self, developer=True, basedir="", gamedir="/nowhere/game", statm="1 2500 3\n", page=4096):
         self.now = 5000 * MS  # the clock starts anywhere: time counts from its first reading
         self.is_developer = developer
         self.base = basedir
@@ -218,7 +218,7 @@ def check_the_release_guard_and_the_output_folder_rules():
     ok(guard.inside(game + "/sub/deeper", game), "below the game folder")
     ok(not guard.inside(root + "/out", game), "a sibling")
     ok(not guard.inside(game + "x", game), "a name that only starts the same")
-    ok(not guard.inside(root, ""), "no game folder given")
+    ok(guard.inside(root, ""), "no game folder known: refused, a folder cannot be shown to lie outside it")
     if hasattr(os, "symlink"):
         os.symlink(game, root + "/out/link")
         ok(guard.inside(root + "/out/link", game), "a link into the game folder is resolved")
@@ -1154,7 +1154,7 @@ def check_the_engine_host_reads_the_engine_and_the_machine():
 
 
 def check_the_engine_only_messages_have_texts():
-    for code in ["exporter.release_blocked", "exporter.out_missing", "exporter.cue_file_unmapped", "exporter.source_unavailable", "exporter.cleanup_failed"]:
+    for code in ["exporter.release_blocked", "exporter.out_missing", "exporter.cue_file_unmapped", "exporter.source_unavailable", "exporter.cleanup_failed", "exporter.internal_error"]:
         ok(code in messages.codes() and code in messages.ENGINE_TEXTS and code not in messages.TEXTS, code + " is the Ren'Py exporter's own")
         ok(not messages.text({"code": code, "count": 2, "file": "x.ogg", "id": "m", "source": "s"}).endswith("Unknown problem."), code + " has a text")
     ok("x.ogg" in messages.text({"code": "exporter.cue_file_unmapped", "count": 2, "file": "x.ogg"}), "parameters fill")
@@ -1209,30 +1209,367 @@ def check_the_memory_measurement_sees_kept_rows_and_a_per_row_leak():
     ok(not bounded(rows_kept), "fault injection 1, every row kept: seen (grew %d bytes)" % (rows_kept["end"] - rows_kept["half"]))
     leak = []
     leaked = drive_stability(scratch("mem3"), fault=lambda row: leak.append(bytes(16)) if row % 2 == 0 else None)
-    ok(not bounded(leaked), "fault injection 2, 16 bytes leaked per row: seen (grew %d bytes)" % (leaked["end"] - leaked["half"]))
+    ok(not bounded(leaked), "fault injection 2, one 16-byte `bytes` object (%d bytes with its header) kept every second row: seen (grew %d bytes)" % (sys.getsizeof(bytes(16)), leaked["end"] - leaked["half"]))
 
 
-def check_a_long_audio_session_holds_a_bounded_live_heap_while_it_rolls_over():
+def drive_audio(folder, fault=None, rows=ROWS):
+    """A long synthetic audio session through the real capture, sized to roll over a few times but never to reach the cap of
+    files, measured as `drive_stability` does. Also says whether rows were still taken in the second half and whether the
+    session was still running at the end, so that a session that exhausted early cannot pass as bounded."""
     import gc
-    folder = scratch("mem4")
-    capture, problems = audio(folder, max_audio=ROWS // 8, max_visual=ROWS // 8, max_segments=6, window_ms=1)
+    capture, problems = audio(folder, max_audio=rows // 4, max_visual=rows // 4, max_segments=6, window_ms=1)
     eq(problems, [], "starts")
     tracemalloc.start()
     try:
         gc.collect()
         half = 0
-        for row in range(ROWS):
+        taken_at_half = 0
+        for row in range(rows):
             capture.feed([(row * 5000000 // 1000, "cue" if row % 3 else "visual", "door" if row % 3 else "door_open", 0)])
-            if row == ROWS // 2:
+            if fault is not None:
+                fault(row)
+            if row == rows // 2:
                 gc.collect()
                 half = tracemalloc.get_traced_memory()[0]
+                taken_at_half = capture.audio_written + capture.visual_written
         gc.collect()
         end, peak = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()
+    state = capture.session.state
+    taken = capture.audio_written + capture.visual_written
     summary = capture.stop()
-    ok(len(summary["files"]) >= 2, "rolled over: %d files" % len(summary["files"]))
-    ok(end - half < 64 * 1024 and peak < 4 * 1024 * 1024, "bounded: grew %d, peak %d" % (end - half, peak))
+    return {"half": half, "end": end, "peak": peak, "files": len(summary["files"]), "state": state, "second_half": taken - taken_at_half}
+
+
+def check_a_long_audio_session_holds_a_bounded_live_heap_while_it_rolls_over():
+    clean = drive_audio(scratch("mem4"))
+    ok(clean["files"] >= 2, "rolled over: %d files" % clean["files"])
+    eq(clean["state"], session_module.RUNNING, "still running at the end: the file cap was not reached")
+    ok(clean["second_half"] > ROWS // 4, "rows kept flowing in the second half (%d)" % clean["second_half"])
+    ok(bounded(clean), "bounded: grew %d, peak %d" % (clean["end"] - clean["half"], clean["peak"]))
+
+
+def check_the_audio_memory_measurement_sees_kept_rows_and_a_per_row_leak():
+    kept = []
+    rows_kept = drive_audio(scratch("mem5"), fault=lambda row: kept.append([row, row, row]))
+    ok(not bounded(rows_kept), "fault injection 1, every row kept: seen (grew %d bytes)" % (rows_kept["end"] - rows_kept["half"]))
+    leak = []
+    leaked = drive_audio(scratch("mem6"), fault=lambda row: leak.append(bytes(16)))
+    ok(not bounded(leaked), "fault injection 2, one 16-byte `bytes` object (%d bytes with its header) kept per row: seen (grew %d bytes)" % (sys.getsizeof(bytes(16)), leaked["end"] - leaked["half"]))
+
+
+def check_one_file_at_the_real_caps_is_assembled_within_the_documented_peak():
+    """The largest file the defaults produce: 16-digit times, sounds and visuals in the proportion of their caps (100000 and
+    150000 rows), until the row caps end the file at about 5.8 MB (the 6 MiB byte rule is the guard behind them). The file is
+    assembled in memory once, a `bytearray` written as it is, after the spools are read back, so the peak of that moment is the
+    file plus the buffers of the next file; the bound asserted is 9 MiB."""
+    import gc
+    folder = scratch("mem7")
+    capture, problems = audio(folder, window_ms=1)
+    eq(problems, [], "starts with the default caps")
+    start = 10 ** 15
+    tracemalloc.start()
+    try:
+        gc.collect()
+        row = 0
+        while not capture.session.files and row < 400000:
+            capture.cue(start + row * 4, "door") if row % 5 < 2 else capture.visual(start + row * 4, "door_open")
+            row += 1
+        gc.collect()
+        end, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    ok(len(capture.session.files) == 1, "the first file was ended by a cap after %d rows" % row)
+
+    size = os.path.getsize(capture.session.files[0])
+    ok(size > 5 * 1024 * 1024 and size <= rollover.BYTES, "a file of the largest size the caps allow: %d bytes" % size)
+    ok(peak < 9 * 1024 * 1024, "the peak while it was assembled stayed under 9 MiB: %d (file %d bytes)" % (peak, size))
+    capture.stop()
+
+
+def check_a_full_audio_queue_holds_a_bounded_live_heap_through_the_runtime():
+    """The audio thread's list (docs/exporters.md 14.5): 4096 records at most, the rest dropped and counted, so a game that plays
+    sounds for hours without a drain keeps the memory of the list and no more."""
+    import gc
+    host = Host()
+    runtime = runtime_for(host, out_dir=scratch("mem8"), cues=CUES, visuals=VISUALS, files={"door.ogg": "door"})
+    eq(runtime.start(kinds=["audio"]), [], "starts")
+
+    def measure(callbacks):
+        tracemalloc.start()
+        try:
+            gc.collect()
+            half = 0
+            for i in range(callbacks):
+                host.now += 1000
+                runtime.audio_file("door.ogg")
+                if i == callbacks // 2:
+                    gc.collect()
+                    half = tracemalloc.get_traced_memory()[0]
+            gc.collect()
+            end, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        return end - half, peak
+
+    grown, peak = measure(100000)
+    ok(grown < 64 * 1024 and peak < 4 * 1024 * 1024, "bounded: grew %d, peak %d" % (grown, peak))
+    ok(runtime._dropped > 90000, "and the rest were counted as dropped: %d" % runtime._dropped)
+    runtime.stop()
+    # fault injection: a queue with no bound is seen by the same measurement
+    host = Host()
+    runtime = runtime_for(host, out_dir=scratch("mem9"), cues=CUES, visuals=VISUALS, files={"door.ogg": "door"}, queue_max=10 ** 9)
+    eq(runtime.start(kinds=["audio"]), [], "starts again")
+    grown, peak = measure(100000)
+    ok(grown >= 64 * 1024, "fault injection, no bound on the queue: seen (grew %d bytes)" % grown)
+    runtime.stop()
+
+
+# ---------------------------------------------------------------- a capture failure never reaches the game (E28 review)
+
+def _full_device_link(folder, name="zz.shipcheck-spool"):
+    """A path in `folder` that is a link to /dev/full: every flush to it fails with ENOSPC, and removing the link does not touch
+    the device. None when the system has no /dev/full."""
+    if not os.path.exists("/dev/full"):
+        return None
+    link = folder + "/" + name
+    os.symlink("/dev/full", link)
+    return link
+
+
+def check_discarding_a_spool_whose_last_write_failed_never_raises():
+    """Regression (E28 review): `Spool.discard` closed the file unguarded; closing a file whose write failed flushes again and
+    raises OSError, which escaped through `session.fail` into the game."""
+    folder = scratch("full1")
+    link = _full_device_link(folder)
+    if link is None:
+        return
+    row = spool.Spool()
+    ok(row.open(link, 2, 2), "the link opens")
+    ok(row.put(1, 1), "the first row is buffered")
+    ok(not row.put(2, 2), "the flush fails on the full device (a small write stays in the file's own buffer)")
+    row.discard()  # no manual close, no `_file = None`
+    ok(not os.path.exists(link) and not os.path.islink(link), "the link is gone")
+    ok(os.path.exists("/dev/full"), "and the device is not")
+
+
+def check_reading_rows_back_from_a_spool_that_fails_gives_an_empty_answer():
+    folder = scratch("full2")
+    row = spool.Spool()
+    ok(row.open(folder + "/a.shipcheck-spool", 2, 4), "opens")
+    ok(row.put(1, 1), "a row")
+    ok(row.rewind(), "rewinds")
+    row._file.close()
+    eq(len(row.chunk(4)), 0, "a closed file gives no rows")
+    ok(row.failed and row.error != 0, "and the spool says it failed")
+
+
+def check_a_folder_that_cannot_be_listed_does_not_stop_a_start():
+    folder = scratch("stale3")
+    real = os.listdir
+
+    def refusing(path):
+        raise OSError(13, "Permission denied")
+
+    os.listdir = refusing
+    try:
+        session, problems = begin(folder)
+    finally:
+        os.listdir = real
+    eq(problems, [], "starts")
+    eq(session.notes(), [], "nothing was deleted, nothing is said")
+
+
+def check_a_full_device_under_the_runtime_fails_the_capture_and_never_raises():
+    """Regression (E28 review): the real failing path, with no manual `close()`: a write to a full device inside `cue` raised
+    OSError out of the runtime."""
+    out = scratch("full3")
+    link = _full_device_link(out)
+    if link is None:
+        return
+    host = Host()
+    runtime = runtime_for(host, out_dir=out, cues=CUES, visuals=VISUALS)
+    with Patched((audio_capture, "BUFFER_ROWS", 2), (session_module.Session, "spool_path", lambda self, kind: link if kind == "audio_ev" else out + "/" + kind + ".shipcheck-spool")):
+        eq(runtime.start(kinds=["audio"]), [], "starts")
+        for i in range(20000):
+            host.now += MS
+            runtime.cue("door")
+            if runtime._audio.session.state != session_module.RUNNING:
+                break
+    eq(runtime._audio.session.state, session_module.FAILED, "the capture failed on the full device")
+    runtime.periodic()
+    runtime.stop()
+    eq(runtime.last["state"], "failed", "and said failed")
+    ok(any("exporter.spool_failed" in line or "exporter.internal_error" in line for line in host.lines), "with a code in the log: " + str(host.lines[:2]))
+
+
+def _runtime_that_runs(name, **extra):
+    out = scratch(name)
+    host = Host()
+    runtime = runtime_for(host, out_dir=out, cues=CUES, visuals=VISUALS, **extra)
+    eq(runtime.start(), [], "starts both captures")
+    return runtime, host
+
+
+def _boom(*arguments, **keywords):
+    raise RuntimeError("a bug in the capture")
+
+
+def _crashed_cleanly(runtime, host, label):
+    ok(not runtime.running(), label + ": the capture stopped")
+    eq(runtime.last["state"], "failed", label + ": failed")
+    ok(any("exporter.internal_error" in line for line in host.lines), label + ": said in the log with its code: " + str(host.lines[-1:]))
+    eq(runtime.stop()["state"], "failed", label + ": a later stop is quiet")
+
+
+def check_an_exception_in_a_capture_becomes_a_failed_session_at_every_entry_point():
+    """Regression (E28 review): only the audio callback caught exceptions; `cue`, `visual`, `periodic`, `stop`, `counter`,
+    `start`, `command` and `auto_start` let a capture bug fly into the game, the quit callback or the command."""
+    for entry in ["cue", "visual"]:
+        runtime, host = _runtime_that_runs("boom-" + entry)
+        runtime._audio.feed = _boom
+        eq(getattr(runtime, entry)("door"), False, entry + " answers false")
+        _crashed_cleanly(runtime, host, entry)
+    runtime, host = _runtime_that_runs("boom-periodic")
+    runtime._stability.tick_due = _boom
+    runtime.periodic()
+    _crashed_cleanly(runtime, host, "periodic")
+    runtime, host = _runtime_that_runs("boom-drain")
+    runtime._drain = _boom
+    runtime.periodic()
+    _crashed_cleanly(runtime, host, "periodic drain")
+    runtime, host = _runtime_that_runs("boom-stop")
+    runtime._audio.stop = _boom
+    runtime.stop()
+    _crashed_cleanly(runtime, host, "stop")
+    runtime, host = _runtime_that_runs("boom-counter")
+    runtime._ids = None
+    runtime.counter("mem", 1)
+    _crashed_cleanly(runtime, host, "counter")
+    out = scratch("boom-start")
+    host = Host()
+    runtime = runtime_for(host, out_dir=out, cues=CUES, visuals=VISUALS)
+    runtime._begin = _boom
+    problems = runtime.start()
+    eq(problems, [{"code": "exporter.internal_error", "error": "RuntimeError"}], "start answers with the code")
+    ok(not runtime.running(), "and nothing runs")
+    ok(any("exporter.internal_error" in line for line in host.lines), "said in the log")
+    eq(runtime.command({"--out": out}), False, "a command whose start crashes ends the run")
+    runtime = runtime_for(host, out_dir=out, auto_start=True)
+    runtime._begin = _boom
+    eq(runtime.auto_start(), False, "auto_start does not start and does not raise")
+
+
+def check_the_command_wins_over_an_auto_started_session():
+    """Regression (E28 review): in a developer build with `auto_start` the session was already running, so
+    `shipcheck_capture --out X` failed with `capture_already_running` and the game did not run."""
+    auto_out = scratch("cmdauto-a")
+    command_out = scratch("cmdauto-b")
+    host = Host()
+    runtime = runtime_for(host, out_dir=auto_out, auto_start=True, cues=CUES, visuals=VISUALS)
+    ok(runtime.auto_start(), "the setting started a session")
+    host.now += 3000 * MS
+    runtime.periodic()
+    host.now += 3000 * MS
+    runtime.periodic()
+    ok(runtime.command({"--out": command_out, "--kinds": "audio", "--session": "ci_run"}), "the command starts and lets the game run")
+    ok(runtime.running(), "its session runs")
+    eq(runtime.sessions, 2, "a second session began")
+    eq([name for name in names(auto_out) if name.endswith(".shipcheck-spool")], [], "the auto session was finalised, no spool is left")
+    ok(any(name.endswith(".session-stability.json") for name in names(auto_out)), "with its file")
+    runtime.cue("door")
+    runtime.stop()
+    ok(any(name.startswith("ci_run-001") for name in names(command_out)), "the command's session wrote into its own folder with its own stem")
+    ok(not any("capture_already_running" in line for line in host.lines), "and nothing was refused")
+    host2 = Host()
+    runtime = runtime_for(host2, out_dir=auto_out)
+    ok(not runtime.command({"--kinds": "performance"}), "a wrong argument still ends the run")
+    ok(not runtime.running(), "and starts nothing")
+    runtime = runtime_for(host2, out_dir=auto_out, auto_start=True)
+    runtime.auto_start()
+    ok(not runtime.command({"--kinds": "performance"}), "a wrong argument ends the run")
+    ok(runtime.running(), "and leaves the auto session alone: it was not replaced by a refused command")
+
+
+def check_a_refused_start_leaves_no_folder_behind():
+    """Regression (E28 review): the default folder was created before the captures' settings were validated, so a refused start
+    left an empty `shipcheck-out`."""
+    base = scratch("lowa")
+    for label, settings in [("a bad cue table", {"cues": [{"id": "x"}], "visuals": VISUALS}), ("a bad counter", {"counters": [{"id": "x"}]}),
+                            ("a bad session name", {"session": "a b"}), ("a bad interval", {"interval_ms": 5})]:
+        host = Host(basedir=base, gamedir=base + "/game")
+        runtime = runtime_for(host, **settings)
+        ok(runtime.start() != [], label + " is refused")
+        ok(not os.path.exists(base + "/shipcheck-out"), label + " leaves no folder")
+    host = Host(basedir=base, gamedir=base + "/game")
+    os.mkdir(base + "/shipcheck-out")
+    runtime = runtime_for(host, session="a b")
+    ok(runtime.start() != [] and os.path.isdir(base + "/shipcheck-out"), "a folder that was there before is left alone")
+
+
+def check_only_the_boolean_true_opens_a_release_build():
+    """Regression (E28 review): `bool(release_capture)` took the string "false" and the number 1 for yes."""
+    out = scratch("lowb")
+    for value in ["false", "no", 1, "True", [1]]:
+        host = Host(developer=False)
+        problems = runtime_for(host, out_dir=out, release_capture=value, cues=CUES, visuals=VISUALS).start(kinds=["audio"])
+        eq(problems, [{"code": "exporter.release_blocked"}], "release_capture=%r does not open a release build" % (value,))
+    host = Host(developer=False)
+    runtime = runtime_for(host, out_dir=out, release_capture=True, cues=CUES, visuals=VISUALS)
+    eq(runtime.start(kinds=["audio"]), [], "True does")
+    runtime.stop()
+
+
+def check_a_host_that_does_not_know_the_game_folder_refuses_the_start():
+    """Regression (E28 review): an empty game folder made `inside` answer False, so any folder was accepted."""
+    out = scratch("lowc")
+    host = Host(gamedir="")
+    problems = runtime_for(host, out_dir=out, cues=CUES, visuals=VISUALS).start(kinds=["audio"])
+    eq(problems, [{"code": "exporter.destination_refused", "destination": out}], "refused")
+
+
+def check_the_kinds_a_game_asks_for_are_checked_like_the_command_checks_them():
+    """Regression (E28 review): `shipcheck.start(kinds="audio")` was read as the letters a, u, d, i, o."""
+    out = scratch("lowd")
+    for kinds in ["audio", ["audio", "audio"], ["video"], ("audio", "nothing"), [1], {"audio": 1}, 5]:
+        host = Host()
+        problems = runtime_for(host, out_dir=out, cues=CUES, visuals=VISUALS).start(kinds=kinds)
+        eq([problem["code"] for problem in problems], ["exporter.switch_invalid"], "kinds=%r is refused" % (kinds,))
+    for kinds in [["audio"], ("audio",), ["audio", "stability"], ["stability", "audio"]]:
+        runtime = runtime_for(Host(), out_dir=out, cues=CUES, visuals=VISUALS)
+        eq(runtime.start(kinds=kinds), [], "kinds=%r is fine" % (kinds,))
+        runtime.stop()
+
+
+def check_the_shared_release_message_that_names_a_godot_setting_is_never_emitted_here():
+    """E28 review: `exporter.capture_release_blocked` is in the shared table (parity with the other cores) but its text names a
+    Godot setting; the Ren'Py seam must say `exporter.release_blocked` and nowhere name the shared code."""
+    root = os.path.dirname(os.path.dirname(runtime_module.__file__))
+    package = os.path.dirname(runtime_module.__file__)
+    found = []
+    for folder, _, files in os.walk(package):
+        for name in files:
+            path = os.path.join(folder, name)
+            if (name.endswith(".py") or name.endswith(".rpy")) and not path.endswith(os.path.join("core", "messages.py")):
+                with open(path, "r", encoding="utf-8") as stream:
+                    if "capture_release_blocked" in stream.read():
+                        found.append(path)
+    eq(found, [], "no file of the shipped package uses it")
+    eq(guard.decide(True, False, False), [{"code": "exporter.release_blocked"}], "the guard says the Ren'Py code")
+
+
+def check_the_problem_of_a_wrong_kinds_value_names_it_and_never_raises():
+    eq(guard.kinds_problem(["audio", "nothing"]), {"code": "exporter.switch_invalid", "argument": "kinds=audio,nothing"}, "a list is joined")
+    eq(guard.kinds_problem("audio")["argument"], "kinds=audio", "a string as it is")
+    eq(guard.kinds_problem(5)["argument"], "kinds=5", "a number")
+
+    class Hostile:
+        def __str__(self):
+            raise ValueError("no text")
+
+    eq(guard.kinds_problem(Hostile())["argument"], "kinds", "a value whose text cannot be made")
+    eq(len(guard.kinds_problem(["x" * 500])["argument"]), guard.ARGUMENT_MAX, "cut")
 
 
 CHECKS = sorted(name for name in dir(sys.modules[__name__]) if name.startswith("check_") and callable(globals()[name]))

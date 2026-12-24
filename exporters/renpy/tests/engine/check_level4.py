@@ -29,11 +29,12 @@ def main(argv):
         except OSError:
             return ""
 
-    def models(suffix, format_id):
+    def models(suffix, format_id, where=None):
         found = []
-        for name in sorted(os.listdir(out)):
+        where = where or out
+        for name in sorted(os.listdir(where)):
             if name.endswith(suffix):
-                with open(out + "/" + name, "rb") as stream:
+                with open(where + "/" + name, "rb") as stream:
                     data = stream.read()
                 model = vectors.parse(data.decode("utf-8"))
                 encoded = exporter.encode(format_id, model)
@@ -98,12 +99,21 @@ def main(argv):
         # session; the init blocks then run again and `auto_start` begins a new one. Never two at once.
         expect("after_reload running=True" in result and "after_reload running=True samples=" in result, "one capture runs after the reload")
         expect("sessions=2" in [part for line in lines if line.startswith("after_reload") for part in line.split()], "the reload ended the first session and auto_start began the second (sessions=2), never two at once")
-        expect(len(stability) >= 1, "the first session's file was finalised at the reload (a second file exists only if the second session sampled before the stop)")
+        expect(sorted(os.listdir(out)) == ["shipcheck-001.session-stability.json", "shipcheck-002.session-stability.json"], "exactly two files, one per session, the first finalised at the reload: %s" % sorted(os.listdir(out)))
     elif scenario == "command":
         expect("start label" in result, "the true path of register_command let the game start")
         expect(len(audio) == 1 and len(stability) == 0, "only the audio capture, as --kinds says")
         expect(sorted(os.listdir(out))[0].startswith("ci_run-001"), "the file stem of --session")
         expect(len(rows(audio, "audioEvents")) >= 1, "the sound played reached the file")
+    elif scenario == "command_auto":
+        command_out = folder + "/cmdout"
+        chosen = models(".audio-cues.json", "audio_cues", command_out)
+        expect("start label" in result, "the command did not fail with capture_already_running: the game started")
+        expect("capture_already_running" not in log, "and nothing was refused")
+        expect(len(chosen) == 1 and sorted(os.listdir(command_out))[0].startswith("ci_run-001"), "the command's session wrote into its own folder with its own stem")
+        expect(len(rows(chosen, "audioEvents")) >= 1, "and the sound reached its file")
+        expect([name for name in os.listdir(command_out) if name.endswith(".shipcheck-spool")] == [], "no spool in the command's folder")
+        expect(os.listdir(out) == [], "the auto session sampled nothing before the command replaced it: its folder holds no file and no spool: %s" % sorted(os.listdir(out)))
     elif scenario == "wrong":
         expect("exporter.switch_invalid" in log, "the wrong argument is named in the log")
         expect(result == "" and os.listdir(out) == [], "nothing started and nothing written")

@@ -15,6 +15,8 @@ TEXTS = {
     "exporter.file_exists": "\"{name}\" already exists; it is never overwritten.",
     "exporter.write_failed": "Writing \"{name}\" failed at the step \"{step}\" (error {error}); no partial file is left.",
     "exporter.capture_not_requested": "No capture was asked for: start one with a call, the --shipcheck-capture switch or the autostart setting.",
+    # Never emitted by the Ren'Py seam, which says `exporter.release_blocked` (ENGINE_TEXTS) with its own wording: the shared table
+    # must keep the codes and texts of the other cores in the same order (the parity test), so the entry stays.
     "exporter.capture_release_blocked": "This is a release build: a capture starts only when the setting shipcheck/capture/allow_in_release is on.",
     "exporter.capture_already_running": "A capture is already running.",
     "exporter.config_invalid": "The setting \"{key}\" is not valid.",
@@ -67,6 +69,7 @@ ENGINE_TEXTS = {
     "exporter.release_blocked": "This build is not a developer build (config.developer is false): a capture starts only when the setting release_capture is on; nothing was started.",
     "exporter.out_missing": "No output folder was given and this is not a developer build: give one with --out or the setting out_dir; nothing was written.",
     "exporter.cue_file_unmapped": "{count} sound file(s) with no entry in the cue table were not written, the first is \"{file}\"; add them to the settings \"files\" or \"prefixes\", or call shipcheck.cue.",
+    "exporter.internal_error": "The capture stopped after an unexpected error ({error}); the game goes on and nothing more is recorded.",
     "exporter.cleanup_failed": "The temporary file \"{name}\" could not be removed (error {error}); remove it by hand.",
     "exporter.source_unavailable": "The counter \"{id}\" reads \"{source}\", which this platform cannot measure; nothing was started.",
 }
