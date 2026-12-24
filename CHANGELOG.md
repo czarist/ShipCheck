@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- E32: Ren'Py defects found by the first manual run of `docs/manual-tests.md` section 4 on Windows 11 (`exporters/renpy/`, `docs/exporters.md` 0.4.11): the seam's init priority is 999 (`lint` refused 1000) and the level 3 check fails on any lint report line that names `shipcheck`, shown red on a planted 1000; the UI export of a modal screen (the template's `confirm`) no longer hangs (the settle pause is `modal=False`), the engine's own control flow (`QuitException` and the like) is no longer reported as `exporter.internal_error`, and the pieces of a `Frame` background are part of its layer, not image elements; a successful `shipcheck_manifest` says one log line (`exporter.manifest_written`), a folder in `game/` is refused with its own `exporter.destination_in_game` (the shared `exporter.destination_refused` text is unchanged in the five trees); documented: the texts of a `Viewport` keep path ids that may pass 64 characters (one `skip` mark on the `Viewport`, or an `id` per text), and the first play of a looped file is two audio rows; the first line of the run is in `docs/manual-tests.md` 4.6.
+
 ## [0.10.0.0] - 2026-12-24
 
 ### Added

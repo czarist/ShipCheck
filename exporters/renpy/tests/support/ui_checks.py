@@ -821,6 +821,24 @@ def check_the_background_a_window_draws_is_marked_so_and_a_layout_leaves_it_out(
     eq("Window.0/Frame.0" in [element["id"] for element in declared["elements"]], True, "a layout mark still makes it an element")
 
 
+def check_what_a_frame_background_draws_inside_itself_is_part_of_the_layer_too():
+    """E32 (R9, the template's `confirm`): the `Frame` of a button's background draws its nine pieces as children (a `DynamicImage` holding
+    an `Image`); only the Frame was marked, so each piece became an image element with a path id over the limit and the export was refused."""
+    piece = Image()
+    background = Frame()
+    window = Window(background=background)
+    label, label_render = text_render("Yes", 5, 5, 40.0, 27.0)
+    pieces = [child(Render([Image()], [], 10.0, 10.0), 0, 0), child(Render([piece], [child(Render([Image()], [], 5.0, 5.0))], 10.0, 10.0), 10, 0)]
+    shown = Render([window], [child(Render([background], pieces, 80.0, 37.0)), label_render], 80.0, 37.0)
+    root = Render([ScreenDisplayable()], [child(shown, 10, 10)], 800.0, 600.0)
+    found = uiwalk.walk(root, Render, {}, "s", {})
+    eq([(node["path"], node["background"]) for node in found["nodes"]],
+       [("", False), ("Window.0", False), ("Window.0/Frame.0", True), ("Window.0/Frame.0/Image.0", True), ("Window.0/Frame.0/Image.1", True),
+        ("Window.0/Frame.0/Image.1/Image.0", True), ("Window.0/Text.1", False)], "the layer's pieces are the layer, the text is not")
+    built, _ = laid(found["nodes"])
+    eq([element["id"] for element in built["elements"]], ["Window.0/Text.1"], "only the text is an element: no image element per piece")
+
+
 def check_a_layout_leaves_out_what_is_below_a_viewport_and_says_scrolled():
     inner, inner_render = text_render("one", 0, 0, 200.0, 60.0)
     view_render = child(Render([Viewport()], [inner_render], 200.0, 60.0), 300, 400)
@@ -936,12 +954,19 @@ def check_a_screen_over_the_node_cap_is_a_problem_not_a_slow_walk():
 
 # ---------------------------------------------------------------- the export in the seam, with a fake engine
 
+class FakeQuit(Exception):
+    """What the engine raises to quit (`renpy.game.QuitException` derives from `Exception`)."""
+
+
 class FakeEngine:
     def __init__(self, missing=False, fail_capture=False, size=(1280, 720)):
         self.events = []
         self.screen_size = size
         self.missing = missing
         self.fail_capture = fail_capture
+
+    def is_control(self, failure):
+        return isinstance(failure, FakeQuit)
 
     def size(self):
         return self.screen_size
@@ -1020,9 +1045,9 @@ def check_the_ui_export_is_refused_in_a_release_build_and_never_writes_inside_ga
     eq(allowed["state"], "written", "release_capture opens it")
     game = scratch("uigame")
     inside = ui_for(Host(gamedir=game), out_dir=game + "/out").run(lambda: None)
-    eq(inside["problems"][0]["code"], "exporter.destination_refused", "a folder under game/ is refused")
+    eq(inside["problems"][0]["code"], "exporter.destination_in_game", "a folder under game/ is refused")
     unknown = ui_for(Host(gamedir=""), out_dir=out).run(lambda: None)
-    eq(unknown["problems"][0]["code"], "exporter.destination_refused", "and when the game folder is not known")
+    eq(unknown["problems"][0]["code"], "exporter.destination_in_game", "and when the game folder is not known")
     nowhere = ui_for(Host(developer=False), release_capture=True).run(lambda: None)
     eq(nowhere["problems"], [{"code": "exporter.out_missing"}], "no folder in a build: nothing is written")
 
@@ -1176,6 +1201,47 @@ def check_a_screen_that_is_not_shown_and_an_engine_failure_are_reported_and_the_
     eq(ui_for(raising, FakeEngine(fail_capture=True), out_dir=out).run(lambda: None)["state"], "failed", "a log that fails is not a crash")
 
 
+def check_a_quit_of_the_engine_during_the_export_is_not_an_internal_error_and_goes_on_to_the_engine():
+    """E32 (R9, `confirm`): the quit that ended a hung export came out of the pause, was caught by the broad `except Exception` and was
+    logged as `exporter.internal_error` ("QuitException"). The engine's own control flow must pass through."""
+    out = scratch("ui_quit")
+    host = Host()
+    engine = FakeEngine()
+    export = ui_for(host, engine, out_dir=out)
+
+    def quitting():
+        raise FakeQuit()
+
+    raised = False
+    try:
+        export.run(quitting)
+    except FakeQuit:
+        raised = True
+    ok(raised, "the quit went on to the engine")
+    eq(export.last["state"], "interrupted", "the run is said to have ended without a file")
+    eq(export.last["problems"], [], "and it is no problem")
+    ok(export.finished() and not export.succeeded(), "finished, not succeeded")
+    eq(host.lines, [], "nothing in the log: a quit is not an error")
+    eq(engine.events[-1], "hide hud", "the screen was hidden again")
+    eq(os.listdir(out), [], "nothing was written")
+    from shipcheck import engine as engine_module
+
+    class Game:
+        class QuitException(Exception):
+            pass
+
+        class JumpException(Exception):
+            pass
+
+    class Renpy:
+        game = Game
+
+    real = engine_module.Engine(Renpy(), None)
+    ok(real.is_control(Game.QuitException()) and real.is_control(Game.JumpException()), "the engine's control flow is told by its classes")
+    ok(not real.is_control(RuntimeError("a bug")), "a bug is not")
+    ok(not engine_module.Engine(object(), None).is_control(FakeQuit()), "an engine object with no game module tells none")
+
+
 def check_the_module_entry_points_answer_without_an_installed_seam_and_after_one():
     ui_module.instance = None
     eq(ui_module.run(lambda: None)["problems"], [{"code": "exporter.config_invalid", "key": "host"}], "no seam")
@@ -1210,8 +1276,12 @@ def check_the_manifest_command_writes_the_manifest_of_a_built_folder_and_never_o
     model = vectors.parse(vectors.read_text(result["path"]))
     eq([file["path"] for file in model["files"]], ["game/images/a.png", "game/script.rpyc", "renpy.sh"], "the walk, in code point order")
     eq(model["build"], {"name": "Fixture", "version": "1.0", "platform": "linux-x64"}, "labels")
+    written = [line for line in host.lines if line.startswith("exporter.manifest_written")]
+    eq(len(written), 1, "E32 (R4): a successful run says one line: " + str(host.lines))
+    ok("shipcheck.manifest.json" in written[0] and "3 file(s) listed, 3 file(s) walked, 20 bytes" in written[0], "naming the file and the counts: " + written[0])
     again = manifest_command.run(host, settings, {"--folder": root})
     eq(again["ok"], False, "the second run is refused")
+    eq(len([line for line in host.lines if line.startswith("exporter.manifest_written")]), 1, "a refused run says no written line")
     eq(again["problems"], [{"code": "exporter.file_exists", "name": "shipcheck.manifest.json"}], "never overwritten")
     ok(any(line.startswith("exporter.file_exists") for line in host.lines), "and logged")
 
@@ -1222,9 +1292,9 @@ def check_the_manifest_command_refuses_a_folder_that_is_not_a_plain_absolute_one
     for value in [None, "", "relative/dir", root + "/../x", root + "/a\x01b"]:
         result = manifest_command.run(host, ManifestSettings(), {"--folder": value})
         eq(result["problems"][0]["code"], "exporter.switch_invalid", "refused: " + repr(value))
-    eq(manifest_command.run(host, ManifestSettings(), {"--folder": root + "/game"})["problems"][0]["code"], "exporter.destination_refused", "the game folder itself")
-    eq(manifest_command.run(host, ManifestSettings(), {"--folder": root + "/game/sub"})["problems"][0]["code"], "exporter.destination_refused", "below it")
-    eq(manifest_command.run(Host(gamedir=""), ManifestSettings(), {"--folder": root})["problems"][0]["code"], "exporter.destination_refused", "no game folder known")
+    eq(manifest_command.run(host, ManifestSettings(), {"--folder": root + "/game"})["problems"][0]["code"], "exporter.destination_in_game", "the game folder itself")
+    eq(manifest_command.run(host, ManifestSettings(), {"--folder": root + "/game/sub"})["problems"][0]["code"], "exporter.destination_in_game", "below it")
+    eq(manifest_command.run(Host(gamedir=""), ManifestSettings(), {"--folder": root})["problems"][0]["code"], "exporter.destination_in_game", "no game folder known")
     missing = manifest_command.run(host, ManifestSettings(), {"--folder": root + "/nothing"})
     eq(missing["problems"], [{"code": "exporter.build_folder_missing", "folder": root + "/nothing"}], "a folder that does not exist")
     for settings in [manifest_for(root, nothing=1), manifest_for(root, root="/x")]:

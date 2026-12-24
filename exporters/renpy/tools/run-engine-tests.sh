@@ -14,6 +14,9 @@
 #   ui          the testcase `shipcheck_export_ui` (E29): a declared screen shown, rendered at the virtual size, walked, written
 #   ui_size     the same testcase with another virtual size set at init (`config.screen_width` and `config.screen_height`, EX-53): the layout is written at that size
 #   ui_refused  the same testcase with `ui_strict`: the engine must end with a non-zero status and write nothing
+#   template_preferences  (E32, R9) the SDK's own `preferences` screen: its texts sit in a viewport and have path ids over 64 characters, so the export is refused with exporter.id_too_long (status 1, nothing written)
+#   template_preferences_skip  the same screen with one `skip` mark on its viewport: written, status 0
+#   template_confirm  (E32, R9) the SDK's own modal `confirm` screen: exported (a timed pause holds while a modal screen is shown, so the export hung)
 #   tags        the text tags that leave the size alone ({i}, {u}, {s}) against one that does not
 #   window      the question of 14.6 (E29): the real frame stays at the virtual size when the window is resized, and `render` at
 #               another size is not what the window shows
@@ -29,6 +32,16 @@ export PYTHONDONTWRITEBYTECODE=1 SDL_AUDIODRIVER=dummy RENPY_RENDERER=sw RENPY_S
 base=/tmp/level4
 rm -rf "${base:?}"
 mkdir -p "$base"
+
+# template <name>: the SDK's own template screens (the_question's screens.rpy, gui.rpy, options.rpy and gui/ images) copied into the
+# project of a scenario at run time, so the default `preferences` and `confirm` screens are exported as a real game has them. Nothing
+# of the SDK is kept in the repository.
+template() {
+  for file in screens.rpy gui.rpy options.rpy; do
+    cp "$sdk/the_question/game/$file" "$base/$1/project/game/$file"
+  done
+  cp -R "$sdk/the_question/game/gui" "$base/$1/project/game/gui"
+}
 
 # prepare <name>: a project of its own (the engine writes .rpyc, cache and saves next to the game), an empty output folder.
 prepare() {
@@ -129,6 +142,27 @@ if want ui_refused; then
   prepare ui_refused
   L4_STRICT=1 L4_SCENARIO=ui engine ui_refused 150 test shipcheck_export_ui
   check ui_refused
+fi
+
+if want template_preferences; then
+  prepare template_preferences
+  template template_preferences
+  L4_SCREENS=preferences L4_SCENARIO=ui engine template_preferences 150 test shipcheck_export_ui
+  check template_preferences
+fi
+
+if want template_preferences_skip; then
+  prepare template_preferences_skip
+  template template_preferences_skip
+  L4_SKIP=1 L4_SCREENS=preferences L4_SCENARIO=ui engine template_preferences_skip 150 test shipcheck_export_ui
+  check template_preferences_skip
+fi
+
+if want template_confirm; then
+  prepare template_confirm
+  template template_confirm
+  L4_SCREENS=confirm L4_SCENARIO=ui engine template_confirm 150 test shipcheck_export_ui
+  check template_confirm
 fi
 
 if want tags; then

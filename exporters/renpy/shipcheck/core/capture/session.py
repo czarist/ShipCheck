@@ -46,7 +46,7 @@ class Session:
             return [{"code": "exporter.destination_missing", "folder": folder}]
         game_dir = config.get("game_dir", "")
         if game_dir != "" and guard.inside(folder, game_dir):
-            return [{"code": "exporter.destination_refused", "destination": folder}]
+            return [{"code": "exporter.destination_in_game", "destination": folder}]
         if not check.matches(sink.STEM, stem):
             return [{"code": "exporter.name_invalid", "stem": stem, "suffix": ""}]
         segments = config.get("max_segments", default_segments)

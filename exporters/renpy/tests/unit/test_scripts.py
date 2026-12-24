@@ -44,6 +44,30 @@ class TheLevelThreeRunner(unittest.TestCase):
         self.assertEqual(self.part.count("No module named 'shipcheck.core.nothing_like_this'"), 2, "and the import error")
 
 
+class TheLintReportCheck(unittest.TestCase):
+    """E32 (R1): `lint` exits 0 with the line "The init priority (1000) is not in the -999 to 999 range" for the seam, and the level 3 check
+    only looked for the words "lint report" and "Statistics"."""
+
+    def test_the_seam_init_priority_was_out_of_the_range_the_engine_accepts(self):
+        from tests.support import vectors
+        for name in ["seam.rpy", "ui.rpy"]:
+            text = vectors.read_text(vectors.REPO + "/exporters/renpy/shipcheck/" + name)
+            for line in text.split("\n"):
+                found = re.match(r"^init\s+(-?\d+)\s+python", line)
+                if found:
+                    self.assertTrue(-999 <= int(found.group(1)) <= 999, name + ": " + line)
+
+    def test_the_lint_report_is_read_for_any_line_that_names_the_plugin_and_the_check_is_shown_red_on_a_planted_priority(self):
+        text = script("run-sdk-tests.sh")
+        self.assertIn("lint_report_names_plugin()", text)
+        self.assertIn("sed -n '/lint report/,/^Statistics/p'", text)
+        self.assertIn("lint reported a line that names shipcheck", text)
+        self.assertIn("The init priority (1000) is not in the -999 to 999 range", text, "the planted priority must show in the report")
+        self.assertIn("s/^init 999 python:/init 1000 python:/", text)
+        self.assertIn("planted_priority_seen()", text)
+        self.assertIn("[ \"$1\" -eq 0 ] || return 1", text, "a lint that timed out or was killed is no pass")
+
+
 class TheLevelFourChecker(unittest.TestCase):
     """E27/E28 review: an engine run that timed out or was killed was judged by its log alone."""
 

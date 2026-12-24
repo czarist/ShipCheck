@@ -10,7 +10,7 @@ import sys
 # command that refuses its arguments, or a game that returns). A status of 124 (the `timeout` of the runner) or 128 and more (a
 # signal) is never a pass, whatever the log says: a run that hung after printing the refusal is not a refusal.
 EXPECTED_STATUS = {"audio": 0, "reload": 0, "command": 0, "command_auto": 0, "wrong": 0, "auto": 0, "release": 0, "release_set": 0, "ui": 0, "ui_size": 0, "ui_refused": 1, "tags": 0, "window": 0, "package": 0,
-                   "package_again": 1, "package_refused": 1}
+                   "package_again": 1, "package_refused": 1, "template_preferences": 1, "template_preferences_skip": 0, "template_confirm": 0}
 
 
 def status_problem(status, scenario):
@@ -109,6 +109,41 @@ def checks_ui(folder, out, expect, log, result, size):
     expect(leftovers == [], "nothing was written inside game/: %s" % leftovers)
 
 
+def checks_template(scenario, out, expect, log):
+    """E32 (R9): the SDK's own template screens, copied into the project at run time, exported by the plugin's testcase. `preferences` keeps
+    its texts in a viewport, whose path ids are over the limit of 64 characters: the export is refused whole and says why, and one `skip`
+    mark on the viewport writes the rest. `confirm` is modal: a timed pause holds while a modal screen is shown, and the export hung."""
+    from shipcheck.core import exporter
+    from tests.support import vectors
+    expect("exporter.internal_error" not in log and "QuitException" not in log, "no internal error and no QuitException in the log")
+    if scenario == "template_preferences":
+        expect("exporter.id_too_long" in log, "the refusal names exporter.id_too_long")
+        expect("Viewport.0/" in log, "and the ids are the viewport's")
+        expect(os.listdir(out) == [], "nothing was written: %s" % os.listdir(out))
+        return
+    names = sorted(os.listdir(out))
+    expect("ui-001.layout-stress.json" in names, "a layout file was written: %s" % names)
+    if "ui-001.layout-stress.json" not in names:
+        return
+    with open(out + "/ui-001.layout-stress.json", "rb") as stream:
+        data = stream.read()
+    model = vectors.parse(data.decode("utf-8"))
+    encoded = exporter.encode("layout_stress", model)
+    expect(encoded["ok"] and encoded["bytes"] == data, "the layout file is the canonical bytes of its format")
+    elements = model["layouts"][0]["elements"]
+    ids = [element["id"] for element in elements]
+    print("  measured: layout elements %s" % ids)
+    expect(all(len(identity) <= 64 for identity in ids), "every id fits the limit of 64")
+    buttons = [element for element in elements if element["kind"] == "button" and element["interactive"]]
+    if scenario == "template_confirm":
+        expect(model["layouts"][0]["screen"] == "confirm", "the layout is of the modal confirm screen")
+        expect(len(buttons) == 2, "its two buttons (Yes and No) are interactive elements: %d" % len(buttons))
+        expect(not any("Frame" in identity or "DynamicImage" in identity for identity in ids), "the pieces of a Frame background are not elements")
+    else:
+        expect(not any("Viewport.0/" in identity for identity in ids), "nothing below the skipped viewport is exported")
+        expect("scrolled" not in log, "and nothing below it was counted as scrolled, it was skipped")
+
+
 def checks_window(result, expect):
     """The question of docs/exporters.md 14.6 (E29): does `render(screen, w, h)` at another size equal a real window of that size?
     Measured: no. The engine lays out at the virtual size whatever the window is; a window resize changes nothing it draws."""
@@ -144,7 +179,7 @@ def checks_package(folder, scenario, expect, log):
         expect("exporter.file_exists" in log, "a second run is refused, nothing is overwritten")
         return
     if scenario == "package_refused":
-        expect("exporter.destination_refused" in log, "a folder under the project's game/ is refused")
+        expect("exporter.destination_in_game" in log, "a folder under the project's game/ is refused")
         return
     if len(built) != 1:
         return
@@ -235,6 +270,14 @@ def main(argv):
         step = [row for row in audio_rows if row[1] == 1]
         alarm = [row for row in audio_rows if row[1] == 2]
         print("  measured: door (played once, queued once) %d rows, step (looped, queued once) %d rows" % (len(door), len(step)))
+        print("  measured: step row times (microseconds) %s" % [row[0] for row in step])
+        print("  measured: door row times (microseconds) %s" % [row[0] for row in door])
+        # E32 (R6, R8): the first play of a looped file is reported twice, a few tens of milliseconds apart. The engine's audio pass takes the
+        # file off the queue to play it, refills the queue with the loop at once, and queues the next repeat in the next pass; the filename
+        # callback runs at each of the two, so every later row stands for the repeat after the one that is starting.
+        starts = [row[0] for row in step]
+        expect(len(starts) >= 3 and starts[1] - starts[0] < 150000, "the first play of a looped file is two rows less than 150 ms apart: %s" % starts[:3])
+        expect(len(starts) >= 3 and starts[2] - starts[1] >= 250000, "and the next row comes with the next repeat (the file is 400 ms long): %s" % starts[:3])
         expect(len(door) >= 2, "a one-shot file and a queued file each reached the callback (door rows >= 2)")
         expect(len(step) >= 3, "a looped file reaches the callback again at each repeat, and a queued one when opened (step rows >= 3)")
         expect(len(alarm) == 1 and alarm[0][2] == 3, "the explicit cue with a sector 3 (90 degrees) is one row")
@@ -304,6 +347,8 @@ def main(argv):
     elif scenario == "ui_refused":
         expect("exporter.strict_failed" in log, "ui_strict refused the file and said so")
         expect(os.listdir(out) == [], "and nothing was written: %s" % os.listdir(out))
+    elif scenario.startswith("template_"):
+        checks_template(scenario, out, expect, log)
     elif scenario == "tags":
         heights = {line.split(" ")[1]: int(line.split(" ")[2]) for line in result.split("\n") if line.startswith("height ")}
         print("  measured: rendered heights %r" % heights)

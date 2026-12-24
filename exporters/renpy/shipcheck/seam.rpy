@@ -10,6 +10,8 @@
 init -100 python:
     build.classify("game/shipcheck/**", None)
 
-init 1000 python:
+## 999 is the last priority the engine accepts (`lint` says "The init priority (1000) is not in the -999 to 999 range", E32 R1): the
+## game's own init blocks (priority 0 unless it sets one) have run before this one, and the settings it made are in place.
+init 999 python:
     import shipcheck.wire
     shipcheck.wire.install(config, renpy)
