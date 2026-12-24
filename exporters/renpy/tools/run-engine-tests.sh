@@ -12,6 +12,7 @@
 #   auto        `auto_start` in developer mode
 #   release     config.developer false: no capture and no file, then the same with release_capture set
 #   ui          the testcase `shipcheck_export_ui` (E29): a declared screen shown, rendered at the virtual size, walked, written
+#   ui_size     the same testcase with another virtual size set at init (`config.screen_width` and `config.screen_height`, EX-53): the layout is written at that size
 #   ui_refused  the same testcase with `ui_strict`: the engine must end with a non-zero status and write nothing
 #   tags        the text tags that leave the size alone ({i}, {u}, {s}) against one that does not
 #   window      the question of 14.6 (E29): the real frame stays at the virtual size when the window is resized, and `render` at
@@ -118,6 +119,12 @@ if want ui; then
 fi
 
 # The testcase must end non-zero when the export is refused (E29 review): `ui_strict` refuses this screen's omissions.
+if want ui_size; then
+  prepare ui_size
+  L4_SIZE=640x480 L4_SCENARIO=ui engine ui_size 150 test shipcheck_export_ui
+  check ui_size
+fi
+
 if want ui_refused; then
   prepare ui_refused
   L4_STRICT=1 L4_SCENARIO=ui engine ui_refused 150 test shipcheck_export_ui

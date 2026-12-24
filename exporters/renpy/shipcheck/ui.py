@@ -1,5 +1,5 @@
 """The UI export of the seam (docs/exporters.md 14.6, EX-49): the declared screens of the game are shown one at a time, rendered at
-the game's virtual size, walked into plain node records and handed to the core's contrast builder; the files go into the output
+the game's virtual size, walked into plain node records and handed to the core's contrast and layout builders; the files go into the output
 folder, never inside `game/`. The game's own tables (settings `ui_screens`, `ui_marks`, `ui_classes`, `ui_backdrop`) say what to
 show and what the engine cannot know; nothing is guessed, nothing is read from a pixel, and a table is validated, never executed.
 
@@ -7,8 +7,9 @@ It imports no engine module: the engine's calls come in through an `engine` obje
 through a `host` (shipcheck/host.py), so a test drives it with fakes. `run` is the one entry point the testcase calls, and no
 failure below it escapes: a bug becomes `exporter.internal_error` in the log and a failed result, never an exception in the game.
 
-Layout stress is not fed yet: the resolution matrix waits for the owner's decision on 14.6 (a real window never lays out at another
-size than the virtual one), so only the contrast export exists and the walk is shared with the layout builder to come."""
+Both exports are made from the same walk at the game's virtual size (`config.screen_width` by `config.screen_height`): a real window never
+lays out at another size, and no hypothetical size is offered to `render` (EX-53). Another size is another run of the testcase, with the
+values set at init. The two files are validated and encoded before either is written."""
 
 import os
 
@@ -17,6 +18,7 @@ from .core import messages
 from .core.capture import guard
 from .core.ui import contrast_export
 from .core.ui import contrast_screen
+from .core.ui import layout_screen
 from .core.ui import marks as marks_module
 from .runtime import plain
 
@@ -43,7 +45,7 @@ class UiExport:
         return self.done and self.last["state"] == "written"
 
     def run(self, settle):
-        """Exports the contrast file of the declared screens. `settle` is called once after each screen is shown, so that one
+        """Exports the contrast and the layout files of the declared screens. `settle` is called once after each screen is shown, so that one
         interaction passes (the testcase gives `renpy.pause`). Returns the result; the problems were also written to the log."""
         self.done = False
         try:
@@ -101,9 +103,15 @@ class UiExport:
         unmatched = [{"code": "exporter.mark_invalid", "path": key, "key": "node"} for key in declared if key not in used]
         if unmatched:
             return self._failed(unmatched[0:20])
-        built = contrast_export.contrast(config, shots, classes["table"])
-        if not built["ok"]:
-            return self._failed(built["problems"], built["notes"], built["summary"])
+        contrast = contrast_export.contrast(config, shots, classes["table"])
+        if not contrast["ok"]:
+            return self._failed(contrast["problems"], contrast["notes"], {"contrast": contrast["summary"]})
+        laid = contrast_export.layout(config, shots, list(size), classes["layout"])
+        if not laid["ok"]:
+            return self._failed(laid["problems"], laid["notes"], {"contrast": contrast["summary"], "layout": laid["summary"]})
+        # one result, so that the two exports are validated and encoded before either file is written
+        built = {"ok": True, "files": contrast["files"] + laid["files"], "problems": [], "notes": contrast["notes"] + laid["notes"],
+                 "summary": {"contrast": contrast["summary"], "layout": laid["summary"]}}
         created = False
         if not explicit:
             created = not os.path.isdir(folder)
@@ -124,7 +132,7 @@ class UiExport:
 
     def _config(self):
         config = {"screens": self._get("ui_screens", [])}
-        for key, name in [("backdrop", "ui_backdrop"), ("stem", "ui_stem"), ("name", "name"), ("build", "build")]:
+        for key, name in [("backdrop", "ui_backdrop"), ("safe_area", "ui_safe_area"), ("stem", "ui_stem"), ("name", "name"), ("build", "build")]:
             value = self._get(name, "")
             if value != "":
                 config[key] = value
@@ -150,7 +158,7 @@ class UiExport:
 
 
 def _marks_ok(declared):
-    """`ui_marks`: a dictionary of `<screen id>/<widget id or path>` to a dictionary of the marks the contrast builder reads."""
+    """`ui_marks`: a dictionary of `<screen id>/<widget id or path>` to a dictionary of the marks that one of the two builders reads."""
     if type(declared) is not dict:
         return False
     for key in declared:
@@ -158,7 +166,7 @@ def _marks_ok(declared):
         if type(key) is not str or "/" not in key or type(entry) is not dict:
             return False
         for name in entry:
-            if name not in contrast_screen.MARK_KEYS:  # the layout marks wait for the layout builder: refused, not ignored
+            if name not in contrast_screen.MARK_KEYS and name not in layout_screen.MARK_KEYS:  # a mark no builder reads is refused, not ignored
                 return False
     return True
 

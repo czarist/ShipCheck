@@ -1,8 +1,8 @@
-# ShipCheck exporter for Ren'Py (base and core, E27)
+# ShipCheck exporter for Ren'Py (core, captures, manifest and UI exports; E27 to E29)
 
-Status: **base only**. The design is `docs/exporters.md` section 14 (approved, `DECISIONS.md` #57). This folder holds the pure-Python
-core and its tests; the captures (E28), the manifest command and the screen export (E29), the fixture and the package (E30) come
-next. Nothing here is a release asset yet.
+Status: **in progress, not a release asset yet**. The design is `docs/exporters.md` section 14 (approved, `DECISIONS.md` #57 and #58).
+This folder holds the pure-Python core and its tests, the runtime captures (audio cues and session stability, E28), the manifest
+command and the UI exports (contrast and layout stress, E29); the fixture and the package (E30) come next.
 
 Tested: Ren'Py **8.6.2** on **Linux x86_64**, headless, in Docker. Windows, macOS, a real GPU or audio device and other Ren'Py
 versions are not tested.
@@ -13,7 +13,7 @@ versions are not tested.
 | --- | --- |
 | `shipcheck/` | the folder that will be unzipped into a project's `game/` |
 | `shipcheck/core/` | the engine-free core: model, validators and canonical writers of the seven formats, sink, SHA-256, messages, the manifest walk. No `renpy` import, no wall clock, no network, no process, no thread, no float |
-| `shipcheck/seam.rpy` | the empty seam: it only names the core |
+| `shipcheck/*.py`, `*.rpy` | the seam, outside the coverage gate: `seam.rpy` (the init blocks), `wire.py`, `runtime.py` (captures), `ui.rpy`, `ui.py`, `uiwalk.py`, `engine.py` (UI exports), `manifest_command.py` |
 | `tests/` | unit, conformance, parity and scan tests (`unittest`), the checks shared with level 2, the empty project for `lint` |
 | `tools/` | the coverage gate, the level 2 runner and the two container entry scripts |
 | `Dockerfile`, `Dockerfile.sdk` | the pinned test images (Python 3.12.8 by digest; the Ren'Py 8.6.2 SDK by SHA-256) |
@@ -59,7 +59,7 @@ The audio cue log and the session stability series, in the real engine (Ren'Py 8
   `shipcheck.start()` again; the sampler runs only while an interaction runs.
 - Tests: `make -C exporters test-renpy` (levels 1 to 4; level 4 drives the real engine under Xvfb with the dummy audio driver).
 
-## Manifest command and UI contrast export (E29)
+## Manifest command and UI exports (E29)
 
 Both are tested in the real engine (Ren'Py 8.6.2, Linux x86_64) and neither executes a build.
 
@@ -69,17 +69,31 @@ Both are tested in the real engine (Ren'Py 8.6.2, Linux x86_64) and neither exec
   is 1 on any refusal. The rules, `list`, `ignore`, `references` and the build labels are `shipcheck.settings.manifest` (the members of
   `core/build/builder.py` but `root`). The plugin is not in the distribution (`seam.rpy` excludes it; 1550 files listed, none of them
   under `game/shipcheck/`, measured on the level 5 fixture project only).
-- **UI contrast**: `renpy.sh <project> test shipcheck_export_ui` under a display (Xvfb). It shows each screen of
+- **UI exports, contrast and layout stress**: `renpy.sh <project> test shipcheck_export_ui` under a display (Xvfb). It shows each screen of
   `shipcheck.settings.ui_screens` (`{"id", "screen", "args", "kwargs", "set", "backdrop"}`), renders it at the game's **virtual size**
-  (`config.screen_width` by `config.screen_height`), walks the render and writes `ui-001.ui-contrast.json` into `out_dir` (never inside
+  (`config.screen_width` by `config.screen_height`), walks the render and writes `ui-001.ui-contrast.json` and `ui-001.layout-stress.json` (both or neither, the next number of each series on a later run) into `out_dir` (never inside
   `game/`; a release build needs `release_capture`). The class table is data (`ui_classes`, the most specific class first); `ui_marks`
-  (`"<screen id>/<widget id or path>": {fg, bg, weight, id, contrast, skip, decor}`) is the only way to give what the engine cannot
+  (`"<screen id>/<widget id or path>": {fg, bg, weight, id, contrast, layout, interactive, scrolls, skip, decor}`) is the only way to give what the engine cannot
   (a text over an image). A text on anything but a flat `Solid` background is left out and counted (`exporter.background_unknown`),
   a text whose markup has any text tag other than `{i}`, `{u}` and `{s}` (a colour or size tag, `{=style}`, a hyperlink, ruby, a custom tag)
   is left out and counted (`exporter.element_unresolved`, reason `tagged_text`) unless `fg` is declared; `{{` is a literal brace. No pixel is read. Anything left out is said in the log; `ui_strict` refuses the whole file
   instead. A refusal or failure (a wrong table, `ui_strict`, the release guard, an internal error) ends the testcase with exit status 1.
-  `ui_marks` accepts only the marks the contrast builder reads (`contrast`, `fg`, `bg`, `weight`, `id`, `skip`, `decor`).
-- **Layout stress is not fed yet.** A resized real window is only scaled and letterboxed by the engine (measured, level 4 `window`):
-  the screen is always laid out at the virtual size, so `render` at another size is a view the player never sees. The resolution
-  matrix is waiting for the owner's decision (`docs/exporters.md` 14.6).
+  `ui_marks` accepts only the marks one of the two builders reads: contrast `contrast`, `fg`, `bg`, `weight`; layout `layout`, `interactive`, `scrolls`; both `id`, `skip`, `decor`. A `layout` mark that changes the kind the class table gives (a `button` mark on a `Text`, say) is not enough on its own: `interactive` must be declared too, or the node is left out and counted as unmarked (as in the Godot core).
+  If the second file cannot be written the first is removed again (both or neither); a removal that fails is said as `exporter.cleanup_failed`.
+- **Layout stress is made at one size: the game's virtual size** (`DECISIONS.md` #58, `docs/exporters.md` EX-53). A resized real window
+  is only scaled and letterboxed by the engine (measured, level 4 `window`): the screen is always laid out at
+  `config.screen_width` by `config.screen_height`, so `render` at another size is a view the player never sees, and no resolution
+  matrix is offered. The viewport of the layout is that size. To check another size, set other `config.screen_width` and
+  `config.screen_height` at init and run the testcase again (a second file; level 4 `ui_size` runs 640 by 480). The class table has a
+  `layout` column (`ui_classes`: `{"Class": {"contrast": "text", "layout": "button"}}`): `Button` is an interactive button, `Text` a
+  text, `Image` and `Frame` images, `Viewport` a container; a window that clips is a container, other windows and boxes are structure.
+  `ui_safe_area` (`{"left", "top", "right", "bottom"}`, pixels) gives the layout's safe area; nothing is guessed. The boxes are the
+  engine's, rounded outward to whole pixels; the draw order is the document order (no `z`).
+  - **A `Viewport` clips and scrolls, and its contents are left out**: below a viewport the engine hands crop pieces whose size is what
+    is left of the viewport (measured: a one-line text read 200 by 60 in a 200 by 60 viewport), so those elements are counted and said
+    as `exporter.element_unresolved` with the reason `scrolled`, never written with a wrong box.
+  - The `Frame` or image a window draws behind its content (its `style.background`) is a layer, not an `image` element.
+  - **No text overflow is reported** (Ren'Py wraps text and gives no truncation flag; the exporter never measures text), and the seam
+    reads **one settled frame** (`renpy.pause(0.5, hard=True)` after the screen is shown): an animation that moves a box for longer is
+    read where it stood.
 - Not read: a Transform's rotation, a matrix colour, an ATL animation, the disabled state of a button, images with words baked in.

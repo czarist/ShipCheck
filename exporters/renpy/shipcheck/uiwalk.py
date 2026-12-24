@@ -11,6 +11,10 @@ renders and the real seam hands it the engine's own. What it reads, each measure
   `Color`, a tuple of four integers), `style.size` and `style.bold`.
 * a `Window` has `style.background`: a `Solid` (with `color`) is a flat fill, `None` draws nothing, anything else (a Frame, an
   Image) is not resolvable and is never decoded.
+* a `Viewport` render has no `xclipping` or `yclipping` (both false) although it crops its content, so a `Viewport` is taken
+  as clipping by its class; the renders of everything below it are crop pieces whose size is what is left of the viewport from
+  their offset, not the size of the displayable (a one-line text read 200 by 60 in a 200 by 60 viewport), so each node below a
+  `Viewport` is marked `cropped` and a layout leaves it out.
 * `screen.widgets` maps the screen-language `id` to a displayable; for a `textbutton` it is the inner `Text`.
 
 No pixel is read, and no float reaches the core: the seam rounds here."""
@@ -36,6 +40,17 @@ def tagged(strings):
         if "{" in PLAIN_TAGS.sub("", piece.replace("{{", "")):
             return True
     return False
+
+
+def _is_background(parent, displayable):
+    """Whether `displayable` is the background a `Window` draws behind its content (its style's `background`): measured in the real
+    engine, a `Frame` background is a child render of the window at the window's own box, so it is a layer, not an element."""
+    if "Window" not in classes_of(parent):
+        return False
+    try:
+        return parent.style.background is displayable
+    except Exception:  # noqa: BLE001 - a window without a style is no window to this walk
+        return False
 
 
 def box(x, y, width, height):
@@ -110,9 +125,10 @@ def walk(root, render_type, widgets, screen_id, declared):
     problems = []
     # Each entry: the render, its offsets, the index and path of the nearest node above, that node's count of children so far, the
     # alpha (0 to 255) in force above.
-    stack = [(root, 0, 0, -1, "", [0], 255)]
+    shown_by = []
+    stack = [(root, 0, 0, -1, "", [0], 255, False)]
     while stack:
-        render, xo, yo, parent, parent_path, counter, tint = stack.pop()
+        render, xo, yo, parent, parent_path, counter, tint, cropped = stack.pop()
         shown = list(render.render_of)
         if shown:
             if len(nodes) >= MAX_NODES:
@@ -125,11 +141,15 @@ def walk(root, render_type, widgets, screen_id, declared):
                 path = (parent_path + "/" if parent_path != "" else "") + classes[0] + "." + str(counter[0])
             counter[0] += 1
             node = _node(render, xo, yo, displayable, classes, path, tint, parent, names, screen_id, declared, used)
+            node["cropped"] = cropped
+            node["background"] = parent >= 0 and _is_background(shown_by[parent], displayable)
             nodes.append(node)
+            shown_by.append(displayable)
             parent, parent_path, counter, tint = len(nodes) - 1, path, [0], node["tint"][3]
+            cropped = cropped or "Viewport" in classes
         children = [c for c in render.children if isinstance(c[0], render_type)]
         for child in reversed(children):
-            stack.append((child[0], xo + child[1], yo + child[2], parent, parent_path, counter, tint))
+            stack.append((child[0], xo + child[1], yo + child[2], parent, parent_path, counter, tint, cropped))
     return {"nodes": nodes, "used": used, "problems": problems}
 
 
@@ -138,7 +158,7 @@ def _node(render, xo, yo, displayable, classes, path, tint, parent, names, scree
     total = (tint * alpha + 127) // 255
     node = {"path": path, "classes": classes, "parent": parent, "visible": True,
             "box": box(xo, yo, render.width, render.height),
-            "clips": bool(getattr(render, "xclipping", False) or getattr(render, "yclipping", False)),
+            "clips": bool(getattr(render, "xclipping", False) or getattr(render, "yclipping", False) or "Viewport" in classes),
             "tint": [255, 255, 255, total], "marks": {}, "disabled": False, "layer": _layer(displayable, classes)}
     if "Text" in classes:
         text = _text(displayable)

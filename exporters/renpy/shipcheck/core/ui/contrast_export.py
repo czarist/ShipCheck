@@ -1,31 +1,37 @@
-"""The UI contrast exporter over the node records (docs/exporters.md 3.2, 14.6): the config check, the build of the model (up to
-four files, split by the format's caps), the `strict` rule, and the write through the validator, writer and sink. Plain data in,
-plain data out: no engine state, so the seam's command and the tests all call it. Layout stress joins it later (14.6, the
-resolution matrix is with the owner); the shot and the result shapes below are the ones that builder will share.
+"""The UI exporters over the node records (docs/exporters.md 3.2, 14.6): the config check, the build of the models of the UI contrast
+and the layout stress exports (up to four files each, split by the format's caps), the `strict` rule, and the write through the
+validator, writer and sink. Plain data in, plain data out: no engine state, so the seam's command and the tests all call it. The
+layout is made at one size, the game's virtual size, which the seam gives (EX-53); another size is another run.
 
 Config (every member optional unless said):
   screens   [{id, screen, args, kwargs, set, backdrop}]  the screens to export (required, at most 100): `id` in the format's id
             grammar, `screen` the screen's name, `args` and `kwargs` what it is shown with, `set` the store variables to set
             first (a screen that needs state gets it), `backdrop` the declared opaque colour behind it
   backdrop  "#rrggbb": the colour behind every screen that declares none
+  safe_area {left, top, right, bottom}: insets in pixels of the layout's safe area (layout only; all 0 or none: no safe area)
   strict    bool: any omission refuses the whole export
   stem      file name stem (default `ui`); name, engine, build: labels; signature: the `x-exporter` label
 
-Shots (what the seam read): contrast {screen, nodes}, where `screen` is the id of a declared screen and a node is the record of
-ui/contrast_screen.py.
+Shots (what the seam read): {screen, nodes}, where `screen` is the id of a declared screen and a node is the record of
+ui/contrast_screen.py; the same shots feed both builders.
 
 Result: {"ok", "files" [{id, stem, model}], "problems", "notes", "summary"}; `write` adds "paths"."""
 
 from .. import check
 from .. import exporter
+from .. import sink
+from ..formats import layout_stress
 from ..formats import ui_contrast
 from . import colours
 from . import contrast_screen
+from . import layout_screen
 from . import ledger as ledger_module
 from . import marks as marks_module
 
 CONTRAST = "ui_contrast"
-KEYS = ["screens", "backdrop", "strict", "stem", "name", "engine", "build", "signature"]
+LAYOUT = "layout_stress"
+KEYS = ["screens", "backdrop", "safe_area", "strict", "stem", "name", "engine", "build", "signature"]
+INSETS = ["left", "top", "right", "bottom"]
 SCREEN_KEYS = ["id", "screen", "args", "kwargs", "set", "backdrop"]
 NAME = r"^[A-Za-z0-9_-]{1,24}\Z"
 SCREEN_NAME = r"^[A-Za-z_][A-Za-z0-9_]{0,63}\Z"
@@ -48,6 +54,8 @@ def check_config(config):
         return "screens"
     if "backdrop" in config and not _opaque(config["backdrop"]):
         return "backdrop"
+    if "safe_area" in config and not _insets(config["safe_area"]):
+        return "safe_area"
     if "strict" in config and type(config["strict"]) is not bool:
         return "strict"
     if "stem" in config and (type(config["stem"]) is not str or not check.matches(NAME, config["stem"])):
@@ -82,8 +90,42 @@ def contrast(config, shots, classes_table=None):
         if len(built["elements"]) > ui_contrast.MAX_ELEMENTS:
             found["problems"].append({"code": "exporter.limit_elements", "screen": declared["id"], "count": len(built["elements"]), "limit": ui_contrast.MAX_ELEMENTS})
         screens.append({"id": declared["id"], "elements": built["elements"]})
-    files = _files(config, config.get("stem", "ui"), _labels(config), screens)
-    return _finish(found, files, ledger, config, len(screens))
+    files = _files(config, config.get("stem", "ui"), _labels(config), screens, CONTRAST)
+    return _finish(found, files, ledger, config, len(screens), CONTRAST)
+
+
+def layout(config, shots, size, classes_table=None):
+    """The model of the layout stress export: one layout per declared screen, at `size` ([width, height], the game's virtual size)."""
+    bad = check_config(config)
+    if bad == "" and not _size(size):
+        bad = "size"
+    if bad == "" and "safe_area" in config and not _fits(config["safe_area"], size):
+        bad = "safe_area"
+    if bad != "":
+        return _failed([{"code": "exporter.config_invalid", "key": bad}], ledger_module.Ledger())
+    classes_table = marks_module.LAYOUT_CLASSES if classes_table is None else classes_table
+    ledger = ledger_module.Ledger()
+    found = {"problems": [], "counts": {"hidden": 0, "skipped": 0, "structure": 0, "omitted": 0, "assumed": 0}, "elements": 0}
+    index = {}
+    for shot in shots:
+        index[shot["screen"]] = shot["nodes"]
+    layouts = []
+    for declared in config["screens"]:
+        built = layout_screen.screen(index.get(declared["id"], []), ledger, classes_table)
+        found["problems"].extend(built["problems"])
+        for key in found["counts"]:
+            found["counts"][key] += built["counts"][key]
+        if len(built["elements"]) > layout_stress.MAX_ELEMENTS:
+            found["problems"].append({"code": "exporter.limit_elements", "screen": declared["id"], "count": len(built["elements"]), "limit": layout_stress.MAX_ELEMENTS})
+        if built["interactive"] > layout_stress.MAX_INTERACTIVE:
+            found["problems"].append({"code": "exporter.limit_interactive", "screen": declared["id"], "count": built["interactive"], "limit": layout_stress.MAX_INTERACTIVE})
+        made = {"screen": declared["id"], "viewport": {"width": size[0], "height": size[1]}, "elements": built["elements"]}
+        area = _safe_area(size, config.get("safe_area", {}))
+        if area:
+            made["safeArea"] = area
+        layouts.append(made)
+    files = _files(config, config.get("stem", "ui"), _labels(config), layouts, LAYOUT)
+    return _finish(found, files, ledger, config, len(layouts), LAYOUT)
 
 
 def write(built, folder):
@@ -102,6 +144,10 @@ def write(built, folder):
         written = exporter.write(file["id"], file["model"], folder, file["stem"])
         if not written["ok"]:
             result["problems"] = written["problems"]
+            # both files or neither: what this run already wrote is removed, and a removal that fails is said
+            for path in reversed(result["paths"]):
+                result["problems"] = result["problems"] + sink.remove(path)
+            result["paths"] = []
             return result
         result["paths"].append(written["path"])
     result["ok"] = True
@@ -130,14 +176,17 @@ def _labels(config):
     return labels
 
 
-def _files(config, stem, labels, screens):
-    """Splits `screens` (in order) into files by the caps of the format."""
+def _files(config, stem, labels, screens, kind):
+    """Splits `screens` (the screens or the layouts, in order) into files by the caps of the format `kind`."""
+    contrast_kind = kind == CONTRAST
+    max_units = ui_contrast.MAX_SCREENS if contrast_kind else layout_stress.MAX_LAYOUTS
+    max_items = ui_contrast.MAX_ELEMENTS if contrast_kind else layout_stress.MAX_ELEMENTS_EXPORT
     groups = []
     current = []
     items = 0
     for unit in screens:
         size = len(unit["elements"])
-        if current and (len(current) + 1 > ui_contrast.MAX_SCREENS or items + size > ui_contrast.MAX_ELEMENTS):
+        if current and (len(current) + 1 > max_units or items + size > max_items):
             groups.append(current)
             current = []
             items = 0
@@ -153,22 +202,23 @@ def _files(config, stem, labels, screens):
             model[check.EXPORTER_MEMBER] = signature
         if labels:
             model["export"] = labels
-        model["screens"] = group
-        files.append({"id": CONTRAST, "stem": stem, "model": model})
+        model["screens" if contrast_kind else "layouts"] = group
+        files.append({"id": kind, "stem": stem, "model": model})
     return files
 
 
-def _finish(found, files, ledger, config, screens):
+def _finish(found, files, ledger, config, screens, kind):
     """The cap on the number of files, the validator, `strict`, and the result."""
+    format_module = ui_contrast if kind == CONTRAST else layout_stress
     problems = found["problems"][0:20]
-    if len(files) > ui_contrast.MAX_EXPORTS:
-        problems.append({"code": "exporter.limit_exports", "count": len(files), "limit": ui_contrast.MAX_EXPORTS})
+    if len(files) > format_module.MAX_EXPORTS:
+        problems.append({"code": "exporter.limit_exports", "count": len(files), "limit": format_module.MAX_EXPORTS})
     if not problems:
         for file in files:
-            problems.extend(ui_contrast.validate(file["model"]))
+            problems.extend(format_module.validate(file["model"]))
     elements = 0
     for file in files:
-        for unit in file["model"]["screens"]:
+        for unit in file["model"]["screens" if kind == CONTRAST else "layouts"]:
             elements += len(unit["elements"])
     summary = {"files": len(files), "screens": screens, "elements": elements, "counts": found["counts"]}
     if not problems and config.get("strict", False):
@@ -230,3 +280,37 @@ def _opaque(value):
     colour = colours.parse(value)
     return colour != [] and colour[3] == 255
 
+
+
+def _size(value):
+    """The game's size: two integers from 1 to the format's viewport limit."""
+    if type(value) is not list or len(value) != 2:
+        return False
+    for dimension in value:
+        if type(dimension) is not int or dimension < 1 or dimension > layout_stress.MAX_VIEWPORT:
+            return False
+    return True
+
+
+def _insets(value):
+    """Insets that name only the four sides, each a whole number of pixels from 0."""
+    if type(value) is not dict:
+        return False
+    for key in value:
+        if key not in INSETS or type(value[key]) is not int or value[key] < 0:
+            return False
+    return True
+
+
+def _fits(insets, size):
+    """A pixel remains in each direction inside the insets."""
+    return size[0] - insets.get("left", 0) - insets.get("right", 0) >= 1 and size[1] - insets.get("top", 0) - insets.get("bottom", 0) >= 1
+
+
+def _safe_area(size, insets):
+    """The safe area of the layout from its insets; {} when every inset is 0."""
+    if sum(insets.get(key, 0) for key in INSETS) == 0:
+        return {}
+    left = insets.get("left", 0)
+    top = insets.get("top", 0)
+    return {"x": left, "y": top, "w": size[0] - left - insets.get("right", 0), "h": size[1] - top - insets.get("bottom", 0)}

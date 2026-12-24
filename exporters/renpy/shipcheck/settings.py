@@ -40,14 +40,18 @@ queue_max = 4096
 # The build manifest (`shipcheck_manifest --folder <dir>`, docs/exporters.md 14.2): the members of the builder's config but `root`
 # (`build` labels, `rules`, `list`, `ignore`, `unexpected_report`, `references`, `signature`; core/build/builder.py).
 manifest = {}
-# The UI contrast export (testcase `shipcheck_export_ui`, docs/exporters.md 14.6): the screens to show, each
+# The UI exports, contrast and layout stress (testcase `shipcheck_export_ui`, docs/exporters.md 14.6, EX-53): the screens to show, each
 # `{"id", "screen", ["args"], ["kwargs"], ["set"], ["backdrop"]}` (`set` is the store variables to set first); `ui_marks` is the
-# marks of `<screen id>/<widget id or path>` (`contrast`, `fg`, `bg`, `weight`, `id`, `skip`, `decor`), the only way to give a
-# colour the engine cannot (a text over an image); `ui_classes` extends the class table (`{"Class": {"contrast": "text"}}`);
-# `ui_backdrop` is the colour behind every screen that declares none; `ui_strict` refuses the whole export on any omission.
+# marks of `<screen id>/<widget id or path>` (contrast: `contrast`, `fg`, `bg`, `weight`; layout: `layout`, `interactive`, `scrolls`; both:
+# `id`, `skip`, `decor`), the only way to give a colour the engine cannot (a text over an image); `ui_classes` extends the class tables
+# (`{"Class": {"contrast": "text", "layout": "button"}}`); `ui_backdrop` is the colour behind every screen that declares none;
+# `ui_safe_area` the insets of the layout's safe area (`{"left", "top", "right", "bottom"}`, pixels at the virtual size);
+# `ui_strict` refuses the whole export on any omission. The layout is made at the game's virtual size only: for another size, set
+# `config.screen_width` and `config.screen_height` at init and run the testcase again.
 ui_screens = []
 ui_marks = {}
 ui_classes = {}
 ui_backdrop = ""
+ui_safe_area = {}
 ui_strict = False
 ui_stem = ""

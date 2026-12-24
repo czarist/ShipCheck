@@ -1,6 +1,7 @@
 ## The screen of the level 4 UI scenario (docs/exporters.md 14.6, E29): flat fills and text only, no asset. `score` has a style
 ## colour over a flat fill, `start` is the inner Text of a textbutton, `state` shows a variable the export sets first, `tagged` has a
-## colour tag (left out and counted), and `framed` sits on a Frame (not a flat fill, left out and counted).
+## colour tag (left out and counted), and `framed` sits on a Frame (not a flat fill, left out and counted). `scroller` is a viewport (E29, layout stress)
+## of 200 by 60 holding three lines taller than it is: a clip, and an element that scrolls.
 
 default l4_label = "idle"
 
@@ -20,3 +21,11 @@ screen l4_hud():
             frame:
                 background Frame(Solid("#303030"), 4, 4)
                 text "framed" id "framed"
+    viewport id "scroller":
+        xpos 300
+        ypos 400
+        xysize (200, 60)
+        vbox:
+            text "line one" id "one"
+            text "line two" id "two"
+            text "line three" id "three"

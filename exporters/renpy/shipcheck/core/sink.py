@@ -29,6 +29,15 @@ def _problem(code, params):
     return [problem]
 
 
+def remove(path):
+    """Removes a file this run wrote when a later one failed: [] or the `exporter.cleanup_failed` problem that names it (never silent)."""
+    try:
+        os.remove(path)
+    except OSError as failure:
+        return _problem("exporter.cleanup_failed", {"name": os.path.basename(path), "error": failure.errno or 0})
+    return []
+
+
 def is_absolute(path):
     """A POSIX root, a Windows root (`\\x`) or a drive letter (`C:/x`, `C:\\x`); decided on the text, so it means the same on
     every host."""

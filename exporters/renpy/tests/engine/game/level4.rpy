@@ -32,6 +32,9 @@ init python:
     shipcheck_settings.ui_screens = [{"id": "hud", "screen": "l4_hud", "set": {"l4_label": "Ready"}}]
     shipcheck_settings.ui_marks = {"hud/state": {"weight": 300}}
     shipcheck_settings.ui_strict = os.environ.get("L4_STRICT") == "1"
+    shipcheck_settings.ui_safe_area = {"left": 16, "top": 9, "right": 16, "bottom": 9}
+    if os.environ.get("L4_SIZE"):
+        config.screen_width, config.screen_height = [int(part) for part in os.environ["L4_SIZE"].split("x")]
     shipcheck_settings.manifest = {"build": {"name": "Level4", "version": "1.0", "platform": "linux-x64"},
                                    "rules": [{"match": "game/audio", "group": "audio"}]}
     if os.environ.get("L4_DEV") == "0":
@@ -151,3 +154,30 @@ label l4_tags:
         for l4_name, l4_markup in [("plain", "Word"), ("italic", "{i}Word{/i}"), ("underline", "{u}Word{/u}"), ("strike", "{s}Word{/s}"), ("size", "{size=+20}Word{/size}")]:
             l4_note("height %s %d" % (l4_name, l4_height(l4_markup)))
     $ renpy.quit()
+
+# E29, layout stress: what the plugin walk reports must be what the engine drew. At every capture of the export the last drawn frame
+# (`renpy.display.interface.surftree`) is walked here by an own, separate function, and the Text boxes (in the engine's floats) go to the
+# result file; tests/engine/check_level4.py compares them with the elements of the layout file.
+init 2000 python:
+    def l4_boxes(render, x=0.0, y=0.0, found=None):
+        found = [] if found is None else found
+        for shown in render.render_of:
+            if type(shown).__name__ == "Text":
+                found.append((shown.text[0], x, y, float(render.width), float(render.height)))
+        for item in render.children:
+            if isinstance(item[0], l4_render.Render):
+                l4_boxes(item[0], x + item[1], y + item[2], found)
+        return found
+
+    def l4_wrap_capture():
+        engine = shipcheck.ui.instance.engine
+        original = engine.capture
+
+        def capture(declared, width, height):
+            l4_note("surftree size=%r boxes=%r" % ((width, height), l4_boxes(renpy.display.interface.surftree)))
+            return original(declared, width, height)
+        engine.capture = capture
+
+    if shipcheck.ui.instance is not None and os.environ.get("L4_SCENARIO") == "ui":
+        l4_wrap_capture()
+

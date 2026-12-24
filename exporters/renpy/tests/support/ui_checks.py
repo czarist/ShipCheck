@@ -12,11 +12,13 @@ from shipcheck import ui as ui_module
 from shipcheck import uiwalk
 from shipcheck import wire
 from shipcheck.core import exporter
+from shipcheck.core.formats import layout_stress
 from shipcheck.core.formats import ui_contrast
 from shipcheck.core.ui import backdrop
 from shipcheck.core.ui import colours
 from shipcheck.core.ui import contrast_export
 from shipcheck.core.ui import contrast_screen
+from shipcheck.core.ui import layout_screen
 from shipcheck.core.ui import ledger as ledger_module
 from shipcheck.core.ui import marks
 
@@ -176,8 +178,13 @@ def check_the_class_table_is_data_the_game_extends_and_the_most_specific_class_w
     merged = marks.table({"Label": {"contrast": "text"}, "Text": {"contrast": "unmarked"}})["table"]
     eq(merged["Label"], "text", "an own class added")
     eq(merged["Text"], "unmarked", "a default overridden")
-    for bad in [[], {"X": 1}, {"X": {"layout": "text"}}, {"X": {"contrast": "nothing"}}, {"X": {"contrast": 1}}, {"1x": {"contrast": "text"}}, {5: {}}]:
+    for bad in [[], {"X": 1}, {"X": {"layout": "nothing"}}, {"X": {"layout": 1}}, {"X": {"layout": "text", "nothing": "text"}}, {"X": {"contrast": "button"}}, {"X": {"layout": "exempt"}}, {"X": {"contrast": "nothing"}}, {"X": {"contrast": 1}}, {"1x": {"contrast": "text"}}, {5: {}}]:
         eq(marks.table(bad), {"problem": "ui_classes"}, "refused: " + repr(bad))
+    laid = marks.table({"Panel": {"layout": "container"}, "Text": {"layout": "unmarked", "contrast": "text"}})
+    eq(laid["layout"]["Panel"], "container", "an own layout class added")
+    eq(laid["layout"]["Text"], "unmarked", "a default layout entry overridden")
+    eq(marks.table({})["layout"], marks.LAYOUT_CLASSES, "the layout defaults")
+    eq(laid["table"]["Text"], "text", "the contrast column of the same entry is its own")
     eq(marks.lookup(marks.CONTRAST_CLASSES, ["Button", "Window", "Container"]), "structure", "a Button is listed before the Window it is")
     eq(marks.lookup(marks.CONTRAST_CLASSES, ["Gadget", "Text"]), "text", "the first listed class of the chain")
     eq(marks.lookup(marks.CONTRAST_CLASSES, ["Gadget"]), "unmarked", "an unknown class is unmarked")
@@ -439,6 +446,207 @@ def check_the_caps_of_the_format_split_the_files_or_refuse_the_export():
     eq(refused["problems"], [{"code": "exporter.limit_exports", "count": 5, "limit": 4}], "with the limit")
 
 
+# ---------------------------------------------------------------- the layout export over node records
+
+def layout_node(path, parent=-1, classes=("Text",), box=(0, 0, 100, 20), **members):
+    node = contrast_node(path, parent, classes, **members)
+    node["box"] = list(box)
+    return node
+
+
+def laid(nodes, table=None):
+    ledger = ledger_module.Ledger()
+    return layout_screen.screen(nodes, ledger, table or marks.LAYOUT_CLASSES), ledger
+
+
+def check_the_layout_verdict_of_a_node_is_a_mark_then_the_table_and_otherwise_unmarked():
+    table = marks.LAYOUT_CLASSES
+    base = {"marks": {}, "classes": ["Text", "Displayable"], "disabled": False, "clips": False, "path": "p"}
+    eq(marks.layout(base, table), {"state": "export", "kind": "text", "interactive": False, "assumed": True}, "a text by the table is assumed")
+    button = dict(base, classes=["Button", "Window"])
+    eq(marks.layout(button, table), {"state": "export", "kind": "button", "interactive": True, "assumed": True}, "a button is interactive (Button before Window)")
+    eq(marks.layout(dict(button, disabled=True), table)["interactive"], False, "a disabled button is not interactive")
+    eq(marks.layout(dict(base, classes=["Image"]), table)["kind"], "image", "an image")
+    eq(marks.layout(dict(base, classes=["Window"]), table), {"state": "structure"}, "a window has nothing to judge")
+    eq(marks.layout(dict(base, classes=["Window"], clips=True), table), {"state": "export", "kind": "container", "interactive": False, "assumed": True}, "a structure that clips is a container, so the clip is kept")
+    eq(marks.layout(dict(base, classes=["Viewport", "Container"]), table)["kind"], "container", "a viewport is a container")
+    eq(marks.layout(dict(base, classes=["Gadget"]), table), {"state": "unmarked"}, "an unknown class is unmarked")
+    eq(marks.layout(dict(base, marks={"layout": "button"}), table), {"state": "unmarked"}, "a button mark on a text class needs `interactive` too")
+    eq(marks.layout(dict(base, marks={"layout": "button", "interactive": True}), table), {"state": "export", "kind": "button", "interactive": True, "assumed": False}, "both marks: nothing assumed")
+    eq(marks.layout(dict(base, classes=["Gadget"], marks={"decor": True}), table), {"state": "export", "kind": "decor", "interactive": False, "assumed": False}, "a decor mark")
+    eq(marks.layout(dict(button, marks={"interactive": False}), table)["interactive"], False, "an interactive mark overrides the class")
+    own = marks.table({"Gadget": {"layout": "button"}})["layout"]
+    eq(marks.layout(dict(base, classes=["Gadget"]), own)["kind"], "button", "the game's own class table")
+
+
+def check_a_layout_element_has_its_box_kind_parent_and_clip_and_no_z_or_overflow():
+    nodes = [
+        layout_node("", classes=("ScreenDisplayable",), box=(0, 0, 800, 600)),
+        layout_node("Window.0", 0, ("Window",), (0, 0, 300, 200)),
+        layout_node("Window.0/Button.0", 1, ("Button", "Window"), (10, 20, 120, 40)),
+        layout_node("Window.0/Button.0/Text.0", 2, ("Text",), (14, 22, 57, 27), marks={"id": "go"}),
+        layout_node("Window.0/Viewport.1", 1, ("Viewport", "Container"), (0, 100, 300, 100), clips=True),
+        layout_node("Window.0/Viewport.1/Image.0", 4, ("Image",), (0, 100, 300, 400)),
+    ]
+    found, ledger = laid(nodes)
+    eq(found["problems"], [], "no problem")
+    eq(found["elements"], [
+        {"id": "Window.0/Button.0", "kind": "button", "interactive": True, "x": 10, "y": 20, "w": 120, "h": 40},
+        {"id": "go", "kind": "text", "interactive": False, "x": 14, "y": 22, "w": 57, "h": 27, "parent": "Window.0/Button.0"},
+        {"id": "Window.0/Viewport.1", "kind": "container", "interactive": False, "x": 0, "y": 100, "w": 300, "h": 100,
+         "clip": {"x": 0, "y": 100, "w": 300, "h": 100}, "scrolls": True},
+        {"id": "Window.0/Viewport.1/Image.0", "kind": "image", "interactive": False, "x": 0, "y": 100, "w": 300, "h": 400, "parent": "Window.0/Viewport.1"},
+    ], "the boxes as the walk gave them, the nearest exported ancestor as parent (the structure above is skipped), a clip, scrolls")
+    eq(found["counts"], {"hidden": 0, "skipped": 0, "structure": 2, "omitted": 0, "assumed": 4}, "counts")
+    eq(found["interactive"], 1, "one interactive element")
+    for element in found["elements"]:
+        ok("z" not in element and "textOverflow" not in element, "no z (the document order is the draw order) and no overflow member")
+
+
+def check_a_layout_node_that_is_hidden_skipped_unmarked_or_marked_wrongly_is_counted_never_guessed():
+    nodes = [
+        layout_node("Window.0", classes=("Window",)),
+        layout_node("Window.0/Text.0", 0, box=(0, 0, 0, 20)),
+        layout_node("Window.0/Text.1", 0, tint=[255, 255, 255, 0]),
+        layout_node("Window.0/Text.2", 0, visible=False),
+        layout_node("Window.0/Text.3", 0, marks={"skip": True}),
+        layout_node("Window.0/Text.3/Text.0", 4),
+        layout_node("Window.0/Text.4/Gadget.0", 0, classes=("Gadget",)),
+        layout_node("Window.0/Text.5", 0),
+    ]
+    found, ledger = laid(nodes)
+    eq([element["id"] for element in found["elements"]], ["Window.0/Text.5"], "only the plain text is an element")
+    eq(found["counts"], {"hidden": 3, "skipped": 2, "structure": 1, "omitted": 1, "assumed": 1}, "empty box, zero alpha and invisible are hidden; skip takes its children")
+    eq([note["code"] for note in ledger.all()], ["exporter.element_unmarked", "exporter.element_assumed"], "the unknown class is said, never exempted")
+    wrong = laid([layout_node("Text.0", marks={"layout": "exempt"})])[0]
+    eq(wrong["problems"], [{"code": "exporter.mark_invalid", "path": "Text.0", "key": "layout"}], "a kind of the other format")
+    scroll = laid([layout_node("Text.0", marks={"scrolls": True})])[0]
+    eq(scroll["problems"], [{"code": "exporter.mark_invalid", "path": "Text.0", "key": "scrolls"}], "scrolls declared on a node that does not clip")
+    unclipped = laid([layout_node("Viewport.0", classes=("Viewport",))])[0]
+    eq(unclipped["elements"][0].get("scrolls"), None, "a viewport that does not clip does not scroll")
+    far = laid([layout_node("Text.0", box=(0, 0, 1000001, 20))])
+    eq(far[0]["elements"], [], "a box over the format's range is left out")
+    eq([note["code"] for note in far[1].all()], ["exporter.element_unresolved"], "and said")
+    eq(laid([layout_node("Text.0", marks={"id": "a b"})])[0]["problems"], [{"code": "exporter.id_invalid", "path": "Text.0"}], "an id that is not the grammar is refused, never rewritten")
+    many = laid([layout_node("Text.%d" % i, marks={"layout": "exempt"}) for i in range(60)])[0]
+    eq(len(many["problems"]), 20, "the problems are capped")
+
+
+def layout_config(**extra):
+    base = {"screens": [declared_screen()]}
+    base.update(extra)
+    return base
+
+
+def layout_shots():
+    nodes = [layout_node("Window.0", classes=("Window",), box=(0, 0, 300, 200)), layout_node("Window.0/Button.0", 0, ("Button", "Window"), (10, 20, 120, 40))]
+    return [{"screen": "hud", "nodes": nodes}]
+
+
+def check_the_layout_export_builds_the_model_of_the_format_and_writes_it_byte_for_byte():
+    built = contrast_export.layout(layout_config(name="My\x01 Game", engine="Ren'Py 8.6.2"), layout_shots(), [800, 600])
+    eq(built["problems"], [], "no problem")
+    eq(built["summary"], {"files": 1, "screens": 1, "elements": 1, "counts": {"hidden": 0, "skipped": 0, "structure": 1, "omitted": 0, "assumed": 1}}, "summary")
+    model = built["files"][0]["model"]
+    eq(built["files"][0]["id"], "layout_stress", "the format")
+    eq(model["layouts"], [{"screen": "hud", "viewport": {"width": 800, "height": 600}, "elements": [
+        {"id": "Window.0/Button.0", "kind": "button", "interactive": True, "x": 10, "y": 20, "w": 120, "h": 40}]}], "one layout at the given size, no safe area")
+    eq(model["export"], {"name": "My Game", "engine": "Ren'Py 8.6.2"}, "labels cleaned")
+    eq(model["x-exporter"], exporter.signature(), "the label")
+    eq(layout_stress.validate(model), [], "the format's own validator accepts it")
+    folder = scratch("uilayout")
+    written = contrast_export.write(built, folder)
+    eq([os.path.basename(path) for path in written["paths"]], ["ui-001.layout-stress.json"], "the next free name of the series")
+    with open(written["paths"][0], "rb") as stream:
+        data = stream.read()
+    eq(exporter.encode("layout_stress", vectors.parse(data.decode("utf-8")))["bytes"], data, "the canonical bytes")
+
+
+def check_the_layout_safe_area_comes_from_the_insets_and_is_refused_when_it_does_not_fit():
+    shots = layout_shots()
+
+    def first(config, size=(800, 600)):
+        return contrast_export.layout(config, shots, list(size))
+
+    area = first(layout_config(safe_area={"left": 10, "top": 20, "right": 30, "bottom": 40}))["files"][0]["model"]["layouts"][0]
+    eq(area["safeArea"], {"x": 10, "y": 20, "w": 760, "h": 540}, "the insets give the rectangle")
+    eq("safeArea" in first(layout_config(safe_area={}))["files"][0]["model"]["layouts"][0], False, "no inset, no safe area")
+    eq("safeArea" in first(layout_config(safe_area={"left": 0, "top": 0}))["files"][0]["model"]["layouts"][0], False, "all zero, none")
+    refused = [{"code": "exporter.config_invalid", "key": "safe_area"}]
+    for bad in [{"left": -1}, {"middle": 1}, {"left": True}, {"left": 1.5}, [], "10"]:
+        eq(first(layout_config(safe_area=bad))["problems"], refused, "refused: " + repr(bad))
+    eq(first(layout_config(safe_area={"left": 400, "right": 400}))["problems"], refused, "no pixel left in the width")
+    eq(first(layout_config(safe_area={"top": 300, "bottom": 300}))["problems"], refused, "no pixel left in the height")
+    for size in [(0, 600), (800,), (800, 600, 1), (800.0, 600), (True, 600), (32769, 600)]:
+        eq(first(layout_config(), size)["problems"], [{"code": "exporter.config_invalid", "key": "size"}], "a size that is not two whole pixel counts: " + repr(size))
+    eq(contrast_export.layout(layout_config(), shots, "800x600")["problems"], [{"code": "exporter.config_invalid", "key": "size"}], "a size that is not a list")
+    eq(contrast_export.layout({"screens": []}, shots, [800, 600])["problems"], [{"code": "exporter.config_invalid", "key": "screens"}], "a wrong config")
+    eq(contrast_export.contrast(layout_config(safe_area={"left": 1}), shots)["ok"], True, "the contrast export does not use the insets")
+
+
+def check_regression_a_failed_second_write_removes_the_first_file_and_a_failed_removal_is_reported():
+    config = layout_config()
+    first = contrast_export.contrast(config, shot_for(good_nodes()))
+    second = contrast_export.layout(config, layout_shots(), [800, 600])
+    merged = {"ok": True, "files": first["files"] + second["files"], "problems": [], "notes": [], "summary": {}}
+    eq([file["id"] for file in merged["files"]], ["ui_contrast", "layout_stress"], "two files, the contrast first")
+    real_write = contrast_export.exporter.write
+    real_remove = os.remove
+    calls = []
+
+    def fail_second(id, model, where, stem=""):
+        calls.append(id)
+        if len(calls) == 2:
+            return {"ok": False, "path": "", "problems": [{"code": "exporter.write_failed", "name": "x", "step": "rename", "error": 28}]}
+        return real_write(id, model, where, stem)
+
+    def refuse(path):
+        raise OSError(13, "denied")
+
+    try:
+        contrast_export.exporter.write = fail_second
+        folder = scratch("uifail1")
+        result = contrast_export.write(merged, folder)
+        eq(result["ok"], False, "the second write failed")
+        eq(result["problems"][0]["code"], "exporter.write_failed", "its own problem first")
+        eq(len(result["problems"]), 1, "and nothing else when the first file could be removed")
+        eq(os.listdir(folder), [], "no file is left: both or neither")
+        eq(result["paths"], [], "and no path is reported")
+        calls.clear()
+        os.remove = refuse
+        folder = scratch("uifail2")
+        stuck = contrast_export.write(merged, folder)
+    finally:
+        contrast_export.exporter.write = real_write
+        os.remove = real_remove
+    eq([problem["code"] for problem in stuck["problems"]], ["exporter.write_failed", "exporter.cleanup_failed"], "a removal that fails is reported, never silent")
+    eq(stuck["problems"][1]["name"], "ui-001.ui-contrast.json", "naming the file left behind")
+    eq(os.listdir(folder), ["ui-001.ui-contrast.json"], "which is the one that stayed")
+
+
+def check_the_layout_caps_of_the_format_refuse_the_export_and_strict_refuses_an_omission():
+    many = [layout_node("Window.0", classes=("Window",), box=(0, 0, 300, 200))] + [
+        layout_node("Window.0/Text.%d" % i, 0, box=(0, 0, 10, 10), marks={"id": "t%d" % i}) for i in range(layout_stress.MAX_ELEMENTS + 1)]
+    over = contrast_export.layout(layout_config(), [{"screen": "hud", "nodes": many}], [800, 600])
+    eq(over["ok"], False, "a layout over the element cap is refused")
+    eq(over["problems"][0]["code"], "exporter.limit_elements", "with its code")
+    buttons = [layout_node("Button.%d" % i, -1, ("Button", "Window"), (0, 0, 10, 10), marks={"id": "b%d" % i}) for i in range(layout_stress.MAX_INTERACTIVE + 1)]
+    pressed = contrast_export.layout(layout_config(), [{"screen": "hud", "nodes": buttons}], [800, 600])
+    eq(pressed["problems"][0]["code"], "exporter.limit_interactive", "more interactive elements than the format allows")
+    eq(pressed["problems"][0]["limit"], layout_stress.MAX_INTERACTIVE, "with the limit")
+    wide = [layout_node("Text.%d" % i, box=(0, 0, 10, 10), marks={"id": "t%d" % i}) for i in range(layout_stress.MAX_ELEMENTS)]
+    six = [{"id": "s%d" % i, "screen": "hud"} for i in range(11)]
+    split = contrast_export.layout({"screens": six}, [{"screen": "s%d" % i, "nodes": wide} for i in range(11)], [800, 600])
+    eq([len(file["model"]["layouts"]) for file in split["files"]], [10, 1], "layouts that together pass the cap of 10000 elements are two files")
+    eq([file["stem"] for file in split["files"]], ["ui", "ui"], "in the same series")
+    gadget = layout_shots()[0]["nodes"] + [layout_node("Gadget.1", classes=("Gadget",))]
+    eq(contrast_export.layout(layout_config(), [{"screen": "hud", "nodes": gadget}], [800, 600])["ok"], True, "an omission is only counted by default")
+    strict = contrast_export.layout(layout_config(strict=True), [{"screen": "hud", "nodes": gadget}], [800, 600])
+    eq(strict["problems"], [{"code": "exporter.strict_failed", "count": 1}], "strict refuses it, with the count")
+    eq(contrast_export.layout(layout_config(strict=True), layout_shots(), [800, 600])["ok"], True, "assumptions are not omissions")
+    eq(contrast_export.layout(layout_config(), [], [800, 600])["files"][0]["model"]["layouts"], [{"screen": "hud", "viewport": {"width": 800, "height": 600}, "elements": []}], "no shot is an empty layout")
+
+
 # ---------------------------------------------------------------- the walk
 
 def check_the_walk_gives_boxes_in_whole_pixels_classes_most_specific_first_and_paths():
@@ -463,6 +671,61 @@ def check_a_fractional_box_is_the_floor_of_the_origin_and_the_ceiling_of_the_far
     eq(uiwalk.box(-0.5, -0.5, 1, 1), [-1, -1, 2, 2], "negative origins floor")
     eq(uiwalk.box(0, 0, 0, 0), [0, 0, 0, 0], "an empty box")
     eq([uiwalk.alpha255(value) for value in [0.0, 1.0, 0.5, 2.0, -1.0]], [0, 255, 128, 255, 0], "an alpha is an integer from 0 to 255")
+
+
+class Viewport(MultiBox):
+    pass
+
+
+class Frame(Displayable):
+    pass
+
+
+def check_a_viewport_clips_by_its_class_and_everything_below_it_is_cropped():
+    inner, inner_render = text_render("one", 0, 0, 200.0, 60.0)
+    beside, beside_render = text_render("beside", 0, 0, 60.0, 27.0)
+    viewport = Viewport()
+    view_render = child(Render([viewport], [inner_render], 200.0, 60.0), 300, 400)
+    root = Render([ScreenDisplayable()], [view_render, child(beside_render[0], 0, 0)], 800.0, 600.0)
+    found = uiwalk.walk(root, Render, {}, "s", {})
+    nodes = {node["path"]: node for node in found["nodes"]}
+    eq(sorted(nodes), ["", "Text.1", "Viewport.0", "Viewport.0/Text.0"], "the nodes")
+    eq(nodes["Viewport.0"]["clips"], True, "the render of a viewport sets no clipping flag, so the class says it clips")
+    eq(nodes["Viewport.0"]["cropped"], False, "the viewport itself has its own box")
+    eq(nodes["Viewport.0/Text.0"]["cropped"], True, "what is below it is a crop piece")
+    eq(nodes["Text.1"]["cropped"], False, "a sibling of the viewport is not")
+    eq(nodes["Viewport.0/Text.0"]["clips"], False, "and the text clips nothing")
+
+
+def check_the_background_a_window_draws_is_marked_so_and_a_layout_leaves_it_out():
+    background = Frame()
+    window = Window(background=background)
+    label, label_render = text_render("hello", 5, 5, 40.0, 27.0)
+    shown = Render([window], [child(Render([background], [], 80.0, 37.0)), label_render], 80.0, 37.0)
+    root = Render([ScreenDisplayable()], [child(shown, 10, 10)], 800.0, 600.0)
+    found = uiwalk.walk(root, Render, {}, "s", {})
+    eq([(node["path"], node["background"]) for node in found["nodes"]], [("", False), ("Window.0", False), ("Window.0/Frame.0", True), ("Window.0/Text.1", False)],
+       "only the style's background of the window is marked")
+    built, ledger = laid(found["nodes"])
+    eq([element["id"] for element in built["elements"]], ["Window.0/Text.1"], "the text is the element; the Frame behind it is a layer")
+    eq(built["counts"]["structure"], 3, "the screen, the window and its background are structure")
+    declared = laid([dict(node, marks={"layout": "image"}) if node["path"] == "Window.0/Frame.0" else node for node in found["nodes"]])[0]
+    eq("Window.0/Frame.0" in [element["id"] for element in declared["elements"]], True, "a layout mark still makes it an element")
+
+
+def check_a_layout_leaves_out_what_is_below_a_viewport_and_says_scrolled():
+    inner, inner_render = text_render("one", 0, 0, 200.0, 60.0)
+    view_render = child(Render([Viewport()], [inner_render], 200.0, 60.0), 300, 400)
+    root = Render([ScreenDisplayable()], [view_render], 800.0, 600.0)
+    nodes = uiwalk.walk(root, Render, {}, "s", {})["nodes"]
+    built, ledger = laid(nodes)
+    eq(built["elements"], [{"id": "Viewport.0", "kind": "container", "interactive": False, "x": 300, "y": 400, "w": 200, "h": 60,
+                            "clip": {"x": 300, "y": 400, "w": 200, "h": 60}, "scrolls": True}], "the viewport is a container that clips and scrolls; its text is not an element")
+    eq(built["counts"]["omitted"], 1, "the text is counted")
+    notes = ledger.all()
+    eq([(note["code"], note.get("reason")) for note in notes if note["code"] == "exporter.element_unresolved"], [("exporter.element_unresolved", "scrolled")], "and said, with its reason")
+    strict = contrast_export.layout({"screens": [declared_screen()], "strict": True}, [{"screen": "hud", "nodes": nodes}], [800, 600])
+    eq(strict["problems"], [{"code": "exporter.strict_failed", "count": 1}], "strict refuses a layout that left an element out")
 
 
 def check_a_text_reads_its_style_and_a_flat_window_background_is_a_layer():
@@ -566,13 +829,14 @@ def check_a_screen_over_the_node_cap_is_a_problem_not_a_slow_walk():
 # ---------------------------------------------------------------- the export in the seam, with a fake engine
 
 class FakeEngine:
-    def __init__(self, missing=False, fail_capture=False):
+    def __init__(self, missing=False, fail_capture=False, size=(1280, 720)):
         self.events = []
+        self.screen_size = size
         self.missing = missing
         self.fail_capture = fail_capture
 
     def size(self):
-        return 1280, 720
+        return self.screen_size
 
     def show(self, declared):
         self.events.append("show " + declared["screen"])
@@ -595,6 +859,7 @@ class UiSettings(Settings):
     ui_marks = {}
     ui_classes = {}
     ui_backdrop = ""
+    ui_safe_area = {}
     ui_strict = False
     ui_stem = ""
     manifest = {}
@@ -625,7 +890,7 @@ def check_the_ui_export_shows_settles_walks_hides_and_writes_the_file():
     codes = [note["code"] for note in result["notes"]]
     ok("exporter.element_assumed" in codes, "the assumption is said")
     ok(any("exporter.element_assumed" in line for line in host.lines), "and logged")
-    eq(os.listdir(out), ["ui-001.ui-contrast.json"], "one file, no spool")
+    eq(sorted(os.listdir(out)), ["ui-001.layout-stress.json", "ui-001.ui-contrast.json"], "the two files, no spool")
 
 
 def check_a_tagged_text_without_a_declared_colour_is_counted_and_left_out_of_the_file():
@@ -658,7 +923,7 @@ def check_the_default_output_folder_is_made_in_a_developer_build_and_removed_whe
     base = scratch("uibase")
     result = ui_for(Host(basedir=base, gamedir=base + "/game")).run(lambda: None)
     eq(result["state"], "written", "written")
-    eq(os.listdir(base + "/shipcheck-out"), ["ui-001.ui-contrast.json"], "in shipcheck-out of the project")
+    eq(sorted(os.listdir(base + "/shipcheck-out")), ["ui-001.layout-stress.json", "ui-001.ui-contrast.json"], "in shipcheck-out of the project")
     fresh = scratch("uibase2")
     bad = ui_for(Host(basedir=fresh, gamedir=fresh + "/game"), ui_stem="a b")
     eq(bad.run(lambda: None)["problems"], [{"code": "exporter.config_invalid", "key": "stem"}], "a bad setting is refused before any folder is made")
@@ -683,13 +948,20 @@ def check_a_wrong_table_is_refused_by_its_name_and_a_mark_with_no_node_refuses_t
     eq(os.listdir(out), [], "nothing was written")
 
 
-def check_regression_ui_marks_the_contrast_builder_never_reads_are_refused():
+def check_regression_a_ui_mark_no_builder_reads_is_refused_and_the_layout_marks_are_read():
     out = scratch("ui6")
-    for mark in [{"layout": "button"}, {"interactive": True}, {"scrolls": True}]:
+    for mark in [{"nothing": 1}, {"fg2": "#ffffff"}, {"z": 3}, {"textOverflow": True}]:
         result = ui_for(Host(), out_dir=out, ui_marks={"hud/score": mark}).run(lambda: None)
         eq(result["problems"], [{"code": "exporter.config_invalid", "key": "ui_marks"}], "refused, not silently ignored: " + repr(mark))
     eq(os.listdir(out), [], "nothing was written")
-    ok(ui_for(Host(), out_dir=out, ui_marks={"hud/score": {"fg": "#ffffff", "bg": "#000000", "weight": 700, "id": "s", "skip": False, "decor": False, "contrast": "text"}}).run(lambda: None)["state"] == "written", "every contrast mark is accepted")
+    every = {"fg": "#ffffff", "bg": "#000000", "weight": 700, "id": "s", "skip": False, "decor": False, "contrast": "text", "layout": "text", "interactive": False, "scrolls": False}
+    result = ui_for(Host(), out_dir=out, ui_marks={"hud/score": every}).run(lambda: None)
+    eq(result["problems"], [], "every mark of either builder is accepted")
+    shown = ui_for(Host(), out_dir=out, ui_marks={"hud/score": {"layout": "button", "interactive": True, "id": "play"}}).run(lambda: None)
+    eq(shown["state"], "written", "the layout marks are read")
+    layout = [path for path in shown["files"] if path.endswith(".layout-stress.json")][0]
+    elements = {element["id"]: element for element in vectors.parse(vectors.read_text(layout))["layouts"][0]["elements"]}
+    eq((elements["play"]["kind"], elements["play"]["interactive"]), ("button", True), "the layout mark decided the element")
 
 
 def check_regression_a_refused_export_is_not_a_success_for_the_testcase():
@@ -706,6 +978,74 @@ def check_regression_a_refused_export_is_not_a_success_for_the_testcase():
     ui_module.instance = good
     ok(ui_module.succeeded(), "the module entry point answers for the installed seam")
     ui_module.instance = None
+
+
+def layout_model(result):
+    paths = [path for path in result["files"] if path.endswith(".layout-stress.json")]
+    eq(len(paths), 1, "one layout file")
+    return vectors.parse(vectors.read_text(paths[0]))
+
+
+def check_the_ui_export_writes_the_layout_beside_the_contrast_at_the_virtual_size():
+    out = scratch("ui8")
+    export = ui_for(Host(), FakeEngine(), out_dir=out, ui_safe_area={"left": 16, "top": 9, "right": 16, "bottom": 9})
+    result = export.run(lambda: None)
+    eq(result["problems"], [], "no problem")
+    eq(sorted(os.path.basename(path) for path in result["files"]), ["ui-001.layout-stress.json", "ui-001.ui-contrast.json"], "both files, one run")
+    eq(result["files"][0].endswith(".ui-contrast.json"), True, "the contrast first")
+    ok(export.succeeded(), "a success for the testcase")
+    eq(sorted(result["summary"]), ["contrast", "layout"], "a summary of each")
+    layout = layout_model(result)["layouts"][0]
+    eq(layout["screen"], "hud", "the screen id of the table")
+    eq(layout["viewport"], {"width": 1280, "height": 720}, "the virtual size the engine gave, no other")
+    eq(layout["safeArea"], {"x": 16, "y": 9, "w": 1248, "h": 702}, "the declared insets")
+    elements = {element["id"]: element for element in layout["elements"]}
+    eq(sorted(elements), ["MultiBox.0/Window.0/MultiBox.1/Button.1", "go", "score", "tagged"], "the elements the table decides; the textbutton's text keeps its widget id")
+    eq(elements["score"], {"id": "score", "kind": "text", "interactive": False, "x": 20, "y": 20, "w": 120, "h": 29}, "the box of the walk, the offsets summed down the tree")
+    eq((elements["MultiBox.0/Window.0/MultiBox.1/Button.1"]["kind"], elements["MultiBox.0/Window.0/MultiBox.1/Button.1"]["interactive"]), ("button", True), "a button is interactive")
+    eq(elements["go"]["parent"], "MultiBox.0/Window.0/MultiBox.1/Button.1", "the text is the button's child")
+    eq("parent" in elements["score"], False, "a root element has no parent")
+    eq(elements["tagged"]["kind"], "text", "a tagged text is a box all the same: only its colour is unresolvable")
+    eq(export.engine.events, ["show hud", "capture 1280x720", "hide hud"], "one capture serves both exports")
+
+
+def check_a_second_run_at_another_virtual_size_writes_a_layout_at_that_size():
+    out = scratch("ui9")
+    sizes = []
+    for size in [(1280, 720), (640, 360)]:
+        result = ui_for(Host(), FakeEngine(size=size), out_dir=out).run(lambda: None)
+        eq(result["state"], "written", "written at %r" % (size,))
+        sizes.append(layout_model(result)["layouts"][0]["viewport"])
+    eq(sizes, [{"width": 1280, "height": 720}, {"width": 640, "height": 360}], "each run is laid out at the size the engine reported")
+    eq(sorted(os.listdir(out)), ["ui-001.layout-stress.json", "ui-001.ui-contrast.json", "ui-002.layout-stress.json", "ui-002.ui-contrast.json"], "never overwritten: the next number of each series")
+
+
+def check_a_layout_that_is_refused_writes_neither_file_and_is_not_a_success():
+    out = scratch("ui10")
+    export = ui_for(Host(), out_dir=out, ui_marks={"hud/score": {"scrolls": True}})
+    result = export.run(lambda: None)
+    eq(result["state"], "failed", "the layout builder refuses a scrolls mark on a node that does not clip")
+    eq(result["problems"][0]["code"], "exporter.mark_invalid", "with the code of the mark")
+    eq(os.listdir(out), [], "the contrast file was not written either: all or nothing")
+    ok(export.finished() and not export.succeeded(), "finished, not a success: the testcase ends non-zero")
+    insets = ui_for(Host(), out_dir=out, ui_safe_area={"left": 1000, "right": 1000}).run(lambda: None)
+    eq(insets["problems"], [{"code": "exporter.config_invalid", "key": "safe_area"}], "insets that leave no pixel at the virtual size")
+    eq(os.listdir(out), [], "nothing was written")
+    wrong = ui_for(Host(), out_dir=out, ui_safe_area={"left": -1}).run(lambda: None)
+    eq(wrong["problems"], [{"code": "exporter.config_invalid", "key": "safe_area"}], "a negative inset")
+    eq(ui_for(Host(), out_dir=out, ui_classes={"Button": {"layout": "nothing"}}).run(lambda: None)["problems"], [{"code": "exporter.config_invalid", "key": "ui_classes"}], "a wrong layout class table")
+    strict = ui_for(Host(), out_dir=out, ui_strict=True).run(lambda: None)
+    eq(strict["state"], "failed", "strict still refuses the omissions of the contrast file")
+    eq(os.listdir(out), [], "and no layout file is left")
+
+
+def check_the_game_class_table_decides_the_layout_kinds_of_its_own_classes():
+    out = scratch("ui11")
+    classes = {"MultiBox": {"layout": "container"}, "Text": {"layout": "unmarked"}}
+    result = ui_for(Host(), out_dir=out, ui_classes=classes, ui_marks={"hud/score": {"layout": "text", "interactive": False}}).run(lambda: None)
+    eq(result["state"], "written", "written")
+    ids = sorted(element["id"] for element in layout_model(result)["layouts"][0]["elements"])
+    eq(ids, ["MultiBox.0", "MultiBox.0/Window.0/MultiBox.1", "MultiBox.0/Window.0/MultiBox.1/Button.1", "score"], "the box class is now a container, the button stays one, and the texts are unmarked but the declared one")
 
 
 def check_a_screen_that_is_not_shown_and_an_engine_failure_are_reported_and_the_screen_is_hidden():
