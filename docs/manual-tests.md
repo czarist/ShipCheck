@@ -142,3 +142,54 @@ One line per run. **A version may be added to the README's supported list only b
 | Date | Unreal version | Platform | Plugin version | Tester | Steps failed (numbers) and what was seen |
 | --- | --- | --- | --- | --- | --- |
 | (none yet) | | | | | |
+
+## 4. Ren'Py exporters (`exporters/renpy`, task E30)
+
+**Why this exists.** Unlike Unity and Unreal, the Ren'Py plugin **really runs in the engine in CI**: Ren'Py 8.6.2 on Linux x86_64, headless, in Docker (Xvfb, the software renderer, the dummy audio driver): the audio callback, the sampler, the commands, the screen walk, a real `launcher distribute` and the plugin in a built package (`docs/exporters.md` 14.3, levels 1 to 5). **The label is "Ren'Py 8.6.2 tested in CI on Linux x86_64 (headless); Windows, macOS, a real GPU or audio device and other versions not tested".** This list is what CI cannot show: Windows and macOS (the SDK holds their interpreters, nothing in CI runs them), a real GPU renderer, a real audio device, a game that is not the fixture, and other Ren'Py versions. **No platform, renderer or Ren'Py version may be added to the README's or the release notes' tested list before this checklist was run on it and the result written in the table at the end.**
+
+**What you need.** A real Ren'Py 8.6.2 project of yours (a game with its own images, fonts, sounds and screens, not the fixture), the SDK on the machine under test (Windows 10 or 11 for the Windows steps; a Linux desktop with a GPU for R7), the plugin zip of the tag under test (`shipcheck-renpy-<VERSION>.zip`, or `make -C exporters package-renpy` from the repository) and ShipCheck (desktop app or a stack) to read the files. `<VERSION>` is the version of the tag.
+
+### 4.1 Install, guard and distribution
+
+| # | Step | Expected |
+| --- | --- | --- |
+| R1 | Unzip the package into your project's `game/` so that `game/shipcheck/__init__.py` exists. Run the launcher's **Lint** on the project, then start the game. | Lint reports no error from `shipcheck`; the game starts and plays as before; nothing is written anywhere (no capture starts by itself) and the log has no `shipcheck` line. |
+| R2 | Make a distribution (**Build Distributions**, the Windows and Linux package, or `launcher distribute <project> --package pc --format directory --destination <dir>`). List the built `game/` folder. | **No `game/shipcheck` folder and no file of the plugin in the package** (the `build.classify` line of `seam.rpy`; CI proved it on the fixture only). Write down every file the build holds that you did not expect. |
+| R3 | Delete the exclusion line of `seam.rpy`, build again, and run the built game with `shipcheck_capture --out <absolute folder> --kinds audio` (Windows: `<game>.exe <package folder> shipcheck_capture ...`; the package launcher takes the package folder first, as CI measured on Linux). Then set `shipcheck_settings.release_capture = True`, build, and run again. | The first run says `exporter.release_blocked` and writes nothing; the second writes an audio cue file. **Write down whether `config.developer` is false in your built game on Windows** (CI measured it false on Linux), and the exit status of the refused run (0 on Linux). |
+
+### 4.2 Build manifest
+
+| # | Step | Expected |
+| --- | --- | --- |
+| R4 | On **Windows**, set `shipcheck_settings.manifest` (rules, `ignore`, `references`) in an `init python` block of your own, then run the SDK's `renpy.exe <project> shipcheck_manifest --folder C:\absolute\build\folder` over the folder of R2. Pick three files and run `Get-FileHash -Algorithm SHA256` on them. Run it again, then with `--folder` under the project's `game\`, then with a relative folder. | Exit 0 and `shipcheck.manifest.json` in the folder, with the log line of the write. The three hashes and sizes equal the manifest's; paths use `/`; **no drive letter, user name or absolute path anywhere in the file**. The second run, the folder under `game\` and the relative folder are refused (exit 1: `exporter.file_exists`, `exporter.destination_refused`, `exporter.switch_invalid`) and the first manifest is untouched. Zip the folder and run Build Integrity on the zip: no `manifest_invalid`. |
+| R5 | Repeat R4 on a build of a few thousand files and about 1 GiB (your real game) and write down the time. | The manifest is written and Build Integrity reports the files `ok`. Write down the seconds and whether the launcher or the antivirus slowed the walk. |
+
+### 4.3 Runtime capture with a real audio device and a real window
+
+| # | Step | Expected |
+| --- | --- | --- |
+| R6 | In your game declare the cue catalogue (`cues`, `visuals`) and the table of sound files (`files`, `prefixes`), start with `shipcheck.start(out="<absolute folder>", kinds=["audio", "stability"])`, play for five minutes **with a real audio device** (music looped, effects, a queued voice line), call `shipcheck.visual(...)` where the screen shows the matching cue, and stop. Read `*.audio-cues.json` and `*.session-stability.json`. | A cue row for each effect, **a looped file once per repeat**, a queued file when it is opened. **Write down the delay between the row's time and what you hear** (the plugin reports the moment the engine opens the file, not when it is audible; CI used a silent dummy driver). The stability file has the counters you declared; `process_memory` (`memory_resident`) exists on Linux and is **unavailable on Windows** (a default declaration drops it silently; an explicit one says `exporter.source_unavailable`). Write down the cost of `object_count` per call in your game (it walks every tracked object; CI measured the fixture only) and whether the game stutters at your interval. |
+| R7 | On a Linux desktop with a **GPU** and the `gl2` renderer, run R6 again, and run `renpy.sh <project> test shipcheck_export_ui` for your screens with the real renderer, then again with `RENPY_RENDERER=sw`. | The two UI exports of the two renderers have the **same boxes and colours** (CI used `sw` and measured `gl2` on Mesa software only). Write down every difference. |
+| R8 | In the running game press Shift+R (reload) and roll back with the mouse wheel during a capture. | The capture is not rewound by a rollback; a reload finalises the running session (with `auto_start` a new session begins with the next number, otherwise the game must call `shipcheck.start()` again) and never leaves two at once. Write down what your game shows. |
+
+### 4.4 UI export of your own screens
+
+| # | Step | Expected |
+| --- | --- | --- |
+| R9 | List your real screens in `ui_screens` (with `set` for the variables each needs) and add a `say` screen with a sample line. Run `renpy.sh <project> test shipcheck_export_ui` under a display (a real window on Windows is fine). Read the log and the two files. | Both files are written, or the run ends with exit status 1 and says why. The log counts what was left out: **text over an image** (`exporter.background_unknown`), texts with colour or size tags (`exporter.element_unresolved`, `tagged_text`), `Viewport` contents (`scrolled`), unknown classes (`exporter.element_unmarked`). A text you mark with `fg` and `bg` appears with those colours; no pixel is read. Run each file through UI Contrast and Layout Stress: a defect you made on purpose (a grey label, a button moved off the 1280 by 720 screen) appears. Write down which of your screens the exporter could not judge and why. |
+| R10 | Set another `config.screen_width` and `config.screen_height` at init (for example 1920 by 1080) and run the testcase again. On **macOS or a high-DPI Windows display** also run with the window at 150 percent scaling. | A second pair of files at that virtual size (the next number in the series); the layout's viewport is the virtual size whatever the window or the display scale is (CI measured a resized window only). Write down any case where the boxes follow the window. |
+
+### 4.5 Other platforms and versions, round trip
+
+| # | Step | Expected |
+| --- | --- | --- |
+| R11 | **macOS (optional)**: run R1, R4, R6 and R9 with the macOS SDK. Also run R1 on **Ren'Py 8.5 or older** and on a **web or Android build** if you ship one. | Nothing is claimed for either. Write down what works and what fails, with the version, and open an item; the README is not changed by this line alone. |
+| R12 | Put the files from R4, R6 and R9 in one folder per module (or a zip) and run each of the five modules on it in ShipCheck. | Each module is `completed`, with no `*_invalid` and no `*_not_analyzed` finding. A finding for each defect you made on purpose appears. |
+
+### 4.6 Result of a run
+
+One line per run. **A platform, renderer or Ren'Py version may be added to the README's tested list only by a line here with no failed step, written by a person who ran the steps.**
+
+| Date | Ren'Py version | Platform and renderer | Plugin version | Tester | Steps failed (numbers) and what was seen |
+| --- | --- | --- | --- | --- | --- |
+| (none yet) | | | | | |
