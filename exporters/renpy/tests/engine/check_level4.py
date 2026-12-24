@@ -1,0 +1,125 @@
+"""Checks what one level 4 run wrote (docs/exporters.md 14.3, E28), on the SDK's own Python:
+`check_level4.py <tree> <base> <scenario>`. Every written file must be the canonical bytes of its format (the strict reader reads it,
+the validator accepts it, the writer gives the same bytes back). Prints the measured facts it proves, which the report quotes."""
+
+import os
+import sys
+
+
+def main(argv):
+    tree, base, scenario = argv[1], argv[2], argv[3]
+    sys.path.insert(0, tree)
+    os.environ.setdefault("SHIPCHECK_REPO", "/repo")
+    from shipcheck.core import exporter
+    from tests.support import vectors
+
+    folder = base + "/" + scenario
+    out = folder + "/out"
+    failures = []
+
+    def expect(condition, label):
+        print("  %s  %s" % ("ok  " if condition else "FAIL", label))
+        if not condition:
+            failures.append(label)
+
+    def read(name):
+        try:
+            with open(folder + "/" + name, "r") as stream:
+                return stream.read()
+        except OSError:
+            return ""
+
+    def models(suffix, format_id):
+        found = []
+        for name in sorted(os.listdir(out)):
+            if name.endswith(suffix):
+                with open(out + "/" + name, "rb") as stream:
+                    data = stream.read()
+                model = vectors.parse(data.decode("utf-8"))
+                encoded = exporter.encode(format_id, model)
+                expect(encoded["ok"] and encoded["bytes"] == data, name + " is the canonical bytes of its format")
+                found.append(model)
+        return found
+
+    def rows(found, key):
+        return [row for model in found for row in model[key]]
+
+    result = read("result.txt")
+    log = read("engine.log")
+    status = read("status").strip()
+    spools = [name for name in os.listdir(out) if name.endswith(".shipcheck-spool")]
+    audio = models(".audio-cues.json", "audio_cues")
+    stability = models(".session-stability.json", "session_stability")
+    expect(spools == [], "no spool file is left behind")
+    print("  engine exit status %s" % status)
+
+    if scenario == "audio":
+        expect("start=[]" in result and "stop={" in result, "the session started and stopped")
+        cost = [line for line in result.split("\n") if line.startswith("objects_cost_us=")]
+        print("  measured: %s (len(gc.get_objects()), per call, in the real engine)" % (cost[0] if cost else "none"))
+        audio_rows = rows(audio, "audioEvents")
+        door = [row for row in audio_rows if row[1] == 0]
+        step = [row for row in audio_rows if row[1] == 1]
+        alarm = [row for row in audio_rows if row[1] == 2]
+        print("  measured: door (played once, queued once) %d rows, step (looped, queued once) %d rows" % (len(door), len(step)))
+        expect(len(door) >= 2, "a one-shot file and a queued file each reached the callback (door rows >= 2)")
+        expect(len(step) >= 3, "a looped file reaches the callback again at each repeat, and a queued one when opened (step rows >= 3)")
+        expect(len(alarm) == 1 and alarm[0][2] == 3, "the explicit cue with a sector 3 (90 degrees) is one row")
+        times = [row[0] for row in audio_rows]
+        expect(times == sorted(times), "the audio rows are in time order")
+        visuals = rows(audio, "visualEvents")
+        expect(len(visuals) == 1 and visuals[0][1] == 0, "the visual call is one row")
+        expect(not [row for row in audio_rows if row[2] != 0 and row[1] != 2], "no direction on a file report")
+        expect(len(stability) >= 1, "a stability file")
+        series = {}
+        for model in stability:
+            for resource in model["resources"]:
+                series.setdefault(resource["id"], []).extend(resource["samples"])
+        expect(sorted(series) == ["memory", "objects", "rollback"], "the three resources")
+        for key in series:
+            ticks = [sample[0] for sample in series[key]]
+            expect(len(ticks) >= 3 and ticks == sorted(set(ticks)), "%s: %d samples, strictly increasing" % (key, len(ticks)))
+        memory = series.get("memory", [])
+        expect(len(memory) > 0 and all(sample[1] > 1000000 for sample in memory), "live resident memory in bytes")
+        expect(all(sample[1] > 1000 for sample in series.get("objects", [])), "the gc object count")
+    elif scenario == "reload":
+        lines = result.split("\n")
+        print("  " + "\n  ".join(line for line in lines if line))
+        expect("sessions=1" in result and "capture_already_running" in result, "auto_start began one session and a second start was refused")
+        before = [line for line in lines if line.startswith("before_rollback")]
+        after = [line for line in lines if line.startswith("after_rollback")]
+        expect(bool(before) and bool(after), "the rollback ran")
+        if before and after:
+            first = int(before[0].split("samples=")[1])
+            second = int(after[0].split("samples=")[1].split()[0])
+            expect(second >= first, "a rollback does not rewind the capture (samples %d then %d)" % (first, second))
+        expect("after_rollback running=True" in result, "the capture still runs after the rollback")
+        # Measured in the engine (docs/exporters.md 14.11 item 8, E28): a reload runs `config.quit_callbacks`, which finalises the
+        # session; the init blocks then run again and `auto_start` begins a new one. Never two at once.
+        expect("after_reload running=True" in result and "after_reload running=True samples=" in result, "one capture runs after the reload")
+        expect("sessions=2" in [part for line in lines if line.startswith("after_reload") for part in line.split()], "the reload ended the first session and auto_start began the second (sessions=2), never two at once")
+        expect(len(stability) >= 1, "the first session's file was finalised at the reload (a second file exists only if the second session sampled before the stop)")
+    elif scenario == "command":
+        expect("start label" in result, "the true path of register_command let the game start")
+        expect(len(audio) == 1 and len(stability) == 0, "only the audio capture, as --kinds says")
+        expect(sorted(os.listdir(out))[0].startswith("ci_run-001"), "the file stem of --session")
+        expect(len(rows(audio, "audioEvents")) >= 1, "the sound played reached the file")
+    elif scenario == "wrong":
+        expect("exporter.switch_invalid" in log, "the wrong argument is named in the log")
+        expect(result == "" and os.listdir(out) == [], "nothing started and nothing written")
+    elif scenario == "auto":
+        expect(len(audio) == 1 and len(stability) >= 1, "auto_start recorded both captures in developer mode")
+    elif scenario == "release":
+        expect("exporter.release_blocked" in result, "the start is refused in a build that is not a developer build")
+        expect(os.listdir(out) == [], "no file and no spool, even with auto_start set")
+    elif scenario == "release_set":
+        expect("start=[]" in result, "release_capture opens it")
+        expect(len(audio) == 1 and len(rows(audio, "audioEvents")) >= 1, "and it records")
+    else:
+        expect(False, "unknown scenario " + scenario)
+    print("level 4 %s: %d failure(s)" % (scenario, len(failures)))
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

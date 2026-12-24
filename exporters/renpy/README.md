@@ -38,3 +38,22 @@ make -C exporters test-renpy         levels 1 to 3, coverage and the gate
 ## Limits
 
 The core does not read JSON (the tests' own strict reader does), measures no text and decodes no image. The seam does nothing yet.
+
+## Runtime captures (E28)
+
+The audio cue log and the session stability series, in the real engine (Ren'Py 8.6.2, Linux x86_64 tested):
+
+- Start: `shipcheck.start()` from game code, `renpy.sh <project> shipcheck_capture --out <absolute folder> --kinds audio,stability`
+  (a wrong argument starts nothing, `exporter.switch_invalid`; on success the game starts normally), or `shipcheck.settings.auto_start`
+  in a developer build. No capture starts when `config.developer` is false unless `shipcheck.settings.release_capture` is set
+  (`exporter.release_blocked`); files never go under `game/`; with no folder in a non-developer build nothing is written
+  (`exporter.out_missing`). The plugin excludes itself from distributions with `build.classify("game/shipcheck/**", None)` in
+  `seam.rpy`.
+- Settings are the plain module `shipcheck.settings` (set it in your own `init python` block): the cue catalogue (`role` is mandatory),
+  the visual ids, the table of sound file names (exact) and prefixes to cue ids, and the stability counters (`memory_resident`, Linux
+  only, `object_count`, and counters you feed with `shipcheck.counter(id, value)` or a `callable`).
+- Calls: `shipcheck.cue(id, direction)`, `shipcheck.visual(id, direction)` (a sector 1 to 8 from `shipcheck.sector(degrees)`, or 0),
+  `shipcheck.counter(id, value)`, `shipcheck.stop()`.
+- Limits: a file is reported when the engine opens it, not when it is audible, and a looped file once per repeat; a reload (Shift+R)
+  finalises the running session and `auto_start` begins a new one; the sampler runs only while an interaction runs.
+- Tests: `make -C exporters test-renpy` (levels 1 to 4; level 4 drives the real engine under Xvfb with the dummy audio driver).

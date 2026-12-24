@@ -359,7 +359,7 @@ def check_messages_fill_their_parameters():
     eq(messages.text({"code": "exporter.file_exists"}), "exporter.file_exists: \"{name}\" already exists; it is never overwritten.", "a missing parameter stays as it is")
     eq(messages.text({"code": "exporter.nothing_like_this"}), "exporter.nothing_like_this: Unknown problem.", "an unknown code")
     eq(messages.text({}), ": Unknown problem.", "no code")
-    eq(len(messages.codes()), len(messages.TEXTS), "codes")
+    eq(len(messages.codes()), len(messages.TEXTS) + len(messages.ENGINE_TEXTS), "codes")
     for code in messages.codes():
         ok(code.startswith("exporter."), code + " is an exporter code")
 

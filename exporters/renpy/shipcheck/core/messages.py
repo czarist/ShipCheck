@@ -61,17 +61,26 @@ TEXTS = {
     "exporter.rollover_forced": "{count} file(s) ended at a cap (\"{reason}\"), not at a quiet moment: a sound and its visual may be in two files, so the backend may report a gap at the seam.",
 }
 
+# The codes only the Ren'Py exporter has (docs/exporters.md 14.5): kept apart from TEXTS, whose codes and order a test compares
+# with the other trees, so a code of the engine's own never breaks that comparison.
+ENGINE_TEXTS = {
+    "exporter.release_blocked": "This build is not a developer build (config.developer is false): a capture starts only when the setting release_capture is on; nothing was started.",
+    "exporter.out_missing": "No output folder was given and this is not a developer build: give one with --out or the setting out_dir; nothing was written.",
+    "exporter.cue_file_unmapped": "{count} sound file(s) with no entry in the cue table were not written, the first is \"{file}\"; add them to the settings \"files\" or \"prefixes\", or call shipcheck.cue.",
+    "exporter.source_unavailable": "The counter \"{id}\" reads \"{source}\", which this platform cannot measure; nothing was started.",
+}
+
 _PARAMETER = re.compile(r"\{([A-Za-z0-9_]+)\}")
 
 
 def codes():
-    return list(TEXTS.keys())
+    return list(TEXTS.keys()) + list(ENGINE_TEXTS.keys())
 
 
 def text(problem):
     """The English sentence of one problem, its code in front: `exporter.file_exists: "a.json" already exists...`."""
     code = problem.get("code", "")
-    template = TEXTS.get(code, "Unknown problem.")
+    template = TEXTS.get(code) or ENGINE_TEXTS.get(code, "Unknown problem.")
 
     def fill(found):
         key = found.group(1)

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Runs inside the exporters-renpy-sdk container (exporters/Makefile, target `test-renpy`), levels 2 and 3 of
+# Runs inside the exporters-renpy-sdk container (exporters/Makefile, target `test-renpy`), levels 2, 3 and 4 (tools/run-engine-tests.sh) of
 # docs/exporters.md 14.3, in the pinned Ren'Py 8.6.2 SDK image: no network, the SDK read-only under /opt/renpy, the repository
 # parts mounted read-only under /repo, the Ren'Py tree and the project under test copied into /tmp.
 #   level 2  the core's checks on the interpreter inside the SDK (tools/run_level2.py), and the proof that the runner fails
@@ -95,4 +95,5 @@ if timeout 600 "$sdk/renpy.sh" /tmp/project-import compile > /tmp/compile-import
   echo "compile passed an import error in the seam" >&2
   exit 1
 fi
-echo "== levels 2 and 3: ok"
+RENPY_WORK="$work" sh "$work/tools/run-engine-tests.sh"
+echo "== levels 2, 3 and 4: ok"

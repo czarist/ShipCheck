@@ -38,7 +38,7 @@ def main(argv):
         except ImportError:
             expect(True, "the engine's standard library has no " + missing)
 
-    from tests.support import scans, shared
+    from tests.support import capture_checks, scans, shared
     for module in scans.CORE_IMPORTS:
         try:
             __import__(module)
@@ -55,7 +55,7 @@ def main(argv):
     import shipcheck.core.exporter
     expect(os.path.abspath(shipcheck.core.exporter.__file__).startswith(tree), "the core is the one of the tree under test")
 
-    checks = list(shared.CHECKS)
+    checks = list(shared.CHECKS) + list(capture_checks.CHECKS)
     if "--plant-failure" in options:
         def check_planted():
             shared.eq(1, 2, "planted")
@@ -64,7 +64,7 @@ def main(argv):
     started = time.monotonic()
     for name in checks:
         try:
-            getattr(shared, name)()
+            (getattr(shared, name, None) or getattr(capture_checks, name))()
             expect(True, name)
         except AssertionError as failure:
             expect(False, "%s: %s" % (name, failure))
