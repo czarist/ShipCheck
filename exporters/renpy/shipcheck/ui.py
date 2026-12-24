@@ -65,6 +65,7 @@ class UiExport:
                 pass
 
     def _failed(self, problems, notes=None, summary=None):
+        self._say(notes or [])  # what was left out comes first, so a refusal shows the elements behind it
         self._say(problems)
         return {"state": "failed", "files": [], "problems": problems, "notes": notes or [], "summary": summary or {}}
 
@@ -108,7 +109,7 @@ class UiExport:
             return self._failed(contrast["problems"], contrast["notes"], {"contrast": contrast["summary"]})
         laid = contrast_export.layout(config, shots, list(size), classes["layout"])
         if not laid["ok"]:
-            return self._failed(laid["problems"], laid["notes"], {"contrast": contrast["summary"], "layout": laid["summary"]})
+            return self._failed(laid["problems"], contrast["notes"] + laid["notes"], {"contrast": contrast["summary"], "layout": laid["summary"]})
         # one result, so that the two exports are validated and encoded before either file is written
         built = {"ok": True, "files": contrast["files"] + laid["files"], "problems": [], "notes": contrast["notes"] + laid["notes"],
                  "summary": {"contrast": contrast["summary"], "layout": laid["summary"]}}
@@ -125,9 +126,9 @@ class UiExport:
                 os.rmdir(folder)
             except OSError:
                 pass
-        self._say(written["notes"])
         if not written["ok"]:
             return self._failed(written["problems"], written["notes"], written["summary"])
+        self._say(written["notes"])
         return {"state": "written", "files": written["paths"], "problems": [], "notes": written["notes"], "summary": written["summary"]}
 
     def _config(self):

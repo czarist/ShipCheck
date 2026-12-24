@@ -41,6 +41,9 @@
     }
   },
   "functions_only_in_python": {
+    "exporter.gd": {
+      "stage": "the first half of write: the temporary file is written and checked, nothing is published, so the two UI files are staged before either is renamed (E29 review)"
+    },
     "text.gd": {
       "to_bytes": "the Python name of `bytes` of the GDScript core"
     },
@@ -48,7 +51,12 @@
       "is_absolute": "GDScript calls String.is_absolute_path; Python decides on the text so that it means the same on every host",
       "is_native_absolute": "the text rule and also os.path.isabs of the host: a drive-letter path is relative on Linux (E27 review)",
       "join": "GDScript calls String.path_join",
-      "remove": "removes the first file when a later one of the same run failed (both UI files or neither), `exporter.cleanup_failed` when it cannot (E29 review)"
+      "remove": "removes the first file when a later one of the same run failed (both UI files or neither), `exporter.cleanup_failed` when it cannot (E29 review)",
+      "stage_series": "the first half of write_series, so that the two UI files are staged before either is published (E29 review)",
+      "stage_fixed": "the first half of write_fixed (E29 review)",
+      "stage": "the first half of commit (E29 review)",
+      "publish": "the second half of commit: the rename of a staged file (E29 review)",
+      "discard": "removes a staged file that will not be published (E29 review)"
     },
     "capture/audio_capture.gd": {
       "cue_of": "the file-name table of the cue catalogue (Ren'Py reports files, not cues)",

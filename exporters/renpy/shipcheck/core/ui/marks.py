@@ -129,6 +129,8 @@ def contrast(record, classes_table):
     found = lookup(classes_table, record["classes"])
     if found == "structure":
         return {"state": "structure"}
+    if found == "component" or found == "exempt":
+        return {"state": "export", "kind": found, "assumed": True}  # the game's own table says so; no text record is needed
     if found != "text" or "text" not in record:
         return {"state": "unmarked"}
     # A disabled control is `exempt` (docs/ui-contrast.md 8.7 step 1): not judged, and said as assumed.

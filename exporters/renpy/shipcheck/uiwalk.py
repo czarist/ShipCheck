@@ -28,6 +28,10 @@ MAX_NODES = 20000
 # tag, a style tag `{=name}`, a hyperlink, ruby, `{sub}`, a shader or a custom tag): the text then has no single colour, and it is
 # left out as `tagged_text`. An allow-list, so a tag the plugin does not know is never taken for plain text.
 PLAIN_TAGS = re.compile(r"\{/?(?:i|u|s)\}")
+# The tags that change a colour and nothing else of the text (`{color}`, `{alpha}`) besides the three above. A declared `fg` can stand for a
+# colour tag, never for a tag that can change the size or the weight (`{size}`, `{b}`, `{font}`, `{plain}`, `{=style}`, a custom tag ...):
+# the format wants one size and one weight for an element (docs/ui-contrast.md), so such a text stays left out whatever `fg` says.
+COLOUR_TAGS = re.compile(r"\{/?(?:i|u|s)\}|\{/?(?:color|alpha)(?:=[^{}]*)?\}")
 OPAQUE = [255, 255, 255, 255]
 
 
@@ -51,6 +55,17 @@ def _is_background(parent, displayable):
         return parent.style.background is displayable
     except Exception:  # noqa: BLE001 - a window without a style is no window to this walk
         return False
+
+
+def shaped(strings):
+    """Whether the markup of a text holds any tag that can change its size or weight, or a piece that is not text: every tag but `{i}`, `{u}`,
+    `{s}`, `{color}` and `{alpha}`."""
+    for piece in strings:
+        if type(piece) is not str:
+            return True
+        if "{" in COLOUR_TAGS.sub("", piece.replace("{{", "")):
+            return True
+    return False
 
 
 def box(x, y, width, height):
@@ -109,7 +124,7 @@ def _text(displayable):
         return None
     if len(colour) != 4:
         return None
-    return {"fg": colour, "size": size, "weight": 700 if bold else 400, "tagged": tagged(pieces)}
+    return {"fg": colour, "size": size, "weight": 700 if bold else 400, "tagged": tagged(pieces), "shaped": shaped(pieces)}
 
 
 def walk(root, render_type, widgets, screen_id, declared):

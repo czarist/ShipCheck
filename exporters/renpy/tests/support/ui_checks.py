@@ -235,8 +235,8 @@ def contrast_node(path, parent=-1, classes=("Text",), **members):
     return node
 
 
-def text_of(fg=(255, 255, 255, 255), size=22, weight=400, tagged=False):
-    return {"fg": list(fg), "size": size, "weight": weight, "tagged": tagged}
+def text_of(fg=(255, 255, 255, 255), size=22, weight=400, tagged=False, shaped=False):
+    return {"fg": list(fg), "size": size, "weight": weight, "tagged": tagged, "shaped": shaped}
 
 
 def flat_layer(r, g, b, a=255):
@@ -590,38 +590,146 @@ def check_regression_a_failed_second_write_removes_the_first_file_and_a_failed_r
     second = contrast_export.layout(config, layout_shots(), [800, 600])
     merged = {"ok": True, "files": first["files"] + second["files"], "problems": [], "notes": [], "summary": {}}
     eq([file["id"] for file in merged["files"]], ["ui_contrast", "layout_stress"], "two files, the contrast first")
-    real_write = contrast_export.exporter.write
+    real_publish = contrast_export.sink.publish
     real_remove = os.remove
     calls = []
 
-    def fail_second(id, model, where, stem=""):
-        calls.append(id)
+    def fail_second(staged):
+        calls.append(staged["name"])
         if len(calls) == 2:
-            return {"ok": False, "path": "", "problems": [{"code": "exporter.write_failed", "name": "x", "step": "rename", "error": 28}]}
-        return real_write(id, model, where, stem)
+            # a name taken since it was chosen: the real publish refuses it and removes its own temporary file
+            descriptor = os.open(staged["final"], os.O_WRONLY | os.O_CREAT, 0o644)
+            os.close(descriptor)
+        return real_publish(staged)
 
     def refuse(path):
         raise OSError(13, "denied")
 
     try:
-        contrast_export.exporter.write = fail_second
+        contrast_export.sink.publish = fail_second
         folder = scratch("uifail1")
         result = contrast_export.write(merged, folder)
-        eq(result["ok"], False, "the second write failed")
+        eq(result["ok"], False, "the second rename failed")
         eq(result["problems"][0]["code"], "exporter.write_failed", "its own problem first")
         eq(len(result["problems"]), 1, "and nothing else when the first file could be removed")
-        eq(os.listdir(folder), [], "no file is left: both or neither")
+        eq(os.listdir(folder), ["ui-001.layout-stress.json"], "the contrast file was removed again: only the name the other process took is left")
         eq(result["paths"], [], "and no path is reported")
         calls.clear()
         os.remove = refuse
         folder = scratch("uifail2")
         stuck = contrast_export.write(merged, folder)
     finally:
-        contrast_export.exporter.write = real_write
+        contrast_export.sink.publish = real_publish
         os.remove = real_remove
-    eq([problem["code"] for problem in stuck["problems"]], ["exporter.write_failed", "exporter.cleanup_failed"], "a removal that fails is reported, never silent")
-    eq(stuck["problems"][1]["name"], "ui-001.ui-contrast.json", "naming the file left behind")
-    eq(os.listdir(folder), ["ui-001.ui-contrast.json"], "which is the one that stayed")
+    eq([problem["code"] for problem in stuck["problems"]], ["exporter.write_failed", "exporter.cleanup_failed", "exporter.cleanup_failed"],
+       "a removal that fails is reported, never silent: the temporary file of the failed rename, then the published file")
+    eq([problem.get("name") for problem in stuck["problems"][1:]], ["ui-001.layout-stress.json.partial", "ui-001.ui-contrast.json"], "each file left behind is named")
+
+
+def check_regression_a_write_that_fails_never_leaves_a_final_named_file_even_when_cleanup_fails():
+    config = layout_config()
+    first = contrast_export.contrast(config, shot_for(good_nodes()))
+    second = contrast_export.layout(config, layout_shots(), [800, 600])
+    merged = {"ok": True, "files": first["files"] + second["files"], "problems": [], "notes": [], "summary": {}}
+    real_open = os.open
+    real_remove = os.remove
+
+    def open_unless_layout(path, *rest):
+        if "layout-stress" in path:
+            raise OSError(28, "no space")
+        return real_open(path, *rest)
+
+    def refuse(path):
+        raise OSError(13, "denied")
+
+    folder = scratch("uifail3")
+    try:
+        os.open = open_unless_layout
+        os.remove = refuse
+        result = contrast_export.write(merged, folder)
+    finally:
+        os.open = real_open
+        os.remove = real_remove
+    eq(result["ok"], False, "the layout file could not be opened")
+    eq([problem["code"] for problem in result["problems"]], ["exporter.write_failed", "exporter.cleanup_failed"], "the failure, then the file that could not be removed")
+    finals = [name for name in os.listdir(folder) if not name.endswith(".partial")]
+    eq(finals, [], "nothing with a final name: the contrast file was only staged, never published")
+    eq(result["problems"][1]["name"], "ui-001.ui-contrast.json.partial", "the staged file left behind is named")
+    clean = scratch("uifail4")
+    try:
+        os.open = open_unless_layout
+        gone = contrast_export.write(merged, clean)
+    finally:
+        os.open = real_open
+    eq(os.listdir(clean), [], "and with a working cleanup the folder is empty")
+    eq([problem["code"] for problem in gone["problems"]], ["exporter.write_failed"], "with the one problem")
+
+
+def check_regression_a_size_or_weight_tag_is_shaped_text_and_only_colour_tags_are_not():
+    for markup in ["{size=40}x{/size}", "{b}x{/b}", "{font=a.ttf}x{/font}", "{plain}x{/plain}", "{=style}x{/=style}", "{k=2}x", "{a=x}x{/a}", "{rt}x{/rt}", "{color=#f00}{size=40}x"]:
+        ok(uiwalk.shaped([markup]), "can change size or weight: " + markup)
+    for markup in ["{color=#f00}x{/color}", "{alpha=0.5}x{/alpha}", "{i}x{/i}", "{u}x{/u}", "{s}x{/s}", "plain", "{{size=40}}", "{color=#f00}a{/color}{i}b{/i}"]:
+        ok(not uiwalk.shaped([markup]), "leaves size and weight alone: " + markup)
+    ok(uiwalk.shaped([Displayable()]), "an inline displayable is not text")
+    ok(uiwalk.tagged(["{color=#f00}x{/color}"]), "a colour tag is still tagged: its colour is not the style's")
+
+
+def check_regression_a_declared_colour_does_not_let_a_size_or_weight_tag_through():
+    marks_fg = {"fg": "#ffffff"}
+    sized = contrast_node("Window.0/Text.0", 0, text=text_of(tagged=True, shaped=True), marks=marks_fg)
+    found, ledger = build([contrast_node("Window.0", classes=("Window",), layer=flat_layer(0, 0, 0)), sized])
+    eq(found["elements"], [], "{size=40} on a base size of 22 with a declared fg is not an element of size 22")
+    eq([(note["code"], note.get("reason")) for note in ledger.all() if note["code"] == "exporter.element_unresolved"], [("exporter.element_unresolved", "tagged_text")], "it is left out as tagged_text")
+    coloured = contrast_node("Window.0/Text.0", 0, text=text_of(tagged=True, shaped=False), marks=marks_fg)
+    found, ledger = build([contrast_node("Window.0", classes=("Window",), layer=flat_layer(0, 0, 0)), coloured])
+    eq([element["sizePx"] for element in found["elements"]], [22], "a colour tag only: the declared fg is the colour and the size is the style's")
+    undeclared = contrast_node("Window.0/Text.0", 0, text=text_of(tagged=True, shaped=False))
+    found, ledger = build([contrast_node("Window.0", classes=("Window",), layer=flat_layer(0, 0, 0)), undeclared])
+    eq(found["elements"], [], "a colour tag without a declared fg is still left out")
+    eq(node_named(walked(), "MultiBox.0/Window.0/MultiBox.1/Text.0")["text"]["shaped"], False, "the walk gives the flag")
+
+
+def check_regression_a_component_or_exempt_table_value_is_honoured():
+    table = marks.table({"Gadget": {"contrast": "component"}, "Dummy": {"contrast": "exempt"}, "Label": {"contrast": "text"}})["table"]
+    base = {"marks": {}, "disabled": False, "path": "p"}
+    eq(marks.contrast(dict(base, classes=["Gadget"]), table), {"state": "export", "kind": "component", "assumed": True}, "a class the table calls a component is one, with no text record needed")
+    eq(marks.contrast(dict(base, classes=["Dummy"]), table), {"state": "export", "kind": "exempt", "assumed": True}, "and one it calls exempt is exempt")
+    eq(marks.contrast(dict(base, classes=["Label"]), table), {"state": "unmarked"}, "a class called text still needs a text record")
+    eq(marks.contrast(dict(base, classes=["Label"], text={}), table), {"state": "export", "kind": "text", "assumed": True}, "and has one")
+    nodes = [contrast_node("Window.0", classes=("Window",), layer=flat_layer(10, 10, 10)),
+             contrast_node("Window.0/Gadget.0", 0, classes=("Gadget",), layer=flat_layer(200, 200, 200)),
+             contrast_node("Window.0/Dummy.1", 0, classes=("Dummy",))]
+    found, ledger = build(nodes, table=table)
+    eq([(element["id"], element["kind"]) for element in found["elements"]], [("Window.0/Gadget.0", "component"), ("Window.0/Dummy.1", "exempt")], "both are exported")
+    eq(found["counts"]["omitted"], 0, "and neither is counted as left out")
+
+
+def check_regression_the_notes_of_a_refused_or_failed_export_are_logged():
+    out = scratch("ui12")
+    host = Host()
+    refused = ui_for(host, out_dir=out, ui_strict=True).run(lambda: None)
+    eq(refused["state"], "failed", "strict refuses")
+    ok(any("exporter.element_unresolved" in line for line in host.lines), "the element the strict refusal counts is named in the log: %r" % host.lines)
+    ok(any("exporter.strict_failed" in line for line in host.lines), "and so is the refusal")
+    real_open = os.open
+
+    def open_unless_layout(path, *rest):
+        if "layout-stress" in path:
+            raise OSError(28, "no space")
+        return real_open(path, *rest)
+
+    failing = Host()
+    try:
+        os.open = open_unless_layout
+        failed = ui_for(failing, out_dir=out).run(lambda: None)
+    finally:
+        os.open = real_open
+    eq(failed["state"], "failed", "a write failure")
+    said = [line for line in failing.lines if "exporter.element_" in line]
+    eq(len(said), len([note for note in failed["notes"] if note["code"].startswith("exporter.element_")]), "each note once, after a write failure too")
+    ok(any("exporter.write_failed" in line for line in failing.lines), "and the failure")
+
+
 
 
 def check_the_layout_caps_of_the_format_refuse_the_export_and_strict_refuses_an_omission():
@@ -731,7 +839,7 @@ def check_a_layout_leaves_out_what_is_below_a_viewport_and_says_scrolled():
 def check_a_text_reads_its_style_and_a_flat_window_background_is_a_layer():
     found = walked()
     score = node_named(found, "MultiBox.0/Window.0/MultiBox.1/Text.0")
-    eq(score["text"], {"fg": [128, 128, 128, 255], "size": 24, "weight": 400, "tagged": False}, "style colour, size and weight")
+    eq(score["text"], {"fg": [128, 128, 128, 255], "size": 24, "weight": 400, "tagged": False, "shaped": False}, "style colour, size and weight")
     eq(node_named(found, "MultiBox.0/Window.0")["layer"], {"state": "flat", "rgba": [32, 32, 32, 255]}, "a Solid background is flat")
     eq(node_named(found, "MultiBox.0/Window.0/Solid.0")["layer"]["state"], "flat", "a Solid is a flat fill itself")
     eq(node_named(found, "MultiBox.0/Window.0/MultiBox.1/Button.1")["layer"]["state"], "none", "no background draws nothing")

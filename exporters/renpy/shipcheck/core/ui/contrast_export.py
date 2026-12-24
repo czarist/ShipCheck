@@ -130,7 +130,10 @@ def layout(config, shots, size, classes_table=None):
 
 def write(built, folder):
     """Writes every file of a built result into `folder` (absolute, existing). All are validated and encoded first, so a model
-    that fails writes nothing; a file that exists is never overwritten (the next counter is taken)."""
+    that fails writes nothing; a file that exists is never overwritten (the next counter is taken). Every temporary file is written
+    and checked before any is renamed, so a write that fails never leaves a final-named file. What remains is the window between
+    the renames: if a later rename fails, the files already published are removed again, and a removal that fails is said as
+    `exporter.cleanup_failed`; a crash inside that window can leave a published file without its pair."""
     result = {"ok": False, "paths": [], "problems": [], "notes": built["notes"], "summary": built["summary"]}
     if not built["ok"]:
         result["problems"] = built["problems"]
@@ -140,16 +143,26 @@ def write(built, folder):
         if not encoded["ok"]:
             result["problems"] = encoded["problems"]
             return result
+    staged = []
     for file in built["files"]:
-        written = exporter.write(file["id"], file["model"], folder, file["stem"])
-        if not written["ok"]:
-            result["problems"] = written["problems"]
-            # both files or neither: what this run already wrote is removed, and a removal that fails is said
+        one = exporter.stage(file["id"], file["model"], folder, file["stem"])
+        if not one["ok"]:
+            result["problems"] = one["problems"]
+            for done in staged:
+                result["problems"] = result["problems"] + sink.discard(done)
+            return result
+        staged.append(one)
+    for at in range(len(staged)):
+        published = sink.publish(staged[at])
+        if not published["ok"]:
+            result["problems"] = published["problems"]
             for path in reversed(result["paths"]):
                 result["problems"] = result["problems"] + sink.remove(path)
+            for rest in staged[at + 1:]:
+                result["problems"] = result["problems"] + sink.discard(rest)
             result["paths"] = []
             return result
-        result["paths"].append(written["path"])
+        result["paths"].append(published["path"])
     result["ok"] = True
     return result
 

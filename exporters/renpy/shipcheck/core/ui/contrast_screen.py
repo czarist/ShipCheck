@@ -6,7 +6,7 @@ resolved is left out and counted. The twin of the Godot core's ui/contrast.gd.
 A record is {"path", "classes", "parent" (index of the nearest ancestor that is a node, -1), "visible", "box" [x, y, w, h],
 "clips", "tint" [r, g, b, a] (the product of the alpha of the node's renders and of its ancestors'), "marks", "disabled",
 "layer" {"state", "rgba"} (what the node itself draws behind its content), and when it shows text "text" {"fg" [r, g, b, a] of
-the style colour, "size" (pixels), "weight", "tagged" (the markup holds a tag that changes how it looks)}}."""
+the style colour, "size" (pixels), "weight", "tagged" (the markup holds a tag that changes how it looks), "shaped" (a tag that can change its size or weight)}}."""
 
 from . import backdrop as backdrop_module
 from . import colours
@@ -77,9 +77,12 @@ def _export(nodes, i, verdict, backdrop, ledger, into):
 def _colours(nodes, i, kind, backdrop):
     """`fg` and `bg` and, for text, `sizePx` and `weight` of a `text` or `component` element, or the code and reason that left
     it out. A text whose markup changes how it looks (a colour, size, font, bold or alpha tag, 14.6) has no single colour: it
-    is left out as `tagged_text` unless the developer declares `fg`."""
+    is left out as `tagged_text` unless the developer declares `fg` and the markup holds colour tags only; a tag that can change the
+    size or weight (`shaped`) leaves it out whatever `fg` says."""
     node = nodes[i]
     marks = node["marks"]
+    if kind == "text" and node.get("text", {}).get("shaped", False):
+        return _unresolved("exporter.element_unresolved", "tagged_text")  # a size or weight tag: no declared colour can stand for it
     if kind == "text" and "fg" not in marks and node.get("text", {}).get("tagged", False):
         return _unresolved("exporter.element_unresolved", "tagged_text")
     fg = _foreground(node, kind)
