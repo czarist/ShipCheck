@@ -75,6 +75,9 @@ ENGINE_TEXTS = {
     # The shared `exporter.destination_refused` says "outside the chosen folder", which is wrong for a folder under `game/` (E32, R4): the
     # Ren'Py seam refuses a destination in the game folder, or any destination when the game folder is not known, with its own code.
     "exporter.destination_in_game": "The destination \"{destination}\" is the game folder, below it, or cannot be told apart from it (the game folder is not known); that folder is packed into builds and is never written to: choose an absolute folder outside game/.",
+    # EX-54: the ids of the Ren'Py elements are derived from the render path without its structure-only segments; two elements of one screen that
+    # come out with the same id are refused, never merged or numbered. The other trees take ids from the game's own names, so the code is Ren'Py's.
+    "exporter.id_collision": "The elements \"{path}\" and \"{other}\" both get the id \"{id}\"; ids are never merged or numbered, give one of them an id with the screen-language id or the mark \"id\"; nothing was written.",
     # Not a problem: the one line of a successful `shipcheck_manifest` (E32, R4), in the log of the developer's CI. The code is stable like the others.
     "exporter.manifest_written": "The manifest \"{name}\" was written to \"{folder}\": {listed} file(s) listed, {walked} file(s) walked, {bytes} bytes in the listed files.",
 }

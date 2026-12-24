@@ -14,8 +14,8 @@
 #   ui          the testcase `shipcheck_export_ui` (E29): a declared screen shown, rendered at the virtual size, walked, written
 #   ui_size     the same testcase with another virtual size set at init (`config.screen_width` and `config.screen_height`, EX-53): the layout is written at that size
 #   ui_refused  the same testcase with `ui_strict`: the engine must end with a non-zero status and write nothing
-#   template_preferences  (E32, R9) the SDK's own `preferences` screen: its texts sit in a viewport and have path ids over 64 characters, so the export is refused with exporter.id_too_long (status 1, nothing written)
-#   template_preferences_skip  the same screen with one `skip` mark on its viewport: written, status 0
+#   template_preferences  (E32, R9, E33) the SDK's own `preferences` screen with no marks: its texts sit in a viewport and their full path ids are 117 characters, but the ids drop the structure-only segments (EX-54), so it is written, status 0, every id at most 64
+#   template_preferences_skip  the same screen with one `skip` mark on its viewport (keyed by the full path, as before): written, status 0, nothing below the viewport
 #   template_confirm  (E32, R9) the SDK's own modal `confirm` screen: exported (a timed pause holds while a modal screen is shown, so the export hung)
 #   tags        the text tags that leave the size alone ({i}, {u}, {s}) against one that does not
 #   window      the question of 14.6 (E29): the real frame stays at the virtual size when the window is resized, and `render` at
