@@ -211,7 +211,7 @@ const PARAMS := {
 	"exporter.background_unknown": ["element", "reason", "count"], "exporter.element_unresolved": ["element", "reason", "count"],
 	"exporter.layout_unstable": ["screen", "element", "count"], "exporter.limit_elements": ["screen", "count", "limit"],
 	"exporter.limit_interactive": ["screen", "count", "limit"], "exporter.limit_exports": ["count", "limit"],
-	"exporter.strict_failed": ["count"], "exporter.resource_unreadable": ["path"],
+	"exporter.strict_failed": ["count"], "exporter.resource_unreadable": ["path"], "exporter.cleanup_failed": ["name", "error"],
 }
 
 

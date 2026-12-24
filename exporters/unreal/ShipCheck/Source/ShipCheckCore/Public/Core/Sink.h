@@ -53,6 +53,11 @@ class Sink {
   // The low-level step of WriteSeries and WriteFixed, which choose a free name first.
   static Result Commit(std::string_view folder, std::string_view name, std::string_view data);
 
+  // The failure of a commit: `exporter.write_failed`, then the temporary file is removed when it was created; a removal
+  // that fails is said as `exporter.cleanup_failed` after it, naming the file, never hidden (E31).
+  static Result Failed(std::string_view name, const std::string& step, std::int64_t error, const std::string& temp,
+                       bool created);
+
  private:
   static std::vector<Value> Problem(std::string_view code, std::vector<std::pair<std::string, Value>> members);
   static Result Done(std::string path, std::vector<Value> problems);

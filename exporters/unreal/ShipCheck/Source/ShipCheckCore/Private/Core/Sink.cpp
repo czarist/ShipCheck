@@ -146,16 +146,26 @@ Result Sink::Commit(std::string_view folder, std::string_view name, std::string_
     }
     if (!step.empty()) error = code.value();
   }
-  if (!step.empty() && created) {
+  if (!step.empty()) return Failed(name, step, error, temp, created);
+  return Done(final, {});
+}
+
+Result Sink::Failed(std::string_view name, const std::string& step, std::int64_t error, const std::string& temp,
+                    bool created) {
+  std::vector<Value> problems = Problem("exporter.write_failed", {{"name", Value::String(std::string(name))},
+                                                                  {"step", Value::String(step)},
+                                                                  {"error", Value::Int(error)}});
+  if (created) {
     std::error_code removed;
     std::filesystem::remove(Path::From(temp), removed);
+    if (removed) {
+      // the first failure stays the first problem; the file that could not be removed is named, never hidden
+      std::vector<Value> cleanup = Problem("exporter.cleanup_failed", {{"name", Value::String(std::string(name) + Partial)},
+                                                                       {"error", Value::Int(removed.value())}});
+      problems.push_back(std::move(cleanup[0]));
+    }
   }
-  if (!step.empty()) {
-    return Done("", Problem("exporter.write_failed", {{"name", Value::String(std::string(name))},
-                                                     {"step", Value::String(step)},
-                                                     {"error", Value::Int(error)}}));
-  }
-  return Done(final, {});
+  return Done("", std::move(problems));
 }
 
 }  // namespace exporters

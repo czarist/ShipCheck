@@ -142,3 +142,14 @@ func test_the_hash_of_a_file_an_empty_input_and_a_chunk_size_that_reads_nothing(
 	equal(Hash.bytes_sha256(PoolByteArray()), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "SHA-256 of nothing")
 	var stuck := Hash.file_sha256(folder.plus_file("a.txt"), 0)
 	equal([stuck["ok"], stuck["size"]], [true, 0], "a chunk that reads nothing ends the loop instead of spinning")
+
+
+func test_a_temporary_file_that_cannot_be_removed_is_said_as_cleanup_failed() -> void:
+	# E31: a failed cleanup was silent in this tree; the removal of a file that is not there fails the same way
+	var folder := scratch("sink-cleanup")
+	var problems: Array = Sink._failure("x" + SUFFIX, "rename", 5, folder.plus_file("gone.partial"))
+	equal(problems.size(), 2, "the failure, then the file that could not be removed")
+	equal(problems[0], {"code": "exporter.write_failed", "name": "x" + SUFFIX, "step": "rename", "error": 5}, "the write failure first")
+	equal(problems[1]["code"], "exporter.cleanup_failed", "the cleanup failure")
+	equal(problems[1]["name"], "x" + SUFFIX + ".partial", "it names the temporary file")
+	check(problems[1]["error"] != OK, "an error code")

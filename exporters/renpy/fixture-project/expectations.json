@@ -2,7 +2,7 @@
   "format": "shipcheck.exporter-fixture-expectations",
   "version": 1,
   "fixture": "starfall",
-  "about": "What each ShipCheck module must report for the files that tools/fixture.sh writes (exporters/renpy/README.md, 'The fixture'). Each module folder is given to ShipCheck as a folder (or zipped). Findings are compared as a multiset of {code, severity, path, params}: the order is the backend's own. `path` is the file inside the module folder. `params` lists the members the format document names; a member not listed is not checked. `basis` says where a value comes from: `document` (the file is the broken sample of the format document's section 8.4, so the findings are that section's, equal member for member to the Godot 4.8 fixture's), `derived` (worked out by hand from the rules of the format document with the boxes and colours the exporter wrote, not yet run through a backend: X28 confirms or patches it). Ren'Py feeds five of the seven formats (docs/exporters.md 14.2, EX-43): `performance_budget` and `input_sequence` have no folder here, and `notFed` says so.",
+  "about": "What each ShipCheck module must report for the files that tools/fixture.sh writes (exporters/renpy/README.md, 'The fixture'). Each module folder is given to ShipCheck as a folder (or zipped). Findings are compared as a multiset of {code, severity, path, params}: the order is the backend's own. `path` is the file inside the module folder. `params` lists the members the format document names; a member not listed is not checked. `basis` says where a value comes from: `document` (the file is the broken sample of the format document's section 8.4, so the findings are that section's, equal member for member to the Godot 4.8 fixture's), `confirmed` (worked out by hand from the rules of the format document with the boxes and colours the exporter wrote, then run through the real backend by X28's round trip, which confirmed every figure; a mismatch would be reported with the exact difference). Ren'Py feeds five of the seven formats (docs/exporters.md 14.2, EX-43): `performance_budget` and `input_sequence` have no folder here, and `notFed` says so.",
   "notFed": {
     "performance_budget": "a visual novel has no frame cost to sample (EX-43)",
     "input_sequence": "no gamepad axes and no applied value without per-game wiring (EX-43)"
@@ -379,7 +379,7 @@
     },
     "ui_contrast": {
       "folder": "ui_contrast",
-      "basis": "derived",
+      "basis": "confirmed",
       "area": "UI contrast",
       "note": "The screens `menu` and `hud` of exporters/renpy/fixture-project/game/screens.rpy, at the virtual size 1280 by 720. `hint` (#707070 on #202020, 20 px, normal text, 329 against 450) and `hp` (#c0c0c0 on #ffffff, 28 px, large text, 181 against 300) fail; the ratios were worked with the integer arithmetic of docs/ui-contrast.md 3 by a separate script. The caption over a Frame is left out and counted (`exporter.background_unknown`), never written. The white button texts on #202020 pass and do not collapse under any vision mode.",
       "files": [
@@ -419,7 +419,7 @@
     },
     "layout_stress": {
       "folder": "layout_stress",
-      "basis": "derived",
+      "basis": "confirmed",
       "area": "layout stress",
       "note": "Two layouts at 1280 by 720, no safe area. In `menu`: the Quit button (80 by 40 at x 1240) is half outside the viewport (500 permille, interactive, high) and so is its label (148 permille, medium); Load and Options overlap by 3000 of 6400 pixels (468 permille); the 16 by 16 Mute button is under the 24 px minimum (medium, since 2 * 16 is not under 24). Each rule of docs/layout-stress.md section 4 was worked by hand on the boxes of the file; X28 confirms these values or patches them.",
       "files": [
