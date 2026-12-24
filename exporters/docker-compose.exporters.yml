@@ -650,6 +650,13 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # E30: the package test reads the licence and the version the way `package-renpy` does.
+      - type: bind
+        source: ../LICENSE
+        target: /repo/LICENSE
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ../VERSION
         target: /repo/VERSION
@@ -688,3 +695,72 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # E30: the Starfall build folder and the Godot 4.8 fixture's expectations (the non-UI expectations are asserted equal to them).
+      - type: bind
+        source: ./godot/fixture-project
+        target: /repo/exporters/godot/fixture-project
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # `make -C exporters fixture-renpy` (E30): the Ren'Py fixture game's exports, in exporters/dist/fixture-renpy/ (X28 reads them),
+  # written by the plugin in the real engine (the SDK image, Xvfb, no network) and checked against the conformance samples.
+  exporters-fixture-renpy:
+    <<: *renpy-sdk
+    entrypoint: ["/bin/sh", "/repo/exporters/renpy/tools/fixture.sh", "/dist/fixture-renpy"]
+    volumes:
+      - type: bind
+        source: ./renpy
+        target: /repo/exporters/renpy
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./conformance
+        target: /repo/exporters/conformance
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./godot/fixture-project
+        target: /repo/exporters/godot/fixture-project
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./dist
+        target: /dist
+
+  # `make -C exporters package-renpy` (E30): exporters/dist/shipcheck-renpy-<version>.zip, the plugin source only, built by the
+  # Python of the test image as the host user.
+  exporters-package-renpy:
+    <<: *renpy
+    entrypoint: ["python3", "-I", "/repo/exporters/renpy/tools/package.py"]
+    volumes:
+      - type: bind
+        source: ./renpy
+        target: /repo/exporters/renpy
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../LICENSE
+        target: /repo/LICENSE
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./dist
+        target: /dist
