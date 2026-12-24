@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- E26: `docs/exporters.md` 0.4.0, section 14 "Ren'Py": the design of a Ren'Py 8.6.2 exporter (five of the seven formats; a pure-Python core tested against the shared conformance vectors and the real SDK run headless under Xvfb in Docker; probes recorded in the document), approved by the owner with the decisions EX-42 to EX-52 (`DECISIONS.md` #57). Design only, no code.
+
 ## [0.9.0.0] - 2026-12-23
 
 ### Added
