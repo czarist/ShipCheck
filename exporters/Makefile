@@ -21,7 +21,7 @@ EXPORTERS_UID := $(or $(shell id -u 2>/dev/null),1000)
 EXPORTERS_GID := $(or $(shell id -g 2>/dev/null),1000)
 export EXPORTERS_UID EXPORTERS_GID
 
-.PHONY: help build check-compose test unit unit-unreal seam-unreal test-unreal unit-renpy test-renpy unit-godot3 test-godot3 unit-unity test-unity seam-unity unity-meta package-unity licenses version package fixture package-godot3 fixture-godot3 package-unreal fixture-unreal
+.PHONY: help build check-compose test unit unit-unreal seam-unreal test-unreal unit-renpy test-renpy unit-godot3 test-godot3 unit-unity test-unity seam-unity unity-meta package-unity licenses version package fixture package-godot3 fixture-godot3 package-unreal fixture-unreal package-renpy fixture-renpy
 
 help:
 	@echo Exporters lane targets:
@@ -42,6 +42,8 @@ help:
 	@echo   fixture-godot3 dist/fixture-godot3/, the exports of the Godot 3 fixture game and its expectations, the input of the round trip (X26)
 	@echo   package-unreal dist/shipcheck-unreal-VERSION.zip, the Unreal plugin source as a release asset (deterministic; SHIPCHECK_VERSION or the VERSION file)
 	@echo   fixture-unreal dist/fixture-unreal/, the SCRIPTED exports of the Unreal fixture and its expectations, the input of the round trip (X27)
+	@echo   package-renpy dist/shipcheck-renpy-VERSION.zip, the RenPy plugin source as a release asset (deterministic; SHIPCHECK_VERSION or the VERSION file)
+	@echo   fixture-renpy dist/fixture-renpy/, the exports of the RenPy fixture game written in the real engine and its expectations, the input of the round trip (X28)
 	@echo   licenses   the shipped dependency inventory on stdout: empty by design - called by make inventory
 	@echo   version    writes SHIPCHECK_VERSION into the Godot version.gd (4.8 and 3.x), plugin.cfg and the Unity Core Version.cs, the Unreal core Version.h and the RenPy core version.py - called by make version
 	@echo   build      builds the Godot 4, Godot 3, .NET, Unreal (gcc) and RenPy (Python and SDK) test images once
@@ -162,3 +164,16 @@ test-renpy:
 
 unit-renpy:
 	@$(RENPY) unit
+
+# E30: the Ren'Py plugin package, exporters/dist/shipcheck-renpy-<version>.zip (the release asset of X28). The version is
+# SHIPCHECK_VERSION when set, else the VERSION file; the plugin must already carry it (`make version`).
+package-renpy:
+	@mkdir -p dist
+	@$(COMPOSE) run --rm -T exporters-package-renpy "$(SHIPCHECK_VERSION)"
+
+# E30: the Ren'Py fixture game's exports in exporters/dist/fixture-renpy/ (one folder per module the seam feeds and
+# expectations.json), written by the plugin in the real Ren'Py 8.6.2 engine under Xvfb: a green round trip over it proves the
+# exporter and the backend agree through the real engine, and nothing about another game, a real renderer or a real audio device.
+fixture-renpy:
+	@mkdir -p dist
+	@$(COMPOSE) run --rm -T exporters-fixture-renpy

@@ -1,99 +1,141 @@
-# ShipCheck exporter for Ren'Py (core, captures, manifest and UI exports; E27 to E29)
+# ShipCheck exporter for Ren'Py
 
-Status: **in progress, not a release asset yet**. The design is `docs/exporters.md` section 14 (approved, `DECISIONS.md` #57 and #58).
-This folder holds the pure-Python core and its tests, the runtime captures (audio cues and session stability, E28), the manifest
-command and the UI exports (contrast and layout stress, E29); the fixture and the package (E30) come next.
+**Ren'Py 8.6.2 tested in CI on Linux x86_64 (headless); Windows, macOS, a real GPU or audio device and other versions not tested.**
 
-Tested: Ren'Py **8.6.2** on **Linux x86_64**, headless, in Docker. Windows, macOS, a real GPU or audio device and other Ren'Py
-versions are not tested.
+Writes the input files that the ShipCheck analyzers read, from a Ren'Py visual novel: the build manifest (Build Integrity), the audio
+cue log (Audio Cues), the session stability series (Session Stability) and the screen exports of UI Contrast and Layout Stress. It is
+a folder of Python and `.rpy` files that you unzip into your project's `game/`. MIT licence, no network, no telemetry, no third-party
+code, no file of the Ren'Py engine inside. Design: `docs/exporters.md` section 14 (`DECISIONS.md` #57 and #58).
 
-## What is here
+Not fed from a visual novel, by design: Performance Budget (the cadence of redraws is not a frame cost) and Input Sequence (no
+gamepad axes, and no `applied` value without per-game wiring). The core still writes both formats.
 
-| Path | What |
-| --- | --- |
-| `shipcheck/` | the folder that will be unzipped into a project's `game/` |
-| `shipcheck/core/` | the engine-free core: model, validators and canonical writers of the seven formats, sink, SHA-256, messages, the manifest walk. No `renpy` import, no wall clock, no network, no process, no thread, no float |
-| `shipcheck/*.py`, `*.rpy` | the seam, outside the coverage gate: `seam.rpy` (the init blocks), `wire.py`, `runtime.py` (captures), `ui.rpy`, `ui.py`, `uiwalk.py`, `engine.py` (UI exports), `manifest_command.py` |
-| `tests/` | unit, conformance, parity and scan tests (`unittest`), the checks shared with level 2, the empty project for `lint` |
-| `tools/` | the coverage gate, the level 2 runner and the two container entry scripts |
-| `Dockerfile`, `Dockerfile.sdk` | the pinned test images (Python 3.12.8 by digest; the Ren'Py 8.6.2 SDK by SHA-256) |
+## Install
 
-## Commands (everything runs in Docker; nothing is installed on the host)
+1. Unzip `shipcheck-renpy-<version>.zip` into your project's `game/` folder, so that `game/shipcheck/__init__.py` exists.
+2. Set what you need in an `init python` block of your own (a plain module, because Ren'Py locks `config` after init):
+
+```python
+init python:
+    try:
+        import shipcheck.settings as shipcheck_settings
+    except ImportError:
+        shipcheck_settings = None  # a built game has no plugin (see below)
+    if shipcheck_settings is not None:
+        shipcheck_settings.out_dir = "/absolute/folder/for/the/files"
+```
+
+**Guard every line of your own that names `shipcheck`.** The default distribution does not contain the plugin, so an unguarded
+`import shipcheck.settings` (or a call such as `shipcheck.start()`) in your game's init or script makes the built game fail at start with an
+`ImportError` or a `NameError`. Wrap the import as above and test `shipcheck_settings is not None`
+before any call. The fixture does the same (`fixture-project/game/shipcheck_fixture.rpy`), and level 5 launches its default distribution
+to prove it starts and ends cleanly.
+
+Nothing starts by itself: a capture starts only by a call, by the command `shipcheck_capture`, or by `auto_start` in a developer build.
+Every file is written into a folder you choose, never into `game/`, and never over a file that exists (`exporter.file_exists`).
+
+The plugin removes itself from distributions with `build.classify("game/shipcheck/**", None)` in `seam.rpy`: a built game does not
+contain it unless you delete that line. Even then a capture in a built game needs `shipcheck_settings.release_capture = True` set
+explicitly (`exporter.release_blocked` otherwise).
+
+## Runtime captures: audio cues and session stability
+
+- Start: `shipcheck.start()` from game code, `renpy.sh <project> shipcheck_capture --out <absolute folder> --kinds audio,stability`
+  (a wrong argument starts nothing, `exporter.switch_invalid`; on success the game starts normally), or
+  `shipcheck_settings.auto_start` in a developer build. No capture starts when `config.developer` is false unless
+  `release_capture` is set (`exporter.release_blocked`); with no folder in a non-developer build nothing is written
+  (`exporter.out_missing`).
+- Settings: the cue catalogue (`cues`, `role` is mandatory), the visual ids (`visuals`), the table of sound file names (`files`, exact)
+  and prefixes (`prefixes`) to cue ids, and the stability counters (`counters`: `memory_resident`, Linux only, `object_count`, and
+  counters you feed with `shipcheck.counter(id, value)` or declare with a `callable`). `interval_ms`, `name`, `build`, `session` and
+  `max_segments` are the other members; each is described in `shipcheck/settings.py`.
+- Calls: `shipcheck.cue(id, direction)`, `shipcheck.visual(id, direction)` (a sector 1 to 8 from `shipcheck.sector(degrees)`, or 0),
+  `shipcheck.counter(id, value)`, `shipcheck.stop()`.
+- Limits: a sound file is reported when the engine opens it, not when it is audible, and a looped file once per repeat; a reload
+  (Shift+R) finalises the running session, and with `auto_start` a new one begins, otherwise the game must call `shipcheck.start()`
+  again; the sampler runs only while an interaction runs.
+
+## Build manifest
+
+After `launcher distribute <project> --package pc --format directory --destination <dir>`, run
+`renpy.sh <project> shipcheck_manifest --folder <the folder it made>` (absolute, no `..`, never under the project's `game/`). It walks
+and hashes the folder and writes `shipcheck.manifest.json` into it; a second run refuses (`exporter.file_exists`) and the exit status
+is 1 on any refusal. The rules, `list`, `ignore`, `references` and the build labels are `shipcheck_settings.manifest` (the members of
+`core/build/builder.py` but `root`). The command only reads bytes: it never runs the build.
+
+## UI exports: contrast and layout stress
+
+`renpy.sh <project> test shipcheck_export_ui` under a display (Xvfb on a server). It shows each screen of
+`shipcheck_settings.ui_screens` (`{"id", "screen", "args", "kwargs", "set", "backdrop"}`), renders it at the game's **virtual size**
+(`config.screen_width` by `config.screen_height`), walks the render and writes `<stem>-001.ui-contrast.json` and
+`<stem>-001.layout-stress.json` (both or neither; the next number of each series on a later run) into `out_dir`. The class table is data
+(`ui_classes`, the most specific class first); `ui_marks` (`"<screen id>/<widget id or path>": {fg, bg, weight, id, contrast, layout,
+interactive, scrolls, skip, decor}`) is the only way to give what the engine cannot (a text over an image). No pixel is read.
+
+- A text on anything but a flat `Solid` background is left out and counted (`exporter.background_unknown`); a text with any text tag other than
+  `{i}`, `{u}` and `{s}` is left out (`exporter.element_unresolved`, reason `tagged_text`) unless `fg` is declared and the markup holds colour
+  tags only. Anything left out is said in the log; `ui_strict` refuses the whole file instead. A refusal or failure ends the testcase
+  with exit status 1.
+- **Layout stress is made at one size: the game's virtual size.** The engine only scales and letterboxes a resized window, so no
+  resolution matrix is offered (measured, `DECISIONS.md` #58). To check another size, set other `config.screen_width` and
+  `config.screen_height` at init and run the testcase again. `ui_safe_area` gives the safe area; nothing is guessed.
+- **The two files are not published as one atomic step.** Both are staged (written and size-checked as `.partial` files) before either is
+  renamed, so a failed write never leaves a final-named file. The two renames themselves are not atomic: if the second fails, the first
+  file is removed again, and a removal that fails is said as `exporter.cleanup_failed` (the file is named). A crash between the two renames
+  can leave one file without its pair. After any of those, look in the output folder and remove a leftover `.partial` file or a file without
+  its pair by hand.
+- A `Viewport` clips and scrolls and its contents are left out (`exporter.element_unresolved`, reason `scrolled`); no text overflow is
+  reported (Ren'Py wraps text and gives no truncation flag); the seam reads one settled frame, so an animation that moves a box for longer
+  is read where it stood. Not read: a rotation, a matrix colour, an ATL animation, the disabled state of a button, images with words baked in.
+
+## What is tested, and what is not
+
+Tested in Docker, headless, Ren'Py **8.6.2** on **Linux x86_64**: the pure-Python core (conformance vectors of the seven formats, 384
+invalid cases, limits, memory), the same core on the engine's own Python, `lint` and `compile`, the seam in the real engine (audio
+callback, sampler, commands, UI walk, a real `launcher distribute`), and a **fixture game** (below).
+
+**Not tested, and not claimed:** Windows and macOS (the SDK holds their interpreters, nothing here runs them), a real GPU renderer, a
+real audio device, real gamepads, a game's own screens beyond the fixture, Ren'Py 8.0 to 8.5, 7.x, the web build, Android and iOS. The
+manual checks that only a person can run are `docs/manual-tests.md` section 4. The licence reading of `docs/exporters.md` 14.8 (a separate
+MIT plugin that imports `renpy` inside your game and ships no Ren'Py file) is the author's, not legal advice.
+
+## The fixture
+
+`fixture-project/` is a small visual novel with intentional defects, written by this lane (no Ren'Py asset: flat `Solid` fills, text only,
+and one silent sound written at run time). `make -C exporters fixture-renpy` runs it in the real engine and writes
+`exporters/dist/fixture-renpy/`: one folder per module the seam feeds (`build_integrity`, `session_stability`, `audio_cues`,
+`ui_contrast`, `layout_stress`) and `expectations.json`. The sessions are scripted with a synthetic clock, so the bytes are the same on
+every run; the audio session sends two cues through the engine's real audio callback. The non-UI files equal the section 8.2 samples byte
+for byte (but the signature line and the engine label) and the non-UI expectations are the Godot 4.8 fixture's, entry for entry; the UI
+expectations are the fixture's own and `derived` (worked by hand, to be confirmed by the round trip of X28).
+A green round trip over it proves that the exporter and the backend agree through the real engine; it proves nothing about another game.
+
+## Package
+
+`make -C exporters package-renpy` writes `exporters/dist/shipcheck-renpy-<version>.zip`: the folder `shipcheck/` (`__init__.py`, `core/`,
+the seam files, `LICENSE` and this `README.md`), deterministic (the same tree gives the same bytes). No test, tool, fixture or Ren'Py file
+is in it; a content test lists it.
+
+## For contributors
+
+Everything runs in Docker (nothing is installed on the host). `shipcheck/core/` is pure Python (no `renpy` import, no wall clock, no
+network, no process, no thread, no float) and is the only part under the 80% coverage gate of lines, methods and classes; the rest of
+`shipcheck/` is the seam (`seam.rpy`, `wire.py`, `runtime.py`, `ui.rpy`, `ui.py`, `uiwalk.py`, `engine.py`, `manifest_command.py`).
 
 ```text
 make -C exporters build              builds every test image once, the two of this folder included
 make -C exporters unit-renpy         level 1, no coverage
-make -C exporters test-renpy         levels 1 to 3, coverage and the gate
+make -C exporters test-renpy         levels 1 to 5, coverage, the gate and the fixture
+make -C exporters fixture-renpy      dist/fixture-renpy/
+make -C exporters package-renpy      dist/shipcheck-renpy-<version>.zip
 ```
 
-1. **Level 1** (`exporters-renpy`, CPython 3.12.8): the conformance vectors of `exporters/conformance/` (six formats byte for byte at
-   the SHA-256 printed in the format documents, the manifest as parsed content, 384 invalid cases with their codes), the walk and
-   sink tests, parity of messages, limits and public names with the other trees, the source scans, then `coverage` 7.18.0 and the
-   gate of `tools/gate.py` (80% of lines, methods and classes of `core/`; a class is covered when one method ran and 80% of its
-   methods ran every statement), shown red on a run that executes little.
+1. **Level 1** (`exporters-renpy`, CPython 3.12.8): conformance vectors, walk and sink tests, parity of messages, limits and public names
+   with the other trees, the source scans, the content test of the package, then `coverage` and the gate of `tools/gate.py`.
 2. **Level 2** (`exporters-renpy-sdk`): the shared core and conformance checks (the `check_*` functions) and the source scans, on the interpreter inside the SDK, whose standard library has no `unittest`. The parity, version-script and gate tests run at level 1 only.
-3. **Level 3**: `lint` and `compile` of an empty project that holds the plugin folder; a planted syntax error and a planted import
-   error in the seam must fail them.
-
-## Limits
-
-The core does not read JSON (the tests' own strict reader does), measures no text and decodes no image. The seam does nothing yet.
-
-## Runtime captures (E28)
-
-The audio cue log and the session stability series, in the real engine (Ren'Py 8.6.2, Linux x86_64 tested):
-
-- Start: `shipcheck.start()` from game code, `renpy.sh <project> shipcheck_capture --out <absolute folder> --kinds audio,stability`
-  (a wrong argument starts nothing, `exporter.switch_invalid`; on success the game starts normally), or `shipcheck.settings.auto_start`
-  in a developer build. No capture starts when `config.developer` is false unless `shipcheck.settings.release_capture` is set
-  (`exporter.release_blocked`); files never go under `game/`; with no folder in a non-developer build nothing is written
-  (`exporter.out_missing`). The plugin excludes itself from distributions with `build.classify("game/shipcheck/**", None)` in
-  `seam.rpy`.
-- Settings are the plain module `shipcheck.settings` (set it in your own `init python` block): the cue catalogue (`role` is mandatory),
-  the visual ids, the table of sound file names (exact) and prefixes to cue ids, and the stability counters (`memory_resident`, Linux
-  only, `object_count`, and counters you feed with `shipcheck.counter(id, value)` or a `callable`).
-- Calls: `shipcheck.cue(id, direction)`, `shipcheck.visual(id, direction)` (a sector 1 to 8 from `shipcheck.sector(degrees)`, or 0),
-  `shipcheck.counter(id, value)`, `shipcheck.stop()`.
-- Limits: a file is reported when the engine opens it, not when it is audible, and a looped file once per repeat; a reload (Shift+R)
-  finalises the running session; with `auto_start` a new one begins, without it nothing restarts and the game must call
-  `shipcheck.start()` again; the sampler runs only while an interaction runs.
-- Tests: `make -C exporters test-renpy` (levels 1 to 4; level 4 drives the real engine under Xvfb with the dummy audio driver).
-
-## Manifest command and UI exports (E29)
-
-Both are tested in the real engine (Ren'Py 8.6.2, Linux x86_64) and neither executes a build.
-
-- **Manifest**: after `launcher distribute <project> --package pc --format directory --destination <dir>`, run
-  `renpy.sh <project> shipcheck_manifest --folder <the folder it made>` (absolute, no `..`, never under the project's `game/`). It walks
-  and hashes the folder and writes `shipcheck.manifest.json` into it; a second run refuses (`exporter.file_exists`) and the exit status
-  is 1 on any refusal. The rules, `list`, `ignore`, `references` and the build labels are `shipcheck.settings.manifest` (the members of
-  `core/build/builder.py` but `root`). The plugin is not in the distribution (`seam.rpy` excludes it; 1550 files listed, none of them
-  under `game/shipcheck/`, measured on the level 5 fixture project only).
-- **UI exports, contrast and layout stress**: `renpy.sh <project> test shipcheck_export_ui` under a display (Xvfb). It shows each screen of
-  `shipcheck.settings.ui_screens` (`{"id", "screen", "args", "kwargs", "set", "backdrop"}`), renders it at the game's **virtual size**
-  (`config.screen_width` by `config.screen_height`), walks the render and writes `ui-001.ui-contrast.json` and `ui-001.layout-stress.json` (both or neither, the next number of each series on a later run) into `out_dir` (never inside
-  `game/`; a release build needs `release_capture`). The class table is data (`ui_classes`, the most specific class first); `ui_marks`
-  (`"<screen id>/<widget id or path>": {fg, bg, weight, id, contrast, layout, interactive, scrolls, skip, decor}`) is the only way to give what the engine cannot
-  (a text over an image). A text on anything but a flat `Solid` background is left out and counted (`exporter.background_unknown`),
-  a text whose markup has any text tag other than `{i}`, `{u}` and `{s}` (a colour or size tag, `{=style}`, a hyperlink, ruby, a custom tag)
-  is left out and counted (`exporter.element_unresolved`, reason `tagged_text`) unless `fg` is declared and the markup holds colour tags only (`{color}`, `{alpha}`); a tag that can change the size or weight (`{size}`, `{b}`, `{font}`, `{plain}`, `{=style}`, a custom tag) leaves it out whatever `fg` says; `{{` is a literal brace. No pixel is read. Anything left out is said in the log; `ui_strict` refuses the whole file
-  instead. A refusal or failure (a wrong table, `ui_strict`, the release guard, an internal error) ends the testcase with exit status 1.
-  `ui_marks` accepts only the marks one of the two builders reads: contrast `contrast`, `fg`, `bg`, `weight`; layout `layout`, `interactive`, `scrolls`; both `id`, `skip`, `decor`. A `layout` mark that changes the kind the class table gives (a `button` mark on a `Text`, say) is not enough on its own: `interactive` must be declared too, or the node is left out and counted as unmarked (as in the Godot core).
-  Both files are staged (written and size-checked as `.partial` files) before either is renamed, so a write that fails never leaves a final-named file. **Limit**: the two renames are not one atomic step. If the second rename fails the first file is removed again, and a removal that fails is said as `exporter.cleanup_failed` (the file is named, remove it by hand); a crash between the two renames can leave one file without its pair. A table class value `component` or `exempt` (`ui_classes` `contrast`) is honoured as given.
-- **Layout stress is made at one size: the game's virtual size** (`DECISIONS.md` #58, `docs/exporters.md` EX-53). A resized real window
-  is only scaled and letterboxed by the engine (measured, level 4 `window`): the screen is always laid out at
-  `config.screen_width` by `config.screen_height`, so `render` at another size is a view the player never sees, and no resolution
-  matrix is offered. The viewport of the layout is that size. To check another size, set other `config.screen_width` and
-  `config.screen_height` at init and run the testcase again (a second file; level 4 `ui_size` runs 640 by 480). The class table has a
-  `layout` column (`ui_classes`: `{"Class": {"contrast": "text", "layout": "button"}}`): `Button` is an interactive button, `Text` a
-  text, `Image` and `Frame` images, `Viewport` a container; a window that clips is a container, other windows and boxes are structure.
-  `ui_safe_area` (`{"left", "top", "right", "bottom"}`, pixels) gives the layout's safe area; nothing is guessed. The boxes are the
-  engine's, rounded outward to whole pixels; the draw order is the document order (no `z`).
-  - **A `Viewport` clips and scrolls, and its contents are left out**: below a viewport the engine hands crop pieces whose size is what
-    is left of the viewport (measured: a one-line text read 200 by 60 in a 200 by 60 viewport), so those elements are counted and said
-    as `exporter.element_unresolved` with the reason `scrolled`, never written with a wrong box.
-  - The `Frame` or image a window draws behind its content (its `style.background`) is a layer, not an `image` element.
-  - **No text overflow is reported** (Ren'Py wraps text and gives no truncation flag; the exporter never measures text), and the seam
-    reads **one settled frame** (`renpy.pause(0.5, hard=True)` after the screen is shown): an animation that moves a box for longer is
-    read where it stood.
-- Not read: a Transform's rotation, a matrix colour, an ATL animation, the disabled state of a button, images with words baked in.
+3. **Level 3**: `lint` and `compile` of an empty project that holds the plugin; planted syntax and import errors must fail them.
+4. **Level 4**: the seam in the real engine under Xvfb with the software renderer and the dummy audio driver (`tools/run-engine-tests.sh`),
+   then the fixture twice (the same bytes, checks shown red on planted defects: `tools/fixture.sh`, `tools/fixture_check.py`).
+5. **Level 5**: `launcher distribute` of the fixture, the manifest command over the built package with an independent SHA-256 walk, the
+   plugin absent from the default distribution, and the release guard run from a built package that holds the plugin
+   (`tools/fixture-level5.sh`, `tools/level5_check.py`).

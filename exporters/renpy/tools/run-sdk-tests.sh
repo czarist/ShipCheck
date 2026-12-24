@@ -102,4 +102,50 @@ printf '\ninit -99 python in shipcheck_seam:\n    import shipcheck.core.nothing_
 expect_failure "lint, import error" lint-import "No module named 'shipcheck.core.nothing_like_this'" "$sdk/renpy.sh" /tmp/project-import lint
 expect_failure "compile, import error" compile-import "No module named 'shipcheck.core.nothing_like_this'" "$sdk/renpy.sh" /tmp/project-import compile
 RENPY_WORK="$work" sh "$work/tools/run-engine-tests.sh"
+
+# E30: the fixture game, run in the real engine twice (the same bytes both times), its checks shown red on planted defects, and level 5.
+echo "== E30: the fixture in the real engine"
+sh "$src/tools/fixture.sh" /tmp/fixture-a
+cp /tmp/fixture-work/sessions.txt /tmp/fixture-sessions.txt
+cp /tmp/fixture-work/ui.txt.log /tmp/fixture-ui.log
+sh "$src/tools/fixture.sh" /tmp/fixture-b > /dev/null
+diff -r /tmp/fixture-a /tmp/fixture-b || { echo "the fixture's files differ between two runs" >&2; exit 1; }
+echo "two runs wrote the same $(find /tmp/fixture-a -type f | wc -l) files"
+# red_fixture <text> <mutation>: a copy of the output with one planted defect; the check must exit exactly 1 and say what it saw.
+red_fixture() {
+  rm -rf /tmp/fixture-bad
+  cp -R /tmp/fixture-a /tmp/fixture-bad
+  "$python" -I -c "$2" /tmp/fixture-bad
+  status=0
+  FIXTURE_SESSIONS_NOTE=/tmp/fixture-sessions.txt FIXTURE_UI_LOG=/tmp/fixture-ui.log "$python" -I "$src/tools/fixture_check.py" /tmp/fixture-bad /repo/exporters > /tmp/fixture-red.log 2>&1 || status=$?
+  if [ "$status" != 1 ] || ! grep -q -- "$1" /tmp/fixture-red.log; then
+    cat /tmp/fixture-red.log
+    echo "the fixture check did not fail the way it must on a planted defect (status $status, expected 1 with: $1)" >&2
+    exit 1
+  fi
+}
+red_fixture "audio_cues is not the bytes" "
+import sys
+path = sys.argv[1] + '/audio_cues/session-001.audio-cues.json'
+text = open(path, newline='').read().replace('Dungeon run', 'Dungeon Run')
+open(path, 'w', newline='').write(text)"
+red_fixture "the manifest is not the Starfall sample" "
+import json, sys
+path = sys.argv[1] + '/build_integrity/shipcheck.manifest.json'
+document = json.load(open(path))
+document['files'][0]['size'] += 1
+json.dump(document, open(path, 'w'))"
+red_fixture "expectations are not the Godot 4.8 fixture's" "
+import json, sys
+path = sys.argv[1] + '/expectations.json'
+document = json.load(open(path))
+document['modules']['audio_cues']['findings'].pop()
+json.dump(document, open(path, 'w'))"
+red_fixture "holds a path of the machine" "
+import sys
+path = sys.argv[1] + '/layout_stress/fixture-001.layout-stress.json'
+text = open(path, newline='').read().replace('Starfall menu and HUD', '/tmp/x')
+open(path, 'w', newline='').write(text)"
+rm -rf /tmp/fixture-bad
+sh "$src/tools/fixture-level5.sh"
 echo "== levels 2, 3 and 4: ok"
