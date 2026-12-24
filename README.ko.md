@@ -41,7 +41,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="백엔드 테스트" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="프론트엔드 테스트" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="데스크톱 테스트" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="버전 0.9.0.0" src="https://img.shields.io/badge/version-0.9.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="버전 0.10.0.0" src="https://img.shields.io/badge/version-0.10.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="스모크 테스트 (Linux 및 Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -60,7 +60,7 @@
   <a href="CHANGELOG.md">변경 이력</a>
 </p>
 
-> **상태: 초기 개발 단계.** 버전 0.9.0.0이 Windows 및 Linux용 설치 프로그램과 함께 출시되었으며, Build Integrity, Input Sequence, 성능 예산, 오디오 신호, UI 대비, 레이아웃 스트레스, 세션 안정성 모듈이 동작합니다. 1.0 이전에는 변경이 있을 수 있습니다. 완료된 항목은 `ROADMAP.md`에서 확인할 수 있습니다. Godot 4.8 및 Unity용 익스포터도 함께 제공됩니다(Unity 패키지는 Unity에서 아직 검증되지 않음). Godot 3.6.3에서 테스트한 Godot 3.x 이식판도 0.8.0.0부터, Unreal Engine 5 플러그인(대상 5.9, 코어는 CI에서 테스트됨, Unreal에서는 검증되지 않음)은 0.9.0.0부터 함께 제공됩니다.
+> **상태: 초기 개발 단계.** 버전 0.10.0.0이 Windows 및 Linux용 설치 프로그램과 함께 출시되었으며, Build Integrity, Input Sequence, 성능 예산, 오디오 신호, UI 대비, 레이아웃 스트레스, 세션 안정성 모듈이 동작합니다. 1.0 이전에는 변경이 있을 수 있습니다. 완료된 항목은 `ROADMAP.md`에서 확인할 수 있습니다. Godot 4.8 및 Unity용 익스포터도 함께 제공됩니다(Unity 패키지는 Unity에서 아직 검증되지 않음). Godot 3.6.3에서 테스트한 Godot 3.x 이식판도 0.8.0.0부터, Unreal Engine 5 플러그인(대상 5.9, 코어는 CI에서 테스트됨, Unreal에서는 검증되지 않음)은 0.9.0.0부터 함께 제공됩니다. Ren'Py 플러그인(Ren'Py 8.6.2에서 Linux 헤드리스 환경으로 테스트됨)은 0.10.0.0부터 함께 제공됩니다.
 
 ## 주요 기능
 
@@ -110,9 +110,10 @@
 - **Godot 3.x 플러그인, Godot 3.6.3에서 테스트됨.** Godot 4.8 플러그인을 GDScript로 이식한 플러그인(`shipcheck-godot3-<version>.zip`)으로, 같은 일곱 입력 파일을 씁니다. 빌드 매니페스트, 씬에서 UI 및 레이아웃 내보내기, 캡처에서 성능, 입력, 오디오 큐, 세션 로그를 씁니다. Docker에서 Godot 3.6.3에서만 테스트되며(Godot 3.0부터 3.5까지와 3.7은 테스트하지 않음), 알려진 결함이 있는 자체 픽스처 프로젝트가 CI에서 실제 백엔드를 거칩니다(`make smoke-exporters`). Godot 3.6.3은 파일 링크와 파일을 구별하지 못하므로, 매니페스트 탐색은 빌드 밖을 가리키는 파일 링크도 해시합니다(Godot 4 플러그인은 모든 링크를 건너뜁니다).
 - **Unity 패키지, Unity에서는 아직 검증되지 않음.** 같은 일곱 가지 출력을 내는 Unity Package Manager tarball(`shipcheck-unity-<version>.tgz`)입니다. C# 코어는 같은 벡터로 CI에서 테스트되고 에디터와 런타임 코드는 스텁에 대해 컴파일되지만, 아직 Unity에서 실행된 적이 없으므로 지원되는 Unity 버전은 아직 없습니다. 이를 위한 체크리스트는 [docs/manual-tests.md](docs/manual-tests.md)에 있습니다.
 - **Unreal Engine 5 플러그인, Unreal에서는 아직 검증되지 않음.** Unreal Engine 5.9용 C++ 플러그인(`shipcheck-unreal-<version>.zip`, 소스만 제공: 직접 가진 엔진으로 빌드)으로, 같은 일곱 입력 파일을 씁니다. 엔진에 의존하지 않는 C++ 코어는 같은 벡터로 CI에서 테스트되며, 스크립트로 만든 픽스처가 실제 백엔드를 거칩니다(`make smoke-exporters`). 엔진 부분은 ShipCheck 자체 스텁에 대해서만 컴파일되며 Unreal에서 빌드하거나 실행한 적이 없으므로, 아직 지원되는 Unreal 버전은 없습니다. 이를 위한 체크리스트는 [docs/manual-tests.md](docs/manual-tests.md)에 있습니다.
+- **Ren'Py 플러그인, Linux 헤드리스 환경에서 테스트됨.** Ren'Py 8.6.2용 Python 플러그인(`shipcheck-renpy-<version>.zip`, 프로젝트의 `game/` 폴더에 압축을 풉니다)으로, 일곱 입력 파일 중 다섯 개를 씁니다: 빌드 매니페스트, 오디오 큐 로그, 세션 안정성 시계열, 그리고 대비와 레이아웃용 화면 내보내기 두 가지(레이아웃은 게임의 가상 크기에서만)입니다. 성능 캡처와 입력 시퀀스는 설계상 비주얼 노벨에서 만들지 않습니다. CI에서 실제 Ren'Py 8.6.2 엔진 안에서 Linux x86_64 헤드리스 환경으로 테스트되며, 픽스처 프로젝트가 실제 백엔드를 거칩니다(`make smoke-exporters`). Windows, macOS, 실제 GPU나 오디오 장치, 다른 Ren'Py 버전은 테스트하지 않았으며, 이를 위한 체크리스트는 [docs/manual-tests.md](docs/manual-tests.md)에 있습니다.
 - **로컬 전용.** 익스포터는 선택한 폴더에 파일을 쓰고, 네트워크를 전혀 사용하지 않으며, 허용하지 않는 한 릴리스 빌드에서 캡처를 시작하지 않습니다.
 
-Godot 4.8 및 Unity 패키지는 Docker에서 빌드되며(`make -C exporters package package-unity`), 0.7.0.1부터 모든 릴리스에 체크섬과 함께 첨부됩니다. Godot 3 패키지(`make -C exporters package-godot3`)는 0.8.0.0부터, Unreal 플러그인(`make -C exporters package-unreal`)은 0.9.0.0부터 같은 방식으로 첨부됩니다. 자세한 내용은 [docs/exporters.md](docs/exporters.md)와 [exporters/README.md](exporters/README.md)를 참고하세요.
+Godot 4.8 및 Unity 패키지는 Docker에서 빌드되며(`make -C exporters package package-unity`), 0.7.0.1부터 모든 릴리스에 체크섬과 함께 첨부됩니다. Godot 3 패키지(`make -C exporters package-godot3`)는 0.8.0.0부터, Unreal 플러그인(`make -C exporters package-unreal`)은 0.9.0.0부터, Ren'Py 플러그인(`make -C exporters package-renpy`)은 0.10.0.0부터 같은 방식으로 첨부됩니다. 자세한 내용은 [docs/exporters.md](docs/exporters.md)와 [exporters/README.md](exporters/README.md)를 참고하세요.
 
 ### 선택 사항인 AI, 본인의 구독으로
 
@@ -140,7 +141,7 @@ Godot 4.8 및 Unity 패키지는 Docker에서 빌드되며(`make -C exporters pa
 | 설치 프로그램 내 Java 런타임 | jlink로 줄인 JRE 27 + Quarkus JVM 모드 |
 | 데이터베이스 | PostgreSQL: 개발에서는 Docker, 설치된 앱에서는 내장 바이너리 |
 | AI | OpenAI 호환 chat completions API (선택 사항, 사용자 본인의 키) |
-| 엔진 익스포터 | GDScript로 작성된 Godot 4.8 플러그인, GDScript로 작성된 Godot 3.x 플러그인(3.6.3에서 테스트됨), C#으로 작성된 Unity 패키지(netstandard2.1, Unity Package Manager), C++로 작성된 Unreal Engine 5 플러그인(대상 5.9, Unreal에서는 검증되지 않음) |
+| 엔진 익스포터 | GDScript로 작성된 Godot 4.8 플러그인, GDScript로 작성된 Godot 3.x 플러그인(3.6.3에서 테스트됨), C#으로 작성된 Unity 패키지(netstandard2.1, Unity Package Manager), C++로 작성된 Unreal Engine 5 플러그인(대상 5.9, Unreal에서는 검증되지 않음), Python으로 작성된 Ren'Py 플러그인(Ren'Py 8.6.2에서 Linux 헤드리스 환경으로 테스트됨) |
 | 테스트 | JUnit 5, REST Assured, JaCoCo, Angular 및 Electron 단위 테스트, Electron 엔드투엔드 및 접근성(axe)용 Playwright |
 | 개발 | Docker와 Docker Compose만 사용, CI는 GitHub Actions |
 
@@ -159,7 +160,7 @@ make env     # 최초 1회: 생성된 세션 토큰이 들어 있는 로컬 .env
 make up      # Docker에서 데이터베이스, 백엔드, 프론트엔드 개발 서버 실행 (FRONTEND=0: 백엔드만)
 make samples   # 모든 모듈의 샘플 생성 (`make smoke` 전에 1회; `make samples-export DEST=<folder>`는 호스트로 복사)
 make smoke   # 실행 중인 환경의 HTTP, 각 모듈의 샘플 흐름, 게시된 포트 및 로그 점검
-make smoke-exporters   # Godot 4 및 Godot 3 픽스처 프로젝트와 스크립트로 만든 Unreal 픽스처의 익스포터 출력을 실행 중인 환경의 모든 모듈에 통과시켜 기대값과 비교
+make smoke-exporters   # Godot 4, Godot 3 및 Ren'Py 픽스처 프로젝트와 스크립트로 만든 Unreal 픽스처의 익스포터 출력을 실행 중인 환경의 모든 모듈에 통과시켜 기대값과 비교
 make test    # 모든 구성 요소의 빠른 테스트
 make smoke-external EXTERNAL=1   # 스택을 대상으로 한 실제 Electron 앱 (`make up EXTERNAL=1`, `make frontend-build`, `make desktop-image` 이후)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # 실제 앱의 모든 화면을 실제 백엔드와 일회용 데이터베이스로 점검, 스크린샷 및 동영상 포함 (`make up FRONTEND=0 EXTERNAL=1 E2E_DB=1` 이후; 그다음 `make down EXTERNAL=1 E2E_DB=1`)
@@ -206,7 +207,7 @@ backend/    Quarkus: REST API, 수집, 분석 모듈, AI 클라이언트, 마이
 frontend/   Angular: 화면, i18n 로케일 파일, Tailwind 테마
 desktop/    Electron: 셸, 백엔드 및 데이터베이스 수명 주기, 패키징
 infra/      Docker Compose, Makefile 타깃, CI 워크플로, 샘플 빌드
-exporters/  모듈 입력 파일을 쓰는 Godot 4 및 Godot 3 플러그인, Unity 패키지와 Unreal 플러그인
+exporters/  모듈 입력 파일을 쓰는 Godot 4 및 Godot 3 플러그인, Unity 패키지, Unreal 및 Ren'Py 플러그인
 docs/       사양, 계약(API, 모듈 인터페이스, 형식, i18n), 테스트
 logos/      브랜드 자산
 ```

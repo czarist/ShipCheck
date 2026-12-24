@@ -41,7 +41,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="Testes do backend" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="Testes do frontend" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="Testes do desktop" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Versão 0.9.0.0" src="https://img.shields.io/badge/vers%C3%A3o-0.9.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="Versão 0.10.0.0" src="https://img.shields.io/badge/vers%C3%A3o-0.10.0.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="Smoke (Linux e Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -60,7 +60,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Status: início do desenvolvimento.** A versão 0.9.0.0 foi publicada com instaladores para Windows e Linux, e os módulos Build Integrity, Input Sequence, Orçamento de desempenho, Sinais sonoros, Contraste da interface, Estresse de layout e Estabilidade de sessão funcionam. Espere mudanças antes da 1.0; o `ROADMAP.md` mostra o que já está pronto. Os exportadores para Godot 4.8 e Unity acompanham a versão (o pacote para Unity ainda não foi verificado no Unity); um port para Godot 3.x, testado no Godot 3.6.3, acompanha a versão a partir da 0.8.0.0, e um plugin para Unreal Engine 5 (alvo 5.9, núcleo testado no CI, não verificado no Unreal) a partir da 0.9.0.0.
+> **Status: início do desenvolvimento.** A versão 0.10.0.0 foi publicada com instaladores para Windows e Linux, e os módulos Build Integrity, Input Sequence, Orçamento de desempenho, Sinais sonoros, Contraste da interface, Estresse de layout e Estabilidade de sessão funcionam. Espere mudanças antes da 1.0; o `ROADMAP.md` mostra o que já está pronto. Os exportadores para Godot 4.8 e Unity acompanham a versão (o pacote para Unity ainda não foi verificado no Unity); um port para Godot 3.x, testado no Godot 3.6.3, acompanha a versão a partir da 0.8.0.0, e um plugin para Unreal Engine 5 (alvo 5.9, núcleo testado no CI, não verificado no Unreal) a partir da 0.9.0.0; um plugin para Ren'Py (testado no Ren'Py 8.6.2, headless no Linux) acompanha a versão a partir da 0.10.0.0.
 
 ## Funcionalidades
 
@@ -110,9 +110,10 @@ As engines entram por adaptadores atrás de uma única interface de módulos. Ne
 - **Plugin para Godot 3.x, testado no Godot 3.6.3.** Um port do plugin para Godot 4.8 em GDScript (`shipcheck-godot3-<version>.zip`) que escreve os mesmos sete arquivos de entrada: o manifesto, os exports de UI e de layout a partir das suas cenas, e os logs de desempenho, input, cues de áudio e sessão a partir de uma captura. É testado em Docker só no Godot 3.6.3 (Godot 3.0 a 3.5 e 3.7 não são testados), e um projeto de exemplo próprio com defeitos conhecidos passa pelo backend real no CI (`make smoke-exporters`). O Godot 3.6.3 não distingue um link para arquivo de um arquivo, então a varredura do manifesto calcula o hash de um link de arquivo que aponta para fora da build (o plugin para Godot 4 ignora todos os links).
 - **Pacote para Unity, ainda não verificado no Unity.** Um tarball do Unity Package Manager (`shipcheck-unity-<version>.tgz`) com as mesmas sete saídas. O núcleo em C# é testado no CI contra os mesmos vetores e o código de editor e de runtime compila contra stubs, mas ainda não foi executado no Unity, então nenhuma versão do Unity é suportada por enquanto; o roteiro para isso está em [docs/manual-tests.md](docs/manual-tests.md).
 - **Plugin para Unreal Engine 5, não verificado no Unreal.** Um plugin em C++ para o Unreal Engine 5.9 (`shipcheck-unreal-<version>.zip`, só código-fonte: você compila com a sua própria engine) que escreve os mesmos sete arquivos de entrada. O núcleo em C++, sem dependência da engine, é testado no CI contra os mesmos vetores, e um fixture roteirizado passa pelo backend real (`make smoke-exporters`); a parte da engine compila só contra stubs próprios do ShipCheck e não foi compilada nem executada no Unreal, então nenhuma versão do Unreal é suportada ainda; o checklist para isso está em [docs/manual-tests.md](docs/manual-tests.md).
+- **Plugin para Ren'Py, testado headless no Linux.** Um plugin em Python para o Ren'Py 8.6.2 (`shipcheck-renpy-<version>.zip`, descompactado na pasta `game/` do seu projeto) que escreve cinco dos sete arquivos de entrada: o manifesto do build, o log de cues de áudio, a série de estabilidade da sessão e as duas exportações de tela para contraste e layout (o layout só no tamanho virtual do jogo); a captura de performance e a sequência de input não são alimentadas a partir de uma visual novel, por design. Ele é testado no CI dentro da engine real do Ren'Py 8.6.2, headless no Linux x86_64, e o seu projeto de exemplo passa pelo backend real (`make smoke-exporters`); Windows, macOS, uma GPU ou um dispositivo de áudio reais e outras versões do Ren'Py não foram testados, e o checklist para isso está em [docs/manual-tests.md](docs/manual-tests.md).
 - **Só local.** Os exportadores escrevem arquivos numa pasta que você escolhe, nunca usam a rede e nunca iniciam uma captura numa build de release sem a sua permissão.
 
-Os pacotes para Godot 4.8 e Unity são gerados em Docker (`make -C exporters package package-unity`) e anexados, com os checksums, a todas as releases a partir da 0.7.0.1; o pacote para Godot 3 (`make -C exporters package-godot3`) é anexado do mesmo jeito a partir da 0.8.0.0, e o plugin para Unreal (`make -C exporters package-unreal`) a partir da 0.9.0.0. Detalhes em [docs/exporters.md](docs/exporters.md) e [exporters/README.md](exporters/README.md).
+Os pacotes para Godot 4.8 e Unity são gerados em Docker (`make -C exporters package package-unity`) e anexados, com os checksums, a todas as releases a partir da 0.7.0.1; o pacote para Godot 3 (`make -C exporters package-godot3`) é anexado do mesmo jeito a partir da 0.8.0.0, o plugin para Unreal (`make -C exporters package-unreal`) a partir da 0.9.0.0, e o plugin para Ren'Py (`make -C exporters package-renpy`) a partir da 0.10.0.0. Detalhes em [docs/exporters.md](docs/exporters.md) e [exporters/README.md](exporters/README.md).
 
 ### IA opcional, com a sua assinatura
 
@@ -140,7 +141,7 @@ As versões são fixadas quando cada parte entra: JDK 27.0.1.1 e a última vers�
 | Java no instalador | JRE reduzido com jlink (27) + Quarkus em modo JVM |
 | Banco de dados | PostgreSQL: Docker no desenvolvimento, binários embutidos no app instalado |
 | IA | Qualquer API de chat completions compatível com OpenAI (opcional, chave do próprio usuário) |
-| Exportadores para engines | Plugin para Godot 4.8 em GDScript; plugin para Godot 3.x em GDScript (testado no 3.6.3); pacote para Unity em C# (netstandard2.1, Unity Package Manager); plugin para Unreal Engine 5 em C++ (alvo 5.9, não verificado no Unreal) |
+| Exportadores para engines | Plugin para Godot 4.8 em GDScript; plugin para Godot 3.x em GDScript (testado no 3.6.3); pacote para Unity em C# (netstandard2.1, Unity Package Manager); plugin para Unreal Engine 5 em C++ (alvo 5.9, não verificado no Unreal); plugin para Ren'Py em Python (testado no Ren'Py 8.6.2, headless no Linux) |
 | Testes | JUnit 5, REST Assured, JaCoCo; testes unitários do Angular e do Electron; Playwright para o end-to-end do Electron e acessibilidade (axe) |
 | Desenvolvimento | Só Docker e Docker Compose; GitHub Actions para o CI |
 
@@ -159,7 +160,7 @@ make env     # uma vez: um .env local com um token de sessão gerado (nunca impr
 make up      # banco, backend e servidor de desenvolvimento do frontend no Docker (FRONTEND=0: só o backend)
 make samples   # gera os exemplos de todos os módulos (uma vez, antes de `make smoke`; `make samples-export DEST=<pasta>` copia tudo para o host)
 make smoke   # verificações de HTTP, fluxo de cada módulo nos seus exemplos, portas publicadas e logs do ambiente em execução
-make smoke-exporters   # a saída dos exportadores dos projetos de exemplo Godot 4 e Godot 3 e do fixture roteirizado do Unreal por todos os módulos do ambiente em execução, comparada com as expectativas
+make smoke-exporters   # a saída dos exportadores dos projetos de exemplo Godot 4, Godot 3 e Ren'Py e do fixture roteirizado do Unreal por todos os módulos do ambiente em execução, comparada com as expectativas
 make test    # testes rápidos de todas as partes
 make smoke-external EXTERNAL=1   # o app Electron real contra o ambiente (depois de `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # todas as telas do app real contra o backend real e um banco descartável, com capturas de tela e vídeo (depois de `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; depois `make down EXTERNAL=1 E2E_DB=1`)
@@ -206,7 +207,7 @@ backend/    Quarkus: API REST, entrada, módulos de análise, cliente de IA, mig
 frontend/   Angular: telas, arquivos de tradução, tema Tailwind
 desktop/    Electron: shell, ciclo de vida do backend e do banco, empacotamento
 infra/      Docker Compose, alvos do Makefile, workflows de CI, builds de exemplo
-exporters/  plugins para Godot 4 e Godot 3, pacote para Unity e plugin para Unreal que escrevem os arquivos de entrada dos módulos
+exporters/  plugins para Godot 4 e Godot 3, pacote para Unity e plugins para Unreal e Ren'Py que escrevem os arquivos de entrada dos módulos
 docs/       especificação, contratos (API, interface de módulos, formatos, i18n), testes
 logos/      arquivos da marca
 ```
