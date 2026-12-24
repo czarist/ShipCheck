@@ -7,6 +7,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 ### Added
 
 - E26: `docs/exporters.md` 0.4.0, section 14 "Ren'Py": the design of a Ren'Py 8.6.2 exporter (five of the seven formats; a pure-Python core tested against the shared conformance vectors and the real SDK run headless under Xvfb in Docker; probes recorded in the document), approved by the owner with the decisions EX-42 to EX-52 (`DECISIONS.md` #57). Design only, no code.
+- E27: Ren'Py exporter base (`exporters/renpy/`, `make -C exporters test-renpy` and `unit-renpy`): the pure-Python core (model, validators and canonical writers of the seven formats, sink, SHA-256, messages, the manifest walk that refuses a FIFO, socket or device as `exporter.file_unreadable`) tested on CPython 3.12.8 against the shared conformance vectors (the six module formats byte for byte at their pinned SHA-256, the manifest as parsed content, the 384 invalid cases), with parity tests against the Godot 4.8, Godot 3 and Unreal cores read as text, the integer-only, allowed-import and security source scans, `coverage` 7.18.0 and an own class-rule gate (80% of lines, methods and classes of `core/`), then the same checks on the interpreter inside the pinned Ren'Py 8.6.2 SDK and `lint` and `compile` of an empty seam. Two pinned test images (Python and the SDK, fetched at build by SHA-256), no network at run time. No capture, no UI export and no package yet (E28 to E30).
 
 ## [0.9.0.0] - 2026-12-23
 

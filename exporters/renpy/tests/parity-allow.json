@@ -1,0 +1,30 @@
+{
+  "about": "What the Python core may differ in from the Godot 4.8 core (and, through the same list, the Godot 3 core), each with its reason (docs/exporters.md 14.3, EX-44). An entry that no longer describes a real difference fails the parity test, so this list cannot rot.",
+  "files_only_in_4_8": {
+    "capture/": "the runtime captures of the Ren'Py exporter are E28 (docs/exporters.md 14.13); until then the Python core has none",
+    "ui/": "the UI computations of the Ren'Py exporter are E29 (docs/exporters.md 14.13); until then the Python core has none",
+    "build/platform.gd": "a Godot export feature set maps to build.platform; in Ren'Py the developer declares the platform in the settings (docs/exporters.md 14.2)"
+  },
+  "files_only_in_python": {},
+  "functions_only_in_4_8": {
+    "model.gd": {
+      "from_json": "the shipped Python core reads no JSON (docs/exporters.md 14.4); the tests' own strict reader is tests/support/vectors.py",
+      "integers": "the Godot JSON parser returns floats for every number; Python's does not, and the tests' reader refuses a float"
+    },
+    "text.gd": {
+      "bytes": "named to_bytes in Python, where `bytes` is a built-in type"
+    }
+  },
+  "functions_only_in_python": {
+    "text.gd": {
+      "to_bytes": "the Python name of `bytes` of the GDScript core"
+    },
+    "sink.gd": {
+      "is_absolute": "GDScript calls String.is_absolute_path; Python decides on the text so that it means the same on every host",
+      "join": "GDScript calls String.path_join"
+    }
+  },
+  "constants_only_in_4_8": {},
+  "constants_only_in_python": {},
+  "constants_differ": {}
+}
