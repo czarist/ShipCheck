@@ -17,12 +17,13 @@
   <br>
   <img alt="Angular 22.3.3" src="https://img.shields.io/badge/Angular-22.3.3-DD0031?logo=angular&logoColor=white">
   <img alt="TypeScript 6.0.3" src="https://img.shields.io/badge/TypeScript-6.0.3-3178C6?logo=typescript&logoColor=white">
-  <img alt="C++17 and C++20" src="https://img.shields.io/badge/C%2B%2B-17%20%7C%2020-00599C?logo=cplusplus&logoColor=white">
-  <img alt="C# netstandard2.1" src="https://img.shields.io/badge/C%23-netstandard2.1-512BD4?logo=dotnet&logoColor=white">
-  <img alt="GDScript (Godot 4.8 and 3.6.3)" src="https://img.shields.io/badge/GDScript-Godot%204.8%20%7C%203.6.3-478CBF?logo=godotengine&logoColor=white">
   <img alt="Node.js 26.15.0" src="https://img.shields.io/badge/Node.js-26.15.0-5FA04E?logo=nodedotjs&logoColor=white">
   <img alt="Electron 45.7.0" src="https://img.shields.io/badge/Electron-45.7.0-47848F?logo=electron&logoColor=white">
   <img alt="electron-builder 26.18.0" src="https://img.shields.io/badge/electron--builder-26.18.0-47848F?logo=electron&logoColor=white">
+  <br>
+  <img alt="C++17 and C++20" src="https://img.shields.io/badge/C%2B%2B-17%20%7C%2020-00599C?logo=cplusplus&logoColor=white">
+  <img alt="C# netstandard2.1" src="https://img.shields.io/badge/C%23-netstandard2.1-512BD4?logo=dotnet&logoColor=white">
+  <img alt="GDScript (Godot 4.8 and 3.6.3)" src="https://img.shields.io/badge/GDScript-Godot%204.8%20%7C%203.6.3-478CBF?logo=godotengine&logoColor=white">
   <br>
   <img alt="Tailwind CSS 4.3.5" src="https://img.shields.io/badge/Tailwind%20CSS-4.3.5-06B6D4?logo=tailwindcss&logoColor=white">
   <img alt="Font Awesome 7.3.1" src="https://img.shields.io/badge/Font%20Awesome-7.3.1-538DD7?logo=fontawesome&logoColor=white">
