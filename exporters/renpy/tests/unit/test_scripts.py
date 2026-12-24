@@ -64,6 +64,8 @@ class TheLintReportCheck(unittest.TestCase):
         self.assertIn("lint reported a line that names shipcheck", text)
         self.assertIn("The init priority (1000) is not in the -999 to 999 range", text, "the planted priority must show in the report")
         self.assertIn("s/^init 999 python:/init 1000 python:/", text)
+        self.assertIn("planted_priority_seen()", text)
+        self.assertIn("[ \"$1\" -eq 0 ] || return 1", text, "a lint that timed out or was killed is no pass")
 
 
 class TheLevelFourChecker(unittest.TestCase):

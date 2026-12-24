@@ -110,10 +110,25 @@ echo "== level 3: a planted init priority of 1000 in the seam must show in the l
 project /tmp/project-priority
 sed -i 's/^init 999 python:/init 1000 python:/' /tmp/project-priority/game/shipcheck/seam.rpy
 grep -q '^init 1000 python:' /tmp/project-priority/game/shipcheck/seam.rpy || { echo "the planted priority was not planted" >&2; exit 1; }
-timeout 600 "$sdk/renpy.sh" /tmp/project-priority lint > /tmp/lint-priority.log 2>&1 || true
-lint_report_names_plugin /tmp/lint-priority.log | grep -q "The init priority (1000) is not in the -999 to 999 range" || {
+# planted_priority_seen <status> <log>: the lint must have ended normally (0: lint exits 0 even when it reports; 124 is the `timeout`,
+# 128 and more a signal) and its report must hold the engine's own line about the planted priority.
+planted_priority_seen() {
+  [ "$1" -eq 0 ] || return 1
+  lint_report_names_plugin "$2" | grep -q "The init priority (1000) is not in the -999 to 999 range"
+}
+printf 'lint report\ngame/shipcheck/seam.rpy:13 The init priority (1000) is not in the -999 to 999 range.\nStatistics\n' > /tmp/lint-fake.log
+for fake in 124 137 143 1; do
+  if planted_priority_seen "$fake" /tmp/lint-fake.log; then
+    echo "the planted priority check accepted a lint that ended with status $fake" >&2
+    exit 1
+  fi
+done
+planted_priority_seen 0 /tmp/lint-fake.log || { echo "the planted priority check refused a normal lint" >&2; exit 1; }
+status=0
+timeout 600 "$sdk/renpy.sh" /tmp/project-priority lint > /tmp/lint-priority.log 2>&1 || status=$?
+planted_priority_seen "$status" /tmp/lint-priority.log || {
   cat /tmp/lint-priority.log
-  echo "the lint report check did not see the planted init priority" >&2
+  echo "the lint report check did not see the planted init priority (lint status $status)" >&2
   exit 1
 }
 
