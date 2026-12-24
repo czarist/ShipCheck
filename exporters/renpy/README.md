@@ -17,9 +17,19 @@ gamepad axes, and no `applied` value without per-game wiring). The core still wr
 
 ```python
 init python:
-    import shipcheck.settings as shipcheck_settings
-    shipcheck_settings.out_dir = "/absolute/folder/for/the/files"
+    try:
+        import shipcheck.settings as shipcheck_settings
+    except ImportError:
+        shipcheck_settings = None  # a built game has no plugin (see below)
+    if shipcheck_settings is not None:
+        shipcheck_settings.out_dir = "/absolute/folder/for/the/files"
 ```
+
+**Guard every line of your own that names `shipcheck`.** The default distribution does not contain the plugin, so an unguarded
+`import shipcheck.settings` (or a call such as `shipcheck.start()`) in your game's init or script makes the built game fail at start with an
+`ImportError` or a `NameError`. Wrap the import as above and test `shipcheck_settings is not None`
+before any call. The fixture does the same (`fixture-project/game/shipcheck_fixture.rpy`), and level 5 launches its default distribution
+to prove it starts and ends cleanly.
 
 Nothing starts by itself: a capture starts only by a call, by the command `shipcheck_capture`, or by `auto_start` in a developer build.
 Every file is written into a folder you choose, never into `game/`, and never over a file that exists (`exporter.file_exists`).
@@ -69,6 +79,11 @@ interactive, scrolls, skip, decor}`) is the only way to give what the engine can
 - **Layout stress is made at one size: the game's virtual size.** The engine only scales and letterboxes a resized window, so no
   resolution matrix is offered (measured, `DECISIONS.md` #58). To check another size, set other `config.screen_width` and
   `config.screen_height` at init and run the testcase again. `ui_safe_area` gives the safe area; nothing is guessed.
+- **The two files are not published as one atomic step.** Both are staged (written and size-checked as `.partial` files) before either is
+  renamed, so a failed write never leaves a final-named file. The two renames themselves are not atomic: if the second fails, the first
+  file is removed again, and a removal that fails is said as `exporter.cleanup_failed` (the file is named). A crash between the two renames
+  can leave one file without its pair. After any of those, look in the output folder and remove a leftover `.partial` file or a file without
+  its pair by hand.
 - A `Viewport` clips and scrolls and its contents are left out (`exporter.element_unresolved`, reason `scrolled`); no text overflow is
   reported (Ren'Py wraps text and gives no truncation flag); the seam reads one settled frame, so an animation that moves a box for longer
   is read where it stood. Not read: a rotation, a matrix colour, an ATL animation, the disabled state of a button, images with words baked in.

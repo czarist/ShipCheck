@@ -177,6 +177,33 @@ class Package(unittest.TestCase):
             stream.write("x = 1\n")
         self.refused(source, "a file that is not shipped: extra.py")
 
+    def test_a_staging_file_of_another_run_is_neither_published_nor_removed(self):
+        """Two runs for the same version into one folder used to share the name `<zip>.partial`: one run published or deleted the other's
+        half-written file. A file of that name, and one of another run's own staging name, must be left alone."""
+        out = self.folder + "/shared"
+        os.makedirs(out)
+        others = [out + "/shipcheck-renpy-" + version() + ".zip.partial", out + "/shipcheck-renpy-other.partial"]
+        for path in others:
+            with open(path, "wb") as stream:
+                stream.write(b"half written by another run")
+        done = self.run_packager(out)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        for path in others:
+            with open(path, "rb") as stream:
+                self.assertEqual(stream.read(), b"half written by another run", path)
+        with zipfile.ZipFile(out + "/shipcheck-renpy-" + version() + ".zip") as archive:
+            self.assertIsNone(archive.testzip())
+        self.assertEqual(oct(os.stat(out + "/shipcheck-renpy-" + version() + ".zip").st_mode & 0o777), "0o644")
+        # a refused run removes only what it made
+        self.refused_in(out, SOURCE, "core/version.py does not say 9.9.9.9", ["9.9.9.9"])
+        for path in others:
+            self.assertTrue(os.path.exists(path), path)
+
+    def refused_in(self, out, source, text, arguments):
+        done = self.run_packager(out, source, arguments)
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn(text, done.stderr.decode("utf-8"))
+
     def test_a_fifo_is_refused(self):
         source = self.copy_source()
         os.mkfifo(source + "/shipcheck/core/pipe.py")

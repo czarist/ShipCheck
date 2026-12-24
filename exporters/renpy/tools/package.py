@@ -12,13 +12,14 @@ plugin must already carry it (`make version` writes core/version.py), else the s
 
 Deterministic: entries sorted by name, one fixed time, fixed permissions, no extra fields, the same compression level; the same tree
 gives the same bytes. The packager refuses a link, a hidden file, a file kind or place the package does not hold (never skips it),
-and a file that is not UTF-8 text. A refusal leaves no partial file behind.
+and a file that is not UTF-8 text. A refusal leaves no partial file behind, and a run removes only the staging file it made.
 """
 
 import os
 import re
 import stat
 import sys
+import tempfile
 import zipfile
 
 SOURCE = os.environ.get("SHIPCHECK_RENPY_SOURCE", "/repo/exporters/renpy")
@@ -148,7 +149,10 @@ def main():
     files = collect()
     check_version(version)
     target = os.path.join(OUT, "shipcheck-renpy-" + version + ".zip")
-    partial = target + ".partial"
+    # Every run stages into a file of its own (unique name, same folder so the rename is atomic): two runs building the same version
+    # into the same folder never publish or remove each other's half-written file.
+    handle, partial = tempfile.mkstemp(prefix="shipcheck-renpy-", suffix=".partial", dir=OUT)
+    os.close(handle)
     try:
         found = entries(files)
         with zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
@@ -158,6 +162,7 @@ def main():
                 entry.create_system = 3
                 entry.external_attr = 0o100644 << 16
                 archive.writestr(entry, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+        os.chmod(partial, 0o644)
         os.replace(partial, target)
     except BaseException:
         # A refusal (SystemExit) or a failed write: no half-written package is left behind.

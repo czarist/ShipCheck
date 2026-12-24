@@ -69,6 +69,17 @@ expect_red "holds the plugin's folder" "$python" -I "$repo/renpy/tools/level5_ch
 rmdir "$built/game/shipcheck"
 "$python" -I "$repo/renpy/tools/level5_check.py" package "$built" > /dev/null
 
+# The default distribution must also START and END cleanly without the plugin: the game's own init must not import it unguarded
+# (regression test "a_distribution_without_the_plugin_fails_at_init", CodeRabbit on #20). FIXTURE_QUIT makes the story end by itself.
+status=0
+(cd "$built" && FIXTURE_QUIT=1 timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" ./StarfallFixture.sh "$built" > "$work/a/launch.log" 2>&1) || status=$?
+if [ "$status" != 0 ] || grep -q "Traceback\|An exception has occurred\|ModuleNotFoundError\|ImportError" "$work/a/launch.log"; then
+  tail -n 25 "$work/a/launch.log" >&2
+  echo "the default distribution, without the plugin, did not start and end cleanly (status $status)" >&2
+  exit 1
+fi
+echo "   the default distribution starts and ends cleanly without the plugin"
+
 echo "== level 5 B: the plugin left in the package, run from the built package"
 mkdir -p "$work/b"
 project "$work/b/project"
