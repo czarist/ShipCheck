@@ -1,0 +1,39 @@
+"""The settings of the ShipCheck exporter (docs/exporters.md 14.4): a plain module, because `config` is locked after init and a name
+that Ren'Py does not know cannot be added to it. The developer sets what they need in an `init python` block of their own,
+before the plugin's first use:
+
+    init python:
+        import shipcheck.settings as shipcheck_settings
+        shipcheck_settings.auto_start = True
+
+Nothing here starts a capture by itself: a capture starts only by a call, the `shipcheck_capture` command, or `auto_start` in
+developer mode (docs/exporters.md 14.5)."""
+
+# Where files go: an absolute folder. Empty: in developer mode `<project>/shipcheck-out`; otherwise nothing is written.
+out_dir = ""
+# Starts a capture when the game starts, in developer mode only.
+auto_start = False
+# A capture in a build where `config.developer` is false (a built package) needs this, set explicitly.
+release_capture = False
+# The file stem (letters, digits, - and _), the `max_segments` cap, the labels written into the files.
+session = ""
+max_segments = 0
+name = ""
+build = ""
+engine = ""
+# Audio cues: the catalogue (`{"id", "role", "alternatives", ["directional"], ["windowMs"]}`, the role is mandatory and never
+# defaulted), the visual ids, the table of sound file names to cue ids (exact) and of file name prefixes to cue ids, and the
+# default window in milliseconds.
+cues = []
+visuals = []
+files = {}
+prefixes = {}
+window_ms = 200
+# Session stability: the counters (`{"id", "source"}` with source `memory_resident` or `object_count`, or `{"id", "kind", "unit",
+# ["maxGrowthPerMinute"], ["callable"]}`); empty means the two built-in ones. The sampler's interval in milliseconds and the
+# game's own warm-up.
+counters = []
+interval_ms = 1000
+warmup_ms = None
+# The most sound-file reports the audio thread may leave undrained.
+queue_max = 4096

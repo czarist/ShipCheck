@@ -129,3 +129,13 @@ if [ -f $out/ShipCheck.uplugin ]; then
   cat /tmp/ShipCheck.uplugin > $out/ShipCheck.uplugin
   echo "exporters: version $three ($number) written to unreal ShipCheck.uplugin"
 fi
+# The Ren'Py core's version module (E27), when the service mounts it at $out/RenpyVersion.py.
+if [ -f $out/RenpyVersion.py ]; then
+  cat > $out/RenpyVersion.py <<EOR
+"""The exporter version: the root VERSION file, written here by \`make -C exporters version\`
+(DECISIONS.md #12, #21, docs/exporters.md 7). Not edited by hand."""
+
+VERSION = "$version"
+EOR
+  echo "exporters: version $version written to renpy shipcheck/core/version.py"
+fi

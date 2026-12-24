@@ -1,0 +1,106 @@
+{
+  "about": "What the Python core may differ in from the Godot 4.8 core (and, through the same list, the Godot 3 core), each with its reason (docs/exporters.md 14.3, EX-44). An entry that no longer describes a real difference fails the parity test, so this list cannot rot.",
+  "files_only_in_4_8": {
+    "ui/": "the UI computations of the Ren'Py exporter are E29 (docs/exporters.md 14.13); until then the Python core has none",
+    "build/platform.gd": "a Godot export feature set maps to build.platform; in Ren'Py the developer declares the platform in the settings (docs/exporters.md 14.2)",
+    "capture/input_capture.gd": "the input sequence is not fed by the Ren'Py seam (docs/exporters.md 14.2, EX-43): Ren'Py has no gamepad axes in a visual novel and no `applied` rows",
+    "capture/input_mapping.gd": "the input sequence is not fed by the Ren'Py seam (docs/exporters.md 14.2, EX-43)",
+    "capture/perf_capture.gd": "the performance capture is not fed by the Ren'Py seam (docs/exporters.md 14.2, EX-43): Ren'Py draws only when something changed, so the cadence of redraws is not a frame cost"
+  },
+  "files_only_in_python": {
+    "capture/memory.py": "live resident memory from the text of /proc/self/statm: Godot reads its own monitors (docs/exporters.md 14.11 item 7)",
+    "capture/clock.py": "the injected monotonic clock as a class; the Godot capture takes `t` from its node"
+  },
+  "functions_only_in_4_8": {
+    "model.gd": {
+      "from_json": "the shipped Python core reads no JSON (docs/exporters.md 14.4); the tests' own strict reader is tests/support/vectors.py",
+      "integers": "the Godot JSON parser returns floats for every number; Python's does not, and the tests' reader refuses a float"
+    },
+    "text.gd": {
+      "bytes": "named to_bytes in Python, where `bytes` is a built-in type"
+    },
+    "capture/direction.gd": {
+      "angle": "float trigonometry: the Python core has integer arithmetic only (14.4); the game gives the angle",
+      "from_vectors": "float trigonometry: the Python core has integer arithmetic only (14.4); the game gives the angle"
+    },
+    "capture/rollover.gd": {
+      "decimal_length": "performance and input capture rules: those captures are not fed (14.2)",
+      "input_full": "performance and input capture rules: those captures are not fed (14.2)",
+      "perf_full": "performance and input capture rules: those captures are not fed (14.2)"
+    }
+  },
+  "functions_only_in_python": {
+    "text.gd": {
+      "to_bytes": "the Python name of `bytes` of the GDScript core"
+    },
+    "sink.gd": {
+      "is_absolute": "GDScript calls String.is_absolute_path; Python decides on the text so that it means the same on every host",
+      "is_native_absolute": "the text rule and also os.path.isabs of the host: a drive-letter path is relative on Linux (E27 review)",
+      "join": "GDScript calls String.path_join"
+    },
+    "capture/audio_capture.gd": {
+      "cue_of": "the file-name table of the cue catalogue (Ren'Py reports files, not cues)",
+      "feed": "takes a batch and enters it in timestamp order (14.5)",
+      "feed_each": "`feed` with the outcome of each event, so that a call answers for its own event (14.5)"
+    },
+    "capture/guard.gd": {
+      "inside": "the destination is never under game/ (14.5)",
+      "kinds_problem": "the problem of a `kinds` value that a call from game code gets wrong (14.5)",
+      "out_folder": "the default output folder rule (14.5)",
+      "valid_kinds": "the one check of the capture names, for the command and for a call from game code (14.5)"
+    }
+  },
+  "constants_only_in_4_8": {
+    "capture/counters.gd": {
+      "RENDERER": "a dummy renderer is a Godot headless fact; Ren'Py's sources are not renderer reads"
+    },
+    "capture/direction.gd": {
+      "NONE": "the Godot angle function returns it; the Python core takes the angle from the game and has no angle function (no float, 14.4)"
+    },
+    "capture/guard.gd": {
+      "SWITCH": "the Godot switch is `--shipcheck-capture`; the Ren'Py command `shipcheck_capture` is the request itself"
+    },
+    "capture/rollover.gd": {
+      "FRAMES": "performance and input capture limits: those captures are not fed by the Ren'Py seam (docs/exporters.md 14.2)",
+      "MARKERS": "performance and input capture limits: those captures are not fed by the Ren'Py seam (docs/exporters.md 14.2)",
+      "HEADER_RESERVE": "performance and input capture limits: those captures are not fed by the Ren'Py seam (docs/exporters.md 14.2)",
+      "MARKER_BYTES": "performance and input capture limits: those captures are not fed by the Ren'Py seam (docs/exporters.md 14.2)",
+      "INPUT_ROWS": "performance and input capture limits: those captures are not fed by the Ren'Py seam (docs/exporters.md 14.2)"
+    }
+  },
+  "constants_only_in_python": {
+    "messages.gd": {
+      "ENGINE_TEXTS": "the codes only the Ren'Py exporter has, kept out of TEXTS so that table stays equal to the other trees'"
+    },
+    "capture/audio_capture.gd": {
+      "FILE_NAME_MAX": "the cut of a file name in a note",
+      "EVENT_FILE": "the engine reports sound files; Godot has no such event",
+      "EVENT_CUE": "event kind of a batch (feed)",
+      "EVENT_VISUAL": "event kind of a batch (feed)"
+    },
+    "capture/counters.gd": {
+      "PLATFORM": "sources the platform may not have",
+      "INTERVAL_MIN": "the sampler interval bounds, written inline in Godot",
+      "INTERVAL_MAX": "the sampler interval bounds, written inline in Godot"
+    },
+    "capture/guard.gd": {
+      "DEFAULT_FOLDER": "the developer-mode default output folder (docs/exporters.md 14.5)",
+      "ARGUMENT_MAX": "the cut of an argument in a problem, written inline in Godot"
+    },
+    "capture/spool.gd": {
+      "MAX_VALUE": "Python ints are unbounded, so a spool value is range-checked (14.5)"
+    }
+  },
+  "constants_differ": {
+    "capture/counters.gd": {
+      "SOURCES": "Ren'Py reads resident memory and the gc object count, not Godot's monitors"
+    },
+    "capture/guard.gd": {
+      "OUT": "the Ren'Py command takes `--out`, `--session`, `--max-segments` and `--kinds` (audio, stability) as values of `shipcheck_capture`",
+      "SESSION": "the Ren'Py command takes `--out`, `--session`, `--max-segments` and `--kinds` (audio, stability) as values of `shipcheck_capture`",
+      "SEGMENTS": "the Ren'Py command takes `--out`, `--session`, `--max-segments` and `--kinds` (audio, stability) as values of `shipcheck_capture`",
+      "KINDS": "the Ren'Py command takes `--out`, `--session`, `--max-segments` and `--kinds` (audio, stability) as values of `shipcheck_capture`",
+      "KIND_NAMES": "the Ren'Py command takes `--out`, `--session`, `--max-segments` and `--kinds` (audio, stability) as values of `shipcheck_capture`"
+    }
+  }
+}
