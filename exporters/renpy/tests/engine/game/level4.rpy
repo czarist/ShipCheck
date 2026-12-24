@@ -31,6 +31,16 @@ init python:
     shipcheck_settings.interval_ms = 100
     shipcheck_settings.ui_screens = [{"id": "hud", "screen": "l4_hud", "set": {"l4_label": "Ready"}}]
     shipcheck_settings.ui_marks = {"hud/state": {"weight": 300}}
+    # E32: the SDK's own template screens (copied into the project at run time by tools/run-engine-tests.sh, never kept in the repository)
+    if os.environ.get("L4_SCREENS") == "preferences":
+        shipcheck_settings.ui_screens = [{"id": "preferences", "screen": "preferences"}]
+        shipcheck_settings.ui_marks = {}
+        if os.environ.get("L4_SKIP") == "1":
+            # one mark on the scrolling list skips everything below it: the answer to a screen whose texts sit in a viewport (docs/exporters.md 14.6)
+            shipcheck_settings.ui_marks = {"preferences/MultiBox.0/Window.1/MultiBox.1/Window.1/Side.0/Viewport.0": {"skip": True}}
+    if os.environ.get("L4_SCREENS") == "confirm":
+        shipcheck_settings.ui_screens = [{"id": "confirm", "screen": "confirm", "args": ["Are you sure you want to quit?", None, None]}]
+        shipcheck_settings.ui_marks = {}
     shipcheck_settings.ui_strict = os.environ.get("L4_STRICT") == "1"
     shipcheck_settings.ui_safe_area = {"left": 16, "top": 9, "right": 16, "bottom": 9}
     if os.environ.get("L4_SIZE"):

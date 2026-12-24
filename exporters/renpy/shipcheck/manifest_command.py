@@ -47,7 +47,7 @@ def _run(host, settings, values):
     if folder is None or folder == "" or not sink.is_native_absolute(folder) or not _plain(folder):
         return _refused(host, [{"code": "exporter.switch_invalid", "argument": (FOLDER + "=" + (folder or ""))[:guard.ARGUMENT_MAX]}])
     if guard.inside(folder, host.gamedir()):
-        return _refused(host, [{"code": "exporter.destination_refused", "destination": folder}])
+        return _refused(host, [{"code": "exporter.destination_in_game", "destination": folder}])
     declared = runtime.plain(getattr(settings, "manifest", {}))
     if type(declared) is not dict or "root" in declared:
         return _refused(host, [{"code": "exporter.config_invalid", "key": "manifest"}])
@@ -57,6 +57,11 @@ def _run(host, settings, values):
     problems = built["problems"]
     _say(host, problems)
     _say(host, built["notes"])
+    if built["ok"]:
+        # E32 (R4): a successful run said nothing, so a CI log could not tell it from a command that never ran
+        summary = built["summary"]
+        _say(host, [{"code": "exporter.manifest_written", "name": built["path"].replace("\\", "/").split("/")[-1], "folder": folder,
+                     "listed": summary["listed"], "walked": summary["walked"], "bytes": summary["bytes"]}])
     return {"ok": built["ok"], "path": built["path"], "problems": problems, "notes": built["notes"], "summary": built["summary"]}
 
 

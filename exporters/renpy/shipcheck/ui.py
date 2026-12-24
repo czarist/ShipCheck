@@ -50,7 +50,13 @@ class UiExport:
         self.done = False
         try:
             self.last = self._run(settle)
-        except Exception as failure:  # noqa: BLE001 - nothing may escape into the game
+        except Exception as failure:  # noqa: BLE001 - nothing may escape into the game, but the engine's own control flow is not a bug
+            if self.engine.is_control(failure):
+                # a quit, a jump or a restart that came out of an interaction: the engine's, so it goes on to the engine, and the run
+                # is said to have ended without a file (never `exporter.internal_error`)
+                self.last = {"state": "interrupted", "files": [], "problems": [], "notes": [], "summary": {}}
+                self.done = True
+                raise
             problem = {"code": "exporter.internal_error", "error": type(failure).__name__}
             self.last = {"state": "failed", "files": [], "problems": [problem], "notes": [], "summary": {}}
             self._say([problem])
@@ -91,7 +97,7 @@ class UiExport:
             return self._failed(found["problems"])
         folder = found["folder"]
         if guard.inside(folder, self.host.gamedir()):
-            return self._failed([{"code": "exporter.destination_refused", "destination": folder}])
+            return self._failed([{"code": "exporter.destination_in_game", "destination": folder}])
         shots = []
         used = []
         size = self.engine.size()

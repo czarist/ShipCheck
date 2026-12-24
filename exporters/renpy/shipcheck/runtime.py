@@ -145,7 +145,7 @@ class Runtime:
         folder = found["folder"]
         game = self.host.gamedir()
         if guard.inside(folder, game):
-            return [{"code": "exporter.destination_refused", "destination": folder}]
+            return [{"code": "exporter.destination_in_game", "destination": folder}]
         created = False
         if not explicit:
             created = not os.path.isdir(folder)

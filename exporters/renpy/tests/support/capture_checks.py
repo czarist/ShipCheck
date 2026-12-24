@@ -318,7 +318,7 @@ def check_a_session_refuses_a_bad_start_and_changes_nothing():
     eq(begin(folder, signature=5)[1], [{"code": "exporter.config_invalid", "key": "signature"}], "a signature that is not text")
     game = folder + "/game"
     os.makedirs(game + "/out")
-    eq(begin(game + "/out", game_dir=game)[1], [{"code": "exporter.destination_refused", "destination": game + "/out"}], "below game/")
+    eq(begin(game + "/out", game_dir=game)[1], [{"code": "exporter.destination_in_game", "destination": game + "/out"}], "below game/")
     ok(begin(folder, game_dir=game)[1] == [], "a folder beside game/ is fine")
     session, problems = begin(folder)
     eq(problems, [], "a good start")
@@ -873,7 +873,7 @@ def check_the_output_folder_is_chosen_by_the_rules_and_never_under_game():
     eq(names(base + "/shipcheck-out"), [], "an empty capture leaves no file")
     for explicit in [base + "/game", base + "/game/sub"]:
         refused = runtime_for(Host(basedir=base, gamedir=base + "/game"), out_dir=explicit)
-        eq(refused.start(), [{"code": "exporter.destination_refused", "destination": explicit}], "never inside game/: " + explicit)
+        eq(refused.start(), [{"code": "exporter.destination_in_game", "destination": explicit}], "never inside game/: " + explicit)
         ok(not refused.running(), "not running")
     eq(names(base + "/game/sub"), [], "nothing written below game/")
     release = runtime_for(Host(developer=False, basedir=base, gamedir=base + "/game"), release_capture=True)
@@ -1154,11 +1154,20 @@ def check_the_engine_host_reads_the_engine_and_the_machine():
 
 
 def check_the_engine_only_messages_have_texts():
-    for code in ["exporter.release_blocked", "exporter.out_missing", "exporter.cue_file_unmapped", "exporter.source_unavailable", "exporter.internal_error"]:
+    for code in ["exporter.release_blocked", "exporter.out_missing", "exporter.cue_file_unmapped", "exporter.source_unavailable", "exporter.internal_error", "exporter.destination_in_game", "exporter.manifest_written"]:
         ok(code in messages.codes() and code in messages.ENGINE_TEXTS and code not in messages.TEXTS, code + " is the Ren'Py exporter's own")
         ok(not messages.text({"code": code, "count": 2, "file": "x.ogg", "id": "m", "source": "s"}).endswith("Unknown problem."), code + " has a text")
     ok(not messages.text({"code": "exporter.cleanup_failed", "name": "a.partial", "error": 13}).endswith("Unknown problem.") and "exporter.cleanup_failed" in messages.TEXTS, "exporter.cleanup_failed is shared by every tree (E31)")
     ok("x.ogg" in messages.text({"code": "exporter.cue_file_unmapped", "count": 2, "file": "x.ogg"}), "parameters fill")
+
+
+def check_a_folder_in_the_game_folder_is_not_said_to_be_outside_the_chosen_folder():
+    """E32 (R4): a folder under `game/` was refused with the shared text "The destination ... is outside the chosen folder.", which reads
+    wrong for it. The shared code keeps its text (the five trees agree on it); the Ren'Py refusal of the game folder has its own."""
+    said = messages.text({"code": "exporter.destination_in_game", "destination": "C:/p/game/out"})
+    ok("game folder" in said and "C:/p/game/out" in said, said)
+    ok("outside the chosen folder" not in said, "not the sentence of the sink")
+    ok("outside the chosen folder" in messages.text({"code": "exporter.destination_refused", "destination": "x"}), "the shared text is unchanged")
 
 
 # ---------------------------------------------------------------- memory (docs/exporters.md 14.11 item 7, EX-14, E12)
@@ -1527,7 +1536,7 @@ def check_a_host_that_does_not_know_the_game_folder_refuses_the_start():
     out = scratch("lowc")
     host = Host(gamedir="")
     problems = runtime_for(host, out_dir=out, cues=CUES, visuals=VISUALS).start(kinds=["audio"])
-    eq(problems, [{"code": "exporter.destination_refused", "destination": out}], "refused")
+    eq(problems, [{"code": "exporter.destination_in_game", "destination": out}], "refused")
 
 
 def check_the_kinds_a_game_asks_for_are_checked_like_the_command_checks_them():

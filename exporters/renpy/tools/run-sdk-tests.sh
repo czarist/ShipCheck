@@ -54,6 +54,16 @@ timeout 600 "$sdk/renpy.sh" /tmp/project lint > /tmp/lint.log 2>&1 || {
 }
 grep -q "lint report" /tmp/lint.log || { cat /tmp/lint.log; echo "lint printed no report" >&2; exit 1; }
 grep -q "^Statistics" /tmp/lint.log || { cat /tmp/lint.log; echo "lint printed no statistics" >&2; exit 1; }
+# E32 (R1): lint exits 0 whatever it reports, and the seam once sat at the init priority 1000, which the engine reports as a line of the
+# lint report. Any line of the report that names the plugin is a failure.
+lint_report_names_plugin() {
+  sed -n '/lint report/,/^Statistics/p' "$1" | grep -i "shipcheck"
+}
+if lint_report_names_plugin /tmp/lint.log > /tmp/lint-plugin.log; then
+  cat /tmp/lint-plugin.log
+  echo "lint reported a line that names shipcheck" >&2
+  exit 1
+fi
 timeout 600 "$sdk/renpy.sh" /tmp/project compile > /tmp/compile.log 2>&1 || {
   cat /tmp/compile.log
   echo "compile failed" >&2
@@ -95,6 +105,17 @@ project /tmp/project-syntax
 printf '\ninit python in shipcheck_seam:\n    this is not python (\n' >> /tmp/project-syntax/game/shipcheck/seam.rpy
 expect_failure "lint, syntax error" lint-syntax 'game/shipcheck/seam.rpy", line .*was never closed' "$sdk/renpy.sh" /tmp/project-syntax lint
 expect_failure "compile, syntax error" compile-syntax 'game/shipcheck/seam.rpy", line .*was never closed' "$sdk/renpy.sh" /tmp/project-syntax compile
+
+echo "== level 3: a planted init priority of 1000 in the seam must show in the lint report (the check above is not blind)"
+project /tmp/project-priority
+sed -i 's/^init 999 python:/init 1000 python:/' /tmp/project-priority/game/shipcheck/seam.rpy
+grep -q '^init 1000 python:' /tmp/project-priority/game/shipcheck/seam.rpy || { echo "the planted priority was not planted" >&2; exit 1; }
+timeout 600 "$sdk/renpy.sh" /tmp/project-priority lint > /tmp/lint-priority.log 2>&1 || true
+lint_report_names_plugin /tmp/lint-priority.log | grep -q "The init priority (1000) is not in the -999 to 999 range" || {
+  cat /tmp/lint-priority.log
+  echo "the lint report check did not see the planted init priority" >&2
+  exit 1
+}
 
 echo "== level 3: a planted import error in the seam must fail the lint and the compile (the engine runs the seam's init block)"
 project /tmp/project-import

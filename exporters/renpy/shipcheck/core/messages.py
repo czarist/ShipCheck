@@ -72,6 +72,11 @@ ENGINE_TEXTS = {
     "exporter.cue_file_unmapped": "{count} sound file(s) with no entry in the cue table were not written, the first is \"{file}\"; add them to the settings \"files\" or \"prefixes\", or call shipcheck.cue.",
     "exporter.internal_error": "The capture stopped after an unexpected error ({error}); the game goes on and nothing more is recorded.",
     "exporter.source_unavailable": "The counter \"{id}\" reads \"{source}\", which this platform cannot measure; nothing was started.",
+    # The shared `exporter.destination_refused` says "outside the chosen folder", which is wrong for a folder under `game/` (E32, R4): the
+    # Ren'Py seam refuses a destination in the game folder, or any destination when the game folder is not known, with its own code.
+    "exporter.destination_in_game": "The destination \"{destination}\" is the game folder, below it, or cannot be told apart from it (the game folder is not known); that folder is packed into builds and is never written to: choose an absolute folder outside game/.",
+    # Not a problem: the one line of a successful `shipcheck_manifest` (E32, R4), in the log of the developer's CI. The code is stable like the others.
+    "exporter.manifest_written": "The manifest \"{name}\" was written to \"{folder}\": {listed} file(s) listed, {walked} file(s) walked, {bytes} bytes in the listed files.",
 }
 
 _PARAMETER = re.compile(r"\{([A-Za-z0-9_]+)\}")
