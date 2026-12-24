@@ -14,7 +14,6 @@ const Exporter = preload("res://addons/shipcheck/core/exporter.gd")
 const Format = preload("res://addons/shipcheck/core/formats/performance_budget.gd")
 const Rollover = preload("res://addons/shipcheck/core/capture/rollover.gd")
 const Session = preload("res://addons/shipcheck/core/capture/session.gd")
-const Sink = preload("res://addons/shipcheck/core/sink.gd")
 const Spool = preload("res://addons/shipcheck/core/capture/spool.gd")
 
 const BUFFER_ROWS := 4096
@@ -296,9 +295,9 @@ func _finish() -> void:
 	if left > 0:
 		session.fail({"code": "exporter.spool_failed", "step": "short", "error": 0})
 		return
-	var result := Sink.write_series(session.folder, session.stem, Format.SUFFIX, out)
+	var result := session.write_series(Format.SUFFIX, out)
 	if not result["ok"]:
-		session.fail(result["problems"][0])
+		session.fail_all(result["problems"])
 		return
 	session.files.append(result["path"])
 

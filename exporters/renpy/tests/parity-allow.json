@@ -30,6 +30,10 @@
     "text.gd": {
       "bytes": "named to_bytes in Python, where `bytes` is a built-in type"
     },
+    "capture/session.gd": {
+      "fail_all": "`fail(problem, *more)` takes every problem of one failure in Python, with all their parameters (E31 review)",
+      "write_series": "the Godot test seam for the file sink; the Python tests replace `sink.write_series` itself (tests/support/capture_checks.py)"
+    },
     "capture/direction.gd": {
       "angle": "float trigonometry: the Python core has integer arithmetic only (14.4); the game gives the angle",
       "from_vectors": "float trigonometry: the Python core has integer arithmetic only (14.4); the game gives the angle"

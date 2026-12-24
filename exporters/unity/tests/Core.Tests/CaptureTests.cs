@@ -897,5 +897,70 @@ namespace ShipCheck.Exporters.Tests
             Assert.True(Count(summary, "exporter.rollover_forced") >= 1);
             Directory.Delete(folder, true);
         }
+
+        // ------------------------------------------------------------------------------------------------ E31 review
+
+        /// <summary>A sink that commits nothing: the rename failed and the temporary file could not be removed either.</summary>
+        private static Result FailedCommitThenFailedCleanup(string folder, string stem, string suffix, byte[] data)
+        {
+            var result = new Result { Ok = false };
+            result.Problems.Add(new Obj().Set("code", "exporter.write_failed").Set("name", "x-001.json").Set("step", "rename").Set("error", 18L));
+            result.Problems.Add(new Obj().Set("code", "exporter.cleanup_failed").Set("name", "x-001.json.partial").Set("error", 13L));
+            return result;
+        }
+
+        private static void AssertBothProblemsKept(string label, Summary summary, string folder)
+        {
+            Assert.Equal(Session.Failed, summary.State);
+            Assert.Empty(summary.Files);
+            Assert.Equal(2, summary.Notes.Count);
+            var written = summary.Notes[0];
+            Assert.Equal("exporter.write_failed", written["code"]);
+            Assert.Equal(1L, written["count"]);
+            Assert.Equal("x-001.json", written["name"]);
+            Assert.Equal("rename", written["step"]);
+            Assert.Equal(18L, written["error"]);
+            var cleanup = summary.Notes[1];
+            Assert.Equal("exporter.cleanup_failed", cleanup["code"]);
+            Assert.Equal(1L, cleanup["count"]);
+            Assert.Equal("x-001.json.partial", cleanup["name"]);
+            Assert.Equal(13L, cleanup["error"]);
+            foreach (var note in summary.Notes) Assert.DoesNotContain("{", Messages.Text(note));
+            Directory.Delete(folder, true);
+        }
+
+        [Fact]
+        public void Regression_a_failed_commit_keeps_both_problems_of_the_sink_with_their_parameters_in_every_capture()
+        {
+            // E31 review: the captures forwarded only the first problem of the sink and the note kept only `step`, so the
+            // leftover temporary file and the removal error never reached the summary
+            var folder = Env.Scratch("cleanup-perf");
+            var perf = new PerfCapture();
+            Assert.Empty(perf.Start(Config(folder)));
+            Assert.True(perf.Frame(1000, 16000, 10, 2000));
+            perf.Session.Writer = FailedCommitThenFailedCleanup;
+            AssertBothProblemsKept("perf", perf.Stop(), folder);
+
+            folder = Env.Scratch("cleanup-stab");
+            var stability = new StabilityCapture();
+            Assert.Empty(stability.Start(Config(folder).Set("resources", L(Memory()))));
+            Assert.True(stability.Sample(0, 100, 1));
+            stability.Session.Writer = FailedCommitThenFailedCleanup;
+            AssertBothProblemsKept("stability", stability.Stop(), folder);
+
+            folder = Env.Scratch("cleanup-input");
+            var input = new InputCapture();
+            Assert.Empty(input.Start(Config(folder).Set("devices", Pad())));
+            Assert.True(input.Event(1000, 0, 0, 500000));
+            input.Session.Writer = FailedCommitThenFailedCleanup;
+            AssertBothProblemsKept("input", input.Stop(), folder);
+
+            folder = Env.Scratch("cleanup-audio");
+            var audio = new AudioCapture();
+            Assert.Empty(audio.Start(Audio(folder)));
+            Assert.True(audio.Cue(1000, "hit", 3));
+            audio.Session.Writer = FailedCommitThenFailedCleanup;
+            AssertBothProblemsKept("audio", audio.Stop(), folder);
+        }
     }
 }

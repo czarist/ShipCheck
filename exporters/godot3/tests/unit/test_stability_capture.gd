@@ -3,6 +3,8 @@ extends "res://tests/case.gd"
 ## 8.2): the sample sessions played with a synthetic clock give the section 8.2 files byte for byte, a capture
 ## rolls over before the caps, stops at the segment cap, and drops and counts what the format would refuse.
 
+const FailingWriter = preload("res://tests/support/failing_writer.gd")
+const Messages = preload("res://addons/shipcheck/core/messages.gd")
 const Counters = preload("res://addons/shipcheck/core/capture/counters.gd")
 const Exporter = preload("res://addons/shipcheck/core/exporter.gd")
 const Format = preload("res://addons/shipcheck/core/formats/session_stability.gd")
@@ -319,7 +321,7 @@ func test_a_failing_spool_stops_the_capture_and_says_why() -> void:
 	cap._spools[0].failed = true
 	check(not cap.sample(0, 1, 1), "the row is lost")
 	equal(cap.session.state, "failed", "failed")
-	equal(cap.session.notes(), [{"code": "exporter.spool_failed", "count": 1, "step": "write"}], "said")
+	equal(cap.session.notes(), [{"code": "exporter.spool_failed", "count": 1, "error": 0, "step": "write"}], "said")
 	equal(Array(names(cap.session.folder)), [], "the spool files are deleted")
 	check(not cap.sample(0, 2, 1), "later samples are ignored")
 	equal(cap.session.ignored, 1, "and counted")
@@ -328,7 +330,7 @@ func test_a_failing_spool_stops_the_capture_and_says_why() -> void:
 	cap._spools[0].failed = true
 	var summary = cap.stop()
 	equal(summary["state"], "failed", "the spool cannot be read back")
-	equal(summary["notes"], [{"code": "exporter.spool_failed", "count": 1, "step": "read"}], "said")
+	equal(summary["notes"], [{"code": "exporter.spool_failed", "count": 1, "error": 0, "step": "read"}], "said")
 	equal(summary["files"], [], "no file")
 
 
@@ -396,7 +398,7 @@ func test_a_spool_that_cannot_be_opened_at_a_rollover_stops_the_capture() -> voi
 	Directory.new().make_dir(cap.session.spool_path("stab_mem"))
 	check(not cap.sample(0, 2, 1), "the roll cannot open the next spool, the sample is lost")
 	equal(cap.session.state, "failed", "failed")
-	equal(cap.session.notes()[0], {"code": "exporter.spool_failed", "count": 1, "step": "open"}, "said with the step")
+	equal(cap.session.notes()[0], {"code": "exporter.spool_failed", "count": 1, "error": ERR_FILE_CANT_OPEN, "step": "open"}, "said with the step")
 	equal(cap.session.files.size(), 1, "the finished file is kept")
 
 
@@ -406,5 +408,19 @@ func test_a_spool_that_gives_back_fewer_rows_than_were_counted_fails_the_read() 
 	cap._counts[0] += 5  # five rows more than the spool holds
 	var summary = cap.stop()
 	equal(summary["state"], "failed", "failed")
-	equal(summary["notes"], [{"code": "exporter.spool_failed", "count": 1, "step": "read"}], "the short read is said")
+	equal(summary["notes"], [{"code": "exporter.spool_failed", "count": 1, "error": 0, "step": "read"}], "the short read is said")
 	equal(summary["files"], [], "no file")
+
+
+func test_regression_a_failed_commit_keeps_both_problems_of_the_sink_with_their_parameters() -> void:
+	# E31 review: the capture forwarded only the first problem of the sink and its note kept only `step`, so the
+	# leftover temporary file and the removal error never reached the summary
+	var cap = _started("stab-cleanup")
+	cap.sample(0, 1, 1)
+	cap.session.writer = FailingWriter.new()
+	var summary = cap.stop()
+	equal(summary["state"], "failed", "failed")
+	equal(summary["files"], [], "no file")
+	equal(summary["notes"], FailingWriter.NOTES, "both problems, the write failure first, with their parameters")
+	for note in summary["notes"]:
+		check(Messages.text(note).find("{") == -1, note["code"] + " renders no placeholder")

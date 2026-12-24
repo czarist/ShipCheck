@@ -273,9 +273,9 @@ void PerfCapture::Finish() {
     session.Fail(SpoolFailed("short", 0));
     return;
   }
-  const Result result = Sink::WriteSeries(session.folder, session.stem, PerformanceBudget::Suffix, output);
+  const Result result = session.WriteSeries(PerformanceBudget::Suffix, output);
   if (!result.ok) {
-    session.Fail(result.problems[0]);
+    session.FailAll(result.problems);
     return;
   }
   session.files.push_back(result.path);

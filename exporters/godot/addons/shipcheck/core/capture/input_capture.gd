@@ -16,7 +16,6 @@ const Exporter = preload("res://addons/shipcheck/core/exporter.gd")
 const Format = preload("res://addons/shipcheck/core/formats/input_sequence.gd")
 const Rollover = preload("res://addons/shipcheck/core/capture/rollover.gd")
 const Session = preload("res://addons/shipcheck/core/capture/session.gd")
-const Sink = preload("res://addons/shipcheck/core/sink.gd")
 const Spool = preload("res://addons/shipcheck/core/capture/spool.gd")
 const Text = preload("res://addons/shipcheck/core/text.gd")
 
@@ -320,9 +319,9 @@ func _finish() -> void:
 		return
 	out.append_array(TAIL.to_utf8_buffer())
 	_discard_spools()
-	var result := Sink.write_series(session.folder, session.stem, Format.SUFFIX, out)
+	var result := session.write_series(Format.SUFFIX, out)
 	if not result["ok"]:
-		session.fail(result["problems"][0])
+		session.fail_all(result["problems"])
 		return
 	session.files.append(result["path"])
 

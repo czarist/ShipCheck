@@ -7,6 +7,7 @@
 #include <string>
 
 #include "Core/Capture/Rollover.h"
+#include "Core/Messages.h"
 #include "Core/Formats/AudioCues.h"
 #include "Core/Formats/InputSequence.h"
 #include "Core/Formats/PerformanceBudget.h"
@@ -710,4 +711,63 @@ TEST_CASE("audio rolls at the byte cap with the larger file of the two arrays") 
   CHECK(Count(summary, "exporter.rollover_forced") == 0);
   for (const std::string& path : summary.files) CHECK(std::filesystem::file_size(path) <= static_cast<std::uintmax_t>(Rollover::Bytes + 4096));
   Env::Remove(folder);
+}
+
+namespace {
+
+// A sink that commits nothing: the rename failed and the temporary file could not be removed either (E31 review).
+Result FailedCommitThenFailedCleanup(std::string_view, std::string_view, std::string_view, std::string_view) {
+  Result result;
+  result.ok = false;
+  result.problems.push_back(J("{\"code\": \"exporter.write_failed\", \"name\": \"x-001.json\", \"step\": \"rename\", \"error\": 18}"));
+  result.problems.push_back(J("{\"code\": \"exporter.cleanup_failed\", \"name\": \"x-001.json.partial\", \"error\": 13}"));
+  return result;
+}
+
+void AssertBothProblemsKept(const std::string& label, const Summary& summary) {
+  INFO(label);
+  CHECK(summary.state == Session::Failed);
+  CHECK(summary.files.empty());
+  REQUIRE(summary.notes.size() == 2);
+  CHECK(summary.notes[0].Equals(J("{\"code\": \"exporter.write_failed\", \"count\": 1, \"error\": 18, \"name\": \"x-001.json\", \"step\": \"rename\"}")));
+  CHECK(summary.notes[1].Equals(J("{\"code\": \"exporter.cleanup_failed\", \"count\": 1, \"error\": 13, \"name\": \"x-001.json.partial\"}")));
+  for (const Value& note : summary.notes) CHECK(Messages::Text(note).find('{') == std::string::npos);
+}
+
+}  // namespace
+
+TEST_CASE("regression: a failed commit keeps both problems of the sink with their parameters in every capture") {
+  // E31 review: the captures forwarded only the first problem of the sink and the note kept only `step`, so the leftover
+  // temporary file and the removal error never reached the summary
+  const std::string folder = Env::Scratch("cleanup-perf");
+  PerfCapture perf;
+  REQUIRE(perf.Start(Config(folder)).empty());
+  CHECK(perf.Frame(1000, 16000, 10, 2000));
+  perf.session.writer = FailedCommitThenFailedCleanup;
+  AssertBothProblemsKept("perf", perf.Stop());
+  Env::Remove(folder);
+
+  const std::string stabilityFolder = Env::Scratch("cleanup-stab");
+  StabilityCapture stability;
+  REQUIRE(stability.Start(Config(stabilityFolder, Resources(kMemory) + "}")).empty());
+  CHECK(stability.Sample(0, 100, 1));
+  stability.session.writer = FailedCommitThenFailedCleanup;
+  AssertBothProblemsKept("stability", stability.Stop());
+  Env::Remove(stabilityFolder);
+
+  const std::string inputFolder = Env::Scratch("cleanup-input");
+  InputCapture input;
+  REQUIRE(input.Start(Config(inputFolder, "{\"devices\": " + std::string(kPad) + "}")).empty());
+  CHECK(input.Event(1000, 0, 0, 500000));
+  input.session.writer = FailedCommitThenFailedCleanup;
+  AssertBothProblemsKept("input", input.Stop());
+  Env::Remove(inputFolder);
+
+  const std::string audioFolder = Env::Scratch("cleanup-audio");
+  AudioCapture audio;
+  REQUIRE(audio.Start(Config(audioFolder, "{\"cues\": [{\"id\": \"c\", \"role\": \"gameplay\", \"alternatives\": []}], \"visuals\": [\"v\"]}")).empty());
+  CHECK(audio.Cue(1000, "c", 0));
+  audio.session.writer = FailedCommitThenFailedCleanup;
+  AssertBothProblemsKept("audio", audio.Stop());
+  Env::Remove(audioFolder);
 }

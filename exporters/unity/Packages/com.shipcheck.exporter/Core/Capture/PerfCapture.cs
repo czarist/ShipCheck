@@ -333,10 +333,10 @@ namespace ShipCheck.Exporters.Core.Capture
                 Session.Fail(new Obj().Set("code", "exporter.spool_failed").Set("step", "short").Set("error", 0L));
                 return;
             }
-            var result = Sink.WriteSeries(Session.Folder, Session.Stem, PerformanceBudget.Suffix, output.ToArray());
+            var result = Session.WriteSeries(PerformanceBudget.Suffix, output.ToArray());
             if (!result.Ok)
             {
-                Session.Fail(result.Problems[0]);
+                Session.FailAll(result.Problems);
                 return;
             }
             Session.Files.Add(result.Path);

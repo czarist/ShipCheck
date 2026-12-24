@@ -336,10 +336,10 @@ namespace ShipCheck.Exporters.Core.Capture
             }
             Append(output, Tail);
             DiscardSpools();
-            var result = Sink.WriteSeries(Session.Folder, Session.Stem, AudioCues.Suffix, output.ToArray());
+            var result = Session.WriteSeries(AudioCues.Suffix, output.ToArray());
             if (!result.Ok)
             {
-                Session.Fail(result.Problems[0]);
+                Session.FailAll(result.Problems);
                 return;
             }
             Session.Files.Add(result.Path);
