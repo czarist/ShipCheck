@@ -905,11 +905,28 @@ def check_regression_a_mark_id_that_is_not_a_string_is_no_anchor_and_stays_a_mar
     for bad in [7, True, None, ["a"], ""]:
         found = uiwalk.walk(root, Render, {}, "s", {"s/MultiBox.0": {"id": bad}})
         eq(idents(found), ["", "MultiBox.0", "Text.1"], "no anchor from %r" % (bad,))
-    found = uiwalk.walk(root, Render, {}, "s", {"s/MultiBox.0": {"id": 7}})
-    built, _ = build(found["nodes"], (0, 0, 0))
-    eq(built["problems"], [{"code": "exporter.mark_invalid", "path": "MultiBox.0", "key": "id"}], "the mark is refused by name, as before E33")
-    built, _ = laid(found["nodes"])
-    eq(built["problems"], [{"code": "exporter.mark_invalid", "path": "MultiBox.0", "key": "id"}], "and by the layout builder")
+    for bad in [7, True, None, ["a"], ""]:
+        found = uiwalk.walk(root, Render, {}, "s", {"s/MultiBox.0": {"id": bad}})
+        built, _ = build(found["nodes"], (0, 0, 0))
+        eq(built["problems"], [{"code": "exporter.mark_invalid", "path": "MultiBox.0", "key": "id"}], "contrast: the mark %r is refused by name, as before E33" % (bad,))
+        built, _ = laid(found["nodes"])
+        eq(built["problems"], [{"code": "exporter.mark_invalid", "path": "MultiBox.0", "key": "id"}], "layout: the same for %r (a structure node too)" % (bad,))
+
+
+def check_regression_an_empty_mark_id_is_a_mark_invalid_also_on_a_structure_node():
+    """E35: `{"id": ""}` passed `bad_mark` (only the type was checked): on a text it came back as `exporter.id_invalid`, on a structure node (a
+    `MultiBox`) neither builder said anything. It is `exporter.mark_invalid` with the path and the `id` key, in both builders."""
+    ok(marks.bad_mark({"marks": {"id": ""}}, ["id"]) == "id", "an empty id is a wrong mark")
+    ok(marks.bad_mark({"marks": {"id": "a"}}, ["id"]) == "", "a non-empty one is not")
+    inner, inner_render = text_render("deep", 0, 0, 50.0, 20.0)
+    root = Render([ScreenDisplayable()], [child(Render([MultiBox()], [inner_render], 100.0, 100.0))], 100.0, 100.0)
+    for path, key in [("MultiBox.0", "s/MultiBox.0"), ("MultiBox.0/Text.0", "s/MultiBox.0/Text.0")]:
+        found = uiwalk.walk(root, Render, {}, "s", {key: {"id": ""}})
+        want = [{"code": "exporter.mark_invalid", "path": path, "key": "id"}]
+        built, _ = build(found["nodes"], (0, 0, 0))
+        eq(built["problems"], want, "contrast, " + path)
+        built, _ = laid(found["nodes"])
+        eq(built["problems"], want, "layout, " + path)
 
 
 def check_a_viewport_clips_by_its_class_and_everything_below_it_is_cropped():
