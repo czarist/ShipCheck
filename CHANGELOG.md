@@ -20,6 +20,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 - E21 review: the message of `exporter.event_dropped` (same text in the Godot 4.8, Godot 3, Unity and Unreal cores, params `{count}` and `{reason}` unchanged) now reads "{count} input row(s) were dropped, reason \"{reason}\": a row the format would refuse, or a call the full game-thread queue refused; neither is edited or kept.", because the `queue_full` reason of the Unreal game-thread queue is not a row the format refuses; the Unreal captures also no longer overflow a signed integer on an out-of-range cue `windowMs` or a stability timer near the largest time (regression tests, the second under UBSan).
 
+### Fixed
+
+- E25: Godot 4.8 and 3.x: the manifest walk names an entry that is no link, folder or regular file (a FIFO, a socket, a device) as `exporter.file_unreadable` with its path, as the Unreal walk does, before any `ignore` or `list` is looked at, and never opens it; checked with `FileAccess.file_exists` (4.8) and `File.file_exists` (3.6.3), both a stat. The engines already failed the open of such an entry, so no hang was shown there; what changed is that an ignored or out-of-subset entry of that kind is no longer left out silently. Unity: a Unix socket in the build is refused as `exporter.file_unreadable` (tested); a FIFO cannot be told from an empty file without opening it, so it stays a documented limit (Linux and macOS only, `docs/exporters.md` 0.3.3 section 6.4, the Unity README).
+
 ## [0.8.0.0] - 2026-12-23
 
 ### Added
@@ -37,7 +41,6 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Fixed
 
-- E25: Godot 4.8 and 3.x: the manifest walk names an entry that is no link, folder or regular file (a FIFO, a socket, a device) as `exporter.file_unreadable` with its path, as the Unreal walk does, before any `ignore` or `list` is looked at, and never opens it; checked with `FileAccess.file_exists` (4.8) and `File.file_exists` (3.6.3), both a stat. The engines already failed the open of such an entry, so no hang was shown there; what changed is that an ignored or out-of-subset entry of that kind is no longer left out silently. Unity: a Unix socket in the build is refused as `exporter.file_unreadable` (tested); a FIFO cannot be told from an empty file without opening it, so it stays a documented limit (Linux and macOS only, `docs/exporters.md` 0.3.3 section 6.4, the Unity README).
 - E18: in both Godot trees every grammar of the shipped core anchored with `$` (ids, groups, platform, SHA-256, colours, stems, suffixes, scene and theme paths, the spool and count switches) accepted a trailing line feed (`"#aabbcc\n"` passed the colour grammar), because `$` also matches before a final line feed; they end with `\z` now, with a regression test per grammar for `\n`, `\r\n` and `\r` (`test_trailing_newline.gd`, the Unity Core already used `\z`). The 4.8 test runner can no longer read a runtime error in `_run` as success or hang on it (`_run` and its exit code are untyped, a non-integer is exit 2, a `timeout` surrounds each Godot step; an injected runtime error was shown red with exit 2 in 4 s and then removed). The 4.8 session stability capture keeps the engine's error of a spool that cannot be opened instead of the generic `FAILED` (regression test).
 
 ## [0.7.0.2] - 2026-12-21
