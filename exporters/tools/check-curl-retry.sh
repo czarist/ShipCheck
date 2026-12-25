@@ -54,6 +54,8 @@
 # line-based loops below can only ever see complete paths.
 # On a curl command a positional word (not consumed as the value of a value-taking option) whose first character is $ or *
 # is red ("curl argument can expand to an option"): `"$OPT"` can become --retry at build time, `*` can match a file named so.
+# On a curl command any word with an UNQUOTED * is red wherever it sits, a consumed option value included (`-o *`, `-fsSLo *`,
+# `--output=*`, `-o*`, `-o x/*`): the glob can expand to a file named like an option. A * inside quotes is literal and allowed.
 # Known limit by design: a RUN written in any other form must be rewritten in the plain form or moved to a script.
 
 scan() {
@@ -99,13 +101,13 @@ scan() {
       function addword() {
         if (!inw) return
         if (redir) { nt++; TG[nt] = buf; redir = 0 }
-        else { N[nc]++; W[nc, N[nc]] = buf; Q[nc, N[nc]] = wq }
-        buf = ""; inw = 0; wq = 0
+        else { N[nc]++; W[nc, N[nc]] = buf; Q[nc, N[nc]] = wq; US[nc, N[nc]] = ustar }
+        buf = ""; inw = 0; wq = 0; ustar = 0
       }
       function newcmd() { addword(); nc++; N[nc] = 0 }
       # returns "" when text is in the plain form (commands left in N, W, Q), else the reason
       function plain(text,   p, L, c, d, e, rest) {
-        split("", N); split("", W); split("", Q); split("", TG); nt = 0
+        split("", N); split("", W); split("", Q); split("", US); split("", TG); nt = 0; ustar = 0
         nc = 1; N[1] = 0; buf = ""; inw = 0; wq = 0; redir = 0; L = length(text)
         for (p = 1; p <= L; p++) {
           c = substr(text, p, 1)
@@ -135,7 +137,7 @@ scan() {
             if (p > L) return "an unterminated double quote"
             inw = 1; wq = 1; continue
           }
-          if (index(allowed, c) > 0) { buf = buf c; inw = 1; continue }
+          if (index(allowed, c) > 0) { if (c == "*") ustar = 1; buf = buf c; inw = 1; continue }
           if (c == "\\") return "a backslash outside single quotes"
           return "the character " c
         }
@@ -156,6 +158,7 @@ scan() {
             for (i = 1; i <= n; i++) {
               wd = W[c, i]; txt = txt " " wd
               if (i == 1) continue
+              if (US[c, i]) { print fname ": curl argument can expand to an option: " substr(wd, 1, 60); skipv = 0; continue }
               if (skipv) { skipv = 0; continue }
               if (wd ~ /^--retry=/) { v = substr(wd, 9); ok = (!Q[c, i] && v ~ /^[1-9][0-9]*$/); continue }
               if (wd == "--retry") { v = W[c, i + 1]; ok = (!Q[c, i] && !Q[c, i + 1] && v ~ /^[1-9][0-9]*$/); i++; txt = txt " " W[c, i]; continue }
@@ -464,6 +467,16 @@ if [ "${1:-}" = "selftest" ]; then
   try "variable as -o value"     green 'RUN curl --retry 3 -o "${DEST}" https://example.test/f'
   try "variable inside the url"  green 'RUN curl --retry 3 "https://example.test/${V}/f"'
   try "real download shape"      green 'RUN curl -fsSL --retry 3 -o /tmp/x "https://a/${V}/b"'
+  # E40: an unquoted * anywhere in a curl word (a consumed value too) can expand to an option
+  try "glob as -o value"         red   'RUN curl --retry 1 -o * https://example.test/f'
+  try "glob as cluster value"    red   'RUN curl --retry 3 -fsSLo * url'
+  try "glob as --output value"   red   'RUN curl --retry 3 --output * url'
+  try "glob in --output=*"       red   'RUN curl --retry 3 --output=* url'
+  try "glob attached to -o"      red   'RUN curl --retry 3 -o* url'
+  try "glob in a path value"     red   'RUN curl --retry 3 -o x/* url'
+  try "variable as -o value"     green 'RUN curl --retry 3 -o "${DEST}" url'
+  try "quoted glob is literal"   green "RUN curl --retry 3 -o ${sqt}*${sqt} url"
+  try "plain -o value"           green 'RUN curl --retry 3 -o /tmp/x url'
   # a Dockerfile that is not a regular file is red (only where ln -s makes a symlink)
   sdir="$(mktemp -d)"; printf 'FROM x\n' > "$sdir/Recipe"
   if ln -s Recipe "$sdir/Dockerfile" 2> /dev/null && [ -L "$sdir/Dockerfile" ]; then
