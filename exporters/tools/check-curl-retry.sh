@@ -9,7 +9,12 @@
 # one too. In a command, the leading words RUN, if, then, do, else, elif, while, until, !, {, time are skipped; when the
 # next word is curl (or a path ending in /curl), the command needs `--retry N` or `--retry=N` as its own words with N
 # a positive integer (--retry-delay, --retry-all-errors and the like do not count). A package list such as
-# `apt-get install ... curl unzip` starts with another word and is not a curl invocation. Not handled: VAR=x curl,
+# `apt-get install ... curl unzip` starts with another word and is not a curl invocation. A curl option that takes a
+# value consumes the next word, so that word is never read as --retry (`curl -o --retry 3 url` has no retry): short
+# letters oHduAeXwTFmCrxKbczEUYy (a cluster whose last letter is one of them consumes the next word, `-ofile` carries its
+# value), long options in the longval list, and `--opt=value` consumes nothing. These lists are NOT curl full list of
+# value-taking options; an option missing from them can hide a retry word (a false pass), so extend them when one is
+# used in a Dockerfile. Not handled: VAR=x curl,
 # the JSON exec form of RUN, here-documents.
 
 scan() {
@@ -19,17 +24,26 @@ scan() {
   while IFS= read -r f; do
     out="$(awk '
       function endword() { if (inw) { nw++; w[nw] = buf; buf = ""; inw = 0 } }
-      function endcmd(   k, i, ok, txt) {
+      function endcmd(   k, i, j, ok, txt, skipv) {
         endword()
         if (nw > 0) {
           k = 1
           while (k <= nw && (w[k] in skip)) k++
           if (k <= nw && (w[k] == "curl" || w[k] ~ /\/curl$/)) {
             ok = 0; txt = ""
+            skipv = 0
             for (i = k; i <= nw; i++) {
               txt = txt " " w[i]
-              if (w[i] ~ /^--retry=[1-9][0-9]*$/) ok = 1
-              else if (w[i] == "--retry" && w[i + 1] ~ /^[1-9][0-9]*$/) ok = 1
+              if (i == k) continue
+              if (skipv) { skipv = 0; continue }
+              if (w[i] ~ /^--retry=[1-9][0-9]*$/) { ok = 1; continue }
+              if (w[i] == "--retry") { if (w[i + 1] ~ /^[1-9][0-9]*$/) ok = 1; i++; txt = txt " " w[i]; continue }
+              if (w[i] ~ /^--/) { if (w[i] !~ /=/ && substr(w[i], 3) in longval) skipv = 1; continue }
+              if (w[i] ~ /^-[^-]/) {
+                for (j = 2; j <= length(w[i]); j++) {
+                  if (index(shortval, substr(w[i], j, 1)) > 0) { if (j == length(w[i])) skipv = 1; break }
+                }
+              }
             }
             if (!ok) print FILENAME ": curl without --retry:" substr(txt, 1, 100)
           }
@@ -39,6 +53,9 @@ scan() {
       BEGIN {
         n = split("RUN if then do else elif while until ! { time", sk, " ")
         for (i = 1; i <= n; i++) skip[sk[i]] = 1
+        shortval = "oHduAeXwTFmCrxKbczEUYy"
+        n = split("output header data data-ascii data-binary data-raw data-urlencode user user-agent referer request write-out upload-file form form-string max-time connect-timeout retry-delay retry-max-time continue-at range proxy config cookie cookie-jar cacert capath cert key url output-dir resolve time-cond proxy-user limit-rate interface json", lv, " ")
+        for (i = 1; i <= n; i++) longval[lv[i]] = 1
         sq = sprintf("%c", 39); dq = sprintf("%c", 34); bq = sprintf("%c", 96)
       }
       /^[ \t]*#/ { next }
@@ -104,6 +121,13 @@ if [ "${1:-}" = "selftest" ]; then
   try "retry=N form"             green 'RUN curl --retry=3 -o x url'
   try "retry 0"                  red   'RUN curl --retry 0 -o x url'
   try "retry without number"     red   'RUN curl --retry -o x url'
+  # 4. a value-taking option consumes the next word
+  try "output eats retry=3"      red   'RUN curl --output --retry=3 file:///dev/null'
+  try "-o eats retry word"       red   'RUN curl -o --retry 3 url'
+  try "cluster eats retry word"  red   'RUN curl -fsSLo --retry 3 url'
+  try "cluster with file"        green 'RUN curl -fsSLo x --retry 3 url'
+  try "output=x form"            green 'RUN curl --output=x --retry 3 url'
+  try "-H with quoted value"     green "RUN curl -H 'A: b' --retry 3 url"
   rm -rf "$tmp"
   exit $fails
 fi
