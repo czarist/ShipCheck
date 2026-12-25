@@ -1,43 +1,41 @@
 #!/bin/sh
-# E34, E36: every `curl` invocation in a Dockerfile under the given root (default: the exporters folder) must carry an
-# effective `--retry N` option. The Unreal image downloaded doctest without it and a transient HTTP 503 failed CI twice.
+# E34, E36: every `curl` command in a RUN instruction of a Dockerfile under the given root (default: the exporters folder)
+# must carry an effective `--retry N` option. The Unreal image downloaded doctest without it and a transient HTTP 503
+# failed CI twice.
 #   check-curl-retry.sh [root]   scan; prints each offender, exits 1 if any, also when the scan itself was incomplete
 #                                (find failed, a Dockerfile could not be read)
 #   check-curl-retry.sh selftest plants Dockerfiles and requires each verdict (red and green); exits 1 on a wrong one
-# How a line is read. Backslash continuations are joined (comment and blank lines inside one are dropped, as Docker
-# does). The instruction name is case-insensitive (`run`, `Run`; `ONBUILD` is stripped) and `RUN --flag=x ...` flags are
-# removed, so the normalized command is what is tokenized. The command is split into words by a small shell tokenizer
-# (single and double quotes and backslash escapes respected; an unquoted # at the start of a word starts a comment). An
-# unquoted ; & | ( ) or backtick ends a command, so `$( ... )` and backtick substitutions start one too; inside double
-# quotes `$( ... )` and backticks are scanned as commands of their own, in single quotes they are literal.
-# In a command, the leading words RUN, if, then, do, else, elif, while, until, !, {, time and NAME=value words are
-# skipped. The wrappers env, sudo, timeout, exec, command and nohup are followed: their known options (and values) are
-# consumed (env -i -0 -v -u NAME -C DIR --, sudo -n -E -H -S -b -P ... -u USER -g GROUP --, timeout -k D -s SIG -v
-# --foreground --preserve-status, then the duration word); exec, command and nohup take no options. Any other wrapper
-# option is red ("wrapper option not known to this check"), so is `env -S`. When the next word is curl (or a path ending
-# in /curl), the command needs `--retry N` or `--retry=N` as its own words with N a positive integer; curl uses the
-# LAST --retry, so `--retry 3 --retry 0` is red and `--retry 0 --retry 3` is green. --retry-delay, --retry-all-errors
-# and the like do not count. A package list such as `apt-get install ... curl unzip` starts with another word and is
-# not a curl invocation.
-# A curl option that takes a value consumes the next word, so that word is never read as --retry (`curl -o --retry 3
-# url` has no retry): short letters oHduAeXwTFmCrxKbczEUYy (a cluster whose last letter is one of them consumes the next
-# word, `-ofile` carries its value), long options in the longval list, and `--opt=value` consumes nothing.
-# The check FAILS CLOSED: two lists are known, value-taking options (shortval, longval) and boolean flags (shortbool,
-# longbool). Any curl option in neither list, long or one letter of a short cluster, makes that curl red with "curl option
-# not known to this check", even when --retry is present, because the check cannot tell which word is a value. A new
-# option is added to one of the two lists. The lists are NOT curl full list of options; extend them when a Dockerfile
-# uses another one.
-# JSON exec-form RUN (also after --mount style flags): `["sh", "-c", "..."]` (sh, bash, dash, ash, zsh) has its command
-# string scanned like a shell form; red ("exec-form RUN with curl is not checked") when the first element is curl, or a
-# wrapper and any element is curl; `RUN ["echo", "curl"]` is green. A JSON element with an escaped quote is not parsed.
-# Here-documents: the rule picked is the simplest one, any unquoted `<<` in a RUN line is red ("here-document in RUN is
-# not checked"); the lines of a body are scanned like any other line.
-# Shell form `sh|bash|dash|ash|zsh ... -c STRING` (also after wrappers) has STRING scanned like a command. `eval`, `xargs`,
-# `parallel`, `watch` and `find ... -exec|-execdir|-ok|-okdir` with a later word curl are red ("curl run through <name> is
-# not checked").
-# Not handled: a
-# variable used as the command (`$CURL`), curl reached through an alias or a script, and the escaped quote inside a
-# JSON exec-form element.
+#
+# Design: FAIL CLOSED ON AN ALLOWLISTED PLAIN FORM. Shell grammar is too wide to parse safely, so a RUN that mentions curl
+# is read only when it is written in a small plain form; anything else is red BY DESIGN, never guessed.
+#
+# What is scanned. Only RUN instructions (any case, `ONBUILD RUN` included, `--flag=value` words such as `--mount=...`
+# stripped from the start). Backslash continuations are joined; comment and blank lines inside one are dropped, as Docker
+# does. A here-document body (the lines up to its delimiter) belongs to its RUN. LABEL, ENV, CMD, ENTRYPOINT and every
+# other instruction are never scanned.
+# Trigger. A RUN is in scope when its joined text contains `curl` as a whole word, regex
+# (^|[^A-Za-z0-9_])curl([^A-Za-z0-9_]|$), anywhere (quotes, JSON, a URL). A RUN out of scope is never red.
+# The plain form. An in-scope RUN must be: shell form (not JSON); separators && || ; | only; words made of
+# [A-Za-z0-9_./:=@%+,~^*-] (the * is allowed for `rm -rf /var/lib/apt/lists/*`), double-quoted strings whose only special
+# content is $NAME or ${NAME} (no $(, backtick or backslash), and single-quoted literals. Nothing else: no $( or
+# backtick, < > << ( ) { } ! # a single &, or a backslash outside a continuation. Otherwise it is red:
+# "RUN with curl is not in the plain form this check reads: <reason>".
+# Inside the plain form. The RUN is split into simple commands at the separators. In each, the word curl (or */curl, after
+# quote removal), and any word containing curl as a whole word, may appear in only two places: (a) as the first word, the
+# command name (no wrapper or prefix is read: `env curl`, `sudo curl`, `X=1 curl`, `sh -c '...'`, `eval`, `xargs`, `echo
+# curl` are all red, "curl used other than as a command or a package name"); (b) as an argument of a package install
+# (apt-get/apt/dnf/yum/microdnf install, apk add).
+# A curl command. A value-taking option consumes the next word, so that word is never read as --retry (`curl -o --retry
+# 3 url` has no retry): short letters oHduAeXwTFmCrxKbczEUYy (a cluster whose last letter is one of them consumes the next
+# word, `-ofile` carries its value), long options in the longval list, `--opt=value` consumes nothing. The check also
+# fails closed on options: any option in neither the value-taking lists (shortval, longval) nor the boolean lists
+# (shortbool, longbool) is red ("curl option not known to this check"), even with --retry present, because the check
+# cannot tell which word is a value; a new option is added to one of the lists (they are NOT curl's full list). curl uses
+# the LAST --retry, so `--retry 3 --retry 0` is red; the value must be a literal positive integer (`--retry 3` or
+# `--retry=3`, not quoted, not a variable).
+# The trigger also reads through quotes, backslashes and JSON \n \t escapes (`c\url`, `cu''rl`), and any JSON exec form with \u,
+# so a command written that way is scanned, not skipped. Not seen: curl built from variables (`cu${x}rl`).
+# Known limit by design: a download written in any other form must be rewritten in the plain form (or moved to a script).
 
 scan() {
   list="$(mktemp)"; raw="$(mktemp)"
@@ -46,128 +44,96 @@ scan() {
   sort "$raw" > "$list" || bad=1
   while IFS= read -r f; do
     out="$(awk '
+      function red(why) { print FILENAME ": RUN with curl is not in the plain form this check reads: " why }
       function unk(o) { print FILENAME ": curl option not known to this check: " o "; add it to the lists in tools/check-curl-retry.sh" }
-      function unkw(o) { print FILENAME ": wrapper option not known to this check: " o "; add it to the lists in tools/check-curl-retry.sh" }
-      function endword() { if (inw) { nw++; w[nw] = buf; buf = ""; inw = 0 } }
-      function wopts(kind, k,   a, o, j, c, lastv) {
-        while (k <= nw && w[k] ~ /^-/) {
-          a = w[k]
-          if (a == "--") return k + 1
-          if (a == "-") { k++; continue }
-          if (a ~ /^--/) {
-            o = substr(a, 3); sub(/=.*/, "", o)
-            if ((kind ":" o) in wlb) { k++; continue }
-            if ((kind ":" o) in wlv) { if (a ~ /=/) k++; else k += 2; continue }
-            unkw(a); return -1
+      function hasc(x) { return x ~ "(^|[^A-Za-z0-9_])curl([^A-Za-z0-9_]|$)" }
+      function addword() { if (inw) { N[nc]++; W[nc, N[nc]] = buf; Q[nc, N[nc]] = wq; buf = ""; inw = 0; wq = 0 } }
+      function newcmd() { addword(); nc++; N[nc] = 0 }
+      # returns "" when text is in the plain form (commands left in N, W, Q), else the reason
+      function plain(text,   p, L, c, d, e, rest) {
+        split("", N); split("", W); split("", Q)
+        nc = 1; N[1] = 0; buf = ""; inw = 0; wq = 0; L = length(text)
+        for (p = 1; p <= L; p++) {
+          c = substr(text, p, 1)
+          if (c == " " || c == "\t") { addword(); continue }
+          if (c == ";") { newcmd(); continue }
+          if (c == "&") { if (substr(text, p + 1, 1) == "&") { p++; newcmd(); continue } return "a single &" }
+          if (c == "|") { if (substr(text, p + 1, 1) == "|") p++; newcmd(); continue }
+          if (c == sq) {
+            e = index(substr(text, p + 1), sq)
+            if (e == 0) return "an unterminated single quote"
+            buf = buf substr(text, p + 1, e - 1); p = p + e; inw = 1; wq = 1; continue
           }
-          lastv = 0
-          for (j = 2; j <= length(a); j++) {
-            c = substr(a, j, 1)
-            if (index(wsv[kind], c) > 0) { if (j == length(a)) lastv = 1; break }
-            if (index(wsb[kind], c) == 0) { unkw("-" c); return -1 }
+          if (c == dq) {
+            p++
+            while (p <= L && (d = substr(text, p, 1)) != dq) {
+              if (d == "\\") return "a backslash"
+              if (d == bq) return "a backtick"
+              if (d == "\n") return "a newline"
+              if (d == "$") {
+                rest = substr(text, p + 1)
+                if (match(rest, /^\{[A-Za-z_][A-Za-z0-9_]*\}/) || match(rest, /^[A-Za-z_][A-Za-z0-9_]*/)) { buf = buf d substr(rest, 1, RLENGTH); p += RLENGTH }
+                else return "a $ that is not $NAME or ${NAME}"
+              } else buf = buf d
+              p++
+            }
+            if (p > L) return "an unterminated double quote"
+            inw = 1; wq = 1; continue
           }
-          k += 1 + lastv
+          if (index(allowed, c) > 0) { buf = buf c; inw = 1; continue }
+          if (c == "\n") return "a newline"
+          return "the character " c
         }
-        return k
+        addword()
+        return ""
       }
-      function endcmd(   k, i, j, c, o, v, ok, txt, skipv, kind, base, hasx) {
-        endword()
-        if (nw > 0) {
-          k = 1
-          while (k > 0 && k <= nw) {
-            if (w[k] == "env" || w[k] == "sudo" || w[k] == "timeout" || w[k] == "exec" || w[k] == "command" || w[k] == "nohup") {
-              kind = w[k]; k = wopts(kind, k + 1)
-              if (k > 0 && kind == "timeout") k++
-            }
-            else if ((w[k] in skip) || w[k] ~ /^[A-Za-z_][A-Za-z0-9_]*=/) k++
-            else break
-          }
-          if (k > 0 && k <= nw) {
-            base = w[k]; sub(/^.*\//, "", base)
-            if (base ~ /^(sh|bash|dash|ash|zsh)$/) {
-              for (j = k + 1; j < nw; j++) if (w[j] ~ /^-[A-Za-z]*c$/) { np++; pend[np] = w[j + 1]; break }
-            } else if (base ~ /^(eval|xargs|find|parallel|watch)$/) {
-              hasx = (base != "find")
-              for (j = k + 1; j <= nw; j++) if (w[j] ~ /^-(exec|execdir|ok|okdir)$/) hasx = 1
-              if (hasx) for (j = k + 1; j <= nw; j++) if (w[j] == "curl" || w[j] ~ /\/curl$/) { print FILENAME ": curl run through " base " is not checked"; break }
-            }
-          }
-          if (k > 0 && k <= nw && (w[k] == "curl" || w[k] ~ /\/curl$/)) {
-            ok = 0; txt = ""
-            skipv = 0
-            for (i = k; i <= nw; i++) {
-              txt = txt " " w[i]
-              if (i == k) continue
+      function hasword(c, x,   i) { for (i = 2; i <= N[c]; i++) if (W[c, i] == x) return 1; return 0 }
+      function evalcmds(   c, n, first, i, j, k, ok, v, o, wd, txt, skipv, isinst) {
+        for (c = 1; c <= nc; c++) {
+          n = N[c]; if (n == 0) continue
+          first = W[c, 1]
+          if (first == "curl" || first ~ /\/curl$/) {
+            for (i = 2; i <= n; i++) if (hasc(W[c, i])) { print FILENAME ": curl used other than as a command or a package name: " substr(W[c, i], 1, 60); return }
+            ok = 0; txt = ""; skipv = 0
+            for (i = 1; i <= n; i++) {
+              wd = W[c, i]; txt = txt " " wd
+              if (i == 1) continue
               if (skipv) { skipv = 0; continue }
-              if (w[i] ~ /^--retry=/) { v = substr(w[i], 9); ok = (v ~ /^[0-9]+$/ && v + 0 > 0); continue }
-              if (w[i] == "--retry") { v = w[i + 1]; ok = (v ~ /^[0-9]+$/ && v + 0 > 0); i++; txt = txt " " w[i]; continue }
-              if (w[i] ~ /^--/) {
-                o = substr(w[i], 3); sub(/=.*/, "", o)
-                if (o in longval) { if (w[i] !~ /=/) skipv = 1 }
-                else if (!(o in longbool)) unk(w[i])
+              if (wd ~ /^--retry=/) { v = substr(wd, 9); ok = (!Q[c, i] && v ~ /^[1-9][0-9]*$/); continue }
+              if (wd == "--retry") { v = W[c, i + 1]; ok = (!Q[c, i] && !Q[c, i + 1] && v ~ /^[1-9][0-9]*$/); i++; txt = txt " " W[c, i]; continue }
+              if (wd ~ /^--/) {
+                o = substr(wd, 3); sub(/=.*/, "", o)
+                if (o in longval) { if (wd !~ /=/) skipv = 1 }
+                else if (!(o in longbool)) unk(wd)
                 continue
               }
-              if (w[i] ~ /^-[^-]/) {
-                for (j = 2; j <= length(w[i]); j++) {
-                  c = substr(w[i], j, 1)
-                  if (index(shortval, c) > 0) { if (j == length(w[i])) skipv = 1; break }
-                  if (index(shortbool, c) == 0) { unk("-" c); break }
+              if (wd ~ /^-[^-]/) {
+                for (j = 2; j <= length(wd); j++) {
+                  k = substr(wd, j, 1)
+                  if (index(shortval, k) > 0) { if (j == length(wd)) skipv = 1; break }
+                  if (index(shortbool, k) == 0) { unk("-" k); break }
                 }
               }
             }
             if (!ok) print FILENAME ": curl without --retry:" substr(txt, 1, 100)
+          } else {
+            isinst = ((first ~ /^(apt-get|apt|dnf|yum|microdnf)$/ && hasword(c, "install")) || (first == "apk" && hasword(c, "add")))
+            for (i = 1; i <= n; i++) {
+              if (!hasc(W[c, i])) continue
+              if (isinst && i > 1 && W[c, i] ~ "^curl(=[A-Za-z0-9_.:+~-]+)?$") continue
+              print FILENAME ": curl used other than as a command or a package name: " substr(W[c, i], 1, 60); return
+            }
           }
         }
-        split("", w); nw = 0
       }
-      function tok(text, isrun,   q, p, L, c, d, depth, st, e, inner) {
-        q = ""; buf = ""; inw = 0; nw = 0; L = length(text)
-        for (p = 1; p <= L; p++) {
-          c = substr(text, p, 1)
-          if (q != "") {
-            if (c == q) q = ""
-            else if (q == dq && c == "\\") { buf = buf substr(text, p + 1, 1); p++ }
-            else if (q == dq && c == "$" && substr(text, p + 1, 1) == "(") {
-              depth = 1; st = p + 2
-              for (p = st; p <= L && depth > 0; p++) { d = substr(text, p, 1); if (d == "(") depth++; else if (d == ")") depth-- }
-              if (depth == 0) { inner = substr(text, st, p - 1 - st); p = p - 1 } else { inner = substr(text, st); p = L }
-              np++; pend[np] = inner
-            }
-            else if (q == dq && c == bq) {
-              st = p + 1; e = index(substr(text, st), bq)
-              if (e == 0) { inner = substr(text, st); p = L } else { inner = substr(text, st, e - 1); p = st + e - 1 }
-              np++; pend[np] = inner
-            }
-            else buf = buf c
-            continue
-          }
-          if (c == "\\") { buf = buf substr(text, p + 1, 1); inw = 1; p++; continue }
-          if (c == sq || c == dq) { q = c; inw = 1; continue }
-          if (c == "#" && !inw) break
-          if (c == " " || c == "\t") { endword(); continue }
-          if (c == "<" && isrun && substr(text, p + 1, 1) == "<") hd = 1
-          if (c == ";" || c == "&" || c == "|" || c == "(" || c == ")" || c == bq) { endcmd(); continue }
-          buf = buf c; inw = 1
-        }
-        endcmd()
-      }
-      function drain() { while (qi <= np) { tok(pend[qi], 0); qi++ } }
       BEGIN {
-        n = split("RUN if then do else elif while until ! { time", sk, " ")
-        for (i = 1; i <= n; i++) skip[sk[i]] = 1
         shortval = "oHduAeXwTFmCrxKbczEUYy"
         shortbool = "fsSLkvIiOJgNq#46"
         n = split("fail fail-with-body silent show-error location insecure compressed remote-name remote-header-name create-dirs http1.1 http2 ipv4 ipv6 globoff no-progress-meter verbose head include retry-all-errors retry-connrefused location-trusted", bv, " ")
         for (i = 1; i <= n; i++) longbool[bv[i]] = 1
         n = split("output header data data-ascii data-binary data-raw data-urlencode user user-agent referer request write-out upload-file form form-string max-time connect-timeout retry-delay retry-max-time continue-at range proxy config cookie cookie-jar stderr proto proto-redir cacert capath cert key url output-dir resolve time-cond proxy-user limit-rate interface json", lv, " ")
         for (i = 1; i <= n; i++) longval[lv[i]] = 1
-        wsb["env"] = "i0v"; wsv["env"] = "uC"
-        wsb["sudo"] = "nEHSbPkKA"; wsv["sudo"] = "ugDprtTUhC"
-        wsb["timeout"] = "v"; wsv["timeout"] = "ks"
-        n = split("env:ignore-environment env:null env:debug sudo:non-interactive sudo:preserve-env sudo:set-home sudo:stdin sudo:background timeout:preserve-status timeout:foreground timeout:verbose", lb, " ")
-        for (i = 1; i <= n; i++) wlb[lb[i]] = 1
-        n = split("env:unset env:chdir sudo:user sudo:group sudo:chdir sudo:prompt sudo:role sudo:type sudo:host timeout:kill-after timeout:signal", lw, " ")
-        for (i = 1; i <= n; i++) wlv[lw[i]] = 1
+        allowed = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_./:=@%+,~^*-"
         sq = sprintf("%c", 39); dq = sprintf("%c", 34); bq = sprintf("%c", 96)
       }
       /^[ \t]*#/ { next }
@@ -177,28 +143,25 @@ scan() {
           while (nxt ~ /^[ \t]*(#.*)?$/ && (getline nxt) > 0) { }
           line = line nxt
         }
-        isrun = 0; s = line; t = line; sub(/^[ \t]+/, "", t)
+        t = line; sub(/^[ \t]+/, "", t)
         if (toupper(substr(t, 1, 7)) == "ONBUILD" && substr(t, 8, 1) ~ /[ \t]/) { t = substr(t, 8); sub(/^[ \t]+/, "", t) }
-        if (toupper(substr(t, 1, 3)) == "RUN" && substr(t, 4, 1) ~ /[ \t]/) {
-          isrun = 1; s = substr(t, 5); sub(/^[ \t]+/, "", s)
-          while (s ~ /^--[^ \t]+[ \t]+/) { sub(/^--[^ \t]+[ \t]+/, "", s) }
-        }
-        np = 0; qi = 1; hd = 0
-        if (isrun && s ~ /^\[/) {
-          m = split(s, parts, dq); anyc = 0; found = 0
-          for (e = 2; e <= m; e += 2) if (parts[e] == "curl" || parts[e] ~ /\/curl$/) anyc = 1
-          first = parts[2]
-          if (first ~ /^(\/(usr\/)?bin\/)?(sh|bash|dash|ash|zsh)$/) {
-            for (e = 4; e <= m; e += 2) if (parts[e] ~ /^-[A-Za-z]*c$/) { np = 1; pend[1] = parts[e + 2]; found = 1; break }
+        if (!(toupper(substr(t, 1, 3)) == "RUN" && substr(t, 4, 1) ~ /[ \t]/)) next
+        t = substr(t, 5); sub(/^[ \t]+/, "", t)
+        if (t ~ /<</) {
+          h = t; sub(/^.*<<-?[ \t]*/, "", h); sub("^[" sq dq "]", "", h)
+          if (match(h, /^[A-Za-z_][A-Za-z0-9_]*/)) {
+            delim = substr(h, 1, RLENGTH)
+            while ((getline l) > 0) { t = t "\n" l; ll = l; sub(/^\t+/, "", ll); if (ll == delim) break }
           }
-          if (!found && (first == "curl" || first ~ /\/curl$/ || (((first in skip) || first == "env" || first == "sudo" || first == "timeout" || first == "exec" || first == "command" || first == "nohup") && anyc)))
-            print FILENAME ": exec-form RUN with curl is not checked; use the shell form"
-          drain()
-          next
         }
-        tok(s, isrun)
-        drain()
-        if (hd) print FILENAME ": here-document in RUN is not checked; use a script file or a shell form without <<"
+        tt = t; gsub(/\\[nrtfbv]/, " ", tt); gsub("[" sq dq bq "$\\\\]", "", tt)
+        if (!hasc(t) && !hasc(tt) && !(t ~ /^\[/ && t ~ /\\u/)) next
+        s = t
+        while (s ~ /^--[^ \t]+[ \t]+/) { sub(/^--[^ \t]+[ \t]+/, "", s) }
+        if (s ~ /^\[/) { red("JSON exec form"); next }
+        why = plain(s)
+        if (why != "") { red(why); next }
+        evalcmds()
       }' "$f")" || bad=1
     if [ -n "$out" ]; then printf '%s\n' "$out"; bad=1; fi
   done < "$list"
@@ -207,34 +170,31 @@ scan() {
 }
 
 if [ "${1:-}" = "selftest" ]; then
-  tmp="$(mktemp -d)"; fails=0
+  tmp="$(mktemp -d)"; fails=0; sqt="'"
   # name, expected (red = scan fails, green = scan passes), Dockerfile body (printf %b)
   try() {
     printf 'FROM x\n%b\n' "$3" > "$tmp/Dockerfile"
     if scan "$tmp" > /dev/null; then got=green; else got=red; fi
     if [ "$got" != "$2" ]; then echo "exporters: check-curl-retry selftest '$1': expected $2, got $got"; fails=1; fi
   }
+  # the plain form that must stay green, and the plain curl rules
   try "bare curl"                red   'RUN curl -fsSL -o x url'
   try "continuation lines"       red   'RUN set -eu; \\\n    curl -fsSL -o x \\\n      "url"'
   try "with retry"               green 'RUN curl -fsSL --retry 3 -o x url'
   try "commented out"            green '# RUN curl -fsSL -o x url'
   try "apt package list"         green 'RUN apt-get install -y --no-install-recommends ca-certificates curl unzip'
+  try "apt install -y curl"      green 'RUN apt-get install -y curl'
+  try "apk add curl"             green 'RUN apk add curl'
+  try "dnf install curl"         green 'RUN dnf install -y curl'
   try "url before options"       red   'RUN curl url -o x'
   try "two chained, one retry"   red   'RUN curl -fsSL --retry 3 -o a u1 && curl -fsSL -o b u2'
-  # 1. separators inside quotes are not separators
-  try "single-quoted ; in url"   green "RUN curl -fsSL 'https://example.test/a;b' --retry 3 -o x"
+  try "real download line"       green 'RUN set -eu; mkdir -p /a; curl -fsSL --retry 3 -o x "https://a/${V}/b"; echo "${S}  x" | sha256sum -c -; chmod -R a+rX /a'
+  try "retry, variable in url"   green 'RUN curl -fsSL --retry 3 -o x "https://a/${V}/b"'
+  try "apt then rm glob"         green 'RUN apt-get update \\\n && apt-get install -y --no-install-recommends ca-certificates curl unzip \\\n && rm -rf /var/lib/apt/lists/*'
+  try "single-quoted ; in url"   green "RUN curl -fsSL ${sqt}https://example.test/a;b${sqt} --retry 3 -o x"
   try "double-quoted ; in url"   green 'RUN curl -fsSL "https://example.test/a;b" --retry 3 -o x'
-  try "curl text inside quotes"  green 'RUN echo "a; curl -o x url"'
-  try "quoted ; then bare curl"  red   "RUN echo 'a;b' && curl -fsSL -o x url"
-  # 2. curl after control keywords and substitutions
-  try "after then, no retry"     red   'RUN if true; then curl -fsSL -o x url; fi'
-  try "after then, retry"        green 'RUN if true; then curl -fsSL --retry 3 -o x url; fi'
-  try "after do and !"           red   'RUN for i in 1 2; do ! curl -o x url; done'
-  try "after time"               red   'RUN time curl -o x url'
-  try "dollar substitution"      red   'RUN x=$(curl -fsSL url)'
-  try "dollar substitution ok"   green 'RUN x=$(curl -fsSL --retry 3 url)'
-  try "backtick substitution"    red   'RUN x=`curl -fsSL url`'
-  # 3. a real --retry option
+  try "quoted ; then bare curl"  red   "RUN echo ${sqt}a;b${sqt} && curl -fsSL -o x url"
+  # --retry: the real option, the last one, a literal integer
   try "retry-delay only"         red   'RUN curl --retry-delay 2 -o x url'
   try "retry-all-errors only"    red   'RUN curl --retry-all-errors -o x url'
   try "retry in a comment"       red   'RUN curl -o x url # --retry 3'
@@ -242,69 +202,95 @@ if [ "${1:-}" = "selftest" ]; then
   try "retry=N form"             green 'RUN curl --retry=3 -o x url'
   try "retry 0"                  red   'RUN curl --retry 0 -o x url'
   try "retry without number"     red   'RUN curl --retry -o x url'
-  # 4. a value-taking option consumes the next word
+  try "last retry 0"             red   'RUN curl --retry 3 --retry 0 -fsSL url'
+  try "last retry=0"             red   'RUN curl --retry=3 --retry=0 -fsSL url'
+  try "last retry 3"             green 'RUN curl --retry 0 --retry 3 -fsSL url'
+  try "quoted retry value"       red   'RUN curl --retry "3" url'
+  try "variable retry value"     red   'RUN curl --retry "$N" url'
+  # value-taking options consume the next word; unknown options fail closed
   try "output eats retry=3"      red   'RUN curl --output --retry=3 file:///dev/null'
   try "-o eats retry word"       red   'RUN curl -o --retry 3 url'
   try "cluster eats retry word"  red   'RUN curl -fsSLo --retry 3 url'
   try "cluster with file"        green 'RUN curl -fsSLo x --retry 3 url'
   try "output=x form"            green 'RUN curl --output=x --retry 3 url'
-  try "-H with quoted value"     green "RUN curl -H 'A: b' --retry 3 url"
-  # 5. fail closed: an unknown option makes the command red
+  try "-H with quoted value"     green "RUN curl -H ${sqt}A: b${sqt} --retry 3 url"
   try "stderr eats retry=3"      red   'RUN curl --stderr --retry=3 file:///dev/null'
   try "unknown long option"      red   'RUN curl --frobnicate --retry 3 url'
   try "unknown cluster letter"   red   'RUN curl -fsSZ --retry 3 url'
   try "stderr with file"         green 'RUN curl --stderr err.txt --retry 3 url'
-  # 6. leading assignments and wrappers, JSON exec form
-  try "assignment prefix"        red   'RUN X=1 curl -o x url'
-  try "env prefix"               red   'RUN env A=b curl -o x url'
-  try "timeout prefix"           red   'RUN timeout 60 curl -o x url'
-  try "assignment with retry"    green 'RUN X=1 curl --retry 3 -o x url'
-  try "exec form curl"           red   'RUN ["curl", "--retry", "3", "-o", "x", "url"]'
-  try "exec form with flag"      red   'RUN --mount=type=cache,target=/c ["/usr/bin/curl", "-o", "x", "url"]'
-  try "exec form env curl"       red   'RUN ["env", "A=b", "curl", "url"]'
-  try "exec form echo curl"      green 'RUN ["echo", "curl"]'
-  # E36
-  sqt="'"
-  try "env -i wrapper"           red   'RUN env -i curl -fsSL url'
-  try "sudo -n wrapper"          red   'RUN sudo -n curl -fsSL url'
-  try "timeout -k wrapper"       red   'RUN timeout -k 5 60 curl -fsSL url'
-  try "env -i with retry"        green 'RUN env -i curl -fsSL --retry 3 url'
-  try "sudo -n with retry"       green 'RUN sudo -n curl -fsSL --retry 3 url'
-  try "timeout -k with retry"    green 'RUN timeout -k 5 60 curl -fsSL --retry 3 url'
-  try "sudo -u USER --"          green 'RUN sudo -u root -- curl -fsSL --retry 3 url'
-  try "env -u NAME"              red   'RUN env -u A curl -fsSL url'
-  try "env -S unknown"           red   'RUN env -S x curl --retry 3 url'
-  try "sudo unknown option"      red   'RUN sudo -Z curl --retry 3 url'
-  try "command -p unknown"       red   'RUN command -p curl --retry 3 url'
-  try "last retry 0"             red   'RUN curl --retry 3 --retry 0 -fsSL url'
-  try "last retry=0"             red   'RUN curl --retry=3 --retry=0 -fsSL url'
-  try "last retry 3"             green 'RUN curl --retry 0 --retry 3 -fsSL url'
+  # instructions: only RUN, any case; continuation, flags
   try "comment in continuation"  green 'RUN curl -fsSL \\\n# Retry transient download failures.\n    --retry 3 -o /tmp/header url'
   try "comment in cont, none"    red   'RUN curl -fsSL \\\n# Retry transient download failures.\n    -o /tmp/header url'
   try "lowercase run"            red   'run curl -fsSL url'
   try "mixed-case Run"           red   'Run curl -fsSL url'
   try "lowercase run, retry"     green 'run curl -fsSL --retry 3 url'
-  try "exec sh -c curl"          red   'RUN ["sh", "-c", "curl -fsSL url"]'
-  try "exec sh -c retry"         green 'RUN ["/bin/sh", "-c", "curl -fsSL --retry 3 url"]'
+  try "ONBUILD RUN"              red   'ONBUILD RUN curl -fsSL url'
+  try "ONBUILD run, retry"       green 'ONBUILD run curl -fsSL --retry 3 url'
   try "mount flag, retry"        green 'RUN --mount=type=cache,target=/c curl -fsSL --retry 3 -o /c/x url'
   try "mount flag, none"         red   'RUN --mount=type=cache,target=/c curl -fsSL -o /c/x url'
+  try "LABEL is not scanned"     green 'LABEL example="$(curl url)"'
+  try "LABEL continued"          green 'LABEL a=b \\\n  c="curl url"'
+  try "ENV, CMD not scanned"     green 'ENV X=curl\nCMD curl url\nENTRYPOINT ["curl", "url"]'
+  try "RUN x=substitution"       red   'RUN x="$(curl url)"'
+  # FLIPPED to red: curl anywhere but as the first word (or a package) is outside the plain form
+  try "echo with curl text"      red   'RUN echo "a; curl -o x url"'
+  try "after then, no retry"     red   'RUN if true; then curl -fsSL -o x url; fi'
+  try "after then, retry"        red   'RUN if true; then curl -fsSL --retry 3 -o x url; fi'
+  try "after do and !"           red   'RUN for i in 1 2; do ! curl -o x url; done'
+  try "after time"               red   'RUN time curl -o x url'
+  try "dollar substitution"      red   'RUN x=$(curl -fsSL url)'
+  try "dollar subst, retry"      red   'RUN x=$(curl -fsSL --retry 3 url)'
+  try "backtick substitution"    red   'RUN x=`curl -fsSL url`'
+  try "assignment prefix"        red   'RUN X=1 curl -o x url'
+  try "assignment with retry"    red   'RUN X=1 curl --retry 3 -o x url'
+  try "env prefix"               red   'RUN env A=b curl -o x url'
+  try "timeout prefix"           red   'RUN timeout 60 curl -o x url'
+  try "env -i with retry"        red   'RUN env -i curl -fsSL --retry 3 url'
+  try "sudo -n with retry"       red   'RUN sudo -n curl -fsSL --retry 3 url'
+  try "timeout -k with retry"    red   'RUN timeout -k 5 60 curl -fsSL --retry 3 url'
+  try "sudo -u USER --"          red   'RUN sudo -u root -- curl -fsSL --retry 3 url'
+  try "command -p"               red   'RUN command -p curl --retry 3 url'
   try "dq substitution"          red   'RUN x="$(curl -fsSL url)"'
-  try "dq substitution, retry"   green 'RUN x="$(curl -fsSL --retry 3 url)"'
+  try "dq subst, retry"          red   'RUN x="$(curl -fsSL --retry 3 url)"'
   try "dq backtick"              red   'RUN x="`curl -fsSL url`"'
-  try "sq is literal"            green "RUN echo ${sqt}\$(curl url)${sqt}"
-  try "heredoc RUN"              red   'RUN <<EOF\ncurl -fsSL --retry 3 url\nEOF'
-  try "heredoc in shell form"    red   'RUN cat <<EOF > /x\nhello\nEOF'
-  try "quoted << is text"        green 'RUN echo "a<<b"'
-  try "sh -c single, retry"      green "RUN sh -c ${sqt}curl --retry 3 -o x url${sqt}"
-  try "sh -c single, none"       red   "RUN sh -c ${sqt}curl -o x url${sqt}"
-  try "bash -c double, none"     red   'RUN bash -c "curl -o x url"'
-  try "bash -c double, retry"    green 'RUN bash -c "curl --retry 3 -o x url"'
-  try "sudo sh -c, none"         red   "RUN sudo sh -c ${sqt}curl -o x url${sqt}"
+  try "sq text is not a command" red   "RUN echo ${sqt}\$(curl url)${sqt}"
+  try "echo curl"                red   'RUN echo curl'
+  try "find -name curl"          red   'RUN find . -name curl'
   try "eval curl"                red   'RUN eval curl -o x url'
   try "xargs curl"               red   'RUN echo url | xargs curl -o x'
-  try "find -exec curl"          red   'RUN find . -exec curl {} \;'
-  try "find -name curl"          green 'RUN find . -name curl'
+  try "find -exec curl"          red   'RUN find . -exec curl {} \\;'
+  try "sh -c single, retry"      red   "RUN sh -c ${sqt}curl --retry 3 -o x url${sqt}"
+  try "sh -c single, none"       red   "RUN sh -c ${sqt}curl -o x url${sqt}"
+  try "bash -c double, none"     red   'RUN bash -c "curl -o x url"'
+  try "bash -c double, retry"    red   'RUN bash -c "curl --retry 3 -o x url"'
+  try "sudo sh -c"               red   "RUN sudo sh -c ${sqt}curl -o x url${sqt}"
+  # JSON exec form is outside the plain form
+  try "exec form curl"           red   'RUN ["curl", "--retry", "3", "-o", "x", "url"]'
+  try "exec form with flag"      red   'RUN --mount=type=cache,target=/c ["/usr/bin/curl", "-o", "x", "url"]'
+  try "exec form env curl"       red   'RUN ["env", "A=b", "curl", "url"]'
+  try "exec form echo curl"      red   'RUN ["echo", "curl"]'
+  try "exec sh -c curl"          red   'RUN ["sh", "-c", "curl -fsSL url"]'
+  try "exec sh -c retry"         red   'RUN ["/bin/sh", "-c", "curl -fsSL --retry 3 url"]'
+  try "exec form without curl"   green 'RUN ["echo", "hello"]'
+  # here-documents: the body belongs to its RUN
+  try "heredoc RUN"              red   'RUN <<EOF\ncurl -fsSL --retry 3 url\nEOF'
+  try "heredoc without curl"     green 'RUN cat <<EOF > /x\nhello\nEOF'
+  try "quoted << is text"        green 'RUN echo "a<<b"'
+  # curl written so that the whole-word trigger does not see it
+  try "backslash in the name"    red   'RUN c\\url -o x url'
+  try "quotes in the name"       red   "RUN cu${sqt}${sqt}rl -fsSL url"
+  try "quotes in the name, retry" green "RUN cu${sqt}${sqt}rl -fsSL --retry 3 url"
+  try "json unicode escape"      red   'RUN ["c\\u0075rl", "x"]'
+  # the six findings of the review of PR #35
+  try "sh -ce"                   red   "RUN sh -ce ${sqt}curl -fsSL url${sqt}"
+  try "exec sh -ce"              red   'RUN ["sh", "-ce", "curl -fsSL url"]'
+  try "quoting inside \$(...)"   red   "RUN echo \"\$(printf ${sqt}(${sqt})\" && curl url"
+  try "retry built by subst"     red   'RUN curl --retry"$(printf %s -delay)" 3 url'
+  try "heredoc inside sh -c"     red   "RUN sh -c ${sqt}cat <<EOF; curl url${sqt}"
+  try "exec string with \\\\n"   red   'RUN ["sh", "-c", "true\\ncurl -o x url"]'
+  try "exec string with \\\\t"   red   'RUN ["sh", "-c", "curl\\t-o x url"]'
   # a scan that cannot read its root, or a file, is not a pass
+  rm -f "$tmp/Dockerfile"
   if sh "$0" "$tmp/no-such-dir" > /dev/null 2>&1; then echo "exporters: check-curl-retry selftest 'missing root': expected a failure"; fails=1; fi
   printf 'FROM x\nRUN curl --retry 3 url\n' > "$tmp/Dockerfile"; chmod 000 "$tmp/Dockerfile"
   if [ ! -r "$tmp/Dockerfile" ]; then
