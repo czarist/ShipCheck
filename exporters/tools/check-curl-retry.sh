@@ -33,6 +33,11 @@
 # cannot tell which word is a value; a new option is added to one of the lists (they are NOT curl's full list). curl uses
 # the LAST --retry, so `--retry 3 --retry 0` is red; the value must be a literal positive integer (`--retry 3` or
 # `--retry=3`, not quoted, not a variable).
+# Every word is normalized before the look for curl (quotes, backslashes and the glob characters * ? [ ] removed): a word
+# that then holds curl as a whole word must be exactly the command name curl or */curl, or a package to install, so
+# `sh -c 'cu\rl url'`, `cu*rl` and even `echo https://curl.se/x` are red BY DESIGN. A command name must be a literal
+# word (no quote, glob character, backslash or $): `"curl"`, `c'u'rl`, `/usr/bin/cu*rl` are red. A redirection must start a
+# word (`> f`, `>f`, `>> f`): `3>f`, `2>/dev/null` and `a>f` are red (no fd redirections).
 # Known limit by design: a RUN written in any other form must be rewritten in the plain form or moved to a script.
 
 scan() {
@@ -45,6 +50,8 @@ scan() {
       function red(why) { print FILENAME ": RUN is not in the plain form this check reads: " why }
       function unk(o) { print FILENAME ": curl option not known to this check: " o "; add it to the lists in tools/check-curl-retry.sh" }
       function hasc(x) { return x ~ "(^|[^A-Za-z0-9_])curl([^A-Za-z0-9_]|$)" }
+      function norm(x) { gsub("[*?" sq dq "]", "", x); gsub(/\\/, "", x); gsub(/\[/, "", x); gsub(/\]/, "", x); return x }
+      function hasn(x) { return hasc(norm(x)) }
       function addword() {
         if (!inw) return
         if (redir) redir = 0
@@ -63,7 +70,7 @@ scan() {
           if (c == ";") { newcmd(); continue }
           if (c == "&") { if (substr(text, p + 1, 1) == "&") { p++; newcmd(); continue } return "a single &" }
           if (c == "|") { if (substr(text, p + 1, 1) == "|") p++; newcmd(); continue }
-          if (c == ">") { addword(); if (redir) return "a redirection without a target"; if (substr(text, p + 1, 1) == ">") p++; redir = 1; continue }
+          if (c == ">") { if (inw) return "a redirection glued to a word (no fd redirections)"; if (redir) return "a redirection without a target"; if (substr(text, p + 1, 1) == ">") p++; redir = 1; continue }
           if (c == sq) {
             e = index(substr(text, p + 1), sq)
             if (e == 0) return "an unterminated single quote"
@@ -97,8 +104,9 @@ scan() {
         for (c = 1; c <= nc; c++) {
           n = N[c]; if (n == 0) continue
           first = W[c, 1]
+          if (Q[c, 1] || first ~ /\*/) { print FILENAME ": command name is not a literal word: " substr(first, 1, 60); return }
           if (first == "curl" || first ~ /\/curl$/) {
-            for (i = 2; i <= n; i++) if (hasc(W[c, i])) { print FILENAME ": curl used other than as a command or a package name: " substr(W[c, i], 1, 60); return }
+            for (i = 2; i <= n; i++) if (hasn(W[c, i])) { print FILENAME ": curl used other than as a command or a package name: " substr(W[c, i], 1, 60); return }
             ok = 0; txt = ""; skipv = 0
             for (i = 1; i <= n; i++) {
               wd = W[c, i]; txt = txt " " wd
@@ -124,7 +132,7 @@ scan() {
           } else {
             isinst = ((first ~ /^(apt-get|apt|dnf|yum|microdnf)$/ && hasword(c, "install")) || (first == "apk" && hasword(c, "add")))
             for (i = 1; i <= n; i++) {
-              if (!hasc(W[c, i])) continue
+              if (!hasn(W[c, i])) continue
               if (isinst && i > 1 && W[c, i] ~ "^curl(=[A-Za-z0-9_.:+~-]+)?$") continue
               print FILENAME ": curl used other than as a command or a package name: " substr(W[c, i], 1, 60); return
             }
@@ -281,7 +289,7 @@ if [ "${1:-}" = "selftest" ]; then
   try "backslash in the name"    red   'RUN c\\url -o x url'
   try "cu\\rl shell escape"     red   'RUN cu\\rl -fsSL url'
   try "quotes in the name"       red   "RUN cu${sqt}${sqt}rl -fsSL url"
-  try "quotes in the name, retry" green "RUN cu${sqt}${sqt}rl -fsSL --retry 3 url"
+  try "quotes in the name, retry" red   "RUN cu${sqt}${sqt}rl -fsSL --retry 3 url"
   try "json unicode escape"      red   'RUN ["c\\u0075rl", "x"]'
   # the six findings of the review of PR #35
   try "sh -ce"                   red   "RUN sh -ce ${sqt}curl -fsSL url${sqt}"
@@ -306,6 +314,20 @@ if [ "${1:-}" = "selftest" ]; then
   try "plain RUN without curl"   green 'RUN useradd --create-home --uid 1000 godot'
   try "non-plain RUN, no curl"   red   'RUN echo $(date)'
   try "backslash outside quotes" red   'RUN echo a\\ b'
+  # E36 step 4: fd redirections, normalized words, literal command names
+  try "fd redirection 3>"        red   'RUN curl --retry 3>/dev/null 0 https://example.test/f'
+  try "fd redirection 2>"        red   'RUN echo a 2>/dev/null'
+  try "redirect with space"      green 'RUN echo a > /tmp/x'
+  try "redirect without space"   green 'RUN printf x >/tmp/x'
+  try "redirect glued to word"   red   'RUN echo a>/tmp/x'
+  try "cu\\rl in sh -c"          red   "RUN sh -c ${sqt}cu\\\\rl url${sqt}"
+  try "cu*rl in sh -c"           red   "RUN sh -c ${sqt}cu*rl url${sqt}"
+  try "curl in a url"            red   'RUN echo https://curl.se/x'
+  try "glob command name"        red   'RUN /usr/bin/cu*rl https://example.test/file'
+  try "variable command name"    red   'RUN $CURL -o x url'
+  try "quoted command name"      red   'RUN "curl" -o x url'
+  try "split-quoted name"        red   "RUN c${sqt}u${sqt}rl -o x url"
+  try "path command name"        green 'RUN /usr/bin/curl --retry 3 -o x url'
   # a scan that cannot read its root, or a file, is not a pass
   rm -f "$tmp/Dockerfile"
   if sh "$0" "$tmp/no-such-dir" > /dev/null 2>&1; then echo "exporters: check-curl-retry selftest 'missing root': expected a failure"; fails=1; fi
