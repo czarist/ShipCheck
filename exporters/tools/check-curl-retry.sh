@@ -6,21 +6,21 @@
 #                                (find failed, a Dockerfile could not be read)
 #   check-curl-retry.sh selftest plants Dockerfiles and requires each verdict (red and green); exits 1 on a wrong one
 #
-# Design: FAIL CLOSED ON AN ALLOWLISTED PLAIN FORM. Shell grammar is too wide to parse safely, so a RUN that mentions curl
-# is read only when it is written in a small plain form; anything else is red BY DESIGN, never guessed.
+# Design: FAIL CLOSED ON AN ALLOWLISTED PLAIN FORM. Shell grammar is too wide to parse safely, and every attempt to decide
+# first which RUN "mentions curl" was beaten by another spelling. So there is no trigger: EVERY RUN instruction of every
+# Dockerfile must be in the plain form below, and anything else is red BY DESIGN ("RUN is not in the plain form this check
+# reads: <reason>"), whether or not it mentions curl.
 #
 # What is scanned. Only RUN instructions (any case, `ONBUILD RUN` included, `--flag=value` words such as `--mount=...`
-# stripped from the start). Backslash continuations are joined; comment and blank lines inside one are dropped, as Docker
-# does. A here-document body (the lines up to its delimiter) belongs to its RUN. LABEL, ENV, CMD, ENTRYPOINT and every
-# other instruction are never scanned.
-# Trigger. A RUN is in scope when its joined text contains `curl` as a whole word, regex
-# (^|[^A-Za-z0-9_])curl([^A-Za-z0-9_]|$), anywhere (quotes, JSON, a URL). A RUN out of scope is never red.
-# The plain form. An in-scope RUN must be: shell form (not JSON); separators && || ; | only; words made of
-# [A-Za-z0-9_./:=@%+,~^*-] (the * is allowed for `rm -rf /var/lib/apt/lists/*`), double-quoted strings whose only special
-# content is $NAME or ${NAME} (no $(, backtick or backslash), and single-quoted literals. Nothing else: no $( or
-# backtick, < > << ( ) { } ! # a single &, or a backslash outside a continuation. Otherwise it is red:
-# "RUN with curl is not in the plain form this check reads: <reason>".
-# Inside the plain form. The RUN is split into simple commands at the separators. In each, the word curl (or */curl, after
+# stripped from the start). A physical line whose last character (trailing blanks allowed) is a backslash continues; the
+# lines are joined, comment and blank lines inside a continuation are dropped, as Docker does. A line ending in a quote
+# (`'a \'`) does not continue. LABEL, ENV, CMD, ENTRYPOINT and every other instruction are never scanned.
+# The plain form. Shell form (not JSON); separators && || ; | only; words made of [A-Za-z0-9_./:=@%+,~^*-] (the * is for
+# `rm -rf /var/lib/apt/lists/*`); single-quoted literals holding any character but a single quote (backslashes included);
+# double-quoted strings whose only special content is $NAME or ${NAME} (no $( , backtick or backslash); output redirection
+# `>` or `>>` followed by one word. Nothing else: no here-document or any other `<`, no $( or backtick, no ( ) { } ! #
+# or a single &, no backslash outside single quotes.
+# Inside the plain form the RUN is split into simple commands at the separators. In each, the word curl (or */curl, after
 # quote removal), and any word containing curl as a whole word, may appear in only two places: (a) as the first word, the
 # command name (no wrapper or prefix is read: `env curl`, `sudo curl`, `X=1 curl`, `sh -c '...'`, `eval`, `xargs`, `echo
 # curl` are all red, "curl used other than as a command or a package name"); (b) as an argument of a package install
@@ -33,9 +33,7 @@
 # cannot tell which word is a value; a new option is added to one of the lists (they are NOT curl's full list). curl uses
 # the LAST --retry, so `--retry 3 --retry 0` is red; the value must be a literal positive integer (`--retry 3` or
 # `--retry=3`, not quoted, not a variable).
-# The trigger also reads through quotes, backslashes and JSON \n \t escapes (`c\url`, `cu''rl`), and any JSON exec form with \u,
-# so a command written that way is scanned, not skipped. Not seen: curl built from variables (`cu${x}rl`).
-# Known limit by design: a download written in any other form must be rewritten in the plain form (or moved to a script).
+# Known limit by design: a RUN written in any other form must be rewritten in the plain form or moved to a script.
 
 scan() {
   list="$(mktemp)"; raw="$(mktemp)"
@@ -44,21 +42,28 @@ scan() {
   sort "$raw" > "$list" || bad=1
   while IFS= read -r f; do
     out="$(awk '
-      function red(why) { print FILENAME ": RUN with curl is not in the plain form this check reads: " why }
+      function red(why) { print FILENAME ": RUN is not in the plain form this check reads: " why }
       function unk(o) { print FILENAME ": curl option not known to this check: " o "; add it to the lists in tools/check-curl-retry.sh" }
       function hasc(x) { return x ~ "(^|[^A-Za-z0-9_])curl([^A-Za-z0-9_]|$)" }
-      function addword() { if (inw) { N[nc]++; W[nc, N[nc]] = buf; Q[nc, N[nc]] = wq; buf = ""; inw = 0; wq = 0 } }
+      function addword() {
+        if (!inw) return
+        if (redir) redir = 0
+        else { N[nc]++; W[nc, N[nc]] = buf; Q[nc, N[nc]] = wq }
+        buf = ""; inw = 0; wq = 0
+      }
       function newcmd() { addword(); nc++; N[nc] = 0 }
       # returns "" when text is in the plain form (commands left in N, W, Q), else the reason
       function plain(text,   p, L, c, d, e, rest) {
         split("", N); split("", W); split("", Q)
-        nc = 1; N[1] = 0; buf = ""; inw = 0; wq = 0; L = length(text)
+        nc = 1; N[1] = 0; buf = ""; inw = 0; wq = 0; redir = 0; L = length(text)
         for (p = 1; p <= L; p++) {
           c = substr(text, p, 1)
           if (c == " " || c == "\t") { addword(); continue }
+          if ((c == ";" || c == "&" || c == "|") && redir && !inw) return "a redirection without a target"
           if (c == ";") { newcmd(); continue }
           if (c == "&") { if (substr(text, p + 1, 1) == "&") { p++; newcmd(); continue } return "a single &" }
           if (c == "|") { if (substr(text, p + 1, 1) == "|") p++; newcmd(); continue }
+          if (c == ">") { addword(); if (redir) return "a redirection without a target"; if (substr(text, p + 1, 1) == ">") p++; redir = 1; continue }
           if (c == sq) {
             e = index(substr(text, p + 1), sq)
             if (e == 0) return "an unterminated single quote"
@@ -69,7 +74,6 @@ scan() {
             while (p <= L && (d = substr(text, p, 1)) != dq) {
               if (d == "\\") return "a backslash"
               if (d == bq) return "a backtick"
-              if (d == "\n") return "a newline"
               if (d == "$") {
                 rest = substr(text, p + 1)
                 if (match(rest, /^\{[A-Za-z_][A-Za-z0-9_]*\}/) || match(rest, /^[A-Za-z_][A-Za-z0-9_]*/)) { buf = buf d substr(rest, 1, RLENGTH); p += RLENGTH }
@@ -81,34 +85,11 @@ scan() {
             inw = 1; wq = 1; continue
           }
           if (index(allowed, c) > 0) { buf = buf c; inw = 1; continue }
-          if (c == "\n") return "a newline"
+          if (c == "\\") return "a backslash outside single quotes"
           return "the character " c
         }
         addword()
-        return ""
-      }
-      # the delimiter of the first unquoted here-document opener (a word starting with << or <<-), or ""
-      function heredelim(text,   p, L, c, q, prev, d, st, ws) {
-        L = length(text); q = ""; prev = " "
-        for (p = 1; p <= L; p++) {
-          c = substr(text, p, 1)
-          if (q != "") { if (c == "\\" && q == dq) p++; else if (c == q) q = ""; prev = c; continue }
-          if (c == "\\") { p++; prev = "x"; continue }
-          if (c == sq || c == dq) { q = c; prev = c; continue }
-          if (c == "<" && substr(text, p + 1, 1) == "<" && (prev == " " || prev == "\t" || prev == ";" || prev == "|" || prev == "&")) {
-            p += 2; if (substr(text, p, 1) == "-") p++
-            while (substr(text, p, 1) == " " || substr(text, p, 1) == "\t") p++
-            d = ""
-            while (p <= L) {
-              c = substr(text, p, 1)
-              if (c == " " || c == "\t" || c == ";" || c == "|" || c == "&" || c == "\n") break
-              if (c != sq && c != dq) d = d c
-              p++
-            }
-            return d
-          }
-          prev = c
-        }
+        if (redir) return "a redirection without a target"
         return ""
       }
       function hasword(c, x,   i) { for (i = 2; i <= N[c]; i++) if (W[c, i] == x) return 1; return 0 }
@@ -170,15 +151,7 @@ scan() {
         t = line; sub(/^[ \t]+/, "", t)
         if (toupper(substr(t, 1, 7)) == "ONBUILD" && substr(t, 8, 1) ~ /[ \t]/) { t = substr(t, 8); sub(/^[ \t]+/, "", t) }
         if (!(toupper(substr(t, 1, 3)) == "RUN" && substr(t, 4, 1) ~ /[ \t]/)) next
-        t = substr(t, 5); sub(/^[ \t]+/, "", t)
-        delim = heredelim(t)
-        if (delim != "") {
-          while ((getline l) > 0) { t = t "\n" l; ll = l; sub(/^\t+/, "", ll); if (ll == delim) break }
-        }
-        t2 = t; gsub("[" sq dq bq "$\\\\]", "", t2)
-        t3 = t; gsub(/\\[nrt]/, " ", t3)
-        if (!hasc(t) && !hasc(t2) && !hasc(t3) && !(t ~ /^\[/ && t ~ /\\u/)) next
-        s = t
+        s = substr(t, 5); sub(/^[ \t]+/, "", s)
         while (s ~ /^--[^ \t]+[ \t]+/) { sub(/^--[^ \t]+[ \t]+/, "", s) }
         if (s ~ /^\[/) { red("JSON exec form"); next }
         why = plain(s)
@@ -293,13 +266,13 @@ if [ "${1:-}" = "selftest" ]; then
   try "exec form echo curl"      red   'RUN ["echo", "curl"]'
   try "exec sh -c curl"          red   'RUN ["sh", "-c", "curl -fsSL url"]'
   try "exec sh -c retry"         red   'RUN ["/bin/sh", "-c", "curl -fsSL --retry 3 url"]'
-  try "exec form without curl"   green 'RUN ["echo", "hello"]'
+  try "exec form without curl"   red   'RUN ["echo", "hello"]'
   try "exec heredoc in sh -c"    red   'RUN ["sh", "-c", "cat <<EOF\\ncurl -o x url\\nEOF"]'
   # here-documents: the body belongs to its RUN
   try "heredoc RUN"              red   'RUN <<EOF\ncurl -fsSL --retry 3 url\nEOF'
-  try "heredoc without curl"     green 'RUN cat <<EOF > /x\nhello\nEOF'
+  try "heredoc without curl"     red   'RUN cat <<EOF > /x\nhello\nEOF'
   try "<<1 delimiter, curl"      red   'RUN <<1\ncurl -fsSL url\n1'
-  try "<<1 delimiter, no curl"   green 'RUN <<1\necho hi\n1'
+  try "<<1 delimiter, no curl"   red   'RUN <<1\necho hi\n1'
   try "quoted << then retry ok"  green 'RUN echo "a<<b"\nRUN curl --retry 3 url'
   try "quoted << then no retry"  red   'RUN echo "a<<b"\nRUN curl url'
   try "<<'EOF' quoted delim"   red   "RUN cat <<${sqt}EOF${sqt}\ncurl -o x url\nEOF"
@@ -318,6 +291,21 @@ if [ "${1:-}" = "selftest" ]; then
   try "heredoc inside sh -c"     red   "RUN sh -c ${sqt}cat <<EOF; curl url${sqt}"
   try "exec string with \\\\n"   red   'RUN ["sh", "-c", "true\\ncurl -o x url"]'
   try "exec string with \\\\t"   red   'RUN ["sh", "-c", "curl\\t-o x url"]'
+  # E36 step 3: no trigger, every RUN must be plain (the findings on fc9c220)
+  try "0<<EOF empty body"        red   'RUN sh 0<<EOF\nEOF'
+  try "quoted delimiter, space"  red   "RUN sh <<${sqt}END MARK${sqt}\nEND\ncurl url\nEND MARK"
+  try "two heredocs, one line"   red   'RUN sh <<A && sh <<B\necho a\nA\ncurl url\nB'
+  try "mount flag, JSON sh -c"   red   'RUN --mount=type=cache,target=/x ["sh","-c","curl url"]'
+  try "JSON \\n and cu quotes"   red   "RUN [\"sh\", \"-c\", \"true\\\\ncu${sqt}${sqt}rl -fsSL url\"]"
+  try "printf, single-quoted \\\\" green "RUN printf ${sqt}%s\\\\n${sqt} ${sqt}a \\\\${sqt} > /tmp/x"
+  try "single-quoted \\ no join" green "RUN echo ${sqt}a \\\\${sqt}\nRUN curl --retry 3 url"
+  try "redirect > and >>"        green 'RUN echo hi > /tmp/x && echo ho >> /tmp/x'
+  try "redirect without target"  red   'RUN echo hi >'
+  try "redirect before ;"        red   'RUN echo hi > ; echo ho'
+  try "input redirection"        red   'RUN cat < /x'
+  try "plain RUN without curl"   green 'RUN useradd --create-home --uid 1000 godot'
+  try "non-plain RUN, no curl"   red   'RUN echo $(date)'
+  try "backslash outside quotes" red   'RUN echo a\\ b'
   # a scan that cannot read its root, or a file, is not a pass
   rm -f "$tmp/Dockerfile"
   if sh "$0" "$tmp/no-such-dir" > /dev/null 2>&1; then echo "exporters: check-curl-retry selftest 'missing root': expected a failure"; fails=1; fi
