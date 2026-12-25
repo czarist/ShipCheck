@@ -87,6 +87,30 @@ scan() {
         addword()
         return ""
       }
+      # the delimiter of the first unquoted here-document opener (a word starting with << or <<-), or ""
+      function heredelim(text,   p, L, c, q, prev, d, st, ws) {
+        L = length(text); q = ""; prev = " "
+        for (p = 1; p <= L; p++) {
+          c = substr(text, p, 1)
+          if (q != "") { if (c == "\\" && q == dq) p++; else if (c == q) q = ""; prev = c; continue }
+          if (c == "\\") { p++; prev = "x"; continue }
+          if (c == sq || c == dq) { q = c; prev = c; continue }
+          if (c == "<" && substr(text, p + 1, 1) == "<" && (prev == " " || prev == "\t" || prev == ";" || prev == "|" || prev == "&")) {
+            p += 2; if (substr(text, p, 1) == "-") p++
+            while (substr(text, p, 1) == " " || substr(text, p, 1) == "\t") p++
+            d = ""
+            while (p <= L) {
+              c = substr(text, p, 1)
+              if (c == " " || c == "\t" || c == ";" || c == "|" || c == "&" || c == "\n") break
+              if (c != sq && c != dq) d = d c
+              p++
+            }
+            return d
+          }
+          prev = c
+        }
+        return ""
+      }
       function hasword(c, x,   i) { for (i = 2; i <= N[c]; i++) if (W[c, i] == x) return 1; return 0 }
       function evalcmds(   c, n, first, i, j, k, ok, v, o, wd, txt, skipv, isinst) {
         for (c = 1; c <= nc; c++) {
@@ -147,15 +171,13 @@ scan() {
         if (toupper(substr(t, 1, 7)) == "ONBUILD" && substr(t, 8, 1) ~ /[ \t]/) { t = substr(t, 8); sub(/^[ \t]+/, "", t) }
         if (!(toupper(substr(t, 1, 3)) == "RUN" && substr(t, 4, 1) ~ /[ \t]/)) next
         t = substr(t, 5); sub(/^[ \t]+/, "", t)
-        if (t ~ /<</) {
-          h = t; sub(/^.*<<-?[ \t]*/, "", h); sub("^[" sq dq "]", "", h)
-          if (match(h, /^[A-Za-z_][A-Za-z0-9_]*/)) {
-            delim = substr(h, 1, RLENGTH)
-            while ((getline l) > 0) { t = t "\n" l; ll = l; sub(/^\t+/, "", ll); if (ll == delim) break }
-          }
+        delim = heredelim(t)
+        if (delim != "") {
+          while ((getline l) > 0) { t = t "\n" l; ll = l; sub(/^\t+/, "", ll); if (ll == delim) break }
         }
-        tt = t; gsub(/\\[nrtfbv]/, " ", tt); gsub("[" sq dq bq "$\\\\]", "", tt)
-        if (!hasc(t) && !hasc(tt) && !(t ~ /^\[/ && t ~ /\\u/)) next
+        t2 = t; gsub("[" sq dq bq "$\\\\]", "", t2)
+        t3 = t; gsub(/\\[nrt]/, " ", t3)
+        if (!hasc(t) && !hasc(t2) && !hasc(t3) && !(t ~ /^\[/ && t ~ /\\u/)) next
         s = t
         while (s ~ /^--[^ \t]+[ \t]+/) { sub(/^--[^ \t]+[ \t]+/, "", s) }
         if (s ~ /^\[/) { red("JSON exec form"); next }
@@ -276,9 +298,15 @@ if [ "${1:-}" = "selftest" ]; then
   # here-documents: the body belongs to its RUN
   try "heredoc RUN"              red   'RUN <<EOF\ncurl -fsSL --retry 3 url\nEOF'
   try "heredoc without curl"     green 'RUN cat <<EOF > /x\nhello\nEOF'
+  try "<<1 delimiter, curl"      red   'RUN <<1\ncurl -fsSL url\n1'
+  try "<<1 delimiter, no curl"   green 'RUN <<1\necho hi\n1'
+  try "quoted << then retry ok"  green 'RUN echo "a<<b"\nRUN curl --retry 3 url'
+  try "quoted << then no retry"  red   'RUN echo "a<<b"\nRUN curl url'
+  try "<<'EOF' quoted delim"   red   "RUN cat <<${sqt}EOF${sqt}\ncurl -o x url\nEOF"
   try "quoted << is text"        green 'RUN echo "a<<b"'
   # curl written so that the whole-word trigger does not see it
   try "backslash in the name"    red   'RUN c\\url -o x url'
+  try "cu\\rl shell escape"     red   'RUN cu\\rl -fsSL url'
   try "quotes in the name"       red   "RUN cu${sqt}${sqt}rl -fsSL url"
   try "quotes in the name, retry" green "RUN cu${sqt}${sqt}rl -fsSL --retry 3 url"
   try "json unicode escape"      red   'RUN ["c\\u0075rl", "x"]'
