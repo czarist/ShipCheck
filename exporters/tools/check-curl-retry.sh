@@ -48,6 +48,10 @@
 # and check, case-insensitive, and the block ends at the first other line (unknown key=value, plain comment, blank line,
 # instruction). CRLF line ends and a UTF-8 BOM are stripped first. A continuation joins exactly as Docker does (the backslash
 # and the newline are removed, nothing inserted: `cu\` + `rl` is curl).
+# A symlinked directory under the root is red ("symlinked directory under the scan root is not read"): find does not enter it.
+# After a here-document is reported the rest of that file is not read (it is red, and the payload is never dispatched).
+# A newline in any path under the root is red ("a path under the scan root has a newline in its name", checked first), so the
+# line-based loops below can only ever see complete paths.
 # Known limit by design: a RUN written in any other form must be rewritten in the plain form or moved to a script.
 
 scan() {
@@ -55,8 +59,15 @@ scan() {
   if [ -L "$root" ]; then echo "scan root is a symlink: $1"; return 1; fi
   list="$(mktemp)"; raw="$(mktemp)"; clean="$(mktemp)"; bom="$(printf '\357\273\277')"
   bad=0
+  nl="$(printf '\nx')"; nl="${nl%x}"
+  find "$1" -name "*${nl}*" > "$raw" || bad=1
+  if [ -s "$raw" ]; then echo "a path under the scan root has a newline in its name"; rm -f "$list" "$raw" "$clean"; return 1; fi
   find "$1" -name 'Dockerfile*' ! -type d > "$raw" || bad=1
   sort "$raw" > "$list" || bad=1
+  find "$1" -type l ! -name 'Dockerfile*' > "$clean" || bad=1
+  while IFS= read -r f; do
+    if [ -d "$f" ]; then echo "symlinked directory under the scan root is not read: $f"; bad=1; fi
+  done < "$clean"
   while IFS= read -r f; do
     if [ -L "$f" ] || [ ! -f "$f" ]; then echo "Dockerfile is not a regular file: $f"; bad=1; continue; fi
     sed "1s/^$bom//" "$f" > "$clean" || { echo "Dockerfile could not be read: $f"; bad=1; continue; }
@@ -196,13 +207,14 @@ scan() {
         t = line; sub(/^[ \t]+/, "", t)
         if (toupper(substr(t, 1, 7)) == "ONBUILD" && substr(t, 8, 1) ~ /[ \t]/) { t = substr(t, 8); sub(/^[ \t]+/, "", t) }
         if (!(toupper(substr(t, 1, 3)) == "RUN" && substr(t, 4, 1) ~ /[ \t]/)) {
-          if (hasheredoc(t)) { match(t, /^[A-Za-z]*/); print fname ": here-document in " toupper(substr(t, 1, RLENGTH)) " is not read" }
+          if (hasheredoc(t)) { match(t, /^[A-Za-z]*/); print fname ": here-document in " toupper(substr(t, 1, RLENGTH)) " is not read"; exit }
           next
         }
         s = substr(t, 5); sub(/^[ \t]+/, "", s)
         while (s ~ /^--[^ \t]+[ \t]+/) { sub(/^--[^ \t]+[ \t]+/, "", s) }
         if (s ~ /^\[/) { red("JSON exec form"); next }
         why = plain(s)
+        if (why == "the character <") { red(why); exit }
         if (why != "") { red(why); next }
         evalcmds()
       }' "$clean")" || bad=1
@@ -219,6 +231,13 @@ if [ "${1:-}" = "selftest" ]; then
     printf 'FROM x\n%b\n' "$3" > "$tmp/Dockerfile"
     if scan "$tmp" > /dev/null; then got=green; else got=red; fi
     if [ "$got" != "$2" ]; then echo "exporters: check-curl-retry selftest '$1': expected $2, got $got"; fails=1; fi
+  }
+  # trymsg name expected-substring forbidden-substring input: the diagnostic, not only the verdict
+  trymsg() {
+    printf 'FROM x\n%b\n' "$4" > "$tmp/Dockerfile"
+    msg="$(scan "$tmp" 2>&1)"
+    case "$msg" in *"$2"*) ;; *) echo "exporters: check-curl-retry selftest '$1': output lacks '$2'"; fails=1 ;; esac
+    case "$msg" in *"$3"*) echo "exporters: check-curl-retry selftest '$1': output has '$3'"; fails=1 ;; esac
   }
   tryraw() {
     printf '%b\n' "$3" > "$tmp/Dockerfile"
@@ -390,7 +409,7 @@ if [ "${1:-}" = "selftest" ]; then
   tryraw "escape backslash"      green '# escape=\\\nFROM x\nRUN curl --retry 3 -o x url'
   tryraw "syntax directive"      green '# syntax=docker/dockerfile:1\nFROM x\nRUN curl --retry 3 -o x url'
   tryraw "escape after FROM"     green 'FROM x\n# escape=`\nRUN curl --retry 3 -o x url'
-  try "COPY heredoc"             red   'COPY <<EOF /example.txt\nRUN curl -fsSL url\nEOF'
+  try "COPY heredoc"             red   'COPY <<EOF /example.txt\nRUN curl --retry 3 url\nEOF'
   try "ADD heredoc"              red   'ADD <<EOF /example.txt\nhello\nEOF'
   try "ONBUILD COPY heredoc"     red   'ONBUILD COPY <<EOF /x\nhello\nEOF'
   try "COPY quoted <<"           green 'COPY "a<<b" /x'
@@ -403,7 +422,7 @@ if [ "${1:-}" = "selftest" ]; then
   tryraw "CRLF, no retry"        red   'FROM x\r\nRUN curl -fsSL -o x url\r'
   tryraw "BOM and escape"        red   '\0357\0273\0277# escape=`\nFROM x\nENV X=1\\\nRUN curl -fsSL -o /tmp/d https://example.test/d'
   tryraw "BOM, plain file"       green '\0357\0273\0277FROM x\nRUN curl --retry 3 url'
-  try "COPY << joined"           red   'COPY <\\\n<EOF /x\nRUN curl -fsSL url\nEOF'
+  try "COPY << joined"           red   'COPY <\\\n<EOF /x\nhello\nEOF'
   try "cu\\ then rl joined"      red   'RUN cu\\\nrl -o x url'
   try "continued, spaces kept"   green 'RUN curl -fsSL \\\n    --retry 3 -o x url'
   try "continued, no space"    red   'RUN curl -fsSL\\\n--retry 3 -o x url'
@@ -412,6 +431,28 @@ if [ "${1:-}" = "selftest" ]; then
   try "ENV three backslashes"    red   'ENV A=x\\\\\\\nRUN curl -fsSL url'
   try "LABEL two backslashes"    green 'LABEL a=b\\\\\nRUN curl --retry 3 url'
   try "ENV one backslash joins"  green 'ENV A=x\\\nRUN curl -fsSL url'
+  # E38: the payload of a here-document is never read; symlinked directories; appended redirection target
+  trymsg "COPY heredoc message"  "here-document in COPY is not read" "curl without --retry" 'COPY <<EOF /example.txt\nRUN curl -fsSL url\nEOF'
+  trymsg "RUN heredoc message"   "the character <" "curl without --retry" 'RUN <<EOF\nRUN curl -fsSL url\nEOF'
+  try "append target curl"       red   'RUN echo x >> curl'
+  sdir3="$(mktemp -d)"; ext3="$(mktemp -d)"; printf 'FROM x\nRUN curl url\n' > "$ext3/Dockerfile"; printf 'FROM x\nRUN curl --retry 3 url\n' > "$sdir3/Dockerfile"
+  ln -s "$ext3" "$sdir3/sub" 2> /dev/null
+  if [ -L "$sdir3/sub" ]; then
+    if scan "$sdir3" > /dev/null; then echo "exporters: check-curl-retry selftest 'symlinked subdirectory': expected a failure"; fails=1; fi
+  fi
+  rm -rf "$sdir3" "$ext3"
+  # a newline in a path would split the line-based loops: red (only where the file system allows such a name)
+  nl="$(printf '\nx')"; nl="${nl%x}"
+  sdir4="$(mktemp -d)"; ext4="$(mktemp -d)"; printf 'FROM x\nRUN curl --retry 3 url\n' > "$sdir4/Dockerfile"
+  ln -s "$ext4" "$sdir4/sub${nl}line" 2> /dev/null
+  if [ -L "$sdir4/sub${nl}line" ]; then
+    if scan "$sdir4" > /dev/null; then echo "exporters: check-curl-retry selftest 'newline in a symlink name': expected a failure"; fails=1; fi
+  fi
+  rm -f "$sdir4/sub${nl}line"; mkdir "$sdir4/a${nl}b" 2> /dev/null
+  if [ -d "$sdir4/a${nl}b" ]; then
+    if scan "$sdir4" > /dev/null; then echo "exporters: check-curl-retry selftest 'newline in a directory name': expected a failure"; fails=1; fi
+  fi
+  rm -rf "$sdir4" "$ext4"
   # a Dockerfile that is not a regular file is red (only where ln -s makes a symlink)
   sdir="$(mktemp -d)"; printf 'FROM x\n' > "$sdir/Recipe"
   if ln -s Recipe "$sdir/Dockerfile" 2> /dev/null && [ -L "$sdir/Dockerfile" ]; then
