@@ -56,6 +56,8 @@ build:
 check-compose:
 	@$(COMPOSE) config | sh tools/check-compose.sh
 	@$(COMPOSE) config | sh tools/check-compose.sh hardening
+	@sh tools/check-curl-retry.sh .
+	@sh tools/check-curl-retry.sh selftest
 
 # E31: `make help` once died with a shell syntax error (the parentheses of one echo line); it must exit 0 and name the main targets.
 check-help:

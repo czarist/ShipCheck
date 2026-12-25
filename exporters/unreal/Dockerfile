@@ -15,7 +15,7 @@ ARG DOCTEST_SHA256=cfd518a3ef90f67e1f3ba514df23fb3627437de1a2feeba78cf5062a40021
 
 RUN set -eu; \
     mkdir -p /opt/doctest/doctest; \
-    curl -fsSL -o /opt/doctest/doctest/doctest.h \
+    curl -fsSL --retry 3 -o /opt/doctest/doctest/doctest.h \
       "https://raw.githubusercontent.com/doctest/doctest/v${DOCTEST_VERSION}/doctest/doctest.h"; \
     echo "${DOCTEST_SHA256}  /opt/doctest/doctest/doctest.h" | sha256sum -c -; \
     chmod -R a+rX /opt/doctest
