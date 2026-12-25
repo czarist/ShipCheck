@@ -51,7 +51,8 @@
 # Known limit by design: a RUN written in any other form must be rewritten in the plain form or moved to a script.
 
 scan() {
-  if [ -L "${1%/}" ]; then echo "scan root is a symlink: $1"; return 1; fi
+  root="$1"; while [ "${root%/}" != "$root" ] && [ -n "${root%/}" ]; do root="${root%/}"; done
+  if [ -L "$root" ]; then echo "scan root is a symlink: $1"; return 1; fi
   list="$(mktemp)"; raw="$(mktemp)"; clean="$(mktemp)"; bom="$(printf '\357\273\277')"
   bad=0
   find "$1" -name 'Dockerfile*' ! -type d > "$raw" || bad=1
@@ -187,7 +188,7 @@ scan() {
       { sub(/\r$/, "") }
       /^[ \t]*#/ { if (inhdr) directive($0); next }
       { inhdr = 0; line = $0
-        while (line ~ /\\[ \t]*$/ && (getline nxt) > 0) {
+        while (line ~ /(^|[^\\])\\[ \t]*$/ && (getline nxt) > 0) {
           sub(/\\[ \t]*$/, "", line); sub(/\r$/, "", nxt)
           while (nxt ~ /^[ \t]*(#.*)?\r?$/ && (getline nxt) > 0) { sub(/\r$/, "", nxt) }
           line = line nxt
@@ -406,6 +407,11 @@ if [ "${1:-}" = "selftest" ]; then
   try "cu\\ then rl joined"      red   'RUN cu\\\nrl -o x url'
   try "continued, spaces kept"   green 'RUN curl -fsSL \\\n    --retry 3 -o x url'
   try "continued, no space"    red   'RUN curl -fsSL\\\n--retry 3 -o x url'
+  # continuation as BuildKit reads it: an odd final backslash only
+  try "ENV two backslashes"      red   'ENV A=x\\\\\nRUN curl -fsSL url'
+  try "ENV three backslashes"    red   'ENV A=x\\\\\\\nRUN curl -fsSL url'
+  try "LABEL two backslashes"    green 'LABEL a=b\\\\\nRUN curl --retry 3 url'
+  try "ENV one backslash joins"  green 'ENV A=x\\\nRUN curl -fsSL url'
   # a Dockerfile that is not a regular file is red (only where ln -s makes a symlink)
   sdir="$(mktemp -d)"; printf 'FROM x\n' > "$sdir/Recipe"
   if ln -s Recipe "$sdir/Dockerfile" 2> /dev/null && [ -L "$sdir/Dockerfile" ]; then
@@ -413,6 +419,7 @@ if [ "${1:-}" = "selftest" ]; then
   fi
   if [ -L "$sdir/Dockerfile" ]; then
     real="$(mktemp -d)"; printf 'FROM x\nRUN curl --retry 3 url\n' > "$real/Dockerfile"; ln -s "$real" "$sdir/rootlink" 2> /dev/null
+    if [ -L "$sdir/rootlink" ] && scan "$sdir/rootlink//" > /dev/null; then echo "exporters: check-curl-retry selftest 'symlinked scan root, trailing slashes': expected a failure"; fails=1; fi
     if [ -L "$sdir/rootlink" ] && scan "$sdir/rootlink" > /dev/null; then echo "exporters: check-curl-retry selftest 'symlinked scan root': expected a failure"; fails=1; fi
     rm -rf "$real"
   fi
