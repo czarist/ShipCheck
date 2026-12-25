@@ -55,7 +55,8 @@
 # On a curl command a positional word (not consumed as the value of a value-taking option) whose first character is $ or *
 # is red ("curl argument can expand to an option"): `"$OPT"` can become --retry at build time, `*` can match a file named so.
 # On a curl command any word with an UNQUOTED * is red wherever it sits, a consumed option value included (`-o *`, `-fsSLo *`,
-# `--output=*`, `-o*`, `-o x/*`): the glob can expand to a file named like an option. A * inside quotes is literal and allowed.
+# `--output=*`, `-o*`, `-o x/*`, `--retry *`): found in one pass over all words before the option loop, so no branch can bypass
+# it; the glob can expand to a file named like an option. A * inside quotes is literal and allowed.
 # Known limit by design: a RUN written in any other form must be rewritten in the plain form or moved to a script.
 
 scan() {
@@ -154,11 +155,11 @@ scan() {
           if (Q[c, 1] || first ~ /\*/) { print fname ": command name is not a literal word: " substr(first, 1, 60); return }
           if (first == "curl" || first ~ /\/curl$/) {
             for (i = 2; i <= n; i++) if (hasn(W[c, i])) { print fname ": curl used other than as a command or a package name: " substr(W[c, i], 1, 60); return }
+            for (i = 2; i <= n; i++) if (US[c, i]) { print fname ": curl argument can expand to an option: " substr(W[c, i], 1, 60); return }
             ok = 0; txt = ""; skipv = 0; cfg = 0
             for (i = 1; i <= n; i++) {
               wd = W[c, i]; txt = txt " " wd
               if (i == 1) continue
-              if (US[c, i]) { print fname ": curl argument can expand to an option: " substr(wd, 1, 60); skipv = 0; continue }
               if (skipv) { skipv = 0; continue }
               if (wd ~ /^--retry=/) { v = substr(wd, 9); ok = (!Q[c, i] && v ~ /^[1-9][0-9]*$/); continue }
               if (wd == "--retry") { v = W[c, i + 1]; ok = (!Q[c, i] && !Q[c, i + 1] && v ~ /^[1-9][0-9]*$/); i++; txt = txt " " W[c, i]; continue }
@@ -477,6 +478,9 @@ if [ "${1:-}" = "selftest" ]; then
   try "variable as -o value"     green 'RUN curl --retry 3 -o "${DEST}" url'
   try "quoted glob is literal"   green "RUN curl --retry 3 -o ${sqt}*${sqt} url"
   try "plain -o value"           green 'RUN curl --retry 3 -o /tmp/x url'
+  try "glob as --retry value"    red   'RUN curl --retry * --retry 3 url'
+  try "glob in --retry=*"        red   'RUN curl --retry=* --retry 3 url'
+  try "quoted glob, -o value"    green "RUN curl --retry 3 -o ${sqt}*${sqt} url"
   # a Dockerfile that is not a regular file is red (only where ln -s makes a symlink)
   sdir="$(mktemp -d)"; printf 'FROM x\n' > "$sdir/Recipe"
   if ln -s Recipe "$sdir/Dockerfile" 2> /dev/null && [ -L "$sdir/Dockerfile" ]; then
