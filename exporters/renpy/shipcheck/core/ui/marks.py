@@ -92,6 +92,8 @@ def bad_mark(record, keys):
 def _mark_ok(key, value, marks):
     if type(value) is not MARKS[key]:
         return False
+    if key == "id":
+        return value != ""  # a mark id is a non-empty string; the grammar and the length are checked when the id is used
     if key == "contrast":
         return value in CONTRAST_KINDS
     if key == "layout":
