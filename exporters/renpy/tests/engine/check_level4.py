@@ -142,13 +142,15 @@ def checks_template(scenario, out, expect, log):
     expect(len(set(ids)) == len(ids), "no two layout ids are the same")
     structure = ("MultiBox", "Window", "Side", "Viewport", "Fixed", "Grid")
     expect(not any(segment.split(".")[0] in structure for identity in ids for segment in identity.split("/")[:-1]), "no structure-only segment in the ancestor part of an id (an exported box keeps its own, last one)")
+    if scenario == "template_preferences":
+        expect(any(identity.split("/")[-1].startswith("Viewport.") for identity in ids), "without the skip the viewport is an element (the skip check of the next scenario has something to fail on)")
     buttons = [element for element in elements if element["kind"] == "button" and element["interactive"]]
     if scenario == "template_confirm":
         expect(model["layouts"][0]["screen"] == "confirm", "the layout is of the modal confirm screen")
         expect(len(buttons) == 2, "its two buttons (Yes and No) are interactive elements: %d" % len(buttons))
         expect(not any("Frame" in identity or "DynamicImage" in identity for identity in ids), "the pieces of a Frame background are not elements")
     elif scenario == "template_preferences_skip":
-        expect(not any("Viewport.0/" in identity for identity in ids), "nothing below the skipped viewport is exported")
+        expect(not any(identity.split("/")[-1].startswith("Viewport.") for identity in ids), "the skipped viewport and what is below it are not exported: %s" % ids)
         expect("scrolled" not in log, "and nothing below it was counted as scrolled, it was skipped")
 
 
