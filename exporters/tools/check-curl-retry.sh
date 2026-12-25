@@ -44,18 +44,24 @@
 # any case) other than a backslash ("escape directive other than \ is not read", the line joining would differ); an unquoted
 # `<<` on any instruction that is not RUN ("here-document in COPY is not read"): the reviewer asked for the payload to be
 # skipped, the delimiter is deliberately not parsed (that road does not end), so such a file is red.
+# The scan root may not be a symlink ("scan root is a symlink"). Parser directives are read as Docker does: only syntax, escape
+# and check, case-insensitive, and the block ends at the first other line (unknown key=value, plain comment, blank line,
+# instruction). CRLF line ends and a UTF-8 BOM are stripped first. A continuation joins exactly as Docker does (the backslash
+# and the newline are removed, nothing inserted: `cu\` + `rl` is curl).
 # Known limit by design: a RUN written in any other form must be rewritten in the plain form or moved to a script.
 
 scan() {
-  list="$(mktemp)"; raw="$(mktemp)"
+  if [ -L "${1%/}" ]; then echo "scan root is a symlink: $1"; return 1; fi
+  list="$(mktemp)"; raw="$(mktemp)"; clean="$(mktemp)"; bom="$(printf '\357\273\277')"
   bad=0
   find "$1" -name 'Dockerfile*' ! -type d > "$raw" || bad=1
   sort "$raw" > "$list" || bad=1
   while IFS= read -r f; do
     if [ -L "$f" ] || [ ! -f "$f" ]; then echo "Dockerfile is not a regular file: $f"; bad=1; continue; fi
-    out="$(awk '
-      function red(why) { print FILENAME ": RUN is not in the plain form this check reads: " why }
-      function unk(o) { print FILENAME ": curl option not known to this check: " o "; add it to the lists in tools/check-curl-retry.sh" }
+    sed "1s/^$bom//" "$f" > "$clean" || { echo "Dockerfile could not be read: $f"; bad=1; continue; }
+    out="$(awk -v fname="$f" '
+      function red(why) { print fname ": RUN is not in the plain form this check reads: " why }
+      function unk(o) { print fname ": curl option not known to this check: " o "; add it to the lists in tools/check-curl-retry.sh" }
       function hasc(x) { return x ~ "(^|[^A-Za-z0-9_])curl([^A-Za-z0-9_]|$)" }
       function norm(x) { gsub("[*?" sq dq "]", "", x); gsub(/\\/, "", x); gsub(/\[/, "", x); gsub(/\]/, "", x); return x }
       function hasn(x) { return hasc(norm(x)) }
@@ -71,10 +77,10 @@ scan() {
         return 0
       }
       function directive(l,   nm, val) {
-        if (l !~ /^[ \t]*#[ \t]*[A-Za-z]+[ \t]*=/) { inhdr = 0; return }
+        if (tolower(l) !~ /^[ \t]*#[ \t]*(syntax|escape|check)[ \t]*=/) { inhdr = 0; return }
         nm = l; sub(/^[ \t]*#[ \t]*/, "", nm); val = nm
         sub(/[ \t]*=.*$/, "", nm); sub(/^[^=]*=[ \t]*/, "", val); sub(/[ \t]+$/, "", val)
-        if (tolower(nm) == "escape" && val != "\\") print FILENAME ": escape directive other than \\ is not read"
+        if (tolower(nm) == "escape" && val != "\\") print fname ": escape directive other than \\ is not read"
       }
       function addword() {
         if (!inw) return
@@ -125,13 +131,13 @@ scan() {
       }
       function hasword(c, x,   i) { for (i = 2; i <= N[c]; i++) if (W[c, i] == x) return 1; return 0 }
       function evalcmds(   c, n, first, i, j, k, ok, v, o, wd, txt, skipv, isinst) {
-        for (i = 1; i <= nt; i++) if (hasn(TG[i])) { print FILENAME ": curl used other than as a command or a package name: " substr(TG[i], 1, 60); return }
+        for (i = 1; i <= nt; i++) if (hasn(TG[i])) { print fname ": curl used other than as a command or a package name: " substr(TG[i], 1, 60); return }
         for (c = 1; c <= nc; c++) {
           n = N[c]; if (n == 0) continue
           first = W[c, 1]
-          if (Q[c, 1] || first ~ /\*/) { print FILENAME ": command name is not a literal word: " substr(first, 1, 60); return }
+          if (Q[c, 1] || first ~ /\*/) { print fname ": command name is not a literal word: " substr(first, 1, 60); return }
           if (first == "curl" || first ~ /\/curl$/) {
-            for (i = 2; i <= n; i++) if (hasn(W[c, i])) { print FILENAME ": curl used other than as a command or a package name: " substr(W[c, i], 1, 60); return }
+            for (i = 2; i <= n; i++) if (hasn(W[c, i])) { print fname ": curl used other than as a command or a package name: " substr(W[c, i], 1, 60); return }
             ok = 0; txt = ""; skipv = 0; cfg = 0
             for (i = 1; i <= n; i++) {
               wd = W[c, i]; txt = txt " " wd
@@ -155,14 +161,14 @@ scan() {
                 }
               }
             }
-            if (cfg) print FILENAME ": curl --config is not checked: " substr(txt, 1, 100)
-            if (!ok) print FILENAME ": curl without --retry:" substr(txt, 1, 100)
+            if (cfg) print fname ": curl --config is not checked: " substr(txt, 1, 100)
+            if (!ok) print fname ": curl without --retry:" substr(txt, 1, 100)
           } else {
             isinst = ((first ~ /^(apt-get|apt|dnf|yum|microdnf)$/ && hasword(c, "install")) || (first == "apk" && hasword(c, "add")))
             for (i = 1; i <= n; i++) {
               if (!hasn(W[c, i])) continue
               if (isinst && i > 1 && W[c, i] ~ "^curl(=[A-Za-z0-9_.:+~-]+)?$") continue
-              print FILENAME ": curl used other than as a command or a package name: " substr(W[c, i], 1, 60); return
+              print fname ": curl used other than as a command or a package name: " substr(W[c, i], 1, 60); return
             }
           }
         }
@@ -178,17 +184,18 @@ scan() {
         sq = sprintf("%c", 39); dq = sprintf("%c", 34); bq = sprintf("%c", 96)
         inhdr = 1
       }
+      { sub(/\r$/, "") }
       /^[ \t]*#/ { if (inhdr) directive($0); next }
       { inhdr = 0; line = $0
         while (line ~ /\\[ \t]*$/ && (getline nxt) > 0) {
-          sub(/\\[ \t]*$/, " ", line)
-          while (nxt ~ /^[ \t]*(#.*)?$/ && (getline nxt) > 0) { }
+          sub(/\\[ \t]*$/, "", line); sub(/\r$/, "", nxt)
+          while (nxt ~ /^[ \t]*(#.*)?\r?$/ && (getline nxt) > 0) { sub(/\r$/, "", nxt) }
           line = line nxt
         }
         t = line; sub(/^[ \t]+/, "", t)
         if (toupper(substr(t, 1, 7)) == "ONBUILD" && substr(t, 8, 1) ~ /[ \t]/) { t = substr(t, 8); sub(/^[ \t]+/, "", t) }
         if (!(toupper(substr(t, 1, 3)) == "RUN" && substr(t, 4, 1) ~ /[ \t]/)) {
-          if (hasheredoc(t)) { match(t, /^[A-Za-z]*/); print FILENAME ": here-document in " toupper(substr(t, 1, RLENGTH)) " is not read" }
+          if (hasheredoc(t)) { match(t, /^[A-Za-z]*/); print fname ": here-document in " toupper(substr(t, 1, RLENGTH)) " is not read" }
           next
         }
         s = substr(t, 5); sub(/^[ \t]+/, "", s)
@@ -197,10 +204,10 @@ scan() {
         why = plain(s)
         if (why != "") { red(why); next }
         evalcmds()
-      }' "$f")" || bad=1
+      }' "$clean")" || bad=1
     if [ -n "$out" ]; then printf '%s\n' "$out"; bad=1; fi
   done < "$list"
-  rm -f "$list" "$raw"
+  rm -f "$list" "$raw" "$clean"
   return $bad
 }
 
@@ -387,10 +394,27 @@ if [ "${1:-}" = "selftest" ]; then
   try "ONBUILD COPY heredoc"     red   'ONBUILD COPY <<EOF /x\nhello\nEOF'
   try "COPY quoted <<"           green 'COPY "a<<b" /x'
   try "COPY without heredoc"     green 'COPY a /b'
+  # E37 step 2: parser directives as Docker reads them, CRLF, BOM, exact continuation
+  tryraw "note then escape"      green '# note=value\n# escape=`\nFROM x\nRUN curl --retry 3 url'
+  tryraw "escape then note"      red   '# escape=`\n# note=value\nFROM x\nRUN curl -o x url'
+  tryraw "blank before escape"   green '# syntax=x\n\n# escape=`\nFROM x\nRUN curl --retry 3 url'
+  tryraw "CRLF escape backslash" green '# escape=\\\r\nFROM x\r\nRUN curl --retry 3 -o x url\r'
+  tryraw "CRLF, no retry"        red   'FROM x\r\nRUN curl -fsSL -o x url\r'
+  tryraw "BOM and escape"        red   '\0357\0273\0277# escape=`\nFROM x\nENV X=1\\\nRUN curl -fsSL -o /tmp/d https://example.test/d'
+  tryraw "BOM, plain file"       green '\0357\0273\0277FROM x\nRUN curl --retry 3 url'
+  try "COPY << joined"           red   'COPY <\\\n<EOF /x\nRUN curl -fsSL url\nEOF'
+  try "cu\\ then rl joined"      red   'RUN cu\\\nrl -o x url'
+  try "continued, spaces kept"   green 'RUN curl -fsSL \\\n    --retry 3 -o x url'
+  try "continued, no space"    red   'RUN curl -fsSL\\\n--retry 3 -o x url'
   # a Dockerfile that is not a regular file is red (only where ln -s makes a symlink)
   sdir="$(mktemp -d)"; printf 'FROM x\n' > "$sdir/Recipe"
   if ln -s Recipe "$sdir/Dockerfile" 2> /dev/null && [ -L "$sdir/Dockerfile" ]; then
     if scan "$sdir" > /dev/null; then echo "exporters: check-curl-retry selftest 'symlinked Dockerfile': expected a failure"; fails=1; fi
+  fi
+  if [ -L "$sdir/Dockerfile" ]; then
+    real="$(mktemp -d)"; printf 'FROM x\nRUN curl --retry 3 url\n' > "$real/Dockerfile"; ln -s "$real" "$sdir/rootlink" 2> /dev/null
+    if [ -L "$sdir/rootlink" ] && scan "$sdir/rootlink" > /dev/null; then echo "exporters: check-curl-retry selftest 'symlinked scan root': expected a failure"; fails=1; fi
+    rm -rf "$real"
   fi
   rm -rf "$sdir"
   # a scan that cannot read its root, or a file, is not a pass
