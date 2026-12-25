@@ -272,6 +272,7 @@ if [ "${1:-}" = "selftest" ]; then
   try "exec sh -c curl"          red   'RUN ["sh", "-c", "curl -fsSL url"]'
   try "exec sh -c retry"         red   'RUN ["/bin/sh", "-c", "curl -fsSL --retry 3 url"]'
   try "exec form without curl"   green 'RUN ["echo", "hello"]'
+  try "exec heredoc in sh -c"    red   'RUN ["sh", "-c", "cat <<EOF\\ncurl -o x url\\nEOF"]'
   # here-documents: the body belongs to its RUN
   try "heredoc RUN"              red   'RUN <<EOF\ncurl -fsSL --retry 3 url\nEOF'
   try "heredoc without curl"     green 'RUN cat <<EOF > /x\nhello\nEOF'
