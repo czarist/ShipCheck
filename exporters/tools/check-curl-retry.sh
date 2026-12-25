@@ -50,6 +50,8 @@
 # and the newline are removed, nothing inserted: `cu\` + `rl` is curl).
 # A symlinked directory under the root is red ("symlinked directory under the scan root is not read"): find does not enter it.
 # After a here-document is reported the rest of that file is not read (it is red, and the payload is never dispatched).
+# A newline in any path under the root is red ("a path under the scan root has a newline in its name", checked first), so the
+# line-based loops below can only ever see complete paths.
 # Known limit by design: a RUN written in any other form must be rewritten in the plain form or moved to a script.
 
 scan() {
@@ -57,6 +59,9 @@ scan() {
   if [ -L "$root" ]; then echo "scan root is a symlink: $1"; return 1; fi
   list="$(mktemp)"; raw="$(mktemp)"; clean="$(mktemp)"; bom="$(printf '\357\273\277')"
   bad=0
+  nl="$(printf '\nx')"; nl="${nl%x}"
+  find "$1" -name "*${nl}*" > "$raw" || bad=1
+  if [ -s "$raw" ]; then echo "a path under the scan root has a newline in its name"; rm -f "$list" "$raw" "$clean"; return 1; fi
   find "$1" -name 'Dockerfile*' ! -type d > "$raw" || bad=1
   sort "$raw" > "$list" || bad=1
   find "$1" -type l ! -name 'Dockerfile*' > "$clean" || bad=1
@@ -428,7 +433,7 @@ if [ "${1:-}" = "selftest" ]; then
   try "ENV one backslash joins"  green 'ENV A=x\\\nRUN curl -fsSL url'
   # E38: the payload of a here-document is never read; symlinked directories; appended redirection target
   trymsg "COPY heredoc message"  "here-document in COPY is not read" "curl without --retry" 'COPY <<EOF /example.txt\nRUN curl -fsSL url\nEOF'
-  trymsg "RUN heredoc message"   "the character <" "curl without --retry" 'RUN <<EOF\ncurl -fsSL url\nEOF'
+  trymsg "RUN heredoc message"   "the character <" "curl without --retry" 'RUN <<EOF\nRUN curl -fsSL url\nEOF'
   try "append target curl"       red   'RUN echo x >> curl'
   sdir3="$(mktemp -d)"; ext3="$(mktemp -d)"; printf 'FROM x\nRUN curl url\n' > "$ext3/Dockerfile"; printf 'FROM x\nRUN curl --retry 3 url\n' > "$sdir3/Dockerfile"
   ln -s "$ext3" "$sdir3/sub" 2> /dev/null
@@ -436,6 +441,18 @@ if [ "${1:-}" = "selftest" ]; then
     if scan "$sdir3" > /dev/null; then echo "exporters: check-curl-retry selftest 'symlinked subdirectory': expected a failure"; fails=1; fi
   fi
   rm -rf "$sdir3" "$ext3"
+  # a newline in a path would split the line-based loops: red (only where the file system allows such a name)
+  nl="$(printf '\nx')"; nl="${nl%x}"
+  sdir4="$(mktemp -d)"; ext4="$(mktemp -d)"; printf 'FROM x\nRUN curl --retry 3 url\n' > "$sdir4/Dockerfile"
+  ln -s "$ext4" "$sdir4/sub${nl}line" 2> /dev/null
+  if [ -L "$sdir4/sub${nl}line" ]; then
+    if scan "$sdir4" > /dev/null; then echo "exporters: check-curl-retry selftest 'newline in a symlink name': expected a failure"; fails=1; fi
+  fi
+  rm -f "$sdir4/sub${nl}line"; mkdir "$sdir4/a${nl}b" 2> /dev/null
+  if [ -d "$sdir4/a${nl}b" ]; then
+    if scan "$sdir4" > /dev/null; then echo "exporters: check-curl-retry selftest 'newline in a directory name': expected a failure"; fails=1; fi
+  fi
+  rm -rf "$sdir4" "$ext4"
   # a Dockerfile that is not a regular file is red (only where ln -s makes a symlink)
   sdir="$(mktemp -d)"; printf 'FROM x\n' > "$sdir/Recipe"
   if ln -s Recipe "$sdir/Dockerfile" 2> /dev/null && [ -L "$sdir/Dockerfile" ]; then
