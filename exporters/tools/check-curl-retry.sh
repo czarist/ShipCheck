@@ -320,6 +320,9 @@ if [ "${1:-}" = "selftest" ]; then
   try "redirect with space"      green 'RUN echo a > /tmp/x'
   try "redirect without space"   green 'RUN printf x >/tmp/x'
   try "redirect glued to word"   red   'RUN echo a>/tmp/x'
+  try "fd redirection 3>>"       red   'RUN curl --retry 3>>/dev/null 0 https://example.test/f'
+  try "curl redirect, retry"     green 'RUN curl --retry 3 -o x https://example.test/f > /tmp/log'
+  try "curl redirect, no retry"  red   'RUN curl -o x https://example.test/f > /tmp/log'
   try "cu\\rl in sh -c"          red   "RUN sh -c ${sqt}cu\\\\rl url${sqt}"
   try "cu*rl in sh -c"           red   "RUN sh -c ${sqt}cu*rl url${sqt}"
   try "curl in a url"            red   'RUN echo https://curl.se/x'
