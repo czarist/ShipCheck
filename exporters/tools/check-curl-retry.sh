@@ -38,30 +38,54 @@
 # `sh -c 'cu\rl url'`, `cu*rl` and even `echo https://curl.se/x` are red BY DESIGN. A command name must be a literal
 # word (no quote, glob character, backslash or $): `"curl"`, `c'u'rl`, `/usr/bin/cu*rl` are red. A redirection must start a
 # word (`> f`, `>f`, `>> f`): `3>f`, `2>/dev/null` and `a>f` are red (no fd redirections).
+# Also red, by design: a Dockerfile path that is a symlink or not a regular file ("Dockerfile is not a regular file"); a
+# redirection target is checked like any other word (`> curl` is red); on a curl command -K, --config and a cluster with K are
+# red ("curl --config is not checked", a config file can override --retry); a parser directive `# escape=` (leading block,
+# any case) other than a backslash ("escape directive other than \ is not read", the line joining would differ); an unquoted
+# `<<` on any instruction that is not RUN ("here-document in COPY is not read"): the reviewer asked for the payload to be
+# skipped, the delimiter is deliberately not parsed (that road does not end), so such a file is red.
 # Known limit by design: a RUN written in any other form must be rewritten in the plain form or moved to a script.
 
 scan() {
   list="$(mktemp)"; raw="$(mktemp)"
   bad=0
-  find "$1" -type f -name 'Dockerfile*' > "$raw" || bad=1
+  find "$1" -name 'Dockerfile*' ! -type d > "$raw" || bad=1
   sort "$raw" > "$list" || bad=1
   while IFS= read -r f; do
+    if [ -L "$f" ] || [ ! -f "$f" ]; then echo "Dockerfile is not a regular file: $f"; bad=1; continue; fi
     out="$(awk '
       function red(why) { print FILENAME ": RUN is not in the plain form this check reads: " why }
       function unk(o) { print FILENAME ": curl option not known to this check: " o "; add it to the lists in tools/check-curl-retry.sh" }
       function hasc(x) { return x ~ "(^|[^A-Za-z0-9_])curl([^A-Za-z0-9_]|$)" }
       function norm(x) { gsub("[*?" sq dq "]", "", x); gsub(/\\/, "", x); gsub(/\[/, "", x); gsub(/\]/, "", x); return x }
       function hasn(x) { return hasc(norm(x)) }
+      function hasheredoc(text,   p, L, c, q) {
+        L = length(text); q = ""
+        for (p = 1; p <= L; p++) {
+          c = substr(text, p, 1)
+          if (q != "") { if (c == "\\" && q == dq) p++; else if (c == q) q = ""; continue }
+          if (c == "\\") { p++; continue }
+          if (c == sq || c == dq) { q = c; continue }
+          if (c == "<" && substr(text, p + 1, 1) == "<") return 1
+        }
+        return 0
+      }
+      function directive(l,   nm, val) {
+        if (l !~ /^[ \t]*#[ \t]*[A-Za-z]+[ \t]*=/) { inhdr = 0; return }
+        nm = l; sub(/^[ \t]*#[ \t]*/, "", nm); val = nm
+        sub(/[ \t]*=.*$/, "", nm); sub(/^[^=]*=[ \t]*/, "", val); sub(/[ \t]+$/, "", val)
+        if (tolower(nm) == "escape" && val != "\\") print FILENAME ": escape directive other than \\ is not read"
+      }
       function addword() {
         if (!inw) return
-        if (redir) redir = 0
+        if (redir) { nt++; TG[nt] = buf; redir = 0 }
         else { N[nc]++; W[nc, N[nc]] = buf; Q[nc, N[nc]] = wq }
         buf = ""; inw = 0; wq = 0
       }
       function newcmd() { addword(); nc++; N[nc] = 0 }
       # returns "" when text is in the plain form (commands left in N, W, Q), else the reason
       function plain(text,   p, L, c, d, e, rest) {
-        split("", N); split("", W); split("", Q)
+        split("", N); split("", W); split("", Q); split("", TG); nt = 0
         nc = 1; N[1] = 0; buf = ""; inw = 0; wq = 0; redir = 0; L = length(text)
         for (p = 1; p <= L; p++) {
           c = substr(text, p, 1)
@@ -101,13 +125,14 @@ scan() {
       }
       function hasword(c, x,   i) { for (i = 2; i <= N[c]; i++) if (W[c, i] == x) return 1; return 0 }
       function evalcmds(   c, n, first, i, j, k, ok, v, o, wd, txt, skipv, isinst) {
+        for (i = 1; i <= nt; i++) if (hasn(TG[i])) { print FILENAME ": curl used other than as a command or a package name: " substr(TG[i], 1, 60); return }
         for (c = 1; c <= nc; c++) {
           n = N[c]; if (n == 0) continue
           first = W[c, 1]
           if (Q[c, 1] || first ~ /\*/) { print FILENAME ": command name is not a literal word: " substr(first, 1, 60); return }
           if (first == "curl" || first ~ /\/curl$/) {
             for (i = 2; i <= n; i++) if (hasn(W[c, i])) { print FILENAME ": curl used other than as a command or a package name: " substr(W[c, i], 1, 60); return }
-            ok = 0; txt = ""; skipv = 0
+            ok = 0; txt = ""; skipv = 0; cfg = 0
             for (i = 1; i <= n; i++) {
               wd = W[c, i]; txt = txt " " wd
               if (i == 1) continue
@@ -116,6 +141,7 @@ scan() {
               if (wd == "--retry") { v = W[c, i + 1]; ok = (!Q[c, i] && !Q[c, i + 1] && v ~ /^[1-9][0-9]*$/); i++; txt = txt " " W[c, i]; continue }
               if (wd ~ /^--/) {
                 o = substr(wd, 3); sub(/=.*/, "", o)
+                if (o == "config") cfg = 1
                 if (o in longval) { if (wd !~ /=/) skipv = 1 }
                 else if (!(o in longbool)) unk(wd)
                 continue
@@ -123,11 +149,13 @@ scan() {
               if (wd ~ /^-[^-]/) {
                 for (j = 2; j <= length(wd); j++) {
                   k = substr(wd, j, 1)
+                  if (k == "K") cfg = 1
                   if (index(shortval, k) > 0) { if (j == length(wd)) skipv = 1; break }
                   if (index(shortbool, k) == 0) { unk("-" k); break }
                 }
               }
             }
+            if (cfg) print FILENAME ": curl --config is not checked: " substr(txt, 1, 100)
             if (!ok) print FILENAME ": curl without --retry:" substr(txt, 1, 100)
           } else {
             isinst = ((first ~ /^(apt-get|apt|dnf|yum|microdnf)$/ && hasword(c, "install")) || (first == "apk" && hasword(c, "add")))
@@ -148,9 +176,10 @@ scan() {
         for (i = 1; i <= n; i++) longval[lv[i]] = 1
         allowed = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_./:=@%+,~^*-"
         sq = sprintf("%c", 39); dq = sprintf("%c", 34); bq = sprintf("%c", 96)
+        inhdr = 1
       }
-      /^[ \t]*#/ { next }
-      { line = $0
+      /^[ \t]*#/ { if (inhdr) directive($0); next }
+      { inhdr = 0; line = $0
         while (line ~ /\\[ \t]*$/ && (getline nxt) > 0) {
           sub(/\\[ \t]*$/, " ", line)
           while (nxt ~ /^[ \t]*(#.*)?$/ && (getline nxt) > 0) { }
@@ -158,7 +187,10 @@ scan() {
         }
         t = line; sub(/^[ \t]+/, "", t)
         if (toupper(substr(t, 1, 7)) == "ONBUILD" && substr(t, 8, 1) ~ /[ \t]/) { t = substr(t, 8); sub(/^[ \t]+/, "", t) }
-        if (!(toupper(substr(t, 1, 3)) == "RUN" && substr(t, 4, 1) ~ /[ \t]/)) next
+        if (!(toupper(substr(t, 1, 3)) == "RUN" && substr(t, 4, 1) ~ /[ \t]/)) {
+          if (hasheredoc(t)) { match(t, /^[A-Za-z]*/); print FILENAME ": here-document in " toupper(substr(t, 1, RLENGTH)) " is not read" }
+          next
+        }
         s = substr(t, 5); sub(/^[ \t]+/, "", s)
         while (s ~ /^--[^ \t]+[ \t]+/) { sub(/^--[^ \t]+[ \t]+/, "", s) }
         if (s ~ /^\[/) { red("JSON exec form"); next }
@@ -177,6 +209,11 @@ if [ "${1:-}" = "selftest" ]; then
   # name, expected (red = scan fails, green = scan passes), Dockerfile body (printf %b)
   try() {
     printf 'FROM x\n%b\n' "$3" > "$tmp/Dockerfile"
+    if scan "$tmp" > /dev/null; then got=green; else got=red; fi
+    if [ "$got" != "$2" ]; then echo "exporters: check-curl-retry selftest '$1': expected $2, got $got"; fails=1; fi
+  }
+  tryraw() {
+    printf '%b\n' "$3" > "$tmp/Dockerfile"
     if scan "$tmp" > /dev/null; then got=green; else got=red; fi
     if [ "$got" != "$2" ]; then echo "exporters: check-curl-retry selftest '$1': expected $2, got $got"; fails=1; fi
   }
@@ -331,6 +368,31 @@ if [ "${1:-}" = "selftest" ]; then
   try "quoted command name"      red   'RUN "curl" -o x url'
   try "split-quoted name"        red   "RUN c${sqt}u${sqt}rl -o x url"
   try "path command name"        green 'RUN /usr/bin/curl --retry 3 -o x url'
+  # E37: more ways past the scan
+  try "redirect target curl"     red   'RUN echo x > curl'
+  try "redirect target path"     red   'RUN echo x > /usr/bin/curl'
+  try "redirect target plain"    green 'RUN echo x >> /tmp/x'
+  try "config file overrides"    red   "RUN printf ${sqt}retry = 0\\\\n${sqt} > /tmp/cfg && curl --retry 3 --config /tmp/cfg url"
+  try "-K config"                red   'RUN curl -K /tmp/cfg --retry 3 url'
+  try "--config=file"            red   'RUN curl --config=/tmp/cfg --retry 3 url'
+  try "cluster with K"           red   'RUN curl -fsSK /tmp/cfg --retry 3 url'
+  try "no config, retry"         green 'RUN curl -fsSL --retry 3 -o x url'
+  tryraw "escape backtick"       red   '# escape=`\nFROM x\nENV X=1\\\nRUN curl -fsSL -o /tmp/d https://example.test/d'
+  tryraw "escape other, spaces"  red   '#  ESCAPE = `\nFROM x\nRUN curl --retry 3 -o x url'
+  tryraw "escape backslash"      green '# escape=\\\nFROM x\nRUN curl --retry 3 -o x url'
+  tryraw "syntax directive"      green '# syntax=docker/dockerfile:1\nFROM x\nRUN curl --retry 3 -o x url'
+  tryraw "escape after FROM"     green 'FROM x\n# escape=`\nRUN curl --retry 3 -o x url'
+  try "COPY heredoc"             red   'COPY <<EOF /example.txt\nRUN curl -fsSL url\nEOF'
+  try "ADD heredoc"              red   'ADD <<EOF /example.txt\nhello\nEOF'
+  try "ONBUILD COPY heredoc"     red   'ONBUILD COPY <<EOF /x\nhello\nEOF'
+  try "COPY quoted <<"           green 'COPY "a<<b" /x'
+  try "COPY without heredoc"     green 'COPY a /b'
+  # a Dockerfile that is not a regular file is red (only where ln -s makes a symlink)
+  sdir="$(mktemp -d)"; printf 'FROM x\n' > "$sdir/Recipe"
+  if ln -s Recipe "$sdir/Dockerfile" 2> /dev/null && [ -L "$sdir/Dockerfile" ]; then
+    if scan "$sdir" > /dev/null; then echo "exporters: check-curl-retry selftest 'symlinked Dockerfile': expected a failure"; fails=1; fi
+  fi
+  rm -rf "$sdir"
   # a scan that cannot read its root, or a file, is not a pass
   rm -f "$tmp/Dockerfile"
   if sh "$0" "$tmp/no-such-dir" > /dev/null 2>&1; then echo "exporters: check-curl-retry selftest 'missing root': expected a failure"; fails=1; fi
