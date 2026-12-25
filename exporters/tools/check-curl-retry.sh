@@ -12,10 +12,17 @@
 # `apt-get install ... curl unzip` starts with another word and is not a curl invocation. A curl option that takes a
 # value consumes the next word, so that word is never read as --retry (`curl -o --retry 3 url` has no retry): short
 # letters oHduAeXwTFmCrxKbczEUYy (a cluster whose last letter is one of them consumes the next word, `-ofile` carries its
-# value), long options in the longval list, and `--opt=value` consumes nothing. These lists are NOT curl full list of
-# value-taking options; an option missing from them can hide a retry word (a false pass), so extend them when one is
-# used in a Dockerfile. Not handled: VAR=x curl,
-# the JSON exec form of RUN, here-documents.
+# value), long options in the longval list, and `--opt=value` consumes nothing.
+# The check FAILS CLOSED: two lists are known, value-taking options (shortval, longval) and boolean flags (shortbool,
+# longbool). Any curl option in neither list, long or one letter of a short cluster, makes that curl red with "curl option
+# not known to this check", even when --retry is present, because the check cannot tell which word is a value. A new
+# option is added to one of the two lists. The lists are NOT curl full list of
+# options; extend them when a Dockerfile uses another one.
+# Leading NAME=value words and the words env, exec, command, nohup, sudo are skipped, and `timeout` with its duration word.
+# A JSON exec-form RUN (also after --mount style flags) is red ("exec-form RUN with curl is not checked") when its first
+# element is curl, or when it starts with one of those wrappers and any element is curl; `RUN ["echo", "curl"]` is green.
+# Not handled: curl inside `["sh", "-c", "..."]`, options of env/sudo/timeout (`env -i`, `timeout -k 5 60`),
+# here-documents, a comment that continues over a backslash line.
 
 scan() {
   list="$(mktemp)"
@@ -23,12 +30,17 @@ scan() {
   bad=0
   while IFS= read -r f; do
     out="$(awk '
+      function unk(o) { print FILENAME ": curl option not known to this check: " o "; add it to the lists in tools/check-curl-retry.sh" }
       function endword() { if (inw) { nw++; w[nw] = buf; buf = ""; inw = 0 } }
-      function endcmd(   k, i, j, ok, txt, skipv) {
+      function endcmd(   k, i, j, c, o, ok, txt, skipv) {
         endword()
         if (nw > 0) {
           k = 1
-          while (k <= nw && (w[k] in skip)) k++
+          while (k <= nw) {
+            if (w[k] == "timeout") k += 2
+            else if ((w[k] in skip) || w[k] ~ /^[A-Za-z_][A-Za-z0-9_]*=/) k++
+            else break
+          }
           if (k <= nw && (w[k] == "curl" || w[k] ~ /\/curl$/)) {
             ok = 0; txt = ""
             skipv = 0
@@ -38,10 +50,17 @@ scan() {
               if (skipv) { skipv = 0; continue }
               if (w[i] ~ /^--retry=[1-9][0-9]*$/) { ok = 1; continue }
               if (w[i] == "--retry") { if (w[i + 1] ~ /^[1-9][0-9]*$/) ok = 1; i++; txt = txt " " w[i]; continue }
-              if (w[i] ~ /^--/) { if (w[i] !~ /=/ && substr(w[i], 3) in longval) skipv = 1; continue }
+              if (w[i] ~ /^--/) {
+                o = substr(w[i], 3); sub(/=.*/, "", o)
+                if (o in longval) { if (w[i] !~ /=/) skipv = 1 }
+                else if (!(o in longbool)) unk(w[i])
+                continue
+              }
               if (w[i] ~ /^-[^-]/) {
                 for (j = 2; j <= length(w[i]); j++) {
-                  if (index(shortval, substr(w[i], j, 1)) > 0) { if (j == length(w[i])) skipv = 1; break }
+                  c = substr(w[i], j, 1)
+                  if (index(shortval, c) > 0) { if (j == length(w[i])) skipv = 1; break }
+                  if (index(shortbool, c) == 0) { unk("-" c); break }
                 }
               }
             }
@@ -51,16 +70,29 @@ scan() {
         split("", w); nw = 0
       }
       BEGIN {
-        n = split("RUN if then do else elif while until ! { time", sk, " ")
+        n = split("RUN if then do else elif while until ! { time env exec command nohup sudo", sk, " ")
         for (i = 1; i <= n; i++) skip[sk[i]] = 1
         shortval = "oHduAeXwTFmCrxKbczEUYy"
-        n = split("output header data data-ascii data-binary data-raw data-urlencode user user-agent referer request write-out upload-file form form-string max-time connect-timeout retry-delay retry-max-time continue-at range proxy config cookie cookie-jar cacert capath cert key url output-dir resolve time-cond proxy-user limit-rate interface json", lv, " ")
+        shortbool = "fsSLkvIiOJgNq#46"
+        n = split("fail fail-with-body silent show-error location insecure compressed remote-name remote-header-name create-dirs http1.1 http2 ipv4 ipv6 globoff no-progress-meter verbose head include retry-all-errors retry-connrefused location-trusted", bv, " ")
+        for (i = 1; i <= n; i++) longbool[bv[i]] = 1
+        n = split("output header data data-ascii data-binary data-raw data-urlencode user user-agent referer request write-out upload-file form form-string max-time connect-timeout retry-delay retry-max-time continue-at range proxy config cookie cookie-jar stderr proto proto-redir cacert capath cert key url output-dir resolve time-cond proxy-user limit-rate interface json", lv, " ")
         for (i = 1; i <= n; i++) longval[lv[i]] = 1
         sq = sprintf("%c", 39); dq = sprintf("%c", 34); bq = sprintf("%c", 96)
       }
       /^[ \t]*#/ { next }
       { line = $0
         while (line ~ /\\[ \t]*$/ && (getline nxt) > 0) { sub(/\\[ \t]*$/, " ", line); line = line nxt }
+        s = line; sub(/^[ \t]*RUN[ \t]+/, "", s)
+        while (s ~ /^--[^ \t]+[ \t]+/) sub(/^--[^ \t]+[ \t]+/, "", s)
+        if (line ~ /^[ \t]*RUN[ \t]/ && s ~ /^\[/) {
+          m = split(s, parts, dq); anyc = 0
+          for (e = 2; e <= m; e += 2) if (parts[e] == "curl" || parts[e] ~ /\/curl$/) anyc = 1
+          first = parts[2]
+          if (first == "curl" || first ~ /\/curl$/ || ((first in skip || first == "timeout") && anyc))
+            print FILENAME ": exec-form RUN with curl is not checked; use the shell form"
+          next
+        }
         q = ""; buf = ""; inw = 0; nw = 0; L = length(line)
         for (p = 1; p <= L; p++) {
           c = substr(line, p, 1)
@@ -128,6 +160,20 @@ if [ "${1:-}" = "selftest" ]; then
   try "cluster with file"        green 'RUN curl -fsSLo x --retry 3 url'
   try "output=x form"            green 'RUN curl --output=x --retry 3 url'
   try "-H with quoted value"     green "RUN curl -H 'A: b' --retry 3 url"
+  # 5. fail closed: an unknown option makes the command red
+  try "stderr eats retry=3"      red   'RUN curl --stderr --retry=3 file:///dev/null'
+  try "unknown long option"      red   'RUN curl --frobnicate --retry 3 url'
+  try "unknown cluster letter"   red   'RUN curl -fsSZ --retry 3 url'
+  try "stderr with file"         green 'RUN curl --stderr err.txt --retry 3 url'
+  # 6. leading assignments and wrappers, JSON exec form
+  try "assignment prefix"        red   'RUN X=1 curl -o x url'
+  try "env prefix"               red   'RUN env A=b curl -o x url'
+  try "timeout prefix"           red   'RUN timeout 60 curl -o x url'
+  try "assignment with retry"    green 'RUN X=1 curl --retry 3 -o x url'
+  try "exec form curl"           red   'RUN ["curl", "--retry", "3", "-o", "x", "url"]'
+  try "exec form with flag"      red   'RUN --mount=type=cache,target=/c ["/usr/bin/curl", "-o", "x", "url"]'
+  try "exec form env curl"       red   'RUN ["env", "A=b", "curl", "url"]'
+  try "exec form echo curl"      green 'RUN ["echo", "curl"]'
   rm -rf "$tmp"
   exit $fails
 fi
