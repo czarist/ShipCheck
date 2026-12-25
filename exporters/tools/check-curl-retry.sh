@@ -52,6 +52,8 @@
 # After a here-document is reported the rest of that file is not read (it is red, and the payload is never dispatched).
 # A newline in any path under the root is red ("a path under the scan root has a newline in its name", checked first), so the
 # line-based loops below can only ever see complete paths.
+# On a curl command a positional word (not consumed as the value of a value-taking option) whose first character is $ or *
+# is red ("curl argument can expand to an option"): `"$OPT"` can become --retry at build time, `*` can match a file named so.
 # Known limit by design: a RUN written in any other form must be rewritten in the plain form or moved to a script.
 
 scan() {
@@ -157,6 +159,7 @@ scan() {
               if (skipv) { skipv = 0; continue }
               if (wd ~ /^--retry=/) { v = substr(wd, 9); ok = (!Q[c, i] && v ~ /^[1-9][0-9]*$/); continue }
               if (wd == "--retry") { v = W[c, i + 1]; ok = (!Q[c, i] && !Q[c, i + 1] && v ~ /^[1-9][0-9]*$/); i++; txt = txt " " W[c, i]; continue }
+              if (substr(wd, 1, 1) == "$" || substr(wd, 1, 1) == "*") { print fname ": curl argument can expand to an option: " substr(wd, 1, 60); continue }
               if (wd ~ /^--/) {
                 o = substr(wd, 3); sub(/=.*/, "", o)
                 if (o == "config") cfg = 1
@@ -453,6 +456,14 @@ if [ "${1:-}" = "selftest" ]; then
     if scan "$sdir4" > /dev/null; then echo "exporters: check-curl-retry selftest 'newline in a directory name': expected a failure"; fails=1; fi
   fi
   rm -rf "$sdir4" "$ext4"
+  # E39: an argument that can expand to an option (ARG OPT=--retry; a file named --retry)
+  try "expansion hides retry 0"  red   'RUN curl --retry 1 "$OPT" 0 https://example.test/file'
+  try "unquoted variable arg"    red   'RUN curl --retry 3 $OPT url'
+  try "glob argument"            red   'RUN curl --retry 3 * url'
+  try "braced variable arg"      red   'RUN curl --retry 3 "${OPT}" url'
+  try "variable as -o value"     green 'RUN curl --retry 3 -o "${DEST}" https://example.test/f'
+  try "variable inside the url"  green 'RUN curl --retry 3 "https://example.test/${V}/f"'
+  try "real download shape"      green 'RUN curl -fsSL --retry 3 -o /tmp/x "https://a/${V}/b"'
   # a Dockerfile that is not a regular file is red (only where ln -s makes a symlink)
   sdir="$(mktemp -d)"; printf 'FROM x\n' > "$sdir/Recipe"
   if ln -s Recipe "$sdir/Dockerfile" 2> /dev/null && [ -L "$sdir/Dockerfile" ]; then
