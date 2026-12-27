@@ -16,7 +16,7 @@ ARG GODOT_SHA512=3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782b
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl unzip \
  && rm -rf /var/lib/apt/lists/*
-RUN curl -fsSL --retry 3 -o /tmp/godot.zip \
+RUN curl -fsSL --retry 6 --retry-max-time 120 -o /tmp/godot.zip \
       "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" \
  && echo "${GODOT_SHA256}  /tmp/godot.zip" | sha256sum -c - \
  && echo "${GODOT_SHA512}  /tmp/godot.zip" | sha512sum -c - \
