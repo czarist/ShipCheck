@@ -9,7 +9,6 @@ here=$(cd "$(dirname "$0")" && pwd)
 exec_script=${XVFB_EXEC_UNDER_TEST:-$here/xvfb-exec.sh}  # another script may be put under the same checks (the E42 red run used an xvfb-run shim)
 limit=${XVFB_TEST_LIMIT:-90}  # the watchdog of each case, in seconds
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin"
 failures=0
 
@@ -29,16 +28,36 @@ tag=none
 main=$$
 guard_n=0
 guard_open=
-reap_tagged() {
+guard_pid=
+# reap_env <NAME=value>: SIGKILL to every process whose environment holds that exact entry (this shell excepted)
+reap_env() {
   for env in /proc/[0-9]*/environ; do
     victim=${env#/proc/}
     victim=${victim%/environ}
     [ "$victim" != "$$" ] || continue
-    if tr '\0' '\n' < "$env" 2> /dev/null | grep -qx "XVFB_TEST_TAG=$1"; then
+    if { tr '\0' '\n' < "$env"; } 2> /dev/null | grep -qx "$1"; then
       kill -KILL "$victim" 2> /dev/null || true
     fi
   done
 }
+reap_tagged() {
+  reap_env "XVFB_TEST_TAG=$1"
+}
+# The EXIT trap (regression "the_guard_watcher_ends_with_the_test"): a test that ends with a guard open (a TERM, any early exit) must
+# not leave the watcher polling for up to `limit` seconds, after which it would reap and signal a finished test, with the launcher, the
+# command and the server alive meanwhile. The tagged processes go first, then the watcher is stopped and reaped.
+cleanup_test() {
+  if [ -n "$guard_open" ]; then
+    guard_open=
+    reap_tagged "$tag"
+    if [ -n "$guard_pid" ]; then
+      kill "$guard_pid" 2> /dev/null || true
+      wait "$guard_pid" 2> /dev/null || true
+    fi
+  fi
+  rm -rf "$work"
+}
+trap cleanup_test EXIT
 watchdog_fired() {
   echo "  FAIL  the launcher did not finish within ${limit} s: killed by the watchdog (it, the command and the server)" >&2
   echo "test-xvfb-exec: stopped by the watchdog" >&2
@@ -59,8 +78,10 @@ guard_begin() {
     done
     if [ ! -e "$work/guard-done" ]; then
       echo expired > "$work/guard-expired"
+      # TERM first, then the reap: the signal waits while the test is blocked on the launcher and is acted on the moment the reap ends it,
+      # before the next command (the other order let a loop start its next launcher first, which then held the deferred TERM for ever)
+      kill -TERM "$main" 2> /dev/null
       reap_tagged "$t"
-      kill -TERM "$main" 2> /dev/null  # the test itself stops at once, whatever loop it is in
     fi
   ) &
   guard_pid=$!
@@ -124,6 +145,15 @@ settle() {
 run() {
   PATH="$work/bin:$PATH" XVFB_EXEC_LOG="$work/runner.log" XVFB_TEST_TAG="$tag" sh "$exec_script" "$@"
 }
+
+# The held case of test 11 (XVFB_TEST_HOLD=<file>, only in the run test 11 starts): one guarded launcher, then the test waits on it with
+# the shell's `wait`, where a stop request is acted on at once. The command writes the file when it is up.
+if [ -n "${XVFB_TEST_HOLD:-}" ]; then
+  fake 'echo 99 >&3; exec sleep 300'
+  run 64x64x24 sh -c 'echo up > "$1"; exec sleep 300' sh "$XVFB_TEST_HOLD" > /dev/null 2>&1 &
+  wait
+  exit 0
+fi
 
 # 0. Why `xvfb-run` could hang: the shell loses a trapped signal that arrives before its `wait` begins (a measurement, not a check of
 # this script; the 4 s are the lifetime of the stand-in server).
@@ -290,6 +320,25 @@ else
 fi
 rm -f "$work/bin/setsid"
 
+# Case 8c needs the signal log of xvfb-exec.sh: it is expected to fail under XVFB_EXEC_UNDER_TEST with a shim (an xvfb-run shim has no XVFB_EXEC_SIGNAL_LOG).
+# 8c. Regression test "no_signal_to_the_command_pid_after_its_reap" (CodeRabbit, PR #42): once `wait` has reaped the command its pid
+# may belong to another process, so the cleanup after a normal end signals the group only. dash's `kill` is a builtin and cannot be
+# intercepted from the PATH, so XVFB_EXEC_SIGNAL_LOG (off by default) makes xvfb-exec.sh log the arguments of every `kill` it runs.
+# A descendant keeps the group alive, so the cleanup does signal it (the check that the log sees the group signals).
+fake 'echo 11 >&3; exec sleep 60'
+rm -f "$work/signals" "$work/cmdpid"
+export XVFB_EXEC_SIGNAL_LOG="$work/signals"
+run 64x64x24 sh -c 'sleep 300 & echo $$ > '"$work"'/cmdpid; exit 0' > /dev/null 2>&1 && status=0 || status=$?
+unset XVFB_EXEC_SIGNAL_LOG
+settle
+cmdpid=$(cat "$work/cmdpid" 2> /dev/null || echo none)
+direct=$(grep -c -- " $cmdpid\$" "$work/signals" 2> /dev/null || true)
+group=$(grep -c -- " -$cmdpid\$" "$work/signals" 2> /dev/null || true)
+[ "$status" = 0 ] && [ "${group:-0}" -ge 1 ] && pass "the cleanup after a normal end signals the command's group ($group signal(s) logged)" \
+  || fail "signal log: status $status, group signals '$group' (the hook or the group signal is missing): $(cat "$work/signals" 2> /dev/null)"
+[ "${direct:-1}" = 0 ] && pass "and no signal goes to the command's pid after its reap" \
+  || fail "the command pid $cmdpid was signalled directly '$direct' time(s) after its reap: $(grep -- " $cmdpid\$" "$work/signals" 2> /dev/null)"
+
 # 9. The display has an authorisation cookie of its own (real Xvfb; no X client tool is installed in the image, so the check talks
 # to the display through libX11 with the engine's own Python): the command, given XAUTHORITY, connects; a client without the cookie
 # is refused.
@@ -323,6 +372,52 @@ if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ]; then
   [ "$hang_status" = 1 ] && [ "$elapsed" -le 30 ] && printf '%s' "$hang_out" | grep -q "killed by the watchdog" \
     && pass "a launcher that never ends fails the test within the bound (${elapsed} s), it does not hang it" \
     || fail "the watchdog: a launcher that never ends gave status $hang_status after ${elapsed} s"
+fi
+
+# marked_count <mark>: the number of processes whose environment holds XVFB_TEST_MARK=<mark> (this shell excepted)
+marked_count() {
+  count=0
+  for env in /proc/[0-9]*/environ; do
+    victim=${env#/proc/}
+    victim=${victim%/environ}
+    [ "$victim" != "$$" ] || continue
+    if { tr "\0" "\n" < "$env"; } 2> /dev/null | grep -qx "XVFB_TEST_MARK=$1"; then count=$((count + 1)); fi
+  done
+  echo "$count"
+}
+
+# 11. Regression test "the_guard_watcher_ends_with_the_test": the test is told to stop while a guard is open (the run above holds a
+# guarded launcher, a command and a server, and waits on them): the EXIT trap must reap them and stop the watcher at once, where it
+# once left all four alive until the watcher's own limit (90 s). Every process of that run carries XVFB_TEST_MARK, so anything of it
+# still alive after the stop is a leftover; the check first proves the mark is seen (a scan that sees nothing would pass for ever).
+if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ]; then
+  mark=guard-$$-$(date +%s)
+  rm -f "$work/held-up"
+  XVFB_TEST_MARK="$mark" XVFB_TEST_SELF=1 XVFB_TEST_HOLD="$work/held-up" XVFB_TEST_LIMIT=90 sh "$here/test-xvfb-exec.sh" > /dev/null 2>&1 &
+  inner=$!
+  if wait_file "$work/held-up" 30; then
+    before=$(marked_count "$mark")
+    [ "$before" -ge 4 ] || fail "case 11: only $before process(es) of the held run carry the mark before the stop (setup error: expected the test, watcher, launcher, command and server)"
+    started=$(date +%s)
+    kill -TERM "$inner"
+    wait "$inner" 2> /dev/null
+    ticks=0
+    left=$(marked_count "$mark")
+    while [ "$left" != 0 ] && [ "$ticks" -lt 50 ]; do
+      sleep 0.1
+      ticks=$((ticks + 1))
+      left=$(marked_count "$mark")
+    done
+    elapsed=$(($(date +%s) - started))
+    [ "$left" = 0 ] && [ "$elapsed" -le 10 ] && pass "a test stopped with a guard open leaves no watcher and no tagged process (all gone ${elapsed} s after the stop)" \
+      || fail "the guard watcher or a tagged process outlived the test: $left process(es) of the stopped run alive after ${elapsed} s"
+    reap_env "XVFB_TEST_MARK=$mark"
+  else
+    kill -TERM "$inner" 2> /dev/null
+    wait "$inner" 2> /dev/null
+    reap_env "XVFB_TEST_MARK=$mark"
+    fail "case 11: the held run did not start within 30 s (setup error)"
+  fi
 fi
 
 if [ "$failures" != 0 ]; then
