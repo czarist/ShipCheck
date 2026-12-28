@@ -16,7 +16,7 @@ ARG RENPY_SHA256=7a687929dc1db3672c92f2f2d950629ea0651dd72677d2e2fd1b59bfdbec740
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl bzip2 \
  && rm -rf /var/lib/apt/lists/*
-RUN curl -fsSL --retry 3 -o /tmp/sdk.tar.bz2 \
+RUN curl -fsSL --retry 6 --retry-max-time 120 -o /tmp/sdk.tar.bz2 \
       "https://www.renpy.org/dl/${RENPY_VERSION}/renpy-${RENPY_VERSION}-sdk.tar.bz2" \
  && echo "${RENPY_SHA256}  /tmp/sdk.tar.bz2" | sha256sum -c - \
  && mkdir -p /opt/renpy \
