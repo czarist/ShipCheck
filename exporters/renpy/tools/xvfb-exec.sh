@@ -9,6 +9,8 @@
 #   XVFB_EXEC_TRIES       servers tried before giving up (default 3)
 #   XVFB_EXEC_TICKS       0.2 s polls per try (default 150, 30 s)
 #   XVFB_EXEC_LOG         a file that gets one line per phase (server up on :N, command started and ended), so a timeout names the phase
+#   XVFB_EXEC_SIGNAL_LOG  test only, off by default: a file that gets one line per `kill` this script runs ("kill <arguments>"), so a test sees where each
+#                         signal goes
 #   XVFB_EXEC_ABORT_DUMP  when set and the script is told to stop (a `timeout` around it), the command first gets SIGABRT, which
 #                         the engine's faulthandler (PYTHONFAULTHANDLER=1) answers with the stack of every thread, then SIGKILL. Run it
 #                         under `timeout --foreground`: plain `timeout` also signals the whole process group, and the command would
@@ -33,6 +35,14 @@ child=0
 log() {
   [ -z "${XVFB_EXEC_LOG:-}" ] || echo "xvfb-exec: $*" >> "$XVFB_EXEC_LOG"
 }
+# XVFB_EXEC_SIGNAL_LOG (test hook, off by default): a file that gets one line per `kill` this script runs ("kill <arguments>"), so a
+# test can see where each signal goes (dash's `kill` is a builtin, which a wrapper on the PATH never sees). The call is unchanged.
+if [ -n "${XVFB_EXEC_SIGNAL_LOG:-}" ]; then
+  kill() {
+    echo "kill $*" >> "$XVFB_EXEC_SIGNAL_LOG"
+    command kill "$@"
+  }
+fi
 
 stop_pid() {
   [ "$1" != 0 ] || return 0
