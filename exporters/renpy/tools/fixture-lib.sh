@@ -25,7 +25,7 @@ engine() {
   result=$3
   shift 3
   status=0
-  FIXTURE_RESULT=$result timeout "$seconds" xvfb-run -a -s "-screen 0 1280x720x24" "$sdk/renpy.sh" "$folder" "$@" > "$result.log" 2>&1 || status=$?
+  FIXTURE_RESULT=$result timeout "$seconds" sh "$repo/renpy/tools/xvfb-exec.sh" 1280x720x24 "$sdk/renpy.sh" "$folder" "$@" > "$result.log" 2>&1 || status=$?
   if [ "$status" != 0 ]; then
     tail -n 40 "$result.log" >&2
     echo "the engine ended with status $status ($*)" >&2

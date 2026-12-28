@@ -1,0 +1,332 @@
+#!/bin/sh
+# Regression test "a_server_ready_before_the_wait_is_not_lost" and its neighbours (E42): tools/xvfb-exec.sh against fake Xvfb servers
+# (a script on the PATH of the test), so the cases that decide a hang are exact and need no display. Run inside the SDK image by
+# run-sdk-tests.sh, before level 4. `xvfb-run`, which this replaced, waited for a SIGUSR1 that a fast server sent before the wait
+# began, and so waited for ever (GitHub run 51834110827, the `auto` run of level 4, 100 s of silence).
+set -u
+
+here=$(cd "$(dirname "$0")" && pwd)
+exec_script=${XVFB_EXEC_UNDER_TEST:-$here/xvfb-exec.sh}  # another script may be put under the same checks (the E42 red run used an xvfb-run shim)
+limit=${XVFB_TEST_LIMIT:-90}  # the watchdog of each case, in seconds
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/bin"
+failures=0
+
+fail() {
+  echo "  FAIL  $1" >&2
+  failures=$((failures + 1))
+}
+pass() {
+  echo "  ok    $1"
+}
+
+# The watchdog (every launcher run is under one, independent of the code under test): `guard_begin` tags the run (the tag goes into the
+# environment of the launcher, so of everything it starts: the command, the fake server) and starts a background watcher; if the case
+# is not finished within `limit` seconds the watcher kills every process that carries the tag. `guard_end` stops the watcher and, if it
+# had to act, fails the whole test at once ("the launcher hung"). `fake` begins a case, so every case is guarded.
+tag=none
+main=$$
+guard_n=0
+guard_open=
+reap_tagged() {
+  for env in /proc/[0-9]*/environ; do
+    victim=${env#/proc/}
+    victim=${victim%/environ}
+    [ "$victim" != "$$" ] || continue
+    if tr '\0' '\n' < "$env" 2> /dev/null | grep -qx "XVFB_TEST_TAG=$1"; then
+      kill -KILL "$victim" 2> /dev/null || true
+    fi
+  done
+}
+watchdog_fired() {
+  echo "  FAIL  the launcher did not finish within ${limit} s: killed by the watchdog (it, the command and the server)" >&2
+  echo "test-xvfb-exec: stopped by the watchdog" >&2
+  exit 1
+}
+trap watchdog_fired TERM
+guard_begin() {
+  guard_n=$((guard_n + 1))
+  tag=$$-$guard_n
+  guard_open=1
+  rm -f "$work/guard-done" "$work/guard-expired"
+  (
+    t=$tag
+    n=0
+    while [ ! -e "$work/guard-done" ] && [ "$n" -lt $((limit * 10)) ]; do
+      sleep 0.1
+      n=$((n + 1))
+    done
+    if [ ! -e "$work/guard-done" ]; then
+      echo expired > "$work/guard-expired"
+      reap_tagged "$t"
+      kill -TERM "$main" 2> /dev/null  # the test itself stops at once, whatever loop it is in
+    fi
+  ) &
+  guard_pid=$!
+}
+guard_end() {
+  [ -n "$guard_open" ] || return 0
+  guard_open=
+  : > "$work/guard-done"
+  wait "$guard_pid" 2> /dev/null
+  if [ -e "$work/guard-expired" ]; then
+    watchdog_fired
+  fi
+}
+
+# fake <body>: an `Xvfb` that records its pid, then does what the body says. $3 is the file descriptor of `-displayfd`.
+fake() {
+  guard_end
+  guard_begin
+  printf '#!/bin/sh\necho $$ >> "%s/servers"\n%s\n' "$work" "$1" > "$work/bin/Xvfb"
+  chmod +x "$work/bin/Xvfb"
+  : > "$work/servers"
+}
+
+alive_servers() {
+  count=0
+  for pid in $(cat "$work/servers"); do
+    kill -0 "$pid" 2>/dev/null && count=$((count + 1))
+  done
+  echo "$count"
+}
+
+# wait_file <file> [seconds]: a bounded wait for a file the command writes when it is up (never a fixed sleep).
+wait_file() {
+  ticks=0
+  while [ ! -s "$1" ] && [ "$ticks" -lt $((${2:-20} * 10)) ]; do
+    sleep 0.1
+    ticks=$((ticks + 1))
+  done
+  [ -s "$1" ]
+}
+
+# wait_log <text> [seconds]: a bounded wait for a line of the launcher's phase log.
+wait_log() {
+  ticks=0
+  while ! grep -q "$1" "$work/runner.log" 2> /dev/null && [ "$ticks" -lt $((${2:-20} * 10)) ]; do
+    sleep 0.1
+    ticks=$((ticks + 1))
+  done
+  grep -q "$1" "$work/runner.log" 2> /dev/null
+}
+
+# settle: a bounded wait until no fake server is alive.
+settle() {
+  ticks=0
+  while [ "$(alive_servers)" != 0 ] && [ "$ticks" -lt 50 ]; do
+    sleep 0.1
+    ticks=$((ticks + 1))
+  done
+}
+
+run() {
+  PATH="$work/bin:$PATH" XVFB_EXEC_LOG="$work/runner.log" XVFB_TEST_TAG="$tag" sh "$exec_script" "$@"
+}
+
+# 0. Why `xvfb-run` could hang: the shell loses a trapped signal that arrives before its `wait` begins (a measurement, not a check of
+# this script; the 4 s are the lifetime of the stand-in server).
+started=$(date +%s)
+sh -c 'trap : USR1; (trap "" USR1; exec sleep 4) & kill -USR1 $$; wait || :'
+echo "  measured: a SIGUSR1 sent before the shell's wait did not end the wait: it lasted $(($(date +%s) - started)) s, the whole life of the server (xvfb-run's pattern)"
+
+# 1. The bug: a server that is ready at once (the display number is written before the script looks) must be used, never waited for.
+fake 'echo 99 >&3; exec sleep 60'
+bad=0
+for round in $(seq 1 40); do
+  : > "$work/runner.log"
+  out=$(run 64x64x24 sh -c 'echo "$DISPLAY"; exit 7') && status=0 || status=$?
+  [ "$status" = 7 ] && [ "$out" = ":99" ] || bad=$((bad + 1))
+done
+settle
+[ "$bad" = 0 ] && pass "a server ready at once is used: 40 runs, the command's status and DISPLAY each time" || fail "a server ready at once was lost in $bad of 40 runs"
+[ "$(alive_servers)" = 0 ] && pass "and no server is left running" || fail "a server is left running after a normal end"
+
+# 2. A server that never comes up: bounded, retried with a fresh server, status 125, nothing left running.
+fake 'exec sleep 60'
+started=$(date +%s)
+out=$(XVFB_EXEC_TRIES=2 XVFB_EXEC_TICKS=5 run 64x64x24 true 2>&1) && status=0 || status=$?
+elapsed=$(($(date +%s) - started))
+[ "$status" = 125 ] && pass "a server that never comes up ends with status 125" || fail "a silent server ended with status $status, expected 125"
+[ "$elapsed" -le 20 ] && pass "in a bounded time (${elapsed} s)" || fail "a silent server took ${elapsed} s"
+[ "$(wc -l < "$work/servers")" = 2 ] && pass "after trying a second, fresh server" || fail "the silent server was tried $(wc -l < "$work/servers") time(s), expected 2"
+[ "$(alive_servers)" = 0 ] && pass "and neither is left running" || fail "a silent server is left running"
+
+# 3. The first server hangs, the second works: the run goes on with the second.
+fake 'if [ "$(wc -l < "'"$work"'/servers")" -ge 2 ]; then echo 5 >&3; exec sleep 60; fi; exec sleep 60'
+out=$(XVFB_EXEC_TICKS=5 run 64x64x24 sh -c 'echo "$DISPLAY"; exit 3') && status=0 || status=$?
+[ "$status" = 3 ] && [ "$out" = ":5" ] && pass "a second server is used when the first never comes up" || fail "retry: status $status, output '$out'"
+
+# 4. A server that dies before it is ready is tried again at once, not waited for.
+fake 'if [ "$(wc -l < "'"$work"'/servers")" -ge 2 ]; then echo 6 >&3; exec sleep 60; fi; exit 1'
+out=$(run 64x64x24 sh -c 'echo "$DISPLAY"') && status=0 || status=$?
+[ "$status" = 0 ] && [ "$out" = ":6" ] && pass "a server that dies at start is replaced" || fail "dead server: status $status, output '$out'"
+
+# 5. A half-written number (no line feed yet) is not a display.
+fake 'printf 1 >&3; sleep 1; echo 2 >&3; exec sleep 60'  # "1" alone is a valid number: only the line feed says it is complete
+out=$(run 64x64x24 sh -c 'echo "$DISPLAY"') && status=0 || status=$?
+[ "$out" = ":12" ] && pass "a number is read only when its line is complete" || fail "partial number: output '$out'"
+
+# 5b. A stop request that reaches the launcher while it starts the server (E42 review): the server must not be left running. The fake
+# server signals the launcher from inside itself; whether that lands before or after the launcher recorded the pid cannot be forced
+# from outside (the window is the few instructions between the fork and `server=$!`), so this runs many times and checks the outcome
+# either way. The deferred handling itself is the `launching` flag of xvfb-exec.sh.
+fake 'kill -TERM $PPID; exec sleep 60'
+bad=0
+for round in $(seq 1 30); do
+  run 64x64x24 sleep 30 >/dev/null 2>&1
+  status=$?
+  [ "$status" = 143 ] || bad=$((bad + 1))
+done
+settle
+[ "$bad" = 0 ] && pass "a stop during the server start ends with 143 (30 runs)" || fail "a stop during the server start ended otherwise in $bad of 30 runs"
+[ "$(alive_servers)" = 0 ] && pass "and leaves no server running" || fail "a stop during the server start left $(alive_servers) server(s) running"
+
+# 6. A stop request ends the command and the server, and with XVFB_EXEC_ABORT_DUMP the command gets SIGABRT first.
+fake 'echo 7 >&3; exec sleep 60'
+rm -f "$work/aborted"
+rm -f "$work/child"
+PATH="$work/bin:$PATH" XVFB_EXEC_LOG="$work/runner.log" XVFB_EXEC_ABORT_DUMP=1 XVFB_TEST_TAG="$tag" timeout --foreground 120 sh "$exec_script" 64x64x24 \
+  sh -c 'trap "echo yes > '"$work"'/aborted; exit 9" ABRT; echo $$ > '"$work"'/child; while :; do sleep 0.1; done' &
+limit=$!
+if wait_file "$work/child"; then
+  kill -ALRM "$limit"  # the limit, as `timeout` takes it: status 124 and SIGTERM to the launcher
+else
+  kill -TERM "$limit" 2> /dev/null
+  fail "case 6: the command did not start within 20 s"
+fi
+status=0
+wait "$limit" || status=$?
+settle
+[ "$status" = 124 ] && pass "a run past its limit ends with the status 124 of timeout" || fail "stop: status $status, expected 124"
+[ -f "$work/aborted" ] && pass "the command got SIGABRT first (the engine's faulthandler writes every stack then)" || fail "the command was not sent SIGABRT"
+[ "$(alive_servers)" = 0 ] && ! kill -0 "$(cat "$work/child")" 2>/dev/null && pass "and neither the command nor the server is left" || fail "something is left running after a stop"
+grep -q "told to stop" "$work/runner.log" && grep -q "command started" "$work/runner.log" && pass "the log names the phases" || fail "the phase log: $(cat "$work/runner.log")"
+
+# 7. Regression test "a_second_stop_during_cleanup_does_not_restart_it": a second TERM that arrives while the cleanup runs is ignored.
+# Without the `stopping` guard the handler runs the cleanup again inside the first and logs "told to stop" twice. The command makes the
+# timing certain: it notes SIGABRT and SIGTERM in files without ending, and holds until a release file appears (at most 15 s), so the
+# launcher is inside its cleanup (the 3 s dump wait, then the wait for the command) while the test works: it sends the second TERM
+# after the SIGABRT note and releases the command after the SIGTERM note, that is after the launcher's dump wait is over.
+fake 'echo 8 >&3; exec sleep 60'
+: > "$work/runner.log"
+rm -f "$work/child2" "$work/abrt-received" "$work/term-received" "$work/release"
+PATH="$work/bin:$PATH" XVFB_EXEC_LOG="$work/runner.log" XVFB_EXEC_ABORT_DUMP=1 XVFB_TEST_TAG="$tag" sh "$exec_script" 64x64x24 \
+  sh -c 'trap "echo yes > '"$work"'/abrt-received" ABRT; trap "echo yes > '"$work"'/term-received" TERM; echo $$ > '"$work"'/child2; n=0; while [ ! -e '"$work"'/release ] && [ "$n" -lt 150 ]; do sleep 0.1; n=$((n + 1)); done' &
+launcher=$!
+if wait_file "$work/child2"; then
+  started=$(date +%s)
+  kill -TERM "$launcher"
+  if wait_file "$work/abrt-received" 5; then
+    kill -TERM "$launcher"
+    # the launcher says it ignored the repeated stop: without that line the guard was not exercised (a setup failure, never a pass)
+    wait_log "stop ignored: cleanup already running" 12 || { fail "case 7: the launcher never logged that it ignored the second stop"; setup_failed=1; }
+    # hold the command until the launcher has got through its dump wait to the SIGTERM (the first one, or without the guard the
+    # second one's nested cleanup after its own dump wait): until then the launcher is certainly inside the cleanup
+    wait_file "$work/term-received" 12 || fail "case 7: the launcher never sent SIGTERM to the command (setup error)"
+    echo yes > "$work/release"
+    status=0
+    wait "$launcher" || status=$?
+    elapsed=$(($(date +%s) - started))
+    told=$(grep -c "told to stop" "$work/runner.log")
+    settle
+  else
+    echo yes > "$work/release"
+    wait "$launcher" 2> /dev/null
+    fail "case 7: the launcher never sent SIGABRT after the first stop (setup error); the second-stop assertions were not run"
+    status=setup elapsed=0 told=0
+  fi
+else
+  kill -TERM "$launcher" 2> /dev/null
+  wait "$launcher" 2> /dev/null
+  fail "case 7: the command did not start within 20 s (setup error); the stop assertions were not run"
+  status=setup elapsed=0 told=0
+fi
+[ -z "${setup_failed:-}" ] && [ "$status" = 143 ] && [ "$elapsed" -le 8 ] && [ "$told" = 1 ] && pass "a second stop during the cleanup does not restart it (status 143 in ${elapsed} s, one dump)" \
+  || fail "second stop (or its acknowledgement line): status $status, ${elapsed} s, 'told to stop' logged $told time(s); expected 143, at most 8 s, once"
+[ "$(alive_servers)" = 0 ] && ! kill -0 "$(cat "$work/child2")" 2>/dev/null && pass "and neither the server nor the command is left" || fail "something is left after the second stop"
+
+# 8. A stop ends the descendants of the command too (its process group), not only the command.
+fake 'echo 9 >&3; exec sleep 60'
+rm -f "$work/grandchild"
+PATH="$work/bin:$PATH" XVFB_TEST_TAG="$tag" timeout --foreground 120 sh "$exec_script" 64x64x24 sh -c 'sleep 300 & echo $! > '"$work"'/grandchild; wait' &
+limit=$!
+if wait_file "$work/grandchild"; then
+  kill -ALRM "$limit"
+else
+  kill -TERM "$limit" 2> /dev/null
+  fail "case 8: the command did not start within 20 s"
+fi
+wait "$limit" 2> /dev/null
+settle
+[ -s "$work/grandchild" ] && ! kill -0 "$(cat "$work/grandchild")" 2>/dev/null && pass "a stop ends a descendant of the command" || fail "a descendant of the command is left running"
+
+# 8b. Regression test "a_stop_before_setsid_has_made_the_group_still_ends_the_command" (E42 review): a stop that arrives between the
+# fork and the `setsid` call finds no process group; the old cleanup then waited for the command without stopping it. A stand-in
+# `setsid` that waits before it hands over to the real one holds that window open.
+fake 'echo 10 >&3; exec sleep 60'
+real_setsid=$(command -v setsid)
+printf '#!/bin/sh\necho up > "%s/setsid-up"\nsleep 6\nexec "%s" "$@"\n' "$work" "$real_setsid" > "$work/bin/setsid"
+chmod +x "$work/bin/setsid"
+rm -f "$work/setsid-up" "$work/late-command"
+PATH="$work/bin:$PATH" XVFB_TEST_TAG="$tag" timeout --foreground 60 sh "$exec_script" 64x64x24 sh -c 'echo started > '"$work"'/late-command; sleep 300' &
+launcher=$!
+if wait_file "$work/setsid-up"; then
+  started=$(date +%s)
+  kill -TERM "$launcher"
+  status=0
+  wait "$launcher" || status=$?
+  elapsed=$(($(date +%s) - started))
+  settle
+  [ "$status" = 143 ] && [ "$elapsed" -le 5 ] && pass "a stop before setsid made the group ends the run at once (status 143 in ${elapsed} s)" \
+    || fail "stop before setsid: status $status after ${elapsed} s, expected 143 within 5 s (the stand-in setsid waits 6 s)"
+  sleep 7  # past the stand-in's wait: the command must never have started
+  [ ! -e "$work/late-command" ] && [ "$(alive_servers)" = 0 ] && pass "and the command never started, no server is left" || fail "the command ran or a server is left after a stop before setsid"
+else
+  kill -TERM "$launcher" 2> /dev/null
+  wait "$launcher" 2> /dev/null
+  fail "case 8b: setsid was not reached within 20 s"
+fi
+rm -f "$work/bin/setsid"
+
+# 9. The display has an authorisation cookie of its own (real Xvfb; no X client tool is installed in the image, so the check talks
+# to the display through libX11 with the engine's own Python): the command, given XAUTHORITY, connects; a client without the cookie
+# is refused.
+cat > "$work/connect.py" <<'PYEND'
+import ctypes, ctypes.util, os, sys
+lib = ctypes.CDLL(ctypes.util.find_library("X11"))
+lib.XOpenDisplay.restype = ctypes.c_void_p
+lib.XOpenDisplay.argtypes = [ctypes.c_char_p]
+opened = lib.XOpenDisplay(os.environ["DISPLAY"].encode()) is not None
+if len(sys.argv) > 1:
+    os.environ["XAUTHORITY"] = "/dev/null"
+    print("with:%s without:%s" % (opened, lib.XOpenDisplay(os.environ["DISPLAY"].encode()) is not None))
+PYEND
+python=/opt/renpy/lib/py3-linux-x86_64/python
+rm -f "$work/bin/Xvfb"  # the real server from here on
+guard_end
+guard_begin
+out=$(XVFB_TEST_TAG="$tag" sh "$exec_script" 64x64x24 "$python" -I "$work/connect.py" both 2>/dev/null) || true
+[ "$out" = "with:True without:False" ] && pass "a client with the run's cookie connects and one without it is refused" || fail "authorisation: '$out'"
+
+guard_end
+
+# 10. The watchdog itself: a launcher that ignores every stop and never ends must fail the test within the bound, not hang it. This
+# test is run again with such a launcher put under the same checks and a 3 s watchdog; the outer `timeout` is the only other bound.
+if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ]; then
+  printf '#!/bin/sh\ntrap "" TERM INT HUP\nwhile :; do sleep 1; done\n' > "$work/hang-launcher.sh"
+  started=$(date +%s)
+  hang_out=$(XVFB_TEST_SELF=1 XVFB_EXEC_UNDER_TEST="$work/hang-launcher.sh" XVFB_TEST_LIMIT=3 timeout 60 sh "$here/test-xvfb-exec.sh" 2>&1)
+  hang_status=$?
+  elapsed=$(($(date +%s) - started))
+  [ "$hang_status" = 1 ] && [ "$elapsed" -le 30 ] && printf '%s' "$hang_out" | grep -q "killed by the watchdog" \
+    && pass "a launcher that never ends fails the test within the bound (${elapsed} s), it does not hang it" \
+    || fail "the watchdog: a launcher that never ends gave status $hang_status after ${elapsed} s"
+fi
+
+if [ "$failures" != 0 ]; then
+  echo "test-xvfb-exec: $failures check(s) failed" >&2
+  exit 1
+fi
+echo "test-xvfb-exec: ok"

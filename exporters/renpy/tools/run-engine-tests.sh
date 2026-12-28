@@ -58,7 +58,12 @@ engine() {
   seconds=$2
   shift 2
   status=0
-  L4_OUT="$base/$name/out" L4_RESULT="$base/$name/result.txt" timeout "$seconds" xvfb-run -a -s "-screen 0 ${L4_SCREEN:-1280x720}x24" \
+  # Not `xvfb-run`, which hung once on GitHub with no output at all (E42, tools/xvfb-exec.sh). A run that times out gets SIGABRT first,
+  # and the engine's faulthandler writes the stack of every thread into engine.log; runner.log names the phase it stopped in.
+  # With `--foreground` the signal goes to xvfb-exec.sh alone, which stops the command and Xvfb itself; a grandchild of the engine is
+  # not signalled directly and goes when Xvfb or the container does. (`renpy.sh` ends in `exec`, so the signal reaches the Python process.)
+  L4_OUT="$base/$name/out" L4_RESULT="$base/$name/result.txt" XVFB_EXEC_LOG="$base/$name/runner.log" XVFB_EXEC_ABORT_DUMP=1 \
+    PYTHONFAULTHANDLER=1 timeout --foreground -k 30 "$seconds" sh "$work/tools/xvfb-exec.sh" "${L4_SCREEN:-1280x720}x24" \
     "$sdk/renpy.sh" "$base/$name/project" "$@" > "$base/$name/engine.log" 2>&1 || status=$?
   echo "$status" > "$base/$name/status"
 }
@@ -66,7 +71,11 @@ engine() {
 check() {
   timeout 120 "$python" -I "$work/tests/engine/check_level4.py" "$work" "$base" "$@" || {
     echo "level 4 check failed: $*" >&2
-    tail -n 40 "$base/$1/engine.log" >&2
+    # what the run had produced so far (E42): the phases the runner passed, then the engine's own output (after a timeout it holds the
+    # stack of every thread)
+    [ ! -f "$base/$1/runner.log" ] || { echo "-- $1 runner.log" >&2; cat "$base/$1/runner.log" >&2; }
+    echo "-- $1 engine.log (last 80 lines)" >&2
+    tail -n 80 "$base/$1/engine.log" >&2
     exit 1
   }
 }
@@ -175,6 +184,48 @@ if want window; then
   prepare window
   L4_SCREEN=1920x1080 L4_SCENARIO=window engine window 150 run
   check window
+fi
+
+# E42: the stack dump of a timed-out run is proved, not assumed. The game idles and writes "ready" (label l4_hang); only then does the
+# runner end the run by its limit (SIGALRM to `timeout`, which it takes as its own timer firing: status 124, SIGTERM to the command),
+# so the display start and the engine's init are under their own bounds (the 600 s of `timeout` and 120 s for the marker) and never
+# count. The run must end with the status 124, and engine.log must hold the faulthandler's dump of every thread with the game's frame.
+if want timeout_dump; then
+  prepare timeout_dump
+  d=$base/timeout_dump
+  L4_OUT="$d/out" L4_RESULT="$d/result.txt" L4_SCENARIO=hang XVFB_EXEC_LOG="$d/runner.log" XVFB_EXEC_ABORT_DUMP=1 PYTHONFAULTHANDLER=1 \
+    timeout --foreground -k 30 600 sh "$work/tools/xvfb-exec.sh" 1280x720x24 "$sdk/renpy.sh" "$d/project" run > "$d/engine.log" 2>&1 &
+  limit_pid=$!
+  # every way out of this scenario goes through here: the background run is stopped and reaped first (so that the launcher's cleanup
+  # has finished and "told to stop" is in runner.log), then the runner's phases and the engine's output are printed
+  dump_fail() {
+    kill -TERM "$limit_pid" 2>/dev/null || true
+    wait "$limit_pid" 2>/dev/null || true
+    echo "level 4 timeout_dump: $1" >&2
+    echo "-- timeout_dump runner.log" >&2
+    cat "$d/runner.log" >&2 || true
+    echo "-- timeout_dump engine.log (last 80 lines)" >&2
+    tail -n 80 "$d/engine.log" >&2 || true
+    exit 1
+  }
+  ticks=0
+  until grep -q '^ready' "$d/result.txt" 2>/dev/null; do
+    ticks=$((ticks + 1))
+    if [ "$ticks" -gt 600 ] || ! kill -0 "$limit_pid" 2>/dev/null; then
+      dump_fail "the game never reported ready"
+    fi
+    sleep 0.2
+  done
+  sleep 1
+  kill -ALRM "$limit_pid" 2>/dev/null || dump_fail "the run had ended before its limit was applied"
+  dump_status=0
+  wait "$limit_pid" || dump_status=$?
+  [ "$dump_status" = 124 ] || dump_fail "the run ended with status $dump_status, expected 124 (the limit)"
+  grep -q "^Current thread 0x" "$d/engine.log" && grep -q "^Thread 0x" "$d/engine.log" \
+    && grep -q 'File "game/level4.rpy", line [0-9]* in <module>' "$d/engine.log" \
+    && grep -q "told to stop" "$d/runner.log" \
+    || dump_fail "a timed-out run left no stack dump of every thread with the game's frame in engine.log"
+  echo "level 4 timeout_dump: ok (status 124, every thread's stack and the game's frame in engine.log)"
 fi
 
 # Level 5: a real distribution of the project (the engine's own launcher, no network), then the manifest command of the plugin run

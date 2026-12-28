@@ -72,7 +72,7 @@ rmdir "$built/game/shipcheck"
 # The default distribution must also START and END cleanly without the plugin: the game's own init must not import it unguarded
 # (regression test "a_distribution_without_the_plugin_fails_at_init", CodeRabbit on #20). FIXTURE_QUIT makes the story end by itself.
 status=0
-(cd "$built" && FIXTURE_QUIT=1 timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" ./StarfallFixture.sh "$built" > "$work/a/launch.log" 2>&1) || status=$?
+(cd "$built" && FIXTURE_QUIT=1 timeout 100 sh "$repo/renpy/tools/xvfb-exec.sh" 1280x720x24 ./StarfallFixture.sh "$built" > "$work/a/launch.log" 2>&1) || status=$?
 if [ "$status" != 0 ] || grep -q "Traceback\|An exception has occurred\|ModuleNotFoundError\|ImportError" "$work/a/launch.log"; then
   tail -n 25 "$work/a/launch.log" >&2
   echo "the default distribution, without the plugin, did not start and end cleanly (status $status)" >&2
@@ -98,12 +98,12 @@ echo "   the plugin is in this package, as expected"
 mkdir -p "$work/b/out-blocked" "$work/b/out-open"
 # The package's own launcher takes the package folder as its first argument. A refused capture ends the run with the status 0 (the
 # command ends the game), so the proof is the log line and the empty folder.
-(cd "$built" && timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" ./StarfallFixture.sh "$built" shipcheck_capture --out "$work/b/out-blocked" --kinds audio > "$work/b/blocked.log" 2>&1) || {
+(cd "$built" && timeout 100 sh "$repo/renpy/tools/xvfb-exec.sh" 1280x720x24 ./StarfallFixture.sh "$built" shipcheck_capture --out "$work/b/out-blocked" --kinds audio > "$work/b/blocked.log" 2>&1) || {
   tail -n 20 "$work/b/blocked.log" >&2
   echo "the built package ended with a failure on a refused capture" >&2
   exit 1
 }
-(cd "$built" && FIXTURE_RELEASE_CAPTURE=1 FIXTURE_QUIT=1 timeout 100 xvfb-run -a -s "-screen 0 1280x720x24" ./StarfallFixture.sh "$built" shipcheck_capture --out "$work/b/out-open" --kinds audio > "$work/b/open.log" 2>&1) || {
+(cd "$built" && FIXTURE_RELEASE_CAPTURE=1 FIXTURE_QUIT=1 timeout 100 sh "$repo/renpy/tools/xvfb-exec.sh" 1280x720x24 ./StarfallFixture.sh "$built" shipcheck_capture --out "$work/b/out-open" --kinds audio > "$work/b/open.log" 2>&1) || {
   tail -n 20 "$work/b/open.log" >&2
   echo "the built package ended with a failure on the opted-in capture" >&2
   exit 1
