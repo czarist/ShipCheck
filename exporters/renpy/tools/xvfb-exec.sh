@@ -46,17 +46,21 @@ stop_pid() {
   wait "$1" 2>/dev/null || true
 }
 
-# stop_group <leader>: SIGTERM, then SIGKILL, to the process group the leader made with `setsid` (its pid is the group's id).
+# stop_group <leader>: ends the command started with `setsid`, every wait bounded (5 s after SIGTERM, then SIGKILL, then a reap that
+# cannot block because the process is killed). The leader's pid is the group's id once `setsid` has run; a stop that arrives before
+# that (between the fork and the `setsid` call) finds no group, so each signal goes to the group and to the pid.
 stop_group() {
   [ "$1" != 0 ] || return 0
-  kill -s TERM -- "-$1" 2>/dev/null || { wait "$1" 2>/dev/null || true; return 0; }
+  kill -s TERM -- "-$1" 2> /dev/null || true
+  kill -s TERM "$1" 2> /dev/null || true
   count=0
-  while kill -s 0 -- "-$1" 2>/dev/null && [ "$count" -lt 25 ]; do
+  while { kill -s 0 -- "-$1" 2> /dev/null || kill -s 0 "$1" 2> /dev/null; } && [ "$count" -lt 25 ]; do
     sleep 0.2
     count=$((count + 1))
   done
-  kill -s KILL -- "-$1" 2>/dev/null || true
-  wait "$1" 2>/dev/null || true
+  kill -s KILL -- "-$1" 2> /dev/null || true
+  kill -s KILL "$1" 2> /dev/null || true
+  wait "$1" 2> /dev/null || true
 }
 
 cleanup() {

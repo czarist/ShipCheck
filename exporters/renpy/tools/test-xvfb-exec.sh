@@ -36,6 +36,25 @@ alive_servers() {
   echo "$count"
 }
 
+# wait_file <file> [seconds]: a bounded wait for a file the command writes when it is up (never a fixed sleep).
+wait_file() {
+  ticks=0
+  while [ ! -s "$1" ] && [ "$ticks" -lt $((${2:-20} * 10)) ]; do
+    sleep 0.1
+    ticks=$((ticks + 1))
+  done
+  [ -s "$1" ]
+}
+
+# settle: a bounded wait until no fake server is alive.
+settle() {
+  ticks=0
+  while [ "$(alive_servers)" != 0 ] && [ "$ticks" -lt 50 ]; do
+    sleep 0.1
+    ticks=$((ticks + 1))
+  done
+}
+
 run() {
   PATH="$work/bin:$PATH" XVFB_EXEC_LOG="$work/runner.log" timeout "$limit" sh "$exec_script" "$@"
 }
@@ -54,8 +73,8 @@ for round in $(seq 1 40); do
   out=$(run 64x64x24 sh -c 'echo "$DISPLAY"; exit 7') && status=0 || status=$?
   [ "$status" = 7 ] && [ "$out" = ":99" ] || bad=$((bad + 1))
 done
+settle
 [ "$bad" = 0 ] && pass "a server ready at once is used: 40 runs, the command's status and DISPLAY each time" || fail "a server ready at once was lost in $bad of 40 runs"
-sleep 1
 [ "$(alive_servers)" = 0 ] && pass "and no server is left running" || fail "a server is left running after a normal end"
 
 # 2. A server that never comes up: bounded, retried with a fresh server, status 125, nothing left running.
@@ -94,17 +113,26 @@ for round in $(seq 1 30); do
   status=$?
   [ "$status" = 143 ] || bad=$((bad + 1))
 done
-sleep 1
+settle
 [ "$bad" = 0 ] && pass "a stop during the server start ends with 143 (30 runs)" || fail "a stop during the server start ended otherwise in $bad of 30 runs"
 [ "$(alive_servers)" = 0 ] && pass "and leaves no server running" || fail "a stop during the server start left $(alive_servers) server(s) running"
 
 # 6. A stop request ends the command and the server, and with XVFB_EXEC_ABORT_DUMP the command gets SIGABRT first.
 fake 'echo 7 >&3; exec sleep 60'
 rm -f "$work/aborted"
-PATH="$work/bin:$PATH" XVFB_EXEC_LOG="$work/runner.log" XVFB_EXEC_ABORT_DUMP=1 timeout --foreground 3 sh "$exec_script" 64x64x24 \
-  sh -c 'trap "echo yes > '"$work"'/aborted; exit 9" ABRT; echo $$ > '"$work"'/child; while :; do sleep 0.1; done'
-status=$?
-sleep 1
+rm -f "$work/child"
+PATH="$work/bin:$PATH" XVFB_EXEC_LOG="$work/runner.log" XVFB_EXEC_ABORT_DUMP=1 timeout --foreground 120 sh "$exec_script" 64x64x24 \
+  sh -c 'trap "echo yes > '"$work"'/aborted; exit 9" ABRT; echo $$ > '"$work"'/child; while :; do sleep 0.1; done' &
+limit=$!
+if wait_file "$work/child"; then
+  kill -ALRM "$limit"  # the limit, as `timeout` takes it: status 124 and SIGTERM to the launcher
+else
+  kill -TERM "$limit" 2> /dev/null
+  fail "case 6: the command did not start within 20 s"
+fi
+status=0
+wait "$limit" || status=$?
+settle
 [ "$status" = 124 ] && pass "a run past its limit ends with the status 124 of timeout" || fail "stop: status $status, expected 124"
 [ -f "$work/aborted" ] && pass "the command got SIGABRT first (the engine's faulthandler writes every stack then)" || fail "the command was not sent SIGABRT"
 [ "$(alive_servers)" = 0 ] && ! kill -0 "$(cat "$work/child")" 2>/dev/null && pass "and neither the command nor the server is left" || fail "something is left running after a stop"
@@ -115,19 +143,26 @@ grep -q "told to stop" "$work/runner.log" && grep -q "command started" "$work/ru
 # long and logs "told to stop" twice.
 fake 'echo 8 >&3; exec sleep 60'
 : > "$work/runner.log"
+rm -f "$work/child2"
 PATH="$work/bin:$PATH" XVFB_EXEC_LOG="$work/runner.log" XVFB_EXEC_ABORT_DUMP=1 sh "$exec_script" 64x64x24 \
   sh -c 'trap "" ABRT; echo $$ > '"$work"'/child2; while :; do sleep 0.1; done' &
 launcher=$!
-sleep 1.5
-started=$(date +%s)
-kill -TERM "$launcher"
-sleep 1
-kill -TERM "$launcher"
-wait "$launcher"
-status=$?
-elapsed=$(($(date +%s) - started))
-told=$(grep -c "told to stop" "$work/runner.log")
-sleep 1
+if wait_file "$work/child2"; then
+  started=$(date +%s)
+  kill -TERM "$launcher"
+  sleep 1  # inside the 3 s the launcher waits for the stack dump
+  kill -TERM "$launcher"
+  status=0
+  wait "$launcher" || status=$?
+  elapsed=$(($(date +%s) - started))
+  told=$(grep -c "told to stop" "$work/runner.log")
+  settle
+else
+  kill -TERM "$launcher" 2> /dev/null
+  wait "$launcher" 2> /dev/null
+  fail "case 7: the command did not start within 20 s; the stop assertions were not run"
+  status=start elapsed=0 told=0
+fi
 [ "$status" = 143 ] && [ "$elapsed" -le 8 ] && [ "$told" = 1 ] && pass "a second stop during the cleanup does not restart it (status 143 in ${elapsed} s, one dump)" \
   || fail "second stop: status $status, ${elapsed} s, 'told to stop' logged $told time(s); expected 143, at most 8 s, once"
 [ "$(alive_servers)" = 0 ] && ! kill -0 "$(cat "$work/child2")" 2>/dev/null && pass "and neither the server nor the command is left" || fail "something is left after the second stop"
@@ -135,9 +170,45 @@ sleep 1
 # 8. A stop ends the descendants of the command too (its process group), not only the command.
 fake 'echo 9 >&3; exec sleep 60'
 rm -f "$work/grandchild"
-PATH="$work/bin:$PATH" timeout --foreground 2 sh "$exec_script" 64x64x24 sh -c 'sleep 300 & echo $! > '"$work"'/grandchild; wait'
-sleep 1
+PATH="$work/bin:$PATH" timeout --foreground 120 sh "$exec_script" 64x64x24 sh -c 'sleep 300 & echo $! > '"$work"'/grandchild; wait' &
+limit=$!
+if wait_file "$work/grandchild"; then
+  kill -ALRM "$limit"
+else
+  kill -TERM "$limit" 2> /dev/null
+  fail "case 8: the command did not start within 20 s"
+fi
+wait "$limit" 2> /dev/null
+settle
 [ -s "$work/grandchild" ] && ! kill -0 "$(cat "$work/grandchild")" 2>/dev/null && pass "a stop ends a descendant of the command" || fail "a descendant of the command is left running"
+
+# 8b. Regression test "a_stop_before_setsid_has_made_the_group_still_ends_the_command" (E42 review): a stop that arrives between the
+# fork and the `setsid` call finds no process group; the old cleanup then waited for the command without stopping it. A stand-in
+# `setsid` that waits before it hands over to the real one holds that window open.
+fake 'echo 10 >&3; exec sleep 60'
+real_setsid=$(command -v setsid)
+printf '#!/bin/sh\necho up > "%s/setsid-up"\nsleep 6\nexec "%s" "$@"\n' "$work" "$real_setsid" > "$work/bin/setsid"
+chmod +x "$work/bin/setsid"
+rm -f "$work/setsid-up" "$work/late-command"
+started=$(date +%s)
+PATH="$work/bin:$PATH" timeout --foreground 60 sh "$exec_script" 64x64x24 sh -c 'echo started > '"$work"'/late-command; sleep 300' &
+launcher=$!
+if wait_file "$work/setsid-up"; then
+  kill -TERM "$launcher"
+  status=0
+  wait "$launcher" || status=$?
+  elapsed=$(($(date +%s) - started))
+  settle
+  [ "$status" = 143 ] && [ "$elapsed" -le 5 ] && pass "a stop before setsid made the group ends the run at once (status 143 in ${elapsed} s)" \
+    || fail "stop before setsid: status $status after ${elapsed} s, expected 143 within 5 s (the stand-in setsid waits 6 s)"
+  sleep 7  # past the stand-in's wait: the command must never have started
+  [ ! -e "$work/late-command" ] && [ "$(alive_servers)" = 0 ] && pass "and the command never started, no server is left" || fail "the command ran or a server is left after a stop before setsid"
+else
+  kill -TERM "$launcher" 2> /dev/null
+  wait "$launcher" 2> /dev/null
+  fail "case 8b: setsid was not reached within 20 s"
+fi
+rm -f "$work/bin/setsid"
 
 # 9. The display has an authorisation cookie of its own (real Xvfb; no X client tool is installed in the image, so the check talks
 # to the display through libX11 with the engine's own Python): the command, given XAUTHORITY, connects; a client without the cookie
