@@ -70,6 +70,18 @@ reap_all() {
 reap_tagged() {
   reap_all "XVFB_TEST_TAG=$1"
 }
+# proc_start <pid>: the start time of a process (field 22 of /proc/<pid>/stat, in clock ticks since boot), empty when it is gone. The
+# fields are counted after the last `)`: the name in field 2 may hold spaces and parentheses. A pid is signalled only while it still has
+# the start time recorded with it, so a pid that was reaped (dash reaps a background child while it waits for a foreground one) and
+# given to another process is never hit.
+proc_start() {
+  stat=$(cat "/proc/$1/stat" 2> /dev/null) || return 0
+  stat=${stat##*) }
+  set -- $stat
+  [ "$#" -ge 20 ] || return 0
+  shift 19
+  echo "$1"
+}
 # reap_marks: every recorded nested mark, in the order recorded (parents before the children they may start), in full passes repeated
 # (bounded) until one pass over all of them finds nothing alive: a process started during the cleanup by a parent not yet killed is
 # caught by the next pass. XVFB_TEST_GATE (test 13 only) is touched after the first mark of the first pass, then the cleanup waits 1 s:
@@ -102,7 +114,9 @@ cleanup_test() {
   # a nested run of this test (cases 10 and 11), whether or not a guard is open: its mark is recorded before it starts, so a stop at any
   # point finds it, and every process of it (the test, its watcher, launcher, server, command) carries the mark
   for nested in $nested_pids; do
-    kill -KILL "$nested" 2> /dev/null || true
+    pid=${nested%%:*}
+    started_at=${nested#*:}
+    [ -n "$started_at" ] && [ "$(proc_start "$pid")" = "$started_at" ] && kill -KILL "$pid" 2> /dev/null || true
   done
   reap_marks
   if [ -n "$guard_open" ]; then
@@ -237,7 +251,7 @@ nested_case() {
     launching=1
     XVFB_TEST_MARK="$mark" XVFB_TEST_SELF=1 XVFB_TEST_HOLD="$work/held-up" XVFB_TEST_LIMIT=90 sh "$here/test-xvfb-exec.sh" > /dev/null 2>&1 &
     inner=$!
-    nested_pids="$nested_pids $inner"
+    nested_pids="$nested_pids $inner:$(proc_start "$inner")"
     launching=0
     [ "$pending" != 1 ] || watchdog_fired
     if wait_file "$work/held-up" 30; then
@@ -291,7 +305,7 @@ driver_case() {
     launching=1
     XVFB_TEST_MARK="$dmark-driver" XVFB_TEST_C12_ONLY= XVFB_TEST_C12_EARLY= XVFB_TEST_NESTED_ONLY=1 XVFB_TEST_NESTED_HOLD=1 XVFB_TEST_NESTED_MARK="$dmark" sh "$here/test-xvfb-exec.sh" > /dev/null 2>&1 &
     driven=$!
-    nested_pids="$nested_pids $driven"
+    nested_pids="$nested_pids $driven:$(proc_start "$driven")"
     launching=0
     [ "$pending" != 1 ] || watchdog_fired
     want=5
@@ -583,7 +597,7 @@ if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ] && [ -z "$
   launching=1
   XVFB_TEST_MARK="$rmark" XVFB_TEST_C12_ONLY=1 XVFB_TEST_C12_EARLY=1 XVFB_TEST_C12_MARK="$rmark-c12" XVFB_TEST_GATE="$work/gate" sh "$here/test-xvfb-exec.sh" > /dev/null 2>&1 &
   outer=$!
-  nested_pids="$nested_pids $outer"
+  nested_pids="$nested_pids $outer:$(proc_start "$outer")"
   launching=0
   [ "$pending" != 1 ] || watchdog_fired
   ticks=0
