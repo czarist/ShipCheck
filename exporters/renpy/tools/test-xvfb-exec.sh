@@ -67,15 +67,38 @@ reap_all() {
 reap_tagged() {
   reap_all "XVFB_TEST_TAG=$1"
 }
+# reap_marks: every recorded nested mark, in the order recorded (parents before the children they may start), in full passes repeated
+# (bounded) until one pass over all of them finds nothing alive: a process started during the cleanup by a parent not yet killed is
+# caught by the next pass. XVFB_TEST_GATE (test 13 only) is touched after the first mark of the first pass, then the cleanup waits 1 s:
+# it releases a driver held before it starts its child, so that the child appears while the cleanup runs.
+reap_marks() {
+  rounds=0
+  while [ "$rounds" -lt 5 ]; do
+    first=1
+    for nested in $nested_marks; do
+      reap_env "XVFB_TEST_MARK=$nested"
+      if [ -n "$first" ] && [ "$rounds" = 0 ] && [ -n "${XVFB_TEST_GATE:-}" ]; then
+        echo go > "$XVFB_TEST_GATE"
+        sleep 1
+      fi
+      first=
+    done
+    alive=0
+    for nested in $nested_marks; do
+      alive=$((alive + $(count_env "XVFB_TEST_MARK=$nested")))
+    done
+    [ "$alive" != 0 ] || return 0
+    sleep 0.2
+    rounds=$((rounds + 1))
+  done
+}
 # The EXIT trap (regression "the_guard_watcher_ends_with_the_test"): a test that ends with a guard open (a TERM, any early exit) must
 # not leave the watcher polling for up to `limit` seconds, after which it would reap and signal a finished test, with the launcher, the
 # command and the server alive meanwhile. The tagged processes go first, then the watcher is stopped and reaped.
 cleanup_test() {
   # a nested run of this test (cases 10 and 11), whether or not a guard is open: its mark is recorded before it starts, so a stop at any
   # point finds it, and every process of it (the test, its watcher, launcher, server, command) carries the mark
-  for nested in $nested_marks; do
-    reap_all "XVFB_TEST_MARK=$nested"
-  done
+  reap_marks
   if [ -n "$guard_open" ]; then
     guard_open=
     reap_tagged "$tag"
@@ -189,6 +212,7 @@ nested_case() {
   if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ]; then
     mark=${XVFB_TEST_NESTED_MARK:-guard-$$-$(date +%s)}
     nested_marks="$nested_marks $mark"
+    [ -z "${XVFB_TEST_GATE:-}" ] || wait_file "$XVFB_TEST_GATE" 60  # test 13: the driver is held here, up but before it starts its child
     rm -f "$work/held-up"
     XVFB_TEST_MARK="$mark" XVFB_TEST_SELF=1 XVFB_TEST_HOLD="$work/held-up" XVFB_TEST_LIMIT=90 sh "$here/test-xvfb-exec.sh" > /dev/null 2>&1 &
     inner=$!
@@ -226,6 +250,61 @@ if [ -n "${XVFB_TEST_HOLD:-}" ]; then
   run 64x64x24 sh -c 'echo up > "$1"; exec sleep 300' sh "$XVFB_TEST_HOLD" > /dev/null 2>&1 &
   wait
   exit 0
+fi
+
+# driver_case: test 12, "a_stopped_outer_test_takes_the_nested_run_with_it" (also, with XVFB_TEST_C12_ONLY, the case alone: the outer run
+# that test 13 stops). The test is told to stop while it waits for the nested run of case 11, with no guard open (the outer guard is
+# closed by then). Its EXIT trap once left the nested test, its watcher, launcher, server and command alive until the nested watchdog
+# expired (90 s; a probe found 7 processes). The driver is the test itself run as case 11 alone (XVFB_TEST_NESTED_ONLY), holding inside
+# the wait (XVFB_TEST_NESTED_HOLD); the nested run carries a mark the driver knows. The driver's mark is recorded first (parents before
+# the children they may start), both before the driver starts. XVFB_TEST_C12_EARLY (test 13): stop-ready as soon as the driver is up.
+driver_case() {
+  if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ] && [ -z "${XVFB_TEST_NESTED_ONLY:-}" ]; then
+    dmark=${XVFB_TEST_C12_MARK:-outer-$$-$(date +%s)}
+    nested_marks="$nested_marks $dmark-driver $dmark"
+    XVFB_TEST_MARK="$dmark-driver" XVFB_TEST_C12_ONLY= XVFB_TEST_C12_EARLY= XVFB_TEST_NESTED_ONLY=1 XVFB_TEST_NESTED_HOLD=1 XVFB_TEST_NESTED_MARK="$dmark" sh "$here/test-xvfb-exec.sh" > /dev/null 2>&1 &
+    driven=$!
+    want=5
+    [ -z "${XVFB_TEST_C12_EARLY:-}" ] || want=1
+    ticks=0
+    up=0
+    while [ "$up" -lt "$want" ] && [ "$ticks" -lt 300 ]; do
+      sleep 0.1
+      ticks=$((ticks + 1))
+      if [ -n "${XVFB_TEST_C12_EARLY:-}" ]; then up=$(marked_count "$dmark-driver"); else up=$(marked_count "$dmark"); fi
+    done
+    if [ "$up" -ge "$want" ]; then
+      [ -z "${XVFB_TEST_C12_EARLY:-}" ] || wait_file "$work/never-written" 120  # test 13 stops this run here
+      started=$(date +%s)
+      kill -TERM "$driven"
+      wait "$driven" 2> /dev/null
+      ticks=0
+      left=$(marked_count "$dmark")
+      while [ "$left" != 0 ] && [ "$ticks" -lt 50 ]; do
+        sleep 0.1
+        ticks=$((ticks + 1))
+        left=$(marked_count "$dmark")
+      done
+      elapsed=$(($(date +%s) - started))
+      [ "$left" = 0 ] && [ "$elapsed" -le 10 ] && pass "a test stopped while it waits for its nested run takes the nested run with it (all gone ${elapsed} s after the stop)" \
+        || fail "the nested run outlived the stopped outer test: $left process(es) alive after ${elapsed} s"
+      reap_all "XVFB_TEST_MARK=$dmark-driver"
+      reap_all "XVFB_TEST_MARK=$dmark"
+    else
+      kill -TERM "$driven" 2> /dev/null
+      wait "$driven" 2> /dev/null
+      reap_all "XVFB_TEST_MARK=$dmark-driver"
+      reap_all "XVFB_TEST_MARK=$dmark"
+      fail "case 12: the nested run was not up within 30 s ($up marked process(es); setup error)"
+    fi
+  fi
+}
+
+# The outer run of test 13 (XVFB_TEST_C12_ONLY): test 12 alone, so it can be stopped before its driver has started its child.
+if [ -n "${XVFB_TEST_C12_ONLY:-}" ]; then
+  driver_case
+  [ "$failures" = 0 ]
+  exit
 fi
 
 # The driver run of test 12 (XVFB_TEST_NESTED_ONLY): case 11 alone, so it can be stopped inside its waits.
@@ -458,43 +537,47 @@ fi
 
 nested_case
 
-# 12. Regression test "a_stopped_outer_test_takes_the_nested_run_with_it": the test is told to stop while it waits for the nested run of
-# case 11, with no guard open (the outer guard is closed by then). Its EXIT trap once left the nested test, its watcher, launcher, server
-# and command alive until the nested watchdog expired (90 s; a probe found 7 processes). The driver is the test itself run as case 11
-# alone (XVFB_TEST_NESTED_ONLY), holding inside the wait (XVFB_TEST_NESTED_HOLD); the nested run carries a mark the driver knows.
-if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ] && [ -z "${XVFB_TEST_NESTED_ONLY:-}" ]; then
-  dmark=outer-$$-$(date +%s)
-  nested_marks="$nested_marks $dmark $dmark-driver"  # before the driver starts: a stop during this case reaps the driver too
-  XVFB_TEST_MARK="$dmark-driver" XVFB_TEST_NESTED_ONLY=1 XVFB_TEST_NESTED_HOLD=1 XVFB_TEST_NESTED_MARK="$dmark" sh "$here/test-xvfb-exec.sh" > /dev/null 2>&1 &
-  driven=$!
+driver_case
+
+# 13. Regression test "a_stop_before_the_driver_starts_its_child_leaves_no_child" (CodeRabbit, PR #46): the outer run of test 12 is stopped
+# when its driver is up but has not started its child (held by XVFB_TEST_GATE). The cleanup's first mark is reaped, then the gate is
+# touched and the cleanup waits 1 s, so the driver, if it is still alive, starts its child in that window. With the child's mark scanned
+# first and the driver killed after it, the child appeared in the window and outlived the driver (killed with SIGKILL, no trap); the
+# driver's mark first and full passes leave nothing.
+if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ] && [ -z "${XVFB_TEST_NESTED_ONLY:-}" ] && [ -z "${XVFB_TEST_C12_ONLY:-}" ]; then
+  rmark=stop-$$-$(date +%s)
+  nested_marks="$nested_marks $rmark $rmark-c12-driver $rmark-c12"
+  rm -f "$work/gate"
+  XVFB_TEST_MARK="$rmark" XVFB_TEST_C12_ONLY=1 XVFB_TEST_C12_EARLY=1 XVFB_TEST_C12_MARK="$rmark-c12" XVFB_TEST_GATE="$work/gate" sh "$here/test-xvfb-exec.sh" > /dev/null 2>&1 &
+  outer=$!
   ticks=0
   up=0
-  while [ "$up" -lt 5 ] && [ "$ticks" -lt 300 ]; do
+  while [ "$up" = 0 ] && [ "$ticks" -lt 300 ]; do
     sleep 0.1
     ticks=$((ticks + 1))
-    up=$(marked_count "$dmark")
+    up=$(marked_count "$rmark-c12-driver")
   done
-  if [ "$up" -ge 5 ]; then
-    started=$(date +%s)
-    kill -TERM "$driven"
-    wait "$driven" 2> /dev/null
+  if [ "$up" != 0 ]; then
+    sleep 1  # the driver is waiting for the gate, the outer run holds in its wait
+    kill -TERM "$outer"
+    wait "$outer" 2> /dev/null
     ticks=0
-    left=$(marked_count "$dmark")
+    left=$(($(marked_count "$rmark-c12-driver") + $(marked_count "$rmark-c12")))
     while [ "$left" != 0 ] && [ "$ticks" -lt 50 ]; do
       sleep 0.1
       ticks=$((ticks + 1))
-      left=$(marked_count "$dmark")
+      left=$(($(marked_count "$rmark-c12-driver") + $(marked_count "$rmark-c12")))
     done
-    elapsed=$(($(date +%s) - started))
-    [ "$left" = 0 ] && [ "$elapsed" -le 10 ] && pass "a test stopped while it waits for its nested run takes the nested run with it (all gone ${elapsed} s after the stop)" \
-      || fail "the nested run outlived the stopped outer test: $left process(es) alive after ${elapsed} s"
-    reap_all "XVFB_TEST_MARK=$dmark"; reap_all "XVFB_TEST_MARK=$dmark-driver"
+    [ "$left" = 0 ] && [ -e "$work/gate" ] && pass "a stop before the driver starts its child leaves no child (gate released during the cleanup, nothing alive)" \
+      || fail "the stopped run left $left process(es) of its driver or child alive (gate touched: $([ -e "$work/gate" ] && echo yes || echo no))"
   else
-    kill -TERM "$driven" 2> /dev/null
-    wait "$driven" 2> /dev/null
-    reap_all "XVFB_TEST_MARK=$dmark"; reap_all "XVFB_TEST_MARK=$dmark-driver"
-    fail "case 12: the nested run was not up within 30 s ($up marked process(es); setup error)"
+    kill -TERM "$outer" 2> /dev/null
+    wait "$outer" 2> /dev/null
+    fail "case 13: the driver was not up within 30 s (setup error)"
   fi
+  reap_all "XVFB_TEST_MARK=$rmark-c12-driver"
+  reap_all "XVFB_TEST_MARK=$rmark-c12"
+  reap_all "XVFB_TEST_MARK=$rmark"
 fi
 
 if [ "$failures" != 0 ]; then
