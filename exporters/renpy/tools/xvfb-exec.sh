@@ -55,11 +55,15 @@ cleanup() {
 # running: while `launching` is set the request is only noted, and acted on right after the pid is recorded.
 launching=0
 pending=0
+stopping=0
 on_stop() {
   if [ "$launching" = 1 ]; then
     pending=1
     return 0
   fi
+  # a second request during the cleanup (the dump waits 3 s) must not start it over
+  [ "$stopping" = 0 ] || return 0
+  stopping=1
   cleanup
   exit 143
 }
@@ -76,6 +80,7 @@ while [ "$tries" -lt "${XVFB_EXEC_TRIES:-3}" ] && [ -z "$display" ]; do
   server=$!
   launching=0
   if [ "$pending" = 1 ]; then
+    stopping=1
     cleanup
     exit 143
   fi
@@ -109,8 +114,16 @@ fi
 log "server up on $display (try $tries)"
 
 # The command runs as a background job (stdin /dev/null, SIGINT and SIGQUIT ignored), where xvfb-run ran it in the foreground.
+# Started the way the server is: a stop request between the fork and `child=$!` is only noted, then acted on with the pid known.
+launching=1
 DISPLAY=$display "$@" 3>&- &
 child=$!
+launching=0
+if [ "$pending" = 1 ]; then
+  stopping=1
+  cleanup
+  exit 143
+fi
 log "command started: $1"
 status=0
 wait "$child" || status=$?

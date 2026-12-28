@@ -196,31 +196,35 @@ if want timeout_dump; then
   L4_OUT="$d/out" L4_RESULT="$d/result.txt" L4_SCENARIO=hang XVFB_EXEC_LOG="$d/runner.log" XVFB_EXEC_ABORT_DUMP=1 PYTHONFAULTHANDLER=1 \
     timeout --foreground -k 30 600 sh "$work/tools/xvfb-exec.sh" 1280x720x24 "$sdk/renpy.sh" "$d/project" run > "$d/engine.log" 2>&1 &
   limit_pid=$!
+  # every way out of this scenario goes through here: the background run is stopped and reaped first (so that the launcher's cleanup
+  # has finished and "told to stop" is in runner.log), then the runner's phases and the engine's output are printed
+  dump_fail() {
+    kill -TERM "$limit_pid" 2>/dev/null || true
+    wait "$limit_pid" 2>/dev/null || true
+    echo "level 4 timeout_dump: $1" >&2
+    echo "-- timeout_dump runner.log" >&2
+    cat "$d/runner.log" >&2 || true
+    echo "-- timeout_dump engine.log (last 80 lines)" >&2
+    tail -n 80 "$d/engine.log" >&2 || true
+    exit 1
+  }
   ticks=0
   until grep -q '^ready' "$d/result.txt" 2>/dev/null; do
     ticks=$((ticks + 1))
     if [ "$ticks" -gt 600 ] || ! kill -0 "$limit_pid" 2>/dev/null; then
-      echo "level 4 timeout_dump: the game never reported ready" >&2
-      kill -TERM "$limit_pid" 2>/dev/null || true
-      cat "$d/runner.log" >&2
-      tail -n 40 "$d/engine.log" >&2
-      exit 1
+      dump_fail "the game never reported ready"
     fi
     sleep 0.2
   done
   sleep 1
-  kill -ALRM "$limit_pid"
+  kill -ALRM "$limit_pid" 2>/dev/null || dump_fail "the run had ended before its limit was applied"
   dump_status=0
   wait "$limit_pid" || dump_status=$?
-  [ "$dump_status" = 124 ] || { echo "level 4 timeout_dump: the run ended with status $dump_status, expected 124 (the limit)" >&2; exit 1; }
+  [ "$dump_status" = 124 ] || dump_fail "the run ended with status $dump_status, expected 124 (the limit)"
   grep -q "^Current thread 0x" "$d/engine.log" && grep -q "^Thread 0x" "$d/engine.log" \
     && grep -q 'File "game/level4.rpy", line [0-9]* in <module>' "$d/engine.log" \
-    && grep -q "told to stop" "$d/runner.log" || {
-    echo "level 4 timeout_dump: a timed-out run left no stack dump of every thread with the game's frame in engine.log" >&2
-    cat "$d/runner.log" >&2
-    tail -n 40 "$d/engine.log" >&2
-    exit 1
-  }
+    && grep -q "told to stop" "$d/runner.log" \
+    || dump_fail "a timed-out run left no stack dump of every thread with the game's frame in engine.log"
   echo "level 4 timeout_dump: ok (status 124, every thread's stack and the game's frame in engine.log)"
 fi
 
