@@ -137,6 +137,8 @@ project /tmp/project-import
 printf '\ninit -99 python in shipcheck_seam:\n    import shipcheck.core.nothing_like_this\n' >> /tmp/project-import/game/shipcheck/seam.rpy
 expect_failure "lint, import error" lint-import "No module named 'shipcheck.core.nothing_like_this'" "$sdk/renpy.sh" /tmp/project-import lint
 expect_failure "compile, import error" compile-import "No module named 'shipcheck.core.nothing_like_this'" "$sdk/renpy.sh" /tmp/project-import compile
+echo "== level 4: the display the engine runs on (E42: a server that is ready before the wait must not be lost)"
+sh "$work/tools/test-xvfb-exec.sh"
 RENPY_WORK="$work" sh "$work/tools/run-engine-tests.sh"
 
 # E30: the fixture game, run in the real engine twice (the same bytes both times), its checks shown red on planted defects, and level 5.

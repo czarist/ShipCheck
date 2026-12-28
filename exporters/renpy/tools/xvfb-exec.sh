@@ -1,0 +1,101 @@
+#!/bin/sh
+# xvfb-exec.sh <WIDTHxHEIGHTxDEPTH> <command> [arguments...]  (E42)
+# Runs a command on its own Xvfb display and returns the command's exit status. It replaces `xvfb-run -a`, which hung once on GitHub
+# (run 51834110827: the engine printed nothing for the whole 100 s). `xvfb-run` starts Xvfb with SIGUSR1 ignored, so that Xvfb signals
+# the script when it is ready, and then `wait`s for that signal; a signal that arrives before the `wait` starts is lost and the wait
+# lasts for ever (the shell's `wait` returns early only for a trapped signal that arrives while it waits). Here readiness is read from
+# `-displayfd`, a file the server writes the display number to: a number written early is still there when it is read, and the wait for
+# it is bounded and retried with a fresh server.
+#   XVFB_EXEC_TRIES       servers tried before giving up (default 3)
+#   XVFB_EXEC_TICKS       0.2 s polls per try (default 150, 30 s)
+#   XVFB_EXEC_LOG         a file that gets one line per phase (server up on :N, command started and ended), so a timeout names the phase
+#   XVFB_EXEC_ABORT_DUMP  when set and the script is told to stop (a `timeout` around it), the command first gets SIGABRT, which
+#                         the engine's faulthandler (PYTHONFAULTHANDLER=1) answers with the stack of every thread, then SIGKILL. Run it
+#                         under `timeout --foreground`: plain `timeout` also signals the whole process group, and the command would
+#                         die of the SIGTERM before it saw the SIGABRT
+# Status 125: no server came up. A stop request (TERM, INT, HUP) ends with 143.
+set -u
+
+screen=${1:?usage: xvfb-exec.sh WIDTHxHEIGHTxDEPTH command [arguments...]}
+shift
+[ "$#" -gt 0 ] || { echo "xvfb-exec: no command" >&2; exit 2; }
+
+dir=$(mktemp -d)
+server=0
+child=0
+log() {
+  [ -z "${XVFB_EXEC_LOG:-}" ] || echo "xvfb-exec: $*" >> "$XVFB_EXEC_LOG"
+}
+
+stop_pid() {
+  [ "$1" != 0 ] || return 0
+  kill "$1" 2>/dev/null || return 0
+  count=0
+  while kill -0 "$1" 2>/dev/null && [ "$count" -lt 25 ]; do
+    sleep 0.2
+    count=$((count + 1))
+  done
+  kill -KILL "$1" 2>/dev/null || true
+  wait "$1" 2>/dev/null || true
+}
+
+cleanup() {
+  if [ "$child" != 0 ] && kill -0 "$child" 2>/dev/null; then
+    if [ -n "${XVFB_EXEC_ABORT_DUMP:-}" ]; then
+      log "told to stop: the command gets SIGABRT for a stack dump"
+      kill -ABRT "$child" 2>/dev/null || true
+      sleep 3
+    fi
+    stop_pid "$child"
+  fi
+  stop_pid "$server"
+  rm -rf "$dir"
+}
+trap 'cleanup; exit 143' TERM INT HUP
+trap cleanup EXIT
+
+tries=0
+display=
+while [ "$tries" -lt "${XVFB_EXEC_TRIES:-3}" ] && [ -z "$display" ]; do
+  tries=$((tries + 1))
+  : > "$dir/display"
+  Xvfb -displayfd 3 -nolisten tcp -screen 0 "$screen" 3> "$dir/display" > "$dir/xvfb.log" 2>&1 &
+  server=$!
+  ticks=0
+  while [ "$ticks" -lt "${XVFB_EXEC_TICKS:-150}" ]; do
+    number=
+    # `read` succeeds only for a complete line: the server writes the number and a line feed in one write
+    if IFS= read -r number < "$dir/display" && [ -n "$number" ]; then
+      case $number in
+        *[!0-9]*) number= ;;
+        *) display=:$number ;;
+      esac
+      break
+    fi
+    kill -0 "$server" 2>/dev/null || break
+    sleep 0.2
+    ticks=$((ticks + 1))
+  done
+  if [ -z "$display" ]; then
+    log "try $tries: no display after $ticks polls"
+    echo "xvfb-exec: the server did not come up (try $tries):" >&2
+    tail -n 10 "$dir/xvfb.log" >&2
+    stop_pid "$server"
+    server=0
+  fi
+done
+if [ -z "$display" ]; then
+  echo "xvfb-exec: no server after $tries tries" >&2
+  exit 125
+fi
+log "server up on $display (try $tries)"
+
+# The command runs as a background job (stdin /dev/null, SIGINT and SIGQUIT ignored), where xvfb-run ran it in the foreground.
+DISPLAY=$display "$@" 3>&- &
+child=$!
+log "command started: $1"
+status=0
+wait "$child" || status=$?
+log "command ended with status $status"
+child=0
+exit "$status"

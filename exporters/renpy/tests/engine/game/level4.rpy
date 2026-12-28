@@ -6,9 +6,14 @@
 default l4_done = False
 
 init python:
+    import faulthandler
     import gc
     import os
     import time
+
+    # E42: a run that hits its limit is sent SIGABRT by tools/xvfb-exec.sh first; with this on, Python writes the stack of every thread
+    # to the engine's output (stderr, engine.log) before the process ends, so a hang names the call it stopped in.
+    faulthandler.enable()
 
     import shipcheck.settings as shipcheck_settings
 
