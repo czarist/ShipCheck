@@ -30,6 +30,9 @@ guard_n=0
 guard_open=
 guard_pid=
 nested_marks=  # marks of the nested runs of this test that may be alive (cleanup_test reaps them)
+nested_pids=    # pids of the nested runs of this test that may be alive (cleanup_test kills them)
+launching=0     # set around a nested run's fork and the recording of its pid: a TERM then is only noted (pending), see on_term
+pending=0
 # reap_env <NAME=value>: SIGKILL to every process whose environment holds that exact entry (this shell excepted)
 reap_env() {
   for env in /proc/[0-9]*/environ; do
@@ -98,6 +101,9 @@ reap_marks() {
 cleanup_test() {
   # a nested run of this test (cases 10 and 11), whether or not a guard is open: its mark is recorded before it starts, so a stop at any
   # point finds it, and every process of it (the test, its watcher, launcher, server, command) carries the mark
+  for nested in $nested_pids; do
+    kill -KILL "$nested" 2> /dev/null || true
+  done
   reap_marks
   if [ -n "$guard_open" ]; then
     guard_open=
@@ -115,7 +121,18 @@ watchdog_fired() {
   echo "test-xvfb-exec: stopped by the watchdog" >&2
   exit 1
 }
-trap watchdog_fired TERM
+# A stop between the fork of a nested run and the recording of its pid and mark finds nothing to reap, and the child would then run on:
+# while `launching` is set the TERM is only noted and acted on right after the pid is recorded (the launcher's pattern in xvfb-exec.sh).
+# The few instructions of that window cannot be forced from outside, so there is no deterministic test for it (as for the launcher's).
+# Case 10's run is started inside a command substitution, where no pid can be recorded: its mark and its own 3 s watchdog cover it.
+on_term() {
+  if [ "$launching" = 1 ]; then
+    pending=1
+    return 0
+  fi
+  watchdog_fired
+}
+trap on_term TERM
 guard_begin() {
   guard_n=$((guard_n + 1))
   tag=$$-$guard_n
@@ -212,10 +229,17 @@ nested_case() {
   if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ]; then
     mark=${XVFB_TEST_NESTED_MARK:-guard-$$-$(date +%s)}
     nested_marks="$nested_marks $mark"
-    [ -z "${XVFB_TEST_GATE:-}" ] || wait_file "$XVFB_TEST_GATE" 60  # test 13: the driver is held here, up but before it starts its child
+    if [ -n "${XVFB_TEST_GATE:-}" ]; then  # test 13: the driver is held here, up but before it starts its child
+      echo ready > "$XVFB_TEST_GATE.ready"  # tells test 13 it is at the gate
+      wait_file "$XVFB_TEST_GATE" 60
+    fi
     rm -f "$work/held-up"
+    launching=1
     XVFB_TEST_MARK="$mark" XVFB_TEST_SELF=1 XVFB_TEST_HOLD="$work/held-up" XVFB_TEST_LIMIT=90 sh "$here/test-xvfb-exec.sh" > /dev/null 2>&1 &
     inner=$!
+    nested_pids="$nested_pids $inner"
+    launching=0
+    [ "$pending" != 1 ] || watchdog_fired
     if wait_file "$work/held-up" 30; then
       before=$(marked_count "$mark")
       [ "$before" -ge 4 ] || fail "case 11: only $before process(es) of the held run carry the mark before the stop (setup error: expected the test, watcher, launcher, command and server)"
@@ -223,6 +247,7 @@ nested_case() {
       [ -z "${XVFB_TEST_NESTED_HOLD:-}" ] || wait_file "$work/never-written" 120  # driver run of test 12: stopped here, inside the wait
       kill -TERM "$inner"
       wait "$inner" 2> /dev/null
+      nested_pids=
       ticks=0
       left=$(marked_count "$mark")
       while [ "$left" != 0 ] && [ "$ticks" -lt 50 ]; do
@@ -237,6 +262,7 @@ nested_case() {
     else
       kill -TERM "$inner" 2> /dev/null
       wait "$inner" 2> /dev/null
+      nested_pids=
       reap_env "XVFB_TEST_MARK=$mark"
       fail "case 11: the held run did not start within 30 s (setup error)"
     fi
@@ -262,8 +288,12 @@ driver_case() {
   if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ] && [ -z "${XVFB_TEST_NESTED_ONLY:-}" ]; then
     dmark=${XVFB_TEST_C12_MARK:-outer-$$-$(date +%s)}
     nested_marks="$nested_marks $dmark-driver $dmark"
+    launching=1
     XVFB_TEST_MARK="$dmark-driver" XVFB_TEST_C12_ONLY= XVFB_TEST_C12_EARLY= XVFB_TEST_NESTED_ONLY=1 XVFB_TEST_NESTED_HOLD=1 XVFB_TEST_NESTED_MARK="$dmark" sh "$here/test-xvfb-exec.sh" > /dev/null 2>&1 &
     driven=$!
+    nested_pids="$nested_pids $driven"
+    launching=0
+    [ "$pending" != 1 ] || watchdog_fired
     want=5
     [ -z "${XVFB_TEST_C12_EARLY:-}" ] || want=1
     ticks=0
@@ -278,6 +308,7 @@ driver_case() {
       started=$(date +%s)
       kill -TERM "$driven"
       wait "$driven" 2> /dev/null
+      nested_pids=
       ticks=0
       left=$(marked_count "$dmark")
       while [ "$left" != 0 ] && [ "$ticks" -lt 50 ]; do
@@ -293,6 +324,7 @@ driver_case() {
     else
       kill -TERM "$driven" 2> /dev/null
       wait "$driven" 2> /dev/null
+      nested_pids=
       reap_all "XVFB_TEST_MARK=$dmark-driver"
       reap_all "XVFB_TEST_MARK=$dmark"
       fail "case 12: the nested run was not up within 30 s ($up marked process(es); setup error)"
@@ -547,9 +579,13 @@ driver_case
 if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ] && [ -z "${XVFB_TEST_NESTED_ONLY:-}" ] && [ -z "${XVFB_TEST_C12_ONLY:-}" ]; then
   rmark=stop-$$-$(date +%s)
   nested_marks="$nested_marks $rmark $rmark-c12-driver $rmark-c12"
-  rm -f "$work/gate"
+  rm -f "$work/gate" "$work/gate.ready"
+  launching=1
   XVFB_TEST_MARK="$rmark" XVFB_TEST_C12_ONLY=1 XVFB_TEST_C12_EARLY=1 XVFB_TEST_C12_MARK="$rmark-c12" XVFB_TEST_GATE="$work/gate" sh "$here/test-xvfb-exec.sh" > /dev/null 2>&1 &
   outer=$!
+  nested_pids="$nested_pids $outer"
+  launching=0
+  [ "$pending" != 1 ] || watchdog_fired
   ticks=0
   up=0
   while [ "$up" = 0 ] && [ "$ticks" -lt 300 ]; do
@@ -558,9 +594,10 @@ if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ] && [ -z "$
     up=$(marked_count "$rmark-c12-driver")
   done
   if [ "$up" != 0 ]; then
-    sleep 1  # the driver is waiting for the gate, the outer run holds in its wait
+    wait_file "$work/gate.ready" 30 || fail "case 13: the driver never reached its gate (setup error)"  # then the outer run holds in its wait
     kill -TERM "$outer"
     wait "$outer" 2> /dev/null
+    nested_pids=
     ticks=0
     left=$(($(marked_count "$rmark-c12-driver") + $(marked_count "$rmark-c12")))
     while [ "$left" != 0 ] && [ "$ticks" -lt 50 ]; do
@@ -573,6 +610,7 @@ if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ] && [ -z "$
   else
     kill -TERM "$outer" 2> /dev/null
     wait "$outer" 2> /dev/null
+    nested_pids=
     fail "case 13: the driver was not up within 30 s (setup error)"
   fi
   reap_all "XVFB_TEST_MARK=$rmark-c12-driver"
