@@ -138,30 +138,42 @@ settle
 [ "$(alive_servers)" = 0 ] && ! kill -0 "$(cat "$work/child")" 2>/dev/null && pass "and neither the command nor the server is left" || fail "something is left running after a stop"
 grep -q "told to stop" "$work/runner.log" && grep -q "command started" "$work/runner.log" && pass "the log names the phases" || fail "the phase log: $(cat "$work/runner.log")"
 
-# 7. Regression test "a_second_stop_during_cleanup_does_not_restart_it": a second TERM that arrives while the cleanup waits for the
-# stack dump is ignored. Without the `stopping` guard the handler runs the cleanup again inside the first, and the run lasts twice as
-# long and logs "told to stop" twice.
+# 7. Regression test "a_second_stop_during_cleanup_does_not_restart_it": a second TERM that arrives while the cleanup runs is ignored.
+# Without the `stopping` guard the handler runs the cleanup again inside the first and logs "told to stop" twice. The command makes the
+# timing certain: it notes SIGABRT and SIGTERM in files without ending, and holds until a release file appears (at most 15 s), so the
+# launcher is inside its cleanup (the 3 s dump wait, then the wait for the command) while the test works: it sends the second TERM
+# after the SIGABRT note and releases the command after the SIGTERM note, that is after the launcher's dump wait is over.
 fake 'echo 8 >&3; exec sleep 60'
 : > "$work/runner.log"
-rm -f "$work/child2"
+rm -f "$work/child2" "$work/abrt-received" "$work/term-received" "$work/release"
 PATH="$work/bin:$PATH" XVFB_EXEC_LOG="$work/runner.log" XVFB_EXEC_ABORT_DUMP=1 sh "$exec_script" 64x64x24 \
-  sh -c 'trap "" ABRT; echo $$ > '"$work"'/child2; while :; do sleep 0.1; done' &
+  sh -c 'trap "echo yes > '"$work"'/abrt-received" ABRT; trap "echo yes > '"$work"'/term-received" TERM; echo $$ > '"$work"'/child2; n=0; while [ ! -e '"$work"'/release ] && [ "$n" -lt 150 ]; do sleep 0.1; n=$((n + 1)); done' &
 launcher=$!
 if wait_file "$work/child2"; then
   started=$(date +%s)
   kill -TERM "$launcher"
-  sleep 1  # inside the 3 s the launcher waits for the stack dump
-  kill -TERM "$launcher"
-  status=0
-  wait "$launcher" || status=$?
-  elapsed=$(($(date +%s) - started))
-  told=$(grep -c "told to stop" "$work/runner.log")
-  settle
+  if wait_file "$work/abrt-received" 5; then
+    kill -TERM "$launcher"
+    # hold the command until the launcher has got through its dump wait to the SIGTERM (the first one, or without the guard the
+    # second one's nested cleanup after its own dump wait): until then the launcher is certainly inside the cleanup
+    wait_file "$work/term-received" 12 || fail "case 7: the launcher never sent SIGTERM to the command (setup error)"
+    echo yes > "$work/release"
+    status=0
+    wait "$launcher" || status=$?
+    elapsed=$(($(date +%s) - started))
+    told=$(grep -c "told to stop" "$work/runner.log")
+    settle
+  else
+    echo yes > "$work/release"
+    wait "$launcher" 2> /dev/null
+    fail "case 7: the launcher never sent SIGABRT after the first stop (setup error); the second-stop assertions were not run"
+    status=setup elapsed=0 told=0
+  fi
 else
   kill -TERM "$launcher" 2> /dev/null
   wait "$launcher" 2> /dev/null
-  fail "case 7: the command did not start within 20 s; the stop assertions were not run"
-  status=start elapsed=0 told=0
+  fail "case 7: the command did not start within 20 s (setup error); the stop assertions were not run"
+  status=setup elapsed=0 told=0
 fi
 [ "$status" = 143 ] && [ "$elapsed" -le 8 ] && [ "$told" = 1 ] && pass "a second stop during the cleanup does not restart it (status 143 in ${elapsed} s, one dump)" \
   || fail "second stop: status $status, ${elapsed} s, 'told to stop' logged $told time(s); expected 143, at most 8 s, once"
@@ -190,10 +202,10 @@ real_setsid=$(command -v setsid)
 printf '#!/bin/sh\necho up > "%s/setsid-up"\nsleep 6\nexec "%s" "$@"\n' "$work" "$real_setsid" > "$work/bin/setsid"
 chmod +x "$work/bin/setsid"
 rm -f "$work/setsid-up" "$work/late-command"
-started=$(date +%s)
 PATH="$work/bin:$PATH" timeout --foreground 60 sh "$exec_script" 64x64x24 sh -c 'echo started > '"$work"'/late-command; sleep 300' &
 launcher=$!
 if wait_file "$work/setsid-up"; then
+  started=$(date +%s)
   kill -TERM "$launcher"
   status=0
   wait "$launcher" || status=$?
