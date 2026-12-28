@@ -51,7 +51,19 @@ cleanup() {
   stop_pid "$server"
   rm -rf "$dir"
 }
-trap 'cleanup; exit 143' TERM INT HUP
+# A stop request that arrives between starting the server and recording its pid would find no pid to stop and leave the server
+# running: while `launching` is set the request is only noted, and acted on right after the pid is recorded.
+launching=0
+pending=0
+on_stop() {
+  if [ "$launching" = 1 ]; then
+    pending=1
+    return 0
+  fi
+  cleanup
+  exit 143
+}
+trap on_stop TERM INT HUP
 trap cleanup EXIT
 
 tries=0
@@ -59,8 +71,14 @@ display=
 while [ "$tries" -lt "${XVFB_EXEC_TRIES:-3}" ] && [ -z "$display" ]; do
   tries=$((tries + 1))
   : > "$dir/display"
+  launching=1
   Xvfb -displayfd 3 -nolisten tcp -screen 0 "$screen" 3> "$dir/display" > "$dir/xvfb.log" 2>&1 &
   server=$!
+  launching=0
+  if [ "$pending" = 1 ]; then
+    cleanup
+    exit 143
+  fi
   ticks=0
   while [ "$ticks" -lt "${XVFB_EXEC_TICKS:-150}" ]; do
     number=

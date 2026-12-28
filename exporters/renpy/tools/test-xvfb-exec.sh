@@ -79,9 +79,24 @@ out=$(run 64x64x24 sh -c 'echo "$DISPLAY"') && status=0 || status=$?
 [ "$status" = 0 ] && [ "$out" = ":6" ] && pass "a server that dies at start is replaced" || fail "dead server: status $status, output '$out'"
 
 # 5. A half-written number (no line feed yet) is not a display.
-fake 'printf 12 >&3; sleep 1; echo >&3; exec sleep 60'
+fake 'printf 1 >&3; sleep 1; echo 2 >&3; exec sleep 60'  # "1" alone is a valid number: only the line feed says it is complete
 out=$(run 64x64x24 sh -c 'echo "$DISPLAY"') && status=0 || status=$?
 [ "$out" = ":12" ] && pass "a number is read only when its line is complete" || fail "partial number: output '$out'"
+
+# 5b. A stop request that reaches the launcher while it starts the server (E42 review): the server must not be left running. The fake
+# server signals the launcher from inside itself; whether that lands before or after the launcher recorded the pid cannot be forced
+# from outside (the window is the few instructions between the fork and `server=$!`), so this runs many times and checks the outcome
+# either way. The deferred handling itself is the `launching` flag of xvfb-exec.sh.
+fake 'kill -TERM $PPID; exec sleep 60'
+bad=0
+for round in $(seq 1 30); do
+  run 64x64x24 sleep 30 >/dev/null 2>&1
+  status=$?
+  [ "$status" = 143 ] || bad=$((bad + 1))
+done
+sleep 1
+[ "$bad" = 0 ] && pass "a stop during the server start ends with 143 (30 runs)" || fail "a stop during the server start ended otherwise in $bad of 30 runs"
+[ "$(alive_servers)" = 0 ] && pass "and leaves no server running" || fail "a stop during the server start left $(alive_servers) server(s) running"
 
 # 6. A stop request ends the command and the server, and with XVFB_EXEC_ABORT_DUMP the command gets SIGABRT first.
 fake 'echo 7 >&3; exec sleep 60'

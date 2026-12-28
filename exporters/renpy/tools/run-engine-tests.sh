@@ -186,20 +186,39 @@ if want window; then
   check window
 fi
 
-# E42: the stack dump of a timed-out run is proved, not assumed: a real engine run is given 4 s (the audio testcase needs about 8), so it
-# is stopped in the middle of the script; the run must end with the status 124, and engine.log must hold the faulthandler's dump of
-# every thread with the frame of the game's own script.
+# E42: the stack dump of a timed-out run is proved, not assumed. The game idles and writes "ready" (label l4_hang); only then does the
+# runner end the run by its limit (SIGALRM to `timeout`, which it takes as its own timer firing: status 124, SIGTERM to the command),
+# so the display start and the engine's init are under their own bounds (the 600 s of `timeout` and 120 s for the marker) and never
+# count. The run must end with the status 124, and engine.log must hold the faulthandler's dump of every thread with the game's frame.
 if want timeout_dump; then
   prepare timeout_dump
-  L4_SCENARIO=audio engine timeout_dump 4 test l4_audio
-  dump_status=$(cat "$base/timeout_dump/status")
+  d=$base/timeout_dump
+  L4_OUT="$d/out" L4_RESULT="$d/result.txt" L4_SCENARIO=hang XVFB_EXEC_LOG="$d/runner.log" XVFB_EXEC_ABORT_DUMP=1 PYTHONFAULTHANDLER=1 \
+    timeout --foreground -k 30 600 sh "$work/tools/xvfb-exec.sh" 1280x720x24 "$sdk/renpy.sh" "$d/project" run > "$d/engine.log" 2>&1 &
+  limit_pid=$!
+  ticks=0
+  until grep -q '^ready' "$d/result.txt" 2>/dev/null; do
+    ticks=$((ticks + 1))
+    if [ "$ticks" -gt 600 ] || ! kill -0 "$limit_pid" 2>/dev/null; then
+      echo "level 4 timeout_dump: the game never reported ready" >&2
+      kill -TERM "$limit_pid" 2>/dev/null || true
+      cat "$d/runner.log" >&2
+      tail -n 40 "$d/engine.log" >&2
+      exit 1
+    fi
+    sleep 0.2
+  done
+  sleep 1
+  kill -ALRM "$limit_pid"
+  dump_status=0
+  wait "$limit_pid" || dump_status=$?
   [ "$dump_status" = 124 ] || { echo "level 4 timeout_dump: the run ended with status $dump_status, expected 124 (the limit)" >&2; exit 1; }
-  grep -q "^Current thread 0x" "$base/timeout_dump/engine.log" && grep -q "^Thread 0x" "$base/timeout_dump/engine.log" \
-    && grep -q 'File "game/level4.rpy", line [0-9]* in <module>' "$base/timeout_dump/engine.log" \
-    && grep -q "told to stop" "$base/timeout_dump/runner.log" || {
+  grep -q "^Current thread 0x" "$d/engine.log" && grep -q "^Thread 0x" "$d/engine.log" \
+    && grep -q 'File "game/level4.rpy", line [0-9]* in <module>' "$d/engine.log" \
+    && grep -q "told to stop" "$d/runner.log" || {
     echo "level 4 timeout_dump: a timed-out run left no stack dump of every thread with the game's frame in engine.log" >&2
-    cat "$base/timeout_dump/runner.log" >&2
-    tail -n 40 "$base/timeout_dump/engine.log" >&2
+    cat "$d/runner.log" >&2
+    tail -n 40 "$d/engine.log" >&2
     exit 1
   }
   echo "level 4 timeout_dump: ok (status 124, every thread's stack and the game's frame in engine.log)"

@@ -76,10 +76,19 @@ label start:
         jump l4_window
     if scenario == "tags":
         jump l4_tags
+    if scenario == "hang":
+        jump l4_hang
     if scenario == "release":
         $ l4_note("start=%r" % (shipcheck.start(),))
     $ renpy.music.play("audio/a.wav", channel="sound")
     $ renpy.pause(1.0, hard=True)
+    $ renpy.quit()
+
+# E42: the game is up and idle. The runner waits for the line "ready" in the result file, and only then ends the run by its limit, so the
+# short deadline of the timeout_dump scenario never counts the display start or the engine's init.
+label l4_hang:
+    $ l4_note("ready")
+    $ renpy.pause(300, hard=True)
     $ renpy.quit()
 
 label l4_audio:
