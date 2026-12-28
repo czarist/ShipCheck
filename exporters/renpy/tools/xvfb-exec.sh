@@ -46,33 +46,42 @@ stop_pid() {
   wait "$1" 2>/dev/null || true
 }
 
-# stop_group <leader>: ends the command started with `setsid`, every wait bounded (5 s after SIGTERM, then SIGKILL, then a reap that
-# cannot block because the process is killed). The leader's pid is the group's id once `setsid` has run; a stop that arrives before
-# that (between the fork and the `setsid` call) finds no group, so each signal goes to the group and to the pid.
+# stop_group <leader> [reaped]: ends the command started with `setsid`, every wait bounded (5 s after SIGTERM, then SIGKILL, then a
+# reap that cannot block because the process is killed). The leader's pid is the group's id once `setsid` has run; a stop that
+# arrives before that (between the fork and the `setsid` call) finds no group, so each signal goes to the group and to the pid.
+# Recycled ids: while the leader is not reaped (`wait` has not returned for it) its pid cannot be given to another process, and a
+# group id in use cannot be given to a new process either, so every signal above lands on our own. Once `wait` has reaped the leader
+# (`reaped` given) the pid is never signalled again and only the group is, which exists only while a descendant lives; `child` and
+# `server` are set to 0 after they are stopped, so the EXIT trap's second cleanup signals nothing.
 stop_group() {
   [ "$1" != 0 ] || return 0
   kill -s TERM -- "-$1" 2> /dev/null || true
-  kill -s TERM "$1" 2> /dev/null || true
+  [ -n "${2:-}" ] || kill -s TERM "$1" 2> /dev/null || true
   count=0
-  while { kill -s 0 -- "-$1" 2> /dev/null || kill -s 0 "$1" 2> /dev/null; } && [ "$count" -lt 25 ]; do
+  while { kill -s 0 -- "-$1" 2> /dev/null || { [ -z "${2:-}" ] && kill -s 0 "$1" 2> /dev/null; }; } && [ "$count" -lt 25 ]; do
     sleep 0.2
     count=$((count + 1))
   done
   kill -s KILL -- "-$1" 2> /dev/null || true
-  kill -s KILL "$1" 2> /dev/null || true
-  wait "$1" 2> /dev/null || true
+  if [ -z "${2:-}" ]; then
+    kill -s KILL "$1" 2> /dev/null || true
+    wait "$1" 2> /dev/null || true
+  fi
 }
 
+reaped=
 cleanup() {
   if [ "$child" != 0 ]; then
-    if [ -n "${XVFB_EXEC_ABORT_DUMP:-}" ] && kill -0 "$child" 2>/dev/null; then
+    if [ -n "${XVFB_EXEC_ABORT_DUMP:-}" ] && [ -z "$reaped" ] && kill -0 "$child" 2>/dev/null; then
       log "told to stop: the command gets SIGABRT for a stack dump"
       kill -ABRT "$child" 2>/dev/null || true
       sleep 3
     fi
-    stop_group "$child"
+    stop_group "$child" "$reaped"
+    child=0
   fi
   stop_pid "$server"
+  server=0
   rm -rf "$dir"
 }
 # A stop request that arrives between starting the server and recording its pid would find no pid to stop and leave the server
@@ -86,7 +95,10 @@ on_stop() {
     return 0
   fi
   # a second request during the cleanup (the dump waits 3 s) must not start it over
-  [ "$stopping" = 0 ] || return 0
+  if [ "$stopping" != 0 ]; then
+    log "stop ignored: cleanup already running"
+    return 0
+  fi
   stopping=1
   cleanup
   exit 143
@@ -163,7 +175,8 @@ fi
 log "command started: $1"
 status=0
 wait "$child" || status=$?
+reaped=1
 log "command ended with status $status"
-stop_group "$child"
+stop_group "$child" reaped
 child=0
 exit "$status"

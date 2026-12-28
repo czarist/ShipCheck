@@ -7,7 +7,7 @@ set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
 exec_script=${XVFB_EXEC_UNDER_TEST:-$here/xvfb-exec.sh}  # another script may be put under the same checks (the E42 red run used an xvfb-run shim)
-limit=${XVFB_TEST_LIMIT:-60}
+limit=${XVFB_TEST_LIMIT:-90}  # the watchdog of each case, in seconds
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/bin"
@@ -21,8 +21,64 @@ pass() {
   echo "  ok    $1"
 }
 
+# The watchdog (every launcher run is under one, independent of the code under test): `guard_begin` tags the run (the tag goes into the
+# environment of the launcher, so of everything it starts: the command, the fake server) and starts a background watcher; if the case
+# is not finished within `limit` seconds the watcher kills every process that carries the tag. `guard_end` stops the watcher and, if it
+# had to act, fails the whole test at once ("the launcher hung"). `fake` begins a case, so every case is guarded.
+tag=none
+main=$$
+guard_n=0
+guard_open=
+reap_tagged() {
+  for env in /proc/[0-9]*/environ; do
+    victim=${env#/proc/}
+    victim=${victim%/environ}
+    [ "$victim" != "$$" ] || continue
+    if tr '\0' '\n' < "$env" 2> /dev/null | grep -qx "XVFB_TEST_TAG=$1"; then
+      kill -KILL "$victim" 2> /dev/null || true
+    fi
+  done
+}
+watchdog_fired() {
+  echo "  FAIL  the launcher did not finish within ${limit} s: killed by the watchdog (it, the command and the server)" >&2
+  echo "test-xvfb-exec: stopped by the watchdog" >&2
+  exit 1
+}
+trap watchdog_fired TERM
+guard_begin() {
+  guard_n=$((guard_n + 1))
+  tag=$$-$guard_n
+  guard_open=1
+  rm -f "$work/guard-done" "$work/guard-expired"
+  (
+    t=$tag
+    n=0
+    while [ ! -e "$work/guard-done" ] && [ "$n" -lt $((limit * 10)) ]; do
+      sleep 0.1
+      n=$((n + 1))
+    done
+    if [ ! -e "$work/guard-done" ]; then
+      echo expired > "$work/guard-expired"
+      reap_tagged "$t"
+      kill -TERM "$main" 2> /dev/null  # the test itself stops at once, whatever loop it is in
+    fi
+  ) &
+  guard_pid=$!
+}
+guard_end() {
+  [ -n "$guard_open" ] || return 0
+  guard_open=
+  : > "$work/guard-done"
+  wait "$guard_pid" 2> /dev/null
+  if [ -e "$work/guard-expired" ]; then
+    watchdog_fired
+  fi
+}
+
 # fake <body>: an `Xvfb` that records its pid, then does what the body says. $3 is the file descriptor of `-displayfd`.
 fake() {
+  guard_end
+  guard_begin
   printf '#!/bin/sh\necho $$ >> "%s/servers"\n%s\n' "$work" "$1" > "$work/bin/Xvfb"
   chmod +x "$work/bin/Xvfb"
   : > "$work/servers"
@@ -46,6 +102,16 @@ wait_file() {
   [ -s "$1" ]
 }
 
+# wait_log <text> [seconds]: a bounded wait for a line of the launcher's phase log.
+wait_log() {
+  ticks=0
+  while ! grep -q "$1" "$work/runner.log" 2> /dev/null && [ "$ticks" -lt $((${2:-20} * 10)) ]; do
+    sleep 0.1
+    ticks=$((ticks + 1))
+  done
+  grep -q "$1" "$work/runner.log" 2> /dev/null
+}
+
 # settle: a bounded wait until no fake server is alive.
 settle() {
   ticks=0
@@ -56,7 +122,7 @@ settle() {
 }
 
 run() {
-  PATH="$work/bin:$PATH" XVFB_EXEC_LOG="$work/runner.log" timeout "$limit" sh "$exec_script" "$@"
+  PATH="$work/bin:$PATH" XVFB_EXEC_LOG="$work/runner.log" XVFB_TEST_TAG="$tag" sh "$exec_script" "$@"
 }
 
 # 0. Why `xvfb-run` could hang: the shell loses a trapped signal that arrives before its `wait` begins (a measurement, not a check of
@@ -121,7 +187,7 @@ settle
 fake 'echo 7 >&3; exec sleep 60'
 rm -f "$work/aborted"
 rm -f "$work/child"
-PATH="$work/bin:$PATH" XVFB_EXEC_LOG="$work/runner.log" XVFB_EXEC_ABORT_DUMP=1 timeout --foreground 120 sh "$exec_script" 64x64x24 \
+PATH="$work/bin:$PATH" XVFB_EXEC_LOG="$work/runner.log" XVFB_EXEC_ABORT_DUMP=1 XVFB_TEST_TAG="$tag" timeout --foreground 120 sh "$exec_script" 64x64x24 \
   sh -c 'trap "echo yes > '"$work"'/aborted; exit 9" ABRT; echo $$ > '"$work"'/child; while :; do sleep 0.1; done' &
 limit=$!
 if wait_file "$work/child"; then
@@ -146,7 +212,7 @@ grep -q "told to stop" "$work/runner.log" && grep -q "command started" "$work/ru
 fake 'echo 8 >&3; exec sleep 60'
 : > "$work/runner.log"
 rm -f "$work/child2" "$work/abrt-received" "$work/term-received" "$work/release"
-PATH="$work/bin:$PATH" XVFB_EXEC_LOG="$work/runner.log" XVFB_EXEC_ABORT_DUMP=1 sh "$exec_script" 64x64x24 \
+PATH="$work/bin:$PATH" XVFB_EXEC_LOG="$work/runner.log" XVFB_EXEC_ABORT_DUMP=1 XVFB_TEST_TAG="$tag" sh "$exec_script" 64x64x24 \
   sh -c 'trap "echo yes > '"$work"'/abrt-received" ABRT; trap "echo yes > '"$work"'/term-received" TERM; echo $$ > '"$work"'/child2; n=0; while [ ! -e '"$work"'/release ] && [ "$n" -lt 150 ]; do sleep 0.1; n=$((n + 1)); done' &
 launcher=$!
 if wait_file "$work/child2"; then
@@ -154,6 +220,8 @@ if wait_file "$work/child2"; then
   kill -TERM "$launcher"
   if wait_file "$work/abrt-received" 5; then
     kill -TERM "$launcher"
+    # the launcher says it ignored the repeated stop: without that line the guard was not exercised (a setup failure, never a pass)
+    wait_log "stop ignored: cleanup already running" 12 || { fail "case 7: the launcher never logged that it ignored the second stop"; setup_failed=1; }
     # hold the command until the launcher has got through its dump wait to the SIGTERM (the first one, or without the guard the
     # second one's nested cleanup after its own dump wait): until then the launcher is certainly inside the cleanup
     wait_file "$work/term-received" 12 || fail "case 7: the launcher never sent SIGTERM to the command (setup error)"
@@ -175,14 +243,14 @@ else
   fail "case 7: the command did not start within 20 s (setup error); the stop assertions were not run"
   status=setup elapsed=0 told=0
 fi
-[ "$status" = 143 ] && [ "$elapsed" -le 8 ] && [ "$told" = 1 ] && pass "a second stop during the cleanup does not restart it (status 143 in ${elapsed} s, one dump)" \
-  || fail "second stop: status $status, ${elapsed} s, 'told to stop' logged $told time(s); expected 143, at most 8 s, once"
+[ -z "${setup_failed:-}" ] && [ "$status" = 143 ] && [ "$elapsed" -le 8 ] && [ "$told" = 1 ] && pass "a second stop during the cleanup does not restart it (status 143 in ${elapsed} s, one dump)" \
+  || fail "second stop (or its acknowledgement line): status $status, ${elapsed} s, 'told to stop' logged $told time(s); expected 143, at most 8 s, once"
 [ "$(alive_servers)" = 0 ] && ! kill -0 "$(cat "$work/child2")" 2>/dev/null && pass "and neither the server nor the command is left" || fail "something is left after the second stop"
 
 # 8. A stop ends the descendants of the command too (its process group), not only the command.
 fake 'echo 9 >&3; exec sleep 60'
 rm -f "$work/grandchild"
-PATH="$work/bin:$PATH" timeout --foreground 120 sh "$exec_script" 64x64x24 sh -c 'sleep 300 & echo $! > '"$work"'/grandchild; wait' &
+PATH="$work/bin:$PATH" XVFB_TEST_TAG="$tag" timeout --foreground 120 sh "$exec_script" 64x64x24 sh -c 'sleep 300 & echo $! > '"$work"'/grandchild; wait' &
 limit=$!
 if wait_file "$work/grandchild"; then
   kill -ALRM "$limit"
@@ -202,7 +270,7 @@ real_setsid=$(command -v setsid)
 printf '#!/bin/sh\necho up > "%s/setsid-up"\nsleep 6\nexec "%s" "$@"\n' "$work" "$real_setsid" > "$work/bin/setsid"
 chmod +x "$work/bin/setsid"
 rm -f "$work/setsid-up" "$work/late-command"
-PATH="$work/bin:$PATH" timeout --foreground 60 sh "$exec_script" 64x64x24 sh -c 'echo started > '"$work"'/late-command; sleep 300' &
+PATH="$work/bin:$PATH" XVFB_TEST_TAG="$tag" timeout --foreground 60 sh "$exec_script" 64x64x24 sh -c 'echo started > '"$work"'/late-command; sleep 300' &
 launcher=$!
 if wait_file "$work/setsid-up"; then
   started=$(date +%s)
@@ -237,8 +305,25 @@ if len(sys.argv) > 1:
 PYEND
 python=/opt/renpy/lib/py3-linux-x86_64/python
 rm -f "$work/bin/Xvfb"  # the real server from here on
-out=$(timeout 60 sh "$exec_script" 64x64x24 "$python" -I "$work/connect.py" both 2>/dev/null) || true
+guard_end
+guard_begin
+out=$(XVFB_TEST_TAG="$tag" sh "$exec_script" 64x64x24 "$python" -I "$work/connect.py" both 2>/dev/null) || true
 [ "$out" = "with:True without:False" ] && pass "a client with the run's cookie connects and one without it is refused" || fail "authorisation: '$out'"
+
+guard_end
+
+# 10. The watchdog itself: a launcher that ignores every stop and never ends must fail the test within the bound, not hang it. This
+# test is run again with such a launcher put under the same checks and a 3 s watchdog; the outer `timeout` is the only other bound.
+if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ]; then
+  printf '#!/bin/sh\ntrap "" TERM INT HUP\nwhile :; do sleep 1; done\n' > "$work/hang-launcher.sh"
+  started=$(date +%s)
+  hang_out=$(XVFB_TEST_SELF=1 XVFB_EXEC_UNDER_TEST="$work/hang-launcher.sh" XVFB_TEST_LIMIT=3 timeout 60 sh "$here/test-xvfb-exec.sh" 2>&1)
+  hang_status=$?
+  elapsed=$(($(date +%s) - started))
+  [ "$hang_status" = 1 ] && [ "$elapsed" -le 30 ] && printf '%s' "$hang_out" | grep -q "killed by the watchdog" \
+    && pass "a launcher that never ends fails the test within the bound (${elapsed} s), it does not hang it" \
+    || fail "the watchdog: a launcher that never ends gave status $hang_status after ${elapsed} s"
+fi
 
 if [ "$failures" != 0 ]; then
   echo "test-xvfb-exec: $failures check(s) failed" >&2
