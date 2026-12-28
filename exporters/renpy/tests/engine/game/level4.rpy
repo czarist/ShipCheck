@@ -6,9 +6,14 @@
 default l4_done = False
 
 init python:
+    import faulthandler
     import gc
     import os
     import time
+
+    # E42: a run that hits its limit is sent SIGABRT by tools/xvfb-exec.sh first; with this on, Python writes the stack of every thread
+    # to the engine's output (stderr, engine.log) before the process ends, so a hang names the call it stopped in.
+    faulthandler.enable()
 
     import shipcheck.settings as shipcheck_settings
 
@@ -71,10 +76,19 @@ label start:
         jump l4_window
     if scenario == "tags":
         jump l4_tags
+    if scenario == "hang":
+        jump l4_hang
     if scenario == "release":
         $ l4_note("start=%r" % (shipcheck.start(),))
     $ renpy.music.play("audio/a.wav", channel="sound")
     $ renpy.pause(1.0, hard=True)
+    $ renpy.quit()
+
+# E42: the game is up and idle. The runner waits for the line "ready" in the result file, and only then ends the run by its limit, so the
+# short deadline of the timeout_dump scenario never counts the display start or the engine's init.
+label l4_hang:
+    $ l4_note("ready")
+    $ renpy.pause(300, hard=True)
     $ renpy.quit()
 
 label l4_audio:
