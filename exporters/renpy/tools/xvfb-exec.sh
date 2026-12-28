@@ -13,6 +13,13 @@
 #                         the engine's faulthandler (PYTHONFAULTHANDLER=1) answers with the stack of every thread, then SIGKILL. Run it
 #                         under `timeout --foreground`: plain `timeout` also signals the whole process group, and the command would
 #                         die of the SIGTERM before it saw the SIGABRT
+# Like xvfb-run, the display has an X11 authorisation cookie of its own (`-auth`, a random MIT-MAGIC-COOKIE-1 in a file of the run's
+# private folder, handed to the command as XAUTHORITY and never printed): a process that cannot read the file is refused. The number
+# of the display is known only after the start, so the server's file is written first with a placeholder entry (the server reads the
+# cookie and ignores the display number of an entry) and the entry for the real number is added once it is known, for the clients.
+# The command is started in a session and process group of its own (`setsid`), so a stop ends its descendants too (SIGTERM, then
+# SIGKILL to the group). Descendants that leave the group themselves, and any left after the command has ended on its own, are
+# stopped only by the end of the container.
 # Status 125: no server came up. A stop request (TERM, INT, HUP) ends with 143.
 set -u
 
@@ -39,14 +46,27 @@ stop_pid() {
   wait "$1" 2>/dev/null || true
 }
 
+# stop_group <leader>: SIGTERM, then SIGKILL, to the process group the leader made with `setsid` (its pid is the group's id).
+stop_group() {
+  [ "$1" != 0 ] || return 0
+  kill -s TERM -- "-$1" 2>/dev/null || { wait "$1" 2>/dev/null || true; return 0; }
+  count=0
+  while kill -s 0 -- "-$1" 2>/dev/null && [ "$count" -lt 25 ]; do
+    sleep 0.2
+    count=$((count + 1))
+  done
+  kill -s KILL -- "-$1" 2>/dev/null || true
+  wait "$1" 2>/dev/null || true
+}
+
 cleanup() {
-  if [ "$child" != 0 ] && kill -0 "$child" 2>/dev/null; then
-    if [ -n "${XVFB_EXEC_ABORT_DUMP:-}" ]; then
+  if [ "$child" != 0 ]; then
+    if [ -n "${XVFB_EXEC_ABORT_DUMP:-}" ] && kill -0 "$child" 2>/dev/null; then
       log "told to stop: the command gets SIGABRT for a stack dump"
       kill -ABRT "$child" 2>/dev/null || true
       sleep 3
     fi
-    stop_pid "$child"
+    stop_group "$child"
   fi
   stop_pid "$server"
   rm -rf "$dir"
@@ -70,13 +90,24 @@ on_stop() {
 trap on_stop TERM INT HUP
 trap cleanup EXIT
 
+cookie=$(mcookie 2> /dev/null) || cookie=
+[ -n "$cookie" ] || cookie=$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')
+auth=$dir/Xauthority
+# add_cookie <display>: one entry of the run's file; the cookie goes in through stdin, never through an argument or the output
+add_cookie() {
+  xauth -f "$auth" source - > /dev/null 2>&1 << XAUTH_END
+add $1 . $cookie
+XAUTH_END
+}
+add_cookie :0 || { echo "xvfb-exec: the authorisation file could not be written" >&2; exit 125; }
+
 tries=0
 display=
 while [ "$tries" -lt "${XVFB_EXEC_TRIES:-3}" ] && [ -z "$display" ]; do
   tries=$((tries + 1))
   : > "$dir/display"
   launching=1
-  Xvfb -displayfd 3 -nolisten tcp -screen 0 "$screen" 3> "$dir/display" > "$dir/xvfb.log" 2>&1 &
+  Xvfb -displayfd 3 -nolisten tcp -auth "$auth" -screen 0 "$screen" 3> "$dir/display" > "$dir/xvfb.log" 2>&1 &
   server=$!
   launching=0
   if [ "$pending" = 1 ]; then
@@ -111,12 +142,13 @@ if [ -z "$display" ]; then
   echo "xvfb-exec: no server after $tries tries" >&2
   exit 125
 fi
+add_cookie "$display" || { echo "xvfb-exec: the authorisation file could not be written" >&2; exit 125; }
 log "server up on $display (try $tries)"
 
 # The command runs as a background job (stdin /dev/null, SIGINT and SIGQUIT ignored), where xvfb-run ran it in the foreground.
 # Started the way the server is: a stop request between the fork and `child=$!` is only noted, then acted on with the pid known.
 launching=1
-DISPLAY=$display "$@" 3>&- &
+DISPLAY=$display XAUTHORITY=$auth setsid "$@" 3>&- &
 child=$!
 launching=0
 if [ "$pending" = 1 ]; then
@@ -128,5 +160,6 @@ log "command started: $1"
 status=0
 wait "$child" || status=$?
 log "command ended with status $status"
+stop_group "$child"
 child=0
 exit "$status"

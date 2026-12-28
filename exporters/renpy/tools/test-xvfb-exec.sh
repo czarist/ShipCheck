@@ -110,6 +110,53 @@ sleep 1
 [ "$(alive_servers)" = 0 ] && ! kill -0 "$(cat "$work/child")" 2>/dev/null && pass "and neither the command nor the server is left" || fail "something is left running after a stop"
 grep -q "told to stop" "$work/runner.log" && grep -q "command started" "$work/runner.log" && pass "the log names the phases" || fail "the phase log: $(cat "$work/runner.log")"
 
+# 7. Regression test "a_second_stop_during_cleanup_does_not_restart_it": a second TERM that arrives while the cleanup waits for the
+# stack dump is ignored. Without the `stopping` guard the handler runs the cleanup again inside the first, and the run lasts twice as
+# long and logs "told to stop" twice.
+fake 'echo 8 >&3; exec sleep 60'
+: > "$work/runner.log"
+PATH="$work/bin:$PATH" XVFB_EXEC_LOG="$work/runner.log" XVFB_EXEC_ABORT_DUMP=1 sh "$exec_script" 64x64x24 \
+  sh -c 'trap "" ABRT; echo $$ > '"$work"'/child2; while :; do sleep 0.1; done' &
+launcher=$!
+sleep 1.5
+started=$(date +%s)
+kill -TERM "$launcher"
+sleep 1
+kill -TERM "$launcher"
+wait "$launcher"
+status=$?
+elapsed=$(($(date +%s) - started))
+told=$(grep -c "told to stop" "$work/runner.log")
+sleep 1
+[ "$status" = 143 ] && [ "$elapsed" -le 8 ] && [ "$told" = 1 ] && pass "a second stop during the cleanup does not restart it (status 143 in ${elapsed} s, one dump)" \
+  || fail "second stop: status $status, ${elapsed} s, 'told to stop' logged $told time(s); expected 143, at most 8 s, once"
+[ "$(alive_servers)" = 0 ] && ! kill -0 "$(cat "$work/child2")" 2>/dev/null && pass "and neither the server nor the command is left" || fail "something is left after the second stop"
+
+# 8. A stop ends the descendants of the command too (its process group), not only the command.
+fake 'echo 9 >&3; exec sleep 60'
+rm -f "$work/grandchild"
+PATH="$work/bin:$PATH" timeout --foreground 2 sh "$exec_script" 64x64x24 sh -c 'sleep 300 & echo $! > '"$work"'/grandchild; wait'
+sleep 1
+[ -s "$work/grandchild" ] && ! kill -0 "$(cat "$work/grandchild")" 2>/dev/null && pass "a stop ends a descendant of the command" || fail "a descendant of the command is left running"
+
+# 9. The display has an authorisation cookie of its own (real Xvfb; no X client tool is installed in the image, so the check talks
+# to the display through libX11 with the engine's own Python): the command, given XAUTHORITY, connects; a client without the cookie
+# is refused.
+cat > "$work/connect.py" <<'PYEND'
+import ctypes, ctypes.util, os, sys
+lib = ctypes.CDLL(ctypes.util.find_library("X11"))
+lib.XOpenDisplay.restype = ctypes.c_void_p
+lib.XOpenDisplay.argtypes = [ctypes.c_char_p]
+opened = lib.XOpenDisplay(os.environ["DISPLAY"].encode()) is not None
+if len(sys.argv) > 1:
+    os.environ["XAUTHORITY"] = "/dev/null"
+    print("with:%s without:%s" % (opened, lib.XOpenDisplay(os.environ["DISPLAY"].encode()) is not None))
+PYEND
+python=/opt/renpy/lib/py3-linux-x86_64/python
+rm -f "$work/bin/Xvfb"  # the real server from here on
+out=$(timeout 60 sh "$exec_script" 64x64x24 "$python" -I "$work/connect.py" both 2>/dev/null) || true
+[ "$out" = "with:True without:False" ] && pass "a client with the run's cookie connects and one without it is refused" || fail "authorisation: '$out'"
+
 if [ "$failures" != 0 ]; then
   echo "test-xvfb-exec: $failures check(s) failed" >&2
   exit 1
