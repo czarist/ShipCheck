@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Added
 
-- E48: design of a MonoGame and FNA exporter, `docs/exporters.md` 0.5.0 section 15 (draft, not approved; no code): target, reuse of the Unity C# core, the seven formats, headless probes of both frameworks, licences, decisions EX-55 to EX-62 and the proposed tasks.
+- E48: design of a MonoGame and FNA exporter, `docs/exporters.md` 0.5.0 section 15 (approved by the owner, `DECISIONS.md` #60; no code): target, reuse of the Unity C# core, the seven formats, headless probes of both frameworks, licences, decisions EX-55 to EX-62 and the proposed tasks.
 
 ### Fixed
 
