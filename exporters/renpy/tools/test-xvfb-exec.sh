@@ -84,19 +84,12 @@ proc_start() {
 }
 # reap_marks: every recorded nested mark, in the order recorded (parents before the children they may start), in full passes repeated
 # (bounded) until one pass over all of them finds nothing alive: a process started during the cleanup by a parent not yet killed is
-# caught by the next pass. XVFB_TEST_GATE (test 13 only) is touched after the first mark of the first pass, then the cleanup waits 1 s:
-# it releases a driver held before it starts its child, so that the child appears while the cleanup runs.
+# caught by the next pass.
 reap_marks() {
   rounds=0
   while [ "$rounds" -lt 5 ]; do
-    first=1
     for nested in $nested_marks; do
       reap_env "XVFB_TEST_MARK=$nested"
-      if [ -n "$first" ] && [ "$rounds" = 0 ] && [ -n "${XVFB_TEST_GATE:-}" ]; then
-        echo go > "$XVFB_TEST_GATE"
-        sleep 1
-      fi
-      first=
     done
     alive=0
     for nested in $nested_marks; do
@@ -113,6 +106,12 @@ reap_marks() {
 cleanup_test() {
   # a nested run of this test (cases 10 and 11), whether or not a guard is open: its mark is recorded before it starts, so a stop at any
   # point finds it, and every process of it (the test, its watcher, launcher, server, command) carries the mark
+  # test 13 only (XVFB_TEST_GATE): the driver held before it starts its child is released first, and the cleanup waits (bounded) for the
+  # child's marker, so the child really exists when the pid kill and the mark passes below run; outside the hook nothing changes
+  if [ -n "${XVFB_TEST_GATE:-}" ] && [ -n "$nested_pids" ]; then
+    echo go > "$XVFB_TEST_GATE"
+    wait_file "$XVFB_TEST_GATE.child" 10 || true
+  fi
   for nested in $nested_pids; do
     pid=${nested%%:*}
     started_at=${nested#*:}
@@ -285,6 +284,9 @@ nested_case() {
 
 # The held case of test 11 (XVFB_TEST_HOLD=<file>, only in the run test 11 starts, which the driver run of test 12 reaches too): one guarded launcher, then the test waits on it with
 # the shell's `wait`, where a stop request is acted on at once. The command writes the file when it is up.
+if [ -n "${XVFB_TEST_GATE:-}" ] && [ -n "${XVFB_TEST_HOLD:-}" ]; then
+  echo child > "$XVFB_TEST_GATE.child"  # test 13: the child run says it started (the cleanup of the stopped outer run waits for this)
+fi
 if [ -n "${XVFB_TEST_HOLD:-}" ]; then
   fake 'echo 99 >&3; exec sleep 300'
   run 64x64x24 sh -c 'echo up > "$1"; exec sleep 300' sh "$XVFB_TEST_HOLD" > /dev/null 2>&1 &
@@ -593,7 +595,7 @@ driver_case
 if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ] && [ -z "${XVFB_TEST_NESTED_ONLY:-}" ] && [ -z "${XVFB_TEST_C12_ONLY:-}" ]; then
   rmark=stop-$$-$(date +%s)
   nested_marks="$nested_marks $rmark $rmark-c12-driver $rmark-c12"
-  rm -f "$work/gate" "$work/gate.ready"
+  rm -f "$work/gate" "$work/gate.ready" "$work/gate.child"
   launching=1
   XVFB_TEST_MARK="$rmark" XVFB_TEST_C12_ONLY=1 XVFB_TEST_C12_EARLY=1 XVFB_TEST_C12_MARK="$rmark-c12" XVFB_TEST_GATE="$work/gate" sh "$here/test-xvfb-exec.sh" > /dev/null 2>&1 &
   outer=$!
@@ -619,7 +621,8 @@ if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ] && [ -z "$
       ticks=$((ticks + 1))
       left=$(($(marked_count "$rmark-c12-driver") + $(marked_count "$rmark-c12")))
     done
-    [ "$left" = 0 ] && [ -e "$work/gate" ] && pass "a stop before the driver starts its child leaves no child (gate released during the cleanup, nothing alive)" \
+    [ -s "$work/gate.child" ] || fail "case 13: the child never started during the cleanup (setup error; the zero below proves nothing)"
+    [ "$left" = 0 ] && [ -s "$work/gate.child" ] && pass "a stop before the driver starts its child leaves no child (gate released during the cleanup, nothing alive)" \
       || fail "the stopped run left $left process(es) of its driver or child alive (gate touched: $([ -e "$work/gate" ] && echo yes || echo no))"
   else
     kill -TERM "$outer" 2> /dev/null
