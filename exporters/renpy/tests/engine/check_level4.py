@@ -28,6 +28,18 @@ def status_problem(status, scenario):
     return ""
 
 
+def the_scenario_was_entered_once(result, scenario, expect):
+    """E46: `renpy.sh test` starts the game at `label start`, which jumps to the scenario, and the testcase jumped there again: every
+    run entered it twice (a second `start=` line, extra audio plays, and the visual call twice when the jumps were 0.7 s apart). The
+    scenario writes "entered" on every entry. `audio` writes it once, after one "start label". `reload` writes each twice: its
+    `renpy.rollback(checkpoints=1)` goes back past the label jump and runs the start of the game again (measured), and result.txt is
+    not rolled back; an entry that did not come from `label start` leaves more "entered" than "start label" lines."""
+    lines = result.split("\n")
+    starts, entries = lines.count("start label"), lines.count("entered")
+    wanted = 2 if scenario == "reload" else 1
+    expect(starts == wanted and entries == wanted, "the_scenario_was_entered_once: %d of 'start label' and %d of 'entered', expected %d of each" % (starts, entries, wanted))
+
+
 def checks_ui(folder, out, expect, log, result, size):
     """The UI export of the real engine (E29): the testcase `shipcheck_export_ui` showed the declared screen at the virtual size
     (`size`, what `config.screen_width` by `config.screen_height` said at init), walked it and wrote the contrast and the layout
@@ -271,6 +283,9 @@ def main(argv):
     expect(spools == [], "no spool file is left behind")
     print("  engine exit status %s" % status)
 
+    if scenario in ("audio", "reload"):
+        the_scenario_was_entered_once(result, scenario, expect)
+
     if scenario == "audio":
         expect("start=[]" in result and "stop={" in result, "the session started and stopped")
         cost = [line for line in result.split("\n") if line.startswith("objects_cost_us=")]
@@ -288,7 +303,7 @@ def main(argv):
         starts = [row[0] for row in step]
         expect(len(starts) >= 3 and starts[1] - starts[0] < 150000, "the first play of a looped file is two rows less than 150 ms apart: %s" % starts[:3])
         expect(len(starts) >= 3 and starts[2] - starts[1] >= 250000, "and the next row comes with the next repeat (the file is 400 ms long): %s" % starts[:3])
-        expect(len(door) >= 2, "a one-shot file and a queued file each reached the callback (door rows >= 2)")
+        expect(len(door) == 2, "a one-shot file and a queued file each reached the callback once (door rows == 2)")
         expect(len(step) >= 3, "a looped file reaches the callback again at each repeat, and a queued one when opened (step rows >= 3)")
         expect(len(alarm) == 1 and alarm[0][2] == 3, "the explicit cue with a sector 3 (90 degrees) is one row")
         times = [row[0] for row in audio_rows]
