@@ -32,7 +32,8 @@ guard_pid=
 nested_marks=  # marks of the nested runs of this test that may be alive (cleanup_test reaps them)
 fixture_marks=  # marks of the fixture processes of tests 14 and 15, kept apart from the state under test (cleanup_test reaps them)
 nested_pids=    # pids of the nested runs of this test that may be alive (cleanup_test kills them)
-launching=0     # set around a nested run's fork and the recording of its pid: a TERM then is only noted (pending), see on_term
+fixture_pids=   # pid:start time of the fixture processes of tests 14 to 16, own record apart from nested_pids (the state test 14 checks); see launch_fixture
+launching=0    # set around a nested run's fork and the recording of its pid: a TERM then is only noted (pending), see on_term
 pending=0
 # reap_env_pass <NAME=value>: SIGKILL to every process whose environment holds that exact entry (this shell excepted)
 reap_env_pass() {
@@ -96,12 +97,15 @@ proc_running() {
 }
 # kill_nested_pids: SIGKILL to each recorded nested pid that still has the start time recorded with it (see proc_start); one that has
 # gone, or whose pid is now another process, is left alone
-kill_nested_pids() {
-  for nested in $nested_pids; do
+kill_recorded() {
+  for nested in $1; do
     pid=${nested%%:*}
     started_at=${nested#*:}
     [ -n "$started_at" ] && [ "$(proc_start "$pid")" = "$started_at" ] && kill -KILL "$pid" 2> /dev/null || true
   done
+}
+kill_nested_pids() {
+  kill_recorded "$nested_pids"
 }
 # reap_marks: every recorded nested mark, in the order recorded (parents before the children they may start), in full passes repeated
 # (bounded) until one pass over all of them finds nothing alive: a process started during the cleanup by a parent not yet killed is
@@ -139,6 +143,8 @@ cleanup_test() {
   # a nested run of this test (cases 10 and 11), whether or not a guard is open: its mark is recorded before it starts, so a stop at any
   # point finds it, and every process of it (the test, its watcher, launcher, server, command) carries the mark
   reap_nested
+  # the fixtures by pid first (a fixture still between its fork and its exec has only this test's own environment, with no fixture mark), then the marks as the second net
+  kill_recorded "$fixture_pids"
   for nested in $fixture_marks; do
     reap_all "XVFB_TEST_MARK=$nested"
   done
@@ -170,6 +176,22 @@ on_term() {
   watchdog_fired
 }
 trap on_term TERM
+# launch_fixture <mark> <command...>: a fixture process of tests 14 to 16, started with XVFB_TEST_MARK=<mark> (set only at its exec: until
+# then the forked shell still has this test's own environment, which holds no mark of the fixture, so a scan of /proc cannot find it). Regression "a_term_between_a_fixture_fork_and_its_exec_leaves_no_fixture"
+# (CodeRabbit, PR #48): the pid and start time go into fixture_pids right after the fork, a TERM in that window is only noted (launching,
+# pending) and acted on after the registration, so cleanup_test always finds the fixture by pid. The pid is left in fixture_last.
+# XVFB_TEST_FIXTURE_WINDOW (a function name, test 16 only) is called inside the window.
+launch_fixture() {
+  fixture_mark=$1
+  shift
+  launching=1
+  XVFB_TEST_MARK="$fixture_mark" "$@" &
+  fixture_last=$!
+  [ -z "${XVFB_TEST_FIXTURE_WINDOW:-}" ] || "$XVFB_TEST_FIXTURE_WINDOW"
+  fixture_pids="$fixture_pids $fixture_last:$(proc_start "$fixture_last")"
+  launching=0
+  [ "$pending" != 1 ] || watchdog_fired
+}
 guard_begin() {
   guard_n=$((guard_n + 1))
   tag=$$-$guard_n
@@ -384,6 +406,18 @@ if [ -n "${XVFB_TEST_NESTED_ONLY:-}" ]; then
   nested_case
   [ "$failures" = 0 ]
   exit
+fi
+
+# The run of test 16 (XVFB_TEST_FIXTURE_ONLY=<the outer work folder>): one fixture launch whose window gets a TERM, nothing else. The fixture
+# waits for <folder>/go and only then execs `sleep` with XVFB_TEST_FIXTURE_EXEC_MARK, so until then it has no exec mark of its own (the launch mark, which the nested run does not scan, is set by launch_fixture at the exec of the `sh`).
+fixture_term_hook() {
+  echo "$fixture_last" > "$XVFB_TEST_FIXTURE_ONLY/fixture-pid"
+  kill -TERM "$main"  # lands inside the window: noted, acted on after the registration
+}
+if [ -n "${XVFB_TEST_FIXTURE_ONLY:-}" ]; then
+  XVFB_TEST_FIXTURE_WINDOW=fixture_term_hook
+  launch_fixture "${XVFB_TEST_FIXTURE_LAUNCH_MARK:-fixture-launch}" sh -c 'n=0; while [ ! -e "$1" ] && [ "$n" -lt 200 ]; do sleep 0.05; n=$((n + 1)); done; [ -e "$1" ] || exit 1; XVFB_TEST_MARK="$2" exec sleep 60' sh "$XVFB_TEST_FIXTURE_ONLY/go" "$XVFB_TEST_FIXTURE_EXEC_MARK"
+  exit 0  # not reached: the TERM was lost
 fi
 
 # 0. Why `xvfb-run` could hang: the shell loses a trapped signal that arrives before its `wait` begins (a measurement, not a check of
@@ -665,10 +699,10 @@ if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_TEST_NESTED_ONLY:-}" ] && [ -z "
   fm=fixture-14-$$-$(date +%s)
   fixture_marks="$fixture_marks $fm"  # the fixtures own record, apart from nested_marks (the state under test): a stop anywhere reaps them
   nested_marks=
-  XVFB_TEST_MARK="$fm" sleep 60 &
-  wrong=$!
-  XVFB_TEST_MARK="$fm" sleep 60 &
-  right=$!
+  launch_fixture "$fm" sleep 60
+  wrong=$fixture_last
+  launch_fixture "$fm" sleep 60
+  right=$fixture_last
   nested_pids="$wrong:1 $right:$(proc_start "$right")"
   reap_nested
   nested_pids=
@@ -689,8 +723,10 @@ if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_TEST_NESTED_ONLY:-}" ] && [ -z "
   fixture_marks="$fixture_marks $cm $pm"  # before the parent starts
   rm -f "$work/p-go" "$work/p-child"
   child_exec=
-  XVFB_TEST_MARK="$pm" sh -c 'n=0; while [ ! -e "$1/p-go" ] && [ "$n" -lt 300 ]; do sleep 0.05; n=$((n + 1)); done; [ -e "$1/p-go" ] || exit 1; XVFB_TEST_MARK="$2" sleep 60 & echo $! > "$1/p-child"; wait' sh "$work" "$cm" &
-  parent=$!
+  # the parent's own child forks with the parent's mark in its environment (the scan of $pm finds it before its exec), so the registry
+  # of the parent plus the marks cover the child too
+  launch_fixture "$pm" sh -c 'n=0; while [ ! -e "$1/p-go" ] && [ "$n" -lt 300 ]; do sleep 0.05; n=$((n + 1)); done; [ -e "$1/p-go" ] || exit 1; XVFB_TEST_MARK="$2" sleep 60 & echo $! > "$1/p-child"; wait' sh "$work" "$cm"
+  parent=$fixture_last
   # the parent must carry its mark before the first pass (a scan of its environment), so wait for it
   ticks=0
   while [ "$(marked_count "$pm")" = 0 ] && [ "$ticks" -lt 100 ]; do
@@ -723,6 +759,37 @@ if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_TEST_NESTED_ONLY:-}" ] && [ -z "
   reap_all "XVFB_TEST_MARK=$cm"
   reap_all "XVFB_TEST_MARK=$pm"
   wait "$parent" 2> /dev/null
+
+  # 16. Regression test "a_term_between_a_fixture_fork_and_its_exec_leaves_no_fixture" (CodeRabbit, PR #48): a run of this test (the
+  # XVFB_TEST_FIXTURE_ONLY run above) gets a TERM after a fixture's fork and before its exec, inside the fork-to-registration window, whether or not the child has already exec'd. The
+  # fixture waits for a go file and only then execs `sleep` with the exec mark (xm); the launch mark (lm) it carries after the exec is
+  # unknown to the nested run's cleanup. When the run is gone the go file is written, and a fixture that outlived the run shows by xm.
+  # So this case proves the pid registry of launch_fixture: without it the run's cleanup cannot find the fixture.
+  xm=fixture-exec-$$-$(date +%s)
+  lm=fixture-launch-$$-$(date +%s)
+  fixture_marks="$fixture_marks $xm $lm"
+  rm -rf "$work/f16"
+  mkdir -p "$work/f16"
+  status=0
+  XVFB_TEST_FIXTURE_ONLY="$work/f16" XVFB_TEST_FIXTURE_EXEC_MARK="$xm" XVFB_TEST_FIXTURE_LAUNCH_MARK="$lm" timeout 60 sh "$here/test-xvfb-exec.sh" > /dev/null 2>&1 || status=$?
+  fpid=$(cat "$work/f16/fixture-pid" 2> /dev/null)
+  : > "$work/f16/go"
+  sleep 1
+  if [ -z "$fpid" ]; then
+    fail "case 16: the run never started its fixture (setup error; the result proves nothing)"
+  elif [ "$status" != 1 ]; then
+    fail "case 16: the run ended with status $status instead of 1 (the TERM was lost or the run broke; setup error)"
+  else
+    left=$(marked_count "$xm")
+    if [ "$left" = 0 ] && ! proc_running "$fpid"; then
+      pass "a TERM between a fixture's fork and its exec leaves no fixture (the pid registry reaps it)"
+    else
+      fail "a fixture started before a TERM outlived the stopped run ($left process(es) with its mark; pid $fpid running: $(proc_running "$fpid" && echo yes || echo no))"
+    fi
+  fi
+  reap_all "XVFB_TEST_MARK=$xm"
+  reap_all "XVFB_TEST_MARK=$lm"
+  [ -z "$fpid" ] || kill -KILL "$fpid" 2> /dev/null || true
 fi
 
 if [ "$failures" != 0 ]; then

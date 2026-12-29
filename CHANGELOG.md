@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- E45: in `exporters/renpy/tools/test-xvfb-exec.sh` a TERM between a fixture's fork and its exec (cases 14 and 15, before the fixture carries its mark) no longer leaves the fixture running: `launch_fixture` records each fixture's pid and start time in its own `fixture_pids` (apart from `nested_pids`, which case 14 tests) and defers a TERM in that window until the record is written; the EXIT cleanup kills from it with the same start-time check, the mark scan stays as the second net; regression test `a_term_between_a_fixture_fork_and_its_exec_leaves_no_fixture` (case 16, a test-only window hook), shown red without the registration.
+
 ## [0.10.1.0] - 2026-12-29
 
 ### Fixed
