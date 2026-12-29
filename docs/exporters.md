@@ -949,7 +949,7 @@ In throw-away containers from the pinned `mcr.microsoft.com/dotnet/sdk:11.0.101-
 | Report | Members |
 | --- | --- |
 | Contrast element | id, box, `kind` `text`, `component` or `exempt`, foreground, background, and for text size and weight |
-| Layout element | id, box, `kind` `button`, `text`, `image`, `container` or `decor`, `interactive`, parent, z, clip, `scrolls` (only with a clip), `textOverflow` as the game's own answer (text only, left out when the game has none) |
+| Layout element | id, box, `kind` `button`, `text`, `image`, `container` or `decor`, `interactive`, parent, z, clip (yes or no: it cuts its children to its own box, as the Core's `Node.Clips`; another rectangle needs a container element with that box), `scrolls` (only with a clip), `textOverflow` as the game's own answer (text only, left out when the game has none) |
 | Per screen and size | screen id, resolution, `safeArea` insets (left out means the rule does not run) |
 
 For layout stress the game registers a callback `(width, height, recorder)` that lays the screen out at that size; without one only the current back buffer is exported.
