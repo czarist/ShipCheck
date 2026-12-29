@@ -74,7 +74,7 @@ namespace ShipCheck.Exporters.Core.Capture
             _lastEvents = -1;
             _lastApplied = -1;
             _begun = false;
-            if (!BeginSegment()) return Refuse(new List<Obj> { new Obj().Set("code", "exporter.spool_failed").Set("step", "open").Set("error", (long)OpenError()) });
+            if (!BeginSegment()) return Refuse(new List<Obj> { new Obj().Set("code", "exporter.spool_failed").Set("step", "open").Set("error", (long)SpoolError()) });
             return new List<Obj>();
         }
 
@@ -181,7 +181,7 @@ namespace ShipCheck.Exporters.Core.Capture
             _applied.Discard();
         }
 
-        private int OpenError()
+        private int SpoolError()
         {
             return _events.Failed ? _events.Error : _applied.Error;
         }
@@ -313,12 +313,15 @@ namespace ShipCheck.Exporters.Core.Capture
             }
             if (!BeginSegment())
             {
-                Session.Fail(new Obj().Set("code", "exporter.spool_failed").Set("step", "open").Set("error", (long)OpenError()));
+                Session.Fail(new Obj().Set("code", "exporter.spool_failed").Set("step", "open").Set("error", (long)SpoolError()));
                 return false;
             }
             Seed(t);
             return Session.State == Session.Running;
         }
+
+        /// <summary>Closes and deletes the spool files of a capture that is given up; nothing is written.</summary>
+        internal void Abandon() { DiscardSpools(); }
 
         /// <summary>
         /// Ends the capture: the last file is written (a capture with no row writes none) and the summary is returned.
@@ -367,7 +370,7 @@ namespace ShipCheck.Exporters.Core.Capture
             }
             if (!ok)
             {
-                Session.Fail(new Obj().Set("code", "exporter.spool_failed").Set("step", "read").Set("error", 0L));
+                Session.Fail(new Obj().Set("code", "exporter.spool_failed").Set("step", "read").Set("error", (long)SpoolError()));
                 DiscardSpools();
                 return;
             }

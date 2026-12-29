@@ -12,6 +12,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Fixed
 
+- E54: a full disk no longer makes the Unity exporter (and the MonoGame one, which shares its C# core) throw `IOException` into the game when a capture stops or rolls over; the capture ends with `exporter.spool_failed` and writes no file. The Unity log no longer says the message code twice. From the review of E50, in the MonoGame exporter (not released): a capture given up closes its files, a data folder with a null character and a `joy_device` past 32 bits are refused (the latter in the shared core), a cue, visual or applied call that reaches the file cap ends the session, a value that looks like a placeholder is logged as it is, and `DirectionOf(null, ...)` answers 0.
 - B32: the backend acceptance tests picked the port of the packaged application from the kernel's ephemeral range and closed it before the backend bound it, so another socket could take it in between (one CI failure, `Port 41195 seems to be in use`; what took it is not in the log); test ports now come from outside that range, only if they can be bound, and each once per JVM.
 
 ## [0.10.3.0] - 2026-12-29

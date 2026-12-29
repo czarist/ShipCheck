@@ -38,7 +38,9 @@ namespace ShipCheck.Exporters.Core.Capture
             _bytes = new byte[_buffer.Length * Cell];
             try
             {
-                _file = new FileStream(spoolPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+                // No buffer of its own (E54): the Spool writes whole blocks, and a buffered stream keeps a block that did not
+                // reach a full disk, then throws again from Seek and Dispose, into the game.
+                _file = new FileStream(spoolPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1);
                 return true;
             }
             catch (IOException e)
@@ -88,6 +90,11 @@ namespace ShipCheck.Exporters.Core.Capture
                 _fill = 0;
                 return Fail(e.HResult);
             }
+            catch (UnauthorizedAccessException e)
+            {
+                _fill = 0;
+                return Fail(e.HResult);
+            }
         }
 
         /// <summary>Writes what is buffered and goes back to the first row, to read them.</summary>
@@ -98,17 +105,30 @@ namespace ShipCheck.Exporters.Core.Capture
             return true;
         }
 
-        /// <summary>The next `count` rows at most, as a flat array of `Cols` integers per row; empty at the end.</summary>
+        /// <summary>The next `count` rows at most, as a flat array of `Cols` integers per row; empty at the end, and after a failed read (Failed, Error).</summary>
         public long[] Chunk(int count)
         {
             var wanted = count * Cols * Cell;
             var raw = new byte[wanted];
             var got = 0;
-            while (got < wanted)
+            try
             {
-                var read = _file.Read(raw, got, wanted - got);
-                if (read == 0) break;
-                got += read;
+                while (got < wanted)
+                {
+                    var read = _file.Read(raw, got, wanted - got);
+                    if (read == 0) break;
+                    got += read;
+                }
+            }
+            catch (IOException e)
+            {
+                Fail(e.HResult);
+                return new long[0];
+            }
+            catch (UnauthorizedAccessException e)
+            {
+                Fail(e.HResult);
+                return new long[0];
             }
             var rows = got / (Cols * Cell);
             var cells = new long[rows * Cols];

@@ -138,7 +138,7 @@ namespace ShipCheck.Exporters.Core.Capture
             long pad = -1;
             if (source.Has(Pad))
             {
-                if (!spec.Padded || !Check.TryInt(source[Pad], out pad) || pad < 0) return "source_invalid";
+                if (!spec.Padded || !Check.TryInt(source[Pad], out pad) || pad < 0 || pad > int.MaxValue) return "source_invalid";
             }
             var key2 = KeyOf(which, code, pad);
             var basis = KeyOf(which, code, -1);

@@ -85,7 +85,7 @@ namespace ShipCheck.Exporters.Core.Capture
             if (!BeginSegment())
             {
                 Session.State = Session.Idle;
-                return new List<Obj> { new Obj().Set("code", "exporter.spool_failed").Set("step", "open").Set("error", (long)OpenError()) };
+                return new List<Obj> { new Obj().Set("code", "exporter.spool_failed").Set("step", "open").Set("error", (long)SpoolError()) };
             }
             return new List<Obj>();
         }
@@ -170,7 +170,7 @@ namespace ShipCheck.Exporters.Core.Capture
             _visual.Discard();
         }
 
-        private int OpenError()
+        private int SpoolError()
         {
             return _audio.Failed ? _audio.Error : _visual.Error;
         }
@@ -277,11 +277,14 @@ namespace ShipCheck.Exporters.Core.Capture
             }
             if (!BeginSegment())
             {
-                Session.Fail(new Obj().Set("code", "exporter.spool_failed").Set("step", "open").Set("error", (long)OpenError()));
+                Session.Fail(new Obj().Set("code", "exporter.spool_failed").Set("step", "open").Set("error", (long)SpoolError()));
                 return false;
             }
             return true;
         }
+
+        /// <summary>Closes and deletes the spool files of a capture that is given up; nothing is written.</summary>
+        internal void Abandon() { DiscardSpools(); }
 
         /// <summary>
         /// Ends the capture: the last file is written (a capture with no row writes none) and the summary is returned.
@@ -330,7 +333,7 @@ namespace ShipCheck.Exporters.Core.Capture
             }
             if (!ok)
             {
-                Session.Fail(new Obj().Set("code", "exporter.spool_failed").Set("step", "read").Set("error", 0L));
+                Session.Fail(new Obj().Set("code", "exporter.spool_failed").Set("step", "read").Set("error", (long)SpoolError()));
                 DiscardSpools();
                 return;
             }
