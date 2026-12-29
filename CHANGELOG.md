@@ -8,6 +8,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 - E48: design of a MonoGame and FNA exporter, `docs/exporters.md` 0.5.0 section 15 (approved by the owner, `DECISIONS.md` #60; no code): target, reuse of the Unity C# core, the seven formats, headless probes of both frameworks, licences, decisions EX-55 to EX-62 and the proposed tasks.
 - E49: base of the MonoGame exporter (`exporters/xna/`, in progress, not released): the library with the Unity C# core linked, the `shipcheck-manifest` console tool, and `make -C exporters test-monogame` (tests on the .NET 8.0 runtime with the 80% gate; DesktopGL and WindowsDX games compiled, never run).
+- E50: the MonoGame runtime seam (`exporters/xna/`, not released): `ShipCheckSession` records performance (with draw calls and working set), session stability, input (raw and named applied values) and audio cues, only when the game sets `AllowCapture`; level 3 runs a real MonoGame game under Xvfb on the .NET 8.0 and 11 runtimes.
 
 ### Fixed
 

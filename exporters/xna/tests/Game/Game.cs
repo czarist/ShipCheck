@@ -6,6 +6,7 @@ using ShipCheck.Exporters.Xna;
 public sealed class CompileGame : Game
 {
     private readonly GraphicsDeviceManager graphics;
+    private ShipCheckSession? session;
 
     public CompileGame()
     {
@@ -16,6 +17,19 @@ public sealed class CompileGame : Game
     {
         Window.Title = Signature.Game() + " " + graphics.PreferredBackBufferWidth;
         base.Initialize();
+        session = new ShipCheckSession(this, new ShipCheckOptions());
+    }
+
+    protected override void Update(GameTime gameTime)
+    {
+        session?.Update(gameTime);
+        base.Update(gameTime);
+    }
+
+    protected override void EndDraw()
+    {
+        session?.Frame();
+        base.EndDraw();
     }
 
     private static void Main()
