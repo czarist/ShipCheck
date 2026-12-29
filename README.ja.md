@@ -41,7 +41,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="バックエンドのテスト" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="フロントエンドのテスト" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="デスクトップのテスト" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="バージョン 0.10.2.0" src="https://img.shields.io/badge/version-0.10.2.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="バージョン 0.10.3.0" src="https://img.shields.io/badge/version-0.10.3.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="スモークテスト (Linux と Windows)" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -60,7 +60,7 @@
   <a href="CHANGELOG.md">変更履歴</a>
 </p>
 
-> **ステータス: 開発初期。** バージョン 0.10.2.0 を Windows と Linux 用インストーラーとともにリリースしており、Build Integrity、Input Sequence、パフォーマンスバジェット、音の合図、UIのコントラスト、レイアウトストレス、セッションの安定性の各モジュールが動作します。1.0 より前に変更が入る可能性があります。完了済みの内容は `ROADMAP.md` で確認できます。Godot 4.8 と Unity 用のエクスポーターも同梱しています (Unity パッケージは Unity ではまだ未検証)。Godot 3.6.3 でテストした Godot 3.x への移植版も 0.8.0.0 から同梱しています。Unreal Engine 5 プラグイン (対象 5.9、コアは CI でテスト済み、Unreal では未検証) は 0.9.0.0 から同梱しています。Ren'Py プラグイン (Ren'Py 8.6.2 で、Linux 上のヘッドレス環境でテスト済み) は 0.10.0.0 から同梱しています。
+> **ステータス: 開発初期。** バージョン 0.10.3.0 を Windows と Linux 用インストーラーとともにリリースしており、Build Integrity、Input Sequence、パフォーマンスバジェット、音の合図、UIのコントラスト、レイアウトストレス、セッションの安定性の各モジュールが動作します。1.0 より前に変更が入る可能性があります。完了済みの内容は `ROADMAP.md` で確認できます。Godot 4.8 と Unity 用のエクスポーターも同梱しています (Unity パッケージは Unity ではまだ未検証)。Godot 3.6.3 でテストした Godot 3.x への移植版も 0.8.0.0 から同梱しています。Unreal Engine 5 プラグイン (対象 5.9、コアは CI でテスト済み、Unreal では未検証) は 0.9.0.0 から同梱しています。Ren'Py プラグイン (Ren'Py 8.6.2 で、Linux 上のヘッドレス環境でテスト済み) は 0.10.0.0 から同梱しています。
 
 ## 機能
 
