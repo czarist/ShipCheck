@@ -78,7 +78,7 @@ Every module of ShipCheck reads a file that the game's developer has to produce:
 | **Unity** | proprietary (EULA) | **No.** The editor needs an activated licence, which even the free Personal tier ties to a Unity account; CI images for Unity activate with an account-derived licence file. `AGENTS.md` forbids accounts and paid services for the project | **Second, with limits** (below) |
 | **Unreal** | source-available under Epic's EULA | **No.** Getting the engine needs an Epic account and the EULA; a source build is tens of GB; the plugin is C++ built against that tree | **Not planned in 0.1.0 to 0.2.1; since 0.3.0 a draft, section 13** (engine-free C++ core tested in Docker, the engine seam unproved, as Unity) |
 | **Ren'Py** | MIT, with LGPL-derived parts (`LICENSE.txt` of the SDK) | **Yes.** The SDK is a public download that runs headless in Docker (lint, compile, scripted testcases under Xvfb, `distribute`) | **Draft in section 14** (since 0.4.0): 8.6.2 on Linux, a pure-Python core, five of the seven formats |
-| **MonoGame, FNA** | Ms-PL (frameworks); native parts zlib, OpenAL Soft LGPL | **Yes.** Both ran headless in Docker under Xvfb with a software renderer (FNA's native libraries built from source) | **Draft in section 15** (since 0.5.0), not approved |
+| **MonoGame, FNA** | Ms-PL (frameworks); native parts zlib, OpenAL Soft LGPL | **Yes.** Both ran headless in Docker under Xvfb with a software renderer (FNA's native libraries built from source) | **Planned: design in section 15** (since 0.5.0), approved 2026-12-29 (`DECISIONS.md` #60), not built yet |
 
 **Godot first, and why.** It is MIT, so the project's own rules (MIT, no accounts, everything in Docker) hold completely: the real engine runs in CI, a fixture project produces every file, and the files go through the real backend. Its editor API is small (`EditorPlugin`, `EditorExportPlugin`) and its counters cover the performance and session formats (`Performance.get_monitor`). A GDScript plugin works with the standard Godot build; the C# (.NET) build is not required of users (EX-5). It also matches `docs/modules.md`, which names Godot as the MVP engine in several examples.
 
@@ -950,7 +950,7 @@ In throw-away containers from the pinned `mcr.microsoft.com/dotnet/sdk:11.0.101-
 | Report | Members |
 | --- | --- |
 | Contrast element | id, box, `kind` `text`, `component` or `exempt`, foreground, background, and for text size and weight |
-| Layout element | id, box, `kind` `button`, `text`, `image`, `container` or `decor`, `interactive`, parent, z, clip, `scrolls` (only with a clip), `textOverflow` as the game's own answer (text only, left out when the game has none) |
+| Layout element | id, box, `kind` `button`, `text`, `image`, `container` or `decor`, `interactive`, parent, z, clip (yes or no: it cuts its children to its own box, as the Core's `Node.Clips`; another rectangle needs a container element with that box), `scrolls` (only with a clip), `textOverflow` as the game's own answer (text only, left out when the game has none) |
 | Per screen and size | screen id, resolution, `safeArea` insets (left out means the rule does not run) |
 
 For layout stress the game registers a callback `(width, height, recorder)` that lays the screen out at that size; without one only the current back buffer is exported.
@@ -1049,10 +1049,10 @@ Sizes are relative (S, M, L), not times. Each task has an acceptance test named 
 
 | ID | Lane | Size | Task |
 | --- | --- | --- | --- |
-| E49 | exporters | M | Base: `exporters/xna/`, the MonoGame test image (with the 8.0 runtime) and Compose service, the linked Core library, the manifest tool, levels 1 and 2, the coverage gate, `docs/testing.md` "Tools" lines. Nothing under `unity/` changes |
-| E50 | exporters | L | MonoGame runtime seam: `ShipCheckSession`, performance with draw calls and memory, stability, input with axes and named applied values, audio cues, the opt-in guard, switches, the lock, the message overrides, level 3 |
+| E49 | exporters | M | Base: `exporters/xna/`, the MonoGame test image (with the 8.0 runtime) and Compose service, the linked Core library, the manifest tool, level 1, level 2 for the MonoGame projects (the FNA compile comes with E52), the coverage gate, `docs/testing.md` "Tools" lines. Nothing under `unity/` changes |
+| E50 | exporters | L | MonoGame runtime seam: `ShipCheckSession`, performance with draw calls and memory, stability, input with axes and named applied values, audio cues, the opt-in guard, switches, the lock, the message overrides, level 3 on a minimal test game that E50 adds and E51 grows into the fixture game |
 | E51 | exporters | M | Fixture game and expectations for the five non-UI formats, `make package-monogame`, level 5, README with the label, the manual-test section |
 | E52 | exporters | M | FNA: the pinned source build of the native libraries in its image, `ShipCheck.FNA.csproj`, levels 2, 3 and 5 on FNA; **updates `package-monogame`, the README, the label and the release note text** |
 | E53 | exporters | M | Marks API for UI contrast and layout stress, its fixture screens and expectations (EX-60 (a) only); **updates `package-monogame`, the README and the release note text** |
 | X29 | infra | M | After E51 (the workflow already runs the MonoGame tests from E49 on, through `make -C exporters test`): `make smoke-exporters` takes the fixture's folder (five formats); the release attaches `shipcheck-monogame-<version>.zip` and its checksum (never half a release), notes with the label; path filters, workflow tests, secret-scan and `check-builds` lists |
-| X30 | infra | S | After E52 and E53 (or after each, if they ship apart; the FNA tests run in the workflow from E52 on): the smoke takes the FNA fixture's folder and the two UI files (seven formats), the release notes' label follows |
+| X30 | infra | S | After E52 and E53 (or after each, if they ship apart; the FNA tests run in the workflow from E52 on): after E52 the smoke also takes the FNA fixture's folder (five formats), after E53 the two UI files of every fixture that exists then, and with both shipped seven formats on both fixtures; the release notes' label follows each time |
