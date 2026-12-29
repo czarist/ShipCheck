@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.10.1.0] - 2026-12-29
+
 ### Fixed
 
 - E34: the Unreal test image downloads doctest with `curl -fsSL --retry 3`, as the Godot 4.8, Godot 3.x and Ren'Py images do (a transient HTTP 503 from `raw.githubusercontent.com` failed CI twice; the SHA-256 check is unchanged); `make -C exporters check-compose` (part of `test`) fails on any `curl` in a Dockerfile under `exporters/` without a real `--retry N` option (a value-taking option consumes its word, quotes, control keywords, leading assignments and wrappers are followed) and fails closed on a curl option it does not know or an exec-form `RUN` with curl (`exporters/tools/check-curl-retry.sh`, its selftest of planted lines, shown red on a planted line in the real Unreal Dockerfile).
