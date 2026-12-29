@@ -30,6 +30,7 @@ guard_n=0
 guard_open=
 guard_pid=
 nested_marks=  # marks of the nested runs of this test that may be alive (cleanup_test reaps them)
+fixture_marks=  # marks of the fixture processes of tests 14 and 15, kept apart from the state under test (cleanup_test reaps them)
 nested_pids=    # pids of the nested runs of this test that may be alive (cleanup_test kills them)
 launching=0     # set around a nested run's fork and the recording of its pid: a TERM then is only noted (pending), see on_term
 pending=0
@@ -138,6 +139,9 @@ cleanup_test() {
   # a nested run of this test (cases 10 and 11), whether or not a guard is open: its mark is recorded before it starts, so a stop at any
   # point finds it, and every process of it (the test, its watcher, launcher, server, command) carries the mark
   reap_nested
+  for nested in $fixture_marks; do
+    reap_all "XVFB_TEST_MARK=$nested"
+  done
   if [ -n "$guard_open" ]; then
     guard_open=
     reap_tagged "$tag"
@@ -658,10 +662,12 @@ fi
 if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_TEST_NESTED_ONLY:-}" ] && [ -z "${XVFB_TEST_C12_ONLY:-}" ]; then
   # 14. Regression test "a_reused_pid_is_not_killed" (CodeRabbit, PR #46): a recorded pid whose start time differs is another process
   # now (the pid was reaped and reused) and is left alone; with the right start time the process is killed (the control).
+  fm=fixture-14-$$-$(date +%s)
+  fixture_marks="$fixture_marks $fm"  # the fixtures own record, apart from nested_marks (the state under test): a stop anywhere reaps them
   nested_marks=
-  sleep 60 &
+  XVFB_TEST_MARK="$fm" sleep 60 &
   wrong=$!
-  sleep 60 &
+  XVFB_TEST_MARK="$fm" sleep 60 &
   right=$!
   nested_pids="$wrong:1 $right:$(proc_start "$right")"
   reap_nested
@@ -680,8 +686,10 @@ if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_TEST_NESTED_ONLY:-}" ] && [ -z "
   # it. A single pass would leave it.
   cm=reap-child-$$-$(date +%s)
   pm=reap-parent-$$-$(date +%s)
+  fixture_marks="$fixture_marks $cm $pm"  # before the parent starts
   rm -f "$work/p-go" "$work/p-child"
-  XVFB_TEST_MARK="$pm" sh -c 'while [ ! -e "$1/p-go" ]; do sleep 0.05; done; XVFB_TEST_MARK="$2" sleep 60 & echo $! > "$1/p-child"; wait' sh "$work" "$cm" &
+  child_exec=
+  XVFB_TEST_MARK="$pm" sh -c 'n=0; while [ ! -e "$1/p-go" ] && [ "$n" -lt 300 ]; do sleep 0.05; n=$((n + 1)); done; [ -e "$1/p-go" ] || exit 1; XVFB_TEST_MARK="$2" sleep 60 & echo $! > "$1/p-child"; wait' sh "$work" "$cm" &
   parent=$!
   # the parent must carry its mark before the first pass (a scan of its environment), so wait for it
   ticks=0
@@ -693,6 +701,14 @@ if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_TEST_NESTED_ONLY:-}" ] && [ -z "
     if [ "$1" = "XVFB_TEST_MARK=$cm" ] && [ ! -e "$work/p-go" ]; then
       : > "$work/p-go"
       wait_file "$work/p-child" 10 || true
+      # the pid file proves the fork, not the exec: until the child carries its own mark it is still marked as the parent, and the parent
+      # scan would kill it, so a single pass would pass. Require the child's mark (bounded).
+      t=0
+      while [ "$(marked_count "$cm")" = 0 ] && [ "$t" -lt 100 ]; do
+        sleep 0.1
+        t=$((t + 1))
+      done
+      [ "$(marked_count "$cm")" = 0 ] || child_exec=1
     fi
   }
   nested_marks="$cm $pm"
@@ -701,6 +717,7 @@ if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_TEST_NESTED_ONLY:-}" ] && [ -z "
   XVFB_TEST_REAP_HOOK=
   nested_marks=
   left=$(marked_count "$cm")
+  [ -n "$child_exec" ] || fail "case 15: the child never carried its own mark during the cleanup (setup error; the result below proves nothing)"
   [ -s "$work/p-child" ] && [ "$left" = 0 ] && pass "a process started during the cleanup by a parent not yet killed is caught by the next pass" \
     || fail "case 15: the child started during the cleanup was left alive ($left process(es); child pid file: $([ -s "$work/p-child" ] && echo yes || echo no))"
   reap_all "XVFB_TEST_MARK=$cm"
