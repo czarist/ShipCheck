@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Compiled on Linux, never run. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <!-- SharpDX asks for NETStandard.Library 1.6.1, which net8.0 already is: not restored (Directory.Build.props). -->
+  <ItemGroup>
+    <PrunePackageReference Include="NETStandard.Library" Version="1.6.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Game.cs" />
+    <ProjectReference Include="../../../ShipCheck.MonoGame.csproj" />
+    <PackageReference Include="MonoGame.Framework.WindowsDX" Version="3.8.6.1" />
+  </ItemGroup>
+
+</Project>

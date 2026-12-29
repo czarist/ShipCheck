@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    `shipcheck-manifest` (docs/exporters.md 15.5): the Core's manifest builder as a console program. It compiles the
+    linked Core itself and references no framework, neither MonoGame nor FNA.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <AssemblyName>shipcheck-manifest</AssemblyName>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../unity/Packages/com.shipcheck.exporter/Core/**/*.cs" LinkBase="Core" />
+    <Compile Include="ManifestTool.cs" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,11 @@
+<Project>
+
+  <!--
+    Restore none of the packages that the target framework already holds (SharpDX's NETStandard.Library 1.6.1 and its
+    System.* and runtime.* tree among them): package pruning, on by default only from net10.0.
+  -->
+  <PropertyGroup>
+    <RestoreEnablePackagePruning>true</RestoreEnablePackagePruning>
+  </PropertyGroup>
+
+</Project>
