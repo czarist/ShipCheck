@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The MonoGame exporter library (docs/exporters.md 15, E49): the engine-free Core of the Unity package, linked from
+    ../unity (one copy of the logic, never copied), plus src/. A game references this project; it is its own project so
+    that the Core keeps these settings whatever the game's own are (15.3).
+    net8.0 is past its end of support and is the floor on purpose (DECISIONS.md #60), so that one check is off.
+    PrivateAssets="All": the game keeps its own MonoGame platform package (15.6).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <ShipCheckMonoGameVersion Condition="'$(ShipCheckMonoGameVersion)' == ''">3.8.6.1</ShipCheckMonoGameVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../unity/Packages/com.shipcheck.exporter/Core/**/*.cs" LinkBase="Core" />
+    <Compile Include="src/**/*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="$(ShipCheckMonoGameVersion)" PrivateAssets="All" />
+  </ItemGroup>
+
+</Project>

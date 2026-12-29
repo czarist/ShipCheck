@@ -451,6 +451,20 @@ What is proved here is the engine-free core and the runtime captures in Godot 3.
 - Limits of this version: there is **no menu entry** (the console command only); **text overflow is not read** from a widget, so `textOverflow` is never set; the layout is read at scale 1 and the project's DPI curve is not applied; there is **no UI commandlet**, so a headless layout is unproven and is a checklist step (U13); the manifest has no automatic hook after packaging (the commandlet is the entry point); only the first local player's Enhanced Input is read.
 - **Label: Unreal Engine 5.9 target; core tested in CI; not verified in Unreal.** The compile check proves only that the seam agrees with our own stubs. Nothing was ever run inside Unreal: no module load, no `.uplugin` or `Build.cs` acceptance, no value read from the engine. `docs/manual-tests.md` section 3 is the checklist; no Unreal version may be called supported before it was run. A Windows path conversion branch (`Path.cpp`) is compiled only on Windows and is not tested.
 
+## The MonoGame exporter (E49, in progress; `docs/exporters.md` 15)
+
+`xna/` holds the base only: `ShipCheck.MonoGame.csproj` (`net8.0`; the Unity `Core/` linked, not copied; `src/` has the exporter's `x-exporter` label and nothing else) and the console tool `xna/tool/` (`shipcheck-manifest`). **There is no runtime seam yet** (no capture from a game), no fixture, no package and no FNA project, and nothing here is released.
+
+`shipcheck-manifest --manifest-folder <publish folder>` writes `shipcheck.manifest.json` into the folder with every file listed (the tool takes no manifest settings yet) and `x-exporter` `shipcheck-xna <version>`. It runs nothing from the folder and never overwrites a manifest. Exit code 0 written, 1 refused (the code is printed), 2 wrong arguments.
+
+`make -C exporters test-monogame` (part of `test`) runs, in `shipcheck-exporters-monogame:3.8.6.1` without network:
+
+- **Level 1**, on the .NET **8.0.34** runtime: the xunit tests of `xna/tests/Unit` (the tool, the source scan of `src/` and `tool/`) and the Unity tree's Core tests compiled against the `net8.0` library (conformance vectors and the 384 invalid cases among them), then the Unity `CoverageGate` over the library and the tool: at least 80% of lines, methods and classes.
+- **Level 2**, compile only: the library, the tool, and a strict game on DesktopGL and on WindowsDX, with warnings as errors. **No game is run**, on either.
+
+The NuGet lock files (`packages.lock.json`) are restored in locked mode. After changing a package, write them again in a container with network with `dotnet restore <project> -p:RestorePackagesWithLockFile=true` for each project.
+
+
 ## Conformance vectors
 
 `conformance/` is the same for every engine (`docs/exporters.md` 4.4). The vectors were made like this:
