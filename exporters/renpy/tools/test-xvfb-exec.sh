@@ -33,8 +33,8 @@ nested_marks=  # marks of the nested runs of this test that may be alive (cleanu
 nested_pids=    # pids of the nested runs of this test that may be alive (cleanup_test kills them)
 launching=0     # set around a nested run's fork and the recording of its pid: a TERM then is only noted (pending), see on_term
 pending=0
-# reap_env <NAME=value>: SIGKILL to every process whose environment holds that exact entry (this shell excepted)
-reap_env() {
+# reap_env_pass <NAME=value>: SIGKILL to every process whose environment holds that exact entry (this shell excepted)
+reap_env_pass() {
   for env in /proc/[0-9]*/environ; do
     victim=${env#/proc/}
     victim=${victim%/environ}
@@ -43,6 +43,11 @@ reap_env() {
       kill -KILL "$victim" 2> /dev/null || true
     fi
   done
+}
+# reap_env: one pass; XVFB_TEST_REAP_HOOK (a function name, test 15 only) is called after it with the same entry
+reap_env() {
+  reap_env_pass "$1"
+  [ -z "${XVFB_TEST_REAP_HOOK:-}" ] || "$XVFB_TEST_REAP_HOOK" "$1"
 }
 # count_env <NAME=value>: how many processes hold that exact entry in their environment (this shell excepted; zombies read as none)
 count_env() {
@@ -82,6 +87,21 @@ proc_start() {
   shift 19
   echo "$1"
 }
+# proc_running <pid>: the process exists and is not a zombie (a killed child stays one until it is waited for)
+proc_running() {
+  stat=$(cat "/proc/$1/stat" 2> /dev/null) || return 1
+  stat=${stat##*) }
+  [ "${stat%% *}" != Z ]
+}
+# kill_nested_pids: SIGKILL to each recorded nested pid that still has the start time recorded with it (see proc_start); one that has
+# gone, or whose pid is now another process, is left alone
+kill_nested_pids() {
+  for nested in $nested_pids; do
+    pid=${nested%%:*}
+    started_at=${nested#*:}
+    [ -n "$started_at" ] && [ "$(proc_start "$pid")" = "$started_at" ] && kill -KILL "$pid" 2> /dev/null || true
+  done
+}
 # reap_marks: every recorded nested mark, in the order recorded (parents before the children they may start), in full passes repeated
 # (bounded) until one pass over all of them finds nothing alive: a process started during the cleanup by a parent not yet killed is
 # caught by the next pass.
@@ -100,24 +120,24 @@ reap_marks() {
     rounds=$((rounds + 1))
   done
 }
-# The EXIT trap (regression "the_guard_watcher_ends_with_the_test"): a test that ends with a guard open (a TERM, any early exit) must
-# not leave the watcher polling for up to `limit` seconds, after which it would reap and signal a finished test, with the launcher, the
-# command and the server alive meanwhile. The tagged processes go first, then the watcher is stopped and reaped.
-cleanup_test() {
-  # a nested run of this test (cases 10 and 11), whether or not a guard is open: its mark is recorded before it starts, so a stop at any
-  # point finds it, and every process of it (the test, its watcher, launcher, server, command) carries the mark
+# reap_nested: the nested runs of this test, all of them (the part of cleanup_test that test 14 runs on real processes)
+reap_nested() {
   # test 13 only (XVFB_TEST_GATE): the driver held before it starts its child is released first, and the cleanup waits (bounded) for the
   # child's marker, so the child really exists when the pid kill and the mark passes below run; outside the hook nothing changes
   if [ -n "${XVFB_TEST_GATE:-}" ] && [ -n "$nested_pids" ]; then
     echo go > "$XVFB_TEST_GATE"
     wait_file "$XVFB_TEST_GATE.child" 10 || true
   fi
-  for nested in $nested_pids; do
-    pid=${nested%%:*}
-    started_at=${nested#*:}
-    [ -n "$started_at" ] && [ "$(proc_start "$pid")" = "$started_at" ] && kill -KILL "$pid" 2> /dev/null || true
-  done
+  kill_nested_pids
   reap_marks
+}
+# The EXIT trap (regression "the_guard_watcher_ends_with_the_test"): a test that ends with a guard open (a TERM, any early exit) must
+# not leave the watcher polling for up to `limit` seconds, after which it would reap and signal a finished test, with the launcher, the
+# command and the server alive meanwhile. The tagged processes go first, then the watcher is stopped and reaped.
+cleanup_test() {
+  # a nested run of this test (cases 10 and 11), whether or not a guard is open: its mark is recorded before it starts, so a stop at any
+  # point finds it, and every process of it (the test, its watcher, launcher, server, command) carries the mark
+  reap_nested
   if [ -n "$guard_open" ]; then
     guard_open=
     reap_tagged "$tag"
@@ -633,6 +653,59 @@ if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_EXEC_UNDER_TEST:-}" ] && [ -z "$
   reap_all "XVFB_TEST_MARK=$rmark-c12-driver"
   reap_all "XVFB_TEST_MARK=$rmark-c12"
   reap_all "XVFB_TEST_MARK=$rmark"
+fi
+
+if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_TEST_NESTED_ONLY:-}" ] && [ -z "${XVFB_TEST_C12_ONLY:-}" ]; then
+  # 14. Regression test "a_reused_pid_is_not_killed" (CodeRabbit, PR #46): a recorded pid whose start time differs is another process
+  # now (the pid was reaped and reused) and is left alone; with the right start time the process is killed (the control).
+  nested_marks=
+  sleep 60 &
+  wrong=$!
+  sleep 60 &
+  right=$!
+  nested_pids="$wrong:1 $right:$(proc_start "$right")"
+  reap_nested
+  nested_pids=
+  sleep 0.3
+  proc_running "$wrong" && pass "a pid recorded with another start time is left alone (a reused pid is not killed)" \
+    || fail "a pid with a wrong start time was killed"
+  proc_running "$right" && fail "a pid with the right start time was not killed (the control)" \
+    || pass "and one with the right start time is killed"
+  kill -KILL "$wrong" "$right" 2> /dev/null || true
+  wait "$right" 2> /dev/null
+  wait "$wrong" 2> /dev/null
+
+  # 15. Regression test "a_process_started_during_the_cleanup_by_a_parent_not_yet_killed_is_caught": the marks are listed child first,
+  # so the first pass finds no child; the hook (run after the first reap) lets the parent start the child, and only a second pass finds
+  # it. A single pass would leave it.
+  cm=reap-child-$$-$(date +%s)
+  pm=reap-parent-$$-$(date +%s)
+  rm -f "$work/p-go" "$work/p-child"
+  XVFB_TEST_MARK="$pm" sh -c 'while [ ! -e "$1/p-go" ]; do sleep 0.05; done; XVFB_TEST_MARK="$2" sleep 60 & echo $! > "$1/p-child"; wait' sh "$work" "$cm" &
+  parent=$!
+  # the parent must carry its mark before the first pass (a scan of its environment), so wait for it
+  ticks=0
+  while [ "$(marked_count "$pm")" = 0 ] && [ "$ticks" -lt 100 ]; do
+    sleep 0.1
+    ticks=$((ticks + 1))
+  done
+  reap_hook() {
+    if [ "$1" = "XVFB_TEST_MARK=$cm" ] && [ ! -e "$work/p-go" ]; then
+      : > "$work/p-go"
+      wait_file "$work/p-child" 10 || true
+    fi
+  }
+  nested_marks="$cm $pm"
+  XVFB_TEST_REAP_HOOK=reap_hook
+  reap_marks
+  XVFB_TEST_REAP_HOOK=
+  nested_marks=
+  left=$(marked_count "$cm")
+  [ -s "$work/p-child" ] && [ "$left" = 0 ] && pass "a process started during the cleanup by a parent not yet killed is caught by the next pass" \
+    || fail "case 15: the child started during the cleanup was left alive ($left process(es); child pid file: $([ -s "$work/p-child" ] && echo yes || echo no))"
+  reap_all "XVFB_TEST_MARK=$cm"
+  reap_all "XVFB_TEST_MARK=$pm"
+  wait "$parent" 2> /dev/null
 fi
 
 if [ "$failures" != 0 ]; then
