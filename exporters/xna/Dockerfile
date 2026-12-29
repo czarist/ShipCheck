@@ -3,6 +3,7 @@
 #
 # SDK: the official Microsoft .NET SDK 11.0.101 (MIT), the image of unity/Dockerfile. Runtime 8.0.34: copied from the
 # official runtime image (DECISIONS.md #60: the library's floor, past end of support). Both pinned by digest.
+# Level 3 runs a game under Xvfb with the Mesa software renderer (MIT, X11 and others), packages of the image's Ubuntu.
 # NuGet: restored once here into /opt/nuget, against the committed lock files; the test run has no network. All of it is
 # development-only and none is shipped: MonoGame.Framework.DesktopGL and WindowsDX (Ms-PL) with their native packages,
 # among them OpenAL Soft (LGPL, approved in the test image only), NVorbis and SharpDX 4.2.0 (MIT; docs/exporters.md 15.8),
@@ -16,6 +17,11 @@ FROM ${DOTNET_RUNTIME_IMAGE} AS runtime8
 
 FROM ${DOTNET_SDK_IMAGE}
 COPY --from=runtime8 /usr/share/dotnet/shared/Microsoft.NETCore.App /usr/share/dotnet/shared/Microsoft.NETCore.App
+# Level 3: a virtual X server and the software OpenGL renderer (Mesa llvmpipe).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      xvfb xauth libgl1 libgl1-mesa-dri libx11-6 libxext6 libxrandr2 libxcursor1 libxi6 libxss1 libxtst6 \
+ && rm -rf /var/lib/apt/lists/*
 ENV DOTNET_NOLOGO=1 \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 \
@@ -30,6 +36,7 @@ COPY . xna/
 RUN dotnet restore xna/tests/Unit/ShipCheck.MonoGame.Tests.csproj --locked-mode -p:NuGetAudit=false \
  && dotnet restore xna/tests/Game/DesktopGL/DesktopGL.csproj --locked-mode -p:NuGetAudit=false \
  && dotnet restore xna/tests/Game/WindowsDX/WindowsDX.csproj --locked-mode -p:NuGetAudit=false \
+ && dotnet restore xna/tests/SeamGame/SeamGame.csproj --locked-mode -p:NuGetAudit=false \
  && chmod -R a+rX /opt/nuget \
  && rm -rf /seed
 # The tests run as an unprivileged user with HOME in a tmpfs (exporters/docker-compose.exporters.yml).

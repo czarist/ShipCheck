@@ -451,16 +451,49 @@ What is proved here is the engine-free core and the runtime captures in Godot 3.
 - Limits of this version: there is **no menu entry** (the console command only); **text overflow is not read** from a widget, so `textOverflow` is never set; the layout is read at scale 1 and the project's DPI curve is not applied; there is **no UI commandlet**, so a headless layout is unproven and is a checklist step (U13); the manifest has no automatic hook after packaging (the commandlet is the entry point); only the first local player's Enhanced Input is read.
 - **Label: Unreal Engine 5.9 target; core tested in CI; not verified in Unreal.** The compile check proves only that the seam agrees with our own stubs. Nothing was ever run inside Unreal: no module load, no `.uplugin` or `Build.cs` acceptance, no value read from the engine. `docs/manual-tests.md` section 3 is the checklist; no Unreal version may be called supported before it was run. A Windows path conversion branch (`Path.cpp`) is compiled only on Windows and is not tested.
 
-## The MonoGame exporter (E49, in progress; `docs/exporters.md` 15)
+## The MonoGame exporter (in progress; `docs/exporters.md` 15)
 
-`xna/` holds the base only: `ShipCheck.MonoGame.csproj` (`net8.0`; the Unity `Core/` linked, not copied; `src/` has the exporter's `x-exporter` label and nothing else) and the console tool `xna/tool/` (`shipcheck-manifest`). **There is no runtime seam yet** (no capture from a game), no fixture, no package and no FNA project, and nothing here is released.
+`xna/` holds `ShipCheck.MonoGame.csproj` (`net8.0`; the Unity `Core/` linked, not copied; `src/` is the runtime seam) and the console tool `xna/tool/` (`shipcheck-manifest`). There is **no fixture game, package, FNA project or UI export yet**, and nothing here is released. It was run only with MonoGame 3.8.6.1 DesktopGL on Linux x86_64, headless (software renderer, dummy audio, virtual gamepad), on the .NET 8.0 and 11 runtimes; not on Windows or macOS, a real GPU, audio device or gamepad.
+
+A game references the project and makes one `ShipCheckSession`:
+
+```csharp
+// Initialize (after base.Initialize)
+var options = new ShipCheckOptions { Kinds = new[] { "performance" } };
+#if DEBUG
+options.AllowCapture = true;   // default false: nothing is recorded or written, whatever the command line says
+#endif
+session = new ShipCheckSession(this, options);
+#if DEBUG
+session.Start();               // or leave this out and run the game with --shipcheck-capture
+#endif
+
+// Update
+session.Update(gameTime);
+
+// after all drawing, before the frame is presented
+protected override void EndDraw() { session.Frame(); base.EndDraw(); }
+```
+
+- Where they happen: `Scene(name)` (mapped by `options.Scenes`), `Cue(id, direction)`, `Visual(id, direction)`, `RecordApplied(device, control, value)`, `Counter(id, value)`; `ShipCheckSession.DirectionOf(listener, emitter)` gives a direction from 1 to 8 (0 none). `Stop()` ends early; otherwise the files are written when the game is disposed (`Game.Disposed`) or when the process ends, not at `Game.Exiting`, which can still be cancelled. Calls may come from any thread; `Log` and a counter's callable run under the session's lock, so they must not wait for another thread that calls it.
+- The exporter never throws into the game: when a file cannot be written (a full disk) that capture ends with `exporter.spool_failed`, said once, and the others go on.
+- An unhandled exception or a killed process loses the open segment of each capture: finished segments stay, the `<stem>.<kind>.shipcheck-spool` files (and, if it died while committing, a `<file name>.partial` temporary file, yours to delete) stay in the data folder, and the next start deletes the spool files.
+- A gamepad that is unplugged reads as released (0) and is recorded as that change.
+- `options.Stability`, `Input` and `Audio` are the Core's settings (`new Obj().Set(...)` or `Model.FromJson`), as for the other engines; `Scenes` and `Budget` too.
+- Built-in counter sources: `memory_managed`, `memory_working_set`, `threads`, `handles`. The working set is also the `memoryBytes` of a performance capture.
+- Input sources, polled once per update (a shorter press is lost): `pad_axis` (0 left X, 1 left Y, 2 right X, 3 right Y), `pad_trigger` (0 left, 1 right), `pad_button` (a `Buttons` value), `key` (a `Keys` value), `mouse_button` (0 left, 1 right, 2 middle, 3, 4); `joy_device` is the player, 0 to 3. `applied` is `{"negative": name, "positive": name}` for an axis, `{"action": name}` for a trigger or button, or `{"call": true}` with `RecordApplied`; the names are `{left,right}_{x,y}_{none,independent,circular}` and `{left,right}_trigger_{none,independent}`.
+- Switches, read when the session is made; `--shipcheck-capture` starts it at once (a later `Start()` then answers `exporter.capture_already_running`), and its companions count only with it (an explicit `Start()` ignores them and uses `options`): `--shipcheck-capture`, `--shipcheck-out=<folder below the data folder>`, `--shipcheck-session=<stem>`, `--shipcheck-max-segments=<n>`, `--shipcheck-kinds=a,b`.
+- Files go to `options.DataFolder` (absolute, outside the game's folder), by default `<local application data>/<entry assembly name>/shipcheck` (`~/.local/share/...` on Linux). The exporter's lines go to `options.Log` (default: standard error).
 
 `shipcheck-manifest --manifest-folder <publish folder>` writes `shipcheck.manifest.json` into the folder with every file listed (the tool takes no manifest settings yet) and `x-exporter` `shipcheck-xna <version>`. It runs nothing from the folder and never overwrites a manifest. Exit code 0 written, 1 refused (the code is printed), 2 wrong arguments.
 
 `make -C exporters test-monogame` (part of `test`) runs, in `shipcheck-exporters-monogame:3.8.6.1` without network:
 
-- **Level 1**, on the .NET **8.0.34** runtime: the xunit tests of `xna/tests/Unit` (the tool, the source scan of `src/` and `tool/`) and the Unity tree's Core tests compiled against the `net8.0` library (conformance vectors and the 384 invalid cases among them), then the Unity `CoverageGate` over the library and the tool: at least 80% of lines, methods and classes.
-- **Level 2**, compile only: the library, the tool, and a strict game on DesktopGL and on WindowsDX, with warnings as errors. **No game is run**, on either.
+- **Level 1**, on the .NET **8.0.34** runtime: the xunit tests of `xna/tests/Unit` (the session over a fake host, the tool, the source scan of `src/` and `tool/`) and the Unity tree's Core tests compiled against the `net8.0` library (conformance vectors and the 384 invalid cases among them), then the Unity `CoverageGate` over the library and the tool: at least 80% of lines, methods and classes.
+- **Level 2**, compile only: the library, the tool, a strict game on DesktopGL and on WindowsDX (never run), and the game of `xna/tests/SeamGame`, with warnings as errors.
+- **Level 3**: `xna/tests/SeamGame` run in MonoGame under Xvfb and llvmpipe (`renpy/tools/xvfb-exec.sh`), on the 8.0 and the 11 runtime, its files checked with the Core validator against what each scripted frame did.
+
+The 80% gate is over the linked Core, the engine-free part of `src/` (driven by a fake host) and the tool; `src/Glue/` is outside it and proved by level 3.
 
 The NuGet lock files (`packages.lock.json`) are restored in locked mode. After changing a package, write them again in a container with network with `dotnet restore <project> -p:RestorePackagesWithLockFile=true` for each project.
 

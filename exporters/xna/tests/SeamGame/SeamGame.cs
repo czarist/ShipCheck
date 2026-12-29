@@ -1,0 +1,216 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Reflection;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Audio;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using ShipCheck.Exporters.Core;
+using ShipCheck.Exporters.Xna;
+
+/// <summary>
+/// `SeamGame &lt;scenario&gt; &lt;data folder&gt; [--shipcheck-* ...]`. The script runs on the count of frames drawn, never
+/// on time, so what each frame does is known: tests/Unit/SeamTests3.cs holds the expected values.
+///   full     starts all four captures from code and plays the script; exits by itself
+///   blocked  the same without AllowCapture: nothing may be written
+///   switch   no call to Start, the default data folder and no Dispose: the command line starts it, the end of the process ends it
+///   crash    as full, with an exception that nothing catches at frame 60
+/// </summary>
+public sealed class SeamGame : Game
+{
+    public const int Frames = 120;
+
+    private readonly GraphicsDeviceManager graphics;
+    private readonly string scenario;
+    private readonly string folder;
+    private ShipCheckSession session;
+    private SpriteBatch sprites;
+    private Texture2D white;
+    private string scene = "menu";
+    private int drawn;
+    private int step = -1;
+    private int exits;
+
+    public SeamGame(string scenario, string folder)
+    {
+        this.scenario = scenario;
+        this.folder = folder;
+        graphics = new GraphicsDeviceManager(this) { PreferredBackBufferWidth = 320, PreferredBackBufferHeight = 180 };
+    }
+
+    private static List<object> L(params object[] items) { return new List<object>(items); }
+
+    private static Obj O() { return new Obj(); }
+
+    private static Obj Control(string name, string type, string source, long code, Obj applied = null)
+    {
+        var control = O().Set("name", name).Set("type", type).Set("source", O().Set(source, code));
+        if (applied != null) control.Set("applied", applied);
+        return control;
+    }
+
+    private static Obj Stick(string value) { return O().Set("negative", value).Set("positive", value); }
+
+    private ShipCheckOptions Options()
+    {
+        var options = new ShipCheckOptions
+        {
+            AllowCapture = scenario != "blocked",
+            DataFolder = scenario == "switch" ? "" : folder,
+            Kinds = new[] { "performance", "stability", "input", "audio" },
+            Name = "seam game",
+            Scenes = O().Set("menu", "menu").Set("level", "level_1"),
+            Budget = O().Set("default", O().Set("minFps", 30L).Set("maxDrawCalls", 100L)),
+        };
+        options.Stability = O().Set("interval_ms", 100L).Set("resources", L(
+            O().Set("id", "managed").Set("source", "memory_managed"),
+            O().Set("id", "working_set").Set("source", "memory_working_set"),
+            O().Set("id", "threads").Set("source", "threads"),
+            O().Set("id", "handles").Set("source", "handles"),
+            O().Set("id", "sprites").Set("kind", "objects").Set("unit", "count")));
+        options.Input = O().Set("devices", L(
+            O().Set("id", "pad").Set("kind", "gamepad").Set("controls", L(
+                Control("left_x", "axis", "pad_axis", 0, Stick("left_x_independent")),
+                Control("right_x", "axis", "pad_axis", 2, Stick("right_x_circular")),
+                Control("right_trigger", "trigger", "pad_trigger", 1, O().Set("action", "right_trigger_independent")),
+                Control("a", "button", "pad_button", (long)Buttons.A, O().Set("call", true)),
+                Control("left_y", "axis", "pad_axis", 1), Control("right_y", "axis", "pad_axis", 3),
+                Control("left_trigger", "trigger", "pad_trigger", 0))),
+            O().Set("id", "keyboard").Set("kind", "keyboard").Set("controls", L(Control("z", "button", "key", (long)Keys.Z))),
+            O().Set("id", "mouse").Set("kind", "mouse").Set("controls", L(Control("left", "button", "mouse_button", 0)))));
+        options.Audio = O().Set("visuals", L("door_icon")).Set("cues", L(
+            O().Set("id", "door_open").Set("role", "gameplay").Set("alternatives", L("door_icon")).Set("directional", true)));
+        return options;
+    }
+
+    protected override void Initialize()
+    {
+        base.Initialize();
+        session = new ShipCheckSession(this, Options());
+        // Subscribed after the session, so it cancels after anything the session does on Exiting.
+        Exiting += (sender, args) => args.Cancel |= exits == 1;
+        session.Scene("menu");  // before Start: the session remembers it
+        if (scenario != "switch") session.Start();
+        Sdl.AttachPad();
+    }
+
+    protected override void LoadContent()
+    {
+        sprites = new SpriteBatch(GraphicsDevice);
+        white = new Texture2D(GraphicsDevice, 1, 1);
+        white.SetData(new[] { Color.White });
+    }
+
+    protected override void Update(GameTime gameTime)
+    {
+        if (step != drawn)
+        {
+            step = drawn;
+            Script();
+        }
+        session.Counter("sprites", 10);
+        session.Update(gameTime);
+        base.Update(gameTime);
+    }
+
+    private void Script()
+    {
+        switch (step)
+        {
+            case 10: Sdl.Axis(0, 3277); break;
+            case 20:
+                Sdl.Axis(0, 16384);
+                Sdl.Axis(2, 16384);
+                Sdl.Axis(3, 16384);  // off both axes, where a circular dead zone differs from one per axis
+                break;
+            case 22: Sdl.Axis(1, -16384); break;  // SDL's Y points down: up for the framework
+            case 25: Sdl.Axis(5, 16384); break;
+            case 26: Sdl.Axis(4, 0); break;
+            case 45: Sdl.Mouse(true); break;
+            case 47: Sdl.Mouse(false); break;
+            case 30: Sdl.Button(0, true); session.RecordApplied("pad", "a", 1); break;
+            case 35: Sdl.Button(0, false); session.RecordApplied("pad", "a", 0); break;
+            case 38: Sdl.Key('z', true); break;
+            case 42: Sdl.Key('z', false); break;
+            case 40:
+                scene = "level";
+                session.Scene("level");
+                break;
+            case 50:
+                var listener = new AudioListener();  // at the origin, facing -Z
+                var emitter = new AudioEmitter { Position = new Vector3(3, 0, 0) };
+                var direction = ShipCheckSession.DirectionOf(listener, emitter);
+                session.Cue("door_open", direction);
+                session.Visual("door_icon", direction);
+                break;
+            case 60:
+                // The deliberate slow frame: at least 150 ms of work before frame 61.
+                var watch = Stopwatch.StartNew();
+                while (watch.ElapsedMilliseconds < 150) { }
+                if (scenario == "crash") throw new InvalidOperationException("the game crashed");
+                break;
+            case 70: Sdl.DetachPad(); break;  // unplugged with sticks and triggers held
+            case 100: Exit(); break;  // cancelled by a handler: the session must go on
+            case 110: Exit(); break;  // cancelled by the override, after base.OnExiting
+            case Frames: Exit(); break;
+        }
+    }
+
+    protected override void OnExiting(object sender, ExitingEventArgs args)
+    {
+        exits++;
+        base.OnExiting(sender, args);
+        if (exits == 2) args.Cancel = true;
+    }
+
+    protected override void Draw(GameTime gameTime)
+    {
+        drawn++;
+        GraphicsDevice.Clear(Color.Black);
+        // One deferred batch of ten sprites is one draw call; each immediate sprite is one more: 4 in the menu, 7 in the level.
+        sprites.Begin();
+        for (var i = 0; i < 10; i++) sprites.Draw(white, new Rectangle(i * 20, 10, 10, 10), Color.White);
+        sprites.End();
+        sprites.Begin(SpriteSortMode.Immediate);
+        for (var i = 0; i < (scene == "menu" ? 3 : 6); i++) sprites.Draw(white, new Rectangle(i * 20, 40, 10, 10), Color.Red);
+        sprites.End();
+        base.Draw(gameTime);
+    }
+
+    protected override void EndDraw()
+    {
+        session.Frame();
+        base.EndDraw();
+    }
+
+    /// <summary>
+    /// The exporter's handlers on the process-wide exit event, which would keep a session and its game alive. Read
+    /// from the runtime's own field: the event has no public list, and no garbage collection is involved.
+    /// </summary>
+    private static int Hooks()
+    {
+        // .NET 8 keeps the handlers in a static field of AppContext, .NET 11 in a field of the current AppDomain.
+        var flags = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance;
+        var field = typeof(AppContext).GetField("ProcessExit", flags) ?? typeof(AppDomain).GetField("ProcessExit", flags);
+        if (field == null) throw new InvalidOperationException("the ProcessExit handlers are not there to read");
+        var handlers = (Delegate)field.GetValue(field.IsStatic ? null : AppDomain.CurrentDomain);
+        return handlers == null ? 0 : handlers.GetInvocationList().Count(h => h.Method.DeclaringType.Assembly == typeof(ShipCheckSession).Assembly);
+    }
+
+    private static int Main(string[] args)
+    {
+        var game = new SeamGame(args[0], args[1]);
+        game.Run();
+        Console.WriteLine("seam: exit handlers=" + Hooks());
+        // No Stop() here: the session must finalise by itself, on Game.Disposed or at the end of the process.
+        Console.WriteLine("seam: drawn=" + game.drawn + " running=" + game.session.Running + " runtime=" + Environment.Version.Major);
+        if (game.scenario != "switch")
+        {
+            game.Dispose();
+            Console.WriteLine("seam: disposed running=" + game.session.Running + " exit handlers=" + Hooks());
+        }
+        return 0;
+    }
+}
