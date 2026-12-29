@@ -621,8 +621,16 @@ python=/opt/renpy/lib/py3-linux-x86_64/python
 rm -f "$work/bin/Xvfb"  # the real server from here on
 guard_end
 guard_begin
-out=$(XVFB_TEST_TAG="$tag" sh "$exec_script" 64x64x24 "$python" -I "$work/connect.py" both 2>/dev/null) || true
-[ "$out" = "with:True without:False" ] && pass "a client with the run's cookie connects and one without it is refused" || fail "authorisation: '$out'"
+# E47: the output came out empty once, with the status and stderr thrown away. Both are kept, and the launcher's phase log, so the next
+# failure says where it stopped.
+: > "$work/auth.log"
+out=$(XVFB_EXEC_LOG="$work/auth.log" XVFB_TEST_TAG="$tag" sh "$exec_script" 64x64x24 "$python" -I "$work/connect.py" both 2> "$work/auth.err") && status=0 || status=$?
+[ "$out" = "with:True without:False" ] && pass "a client with the run's cookie connects and one without it is refused" \
+  || fail "authorisation: '$out' (status $status)
+-- stderr
+$(cat "$work/auth.err")
+-- launcher log
+$(cat "$work/auth.log")"
 
 guard_end
 

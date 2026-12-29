@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Changed
+
+- E47: case 9 of `exporters/renpy/tools/test-xvfb-exec.sh` (the authorisation cookie) once failed with an empty output and nothing else; a failure now prints the launcher's exit status, stderr and phase log. The cause was not found: it did not reproduce under CPU load.
+
 ### Fixed
 
 - E46: every Ren'Py level 4 `audio` and `reload` run entered its scenario twice (`label start` jumped there and the testcase jumped again), so `the visual call is one row` could fail when the second entry came more than 0.7 s after the first; only `label start` jumps now, the check `the_scenario_was_entered_once` counts the entries (shown red with the second jump restored) and the one-shot `door` rows are exact (`== 2`).
