@@ -411,7 +411,7 @@ fi
 # The run of test 16 (XVFB_TEST_FIXTURE_ONLY=<the outer work folder>): one fixture launch whose window gets a TERM, nothing else. The fixture
 # waits for <folder>/go and only then execs `sleep` with XVFB_TEST_FIXTURE_EXEC_MARK, so until then it has no exec mark of its own (the launch mark, which the nested run does not scan, is set by launch_fixture at the exec of the `sh`).
 fixture_term_hook() {
-  echo "$fixture_last" > "$XVFB_TEST_FIXTURE_ONLY/fixture-pid"
+  echo "$fixture_last:$(proc_start "$fixture_last")" > "$XVFB_TEST_FIXTURE_ONLY/fixture-pid"  # pid:start time (the same record as fixture_pids)
   kill -TERM "$main"  # lands inside the window: noted, acted on after the registration
 }
 if [ -n "${XVFB_TEST_FIXTURE_ONLY:-}" ]; then
@@ -772,24 +772,28 @@ if [ -z "${XVFB_TEST_SELF:-}" ] && [ -z "${XVFB_TEST_NESTED_ONLY:-}" ] && [ -z "
   mkdir -p "$work/f16"
   status=0
   XVFB_TEST_FIXTURE_ONLY="$work/f16" XVFB_TEST_FIXTURE_EXEC_MARK="$xm" XVFB_TEST_FIXTURE_LAUNCH_MARK="$lm" timeout 60 sh "$here/test-xvfb-exec.sh" > /dev/null 2>&1 || status=$?
-  fpid=$(cat "$work/f16/fixture-pid" 2> /dev/null)
+  frec=$(cat "$work/f16/fixture-pid" 2> /dev/null)
+  fpid=${frec%%:*}
+  fstart=${frec#*:}
+  # f16_running: the fixture of this case is alive (not a zombie) and still has its start time, so a reused pid is another process
+  f16_running() { [ "$(proc_start "$fpid")" = "$fstart" ] && proc_running "$fpid"; }
   : > "$work/f16/go"
   sleep 1
-  if [ -z "$fpid" ]; then
+  if [ -z "$fpid" ] || [ -z "$fstart" ]; then
     fail "case 16: the run never started its fixture (setup error; the result proves nothing)"
   elif [ "$status" != 1 ]; then
     fail "case 16: the run ended with status $status instead of 1 (the TERM was lost or the run broke; setup error)"
   else
     left=$(marked_count "$xm")
-    if [ "$left" = 0 ] && ! proc_running "$fpid"; then
+    if [ "$left" = 0 ] && ! f16_running; then
       pass "a TERM between a fixture's fork and its exec leaves no fixture (the pid registry reaps it)"
     else
-      fail "a fixture started before a TERM outlived the stopped run ($left process(es) with its mark; pid $fpid running: $(proc_running "$fpid" && echo yes || echo no))"
+      fail "a fixture started before a TERM outlived the stopped run ($left process(es) with its mark; pid $fpid running: $(f16_running && echo yes || echo no))"
     fi
   fi
   reap_all "XVFB_TEST_MARK=$xm"
   reap_all "XVFB_TEST_MARK=$lm"
-  [ -z "$fpid" ] || kill -KILL "$fpid" 2> /dev/null || true
+  [ -z "$fpid" ] || kill_recorded "$fpid:$fstart"
 fi
 
 if [ "$failures" != 0 ]; then
