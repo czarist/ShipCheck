@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- E48: design of a MonoGame and FNA exporter, `docs/exporters.md` 0.5.0 section 15 (approved by the owner, `DECISIONS.md` #60; no code): target, reuse of the Unity C# core, the seven formats, headless probes of both frameworks, licences, decisions EX-55 to EX-62 and the proposed tasks.
+
 ### Fixed
 
 - B32: the backend acceptance tests picked the port of the packaged application from the kernel's ephemeral range and closed it before the backend bound it, so another socket could take it in between (one CI failure, `Port 41195 seems to be in use`; what took it is not in the log); test ports now come from outside that range, only if they can be bound, and each once per JVM.

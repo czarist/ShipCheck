@@ -2,8 +2,8 @@
 
 | | |
 | --- | --- |
-| Version | **0.4.12** |
-| Status | **approved** 2026-12-19 (`DECISIONS.md` #51 to #54). Section 12 (Godot 3.x, E14) **approved** 2026-12-23 with the recommended answers EX-17 to EX-24 (`DECISIONS.md` #55); built by E15 to E17 and X26. Section 13 (Unreal Engine 5, E19) **approved** 2026-12-23 with the recommended answers EX-25 to EX-41 (`DECISIONS.md` #56); to be built by E20 to E24 and X27. Section 14 (Ren'Py, E26) **approved** 2026-12-24 with the recommended answers EX-42 to EX-52 (`DECISIONS.md` #57); to be built by E27 to E30 and X28. EX-53 (the layout sizes of 14.6) **approved** 2026-12-24 (`DECISIONS.md` #58). EX-54 (the Ren'Py element ids of 14.6) **approved** 2026-12-24 (`DECISIONS.md` #59). |
+| Version | **0.5.0** |
+| Status | **approved** 2026-12-19 (`DECISIONS.md` #51 to #54). Section 12 (Godot 3.x, E14) **approved** 2026-12-23 with the recommended answers EX-17 to EX-24 (`DECISIONS.md` #55); built by E15 to E17 and X26. Section 13 (Unreal Engine 5, E19) **approved** 2026-12-23 with the recommended answers EX-25 to EX-41 (`DECISIONS.md` #56); to be built by E20 to E24 and X27. Section 14 (Ren'Py, E26) **approved** 2026-12-24 with the recommended answers EX-42 to EX-52 (`DECISIONS.md` #57); to be built by E27 to E30 and X28. EX-53 (the layout sizes of 14.6) **approved** 2026-12-24 (`DECISIONS.md` #58). EX-54 (the Ren'Py element ids of 14.6) **approved** 2026-12-24 (`DECISIONS.md` #59). Section 15 (MonoGame and FNA, E48) **approved** 2026-12-29 with the recommended answers EX-55 to EX-62 (`DECISIONS.md` #60); to be built by E49 to E53, X29 and X30. |
 | Owner | the exporters lane (section 5); the seven input formats stay owned by the backend lane. |
 | Consumers | the proposed exporters lane (E tasks, section 11), infra (the lane's Makefile entry, workflow, release assets, the round-trip smoke) |
 | Reads, never changes | `docs/manifest.md` 0.1.5, `docs/input-sequence.md`, `docs/performance-budget.md`, `docs/audio-cues.md`, `docs/ui-contrast.md`, `docs/layout-stress.md`, `docs/session-stability.md` (each: format section 2 or 3, limits, section 8 samples; five of them, `performance-budget.md`, `audio-cues.md`, `ui-contrast.md`, `layout-stress.md` and `session-stability.md`, also have a section 8.7 "Producing ..." guidance; `manifest.md` and `input-sequence.md` end at 8.6 and have none) |
@@ -42,6 +42,7 @@
 | 0.4.10 | 2026-12-24 | E31 review (CodeRabbit on #24); no decision changed, no format or REST contract touched. **Runtime summary** (4.3, parity across the five trees): when a capture's write fails and the removal of its temporary file fails too, the sink's two problems, `exporter.write_failed` then `exporter.cleanup_failed`, both reach the capture's summary in that order, each with all its parameters (`name`, `step` and `error` for the first, `name` and `error` for the second), so the text renders no placeholder and names the file to remove by hand; an `exporter.spool_failed` note carries its `error` as well as its `step`, as Ren'Py's did. A note is one entry per code and set of parameters, with its `count`. The Godot 4.8, Godot 3.x, Unity and Unreal sessions gain the `fail_all` / `FailAll` call and a `writer` seam for tests; Ren'Py already did this. |
 | 0.4.11 | 2026-12-24 | E32, defects found by the first manual run of `docs/manual-tests.md` section 4 on Windows 11 (Ren'Py 8.6.2, the SDK's `the_question`); section 14 only, no decision changed, no format or REST contract touched, the README label unchanged. **14.3**: the seam's second init block runs at priority 999, the last the engine accepts (`lint` refused 1000: "The init priority (1000) is not in the -999 to 999 range"), and the level 3 check now fails on any line of the lint report that names `shipcheck`, shown red on a planted 1000. **14.6**: the settle of the UI export is `renpy.pause(0.5, hard=True, modal=False)` (a timed pause holds while a modal screen is displayed, so the template's `confirm` hung the export until the testcase timed out; the engine's own control flow, a `QuitException` for one, now goes on to the engine and is never `exporter.internal_error`); what a `Frame` background draws inside itself (its nine pieces) is part of the layer, not elements; the contents of a `Viewport` are left out of the **layout** only, and the contrast export still judges their texts, whose path ids may pass 64 characters and refuse the export with `exporter.id_too_long` (the template's `preferences`: 117), the answer being one `skip` mark on the `Viewport` or an `id` on each text. **14.5**: a successful `shipcheck_manifest` says one log line, `exporter.manifest_written` (file, folder, counts); a destination in or unknown against `game/` is `exporter.destination_in_game` (Ren'Py's own code; the shared `exporter.destination_refused` text, "outside the chosen folder", is unchanged in all five trees). **14.5 and 14.11 item 6**: the first play of a looped file is two rows 20 to 50 ms apart (the engine queues the next repeat while the first plays), measured on Linux and on Windows, read in the engine source, documented as a limit and not edited away. |
 | 0.4.12 | 2026-12-24 | E33, EX-54 (`DECISIONS.md` #59, approved by the owner on 2026-12-24 after the E32 Windows run), section 14 and the `elements[].id` row of section 3 for Ren'Py only. **14.6**: the id of a Ren'Py element that nothing names is derived from its render path **without the structure-only segments** (`MultiBox`, `Window`, `Side`, `Viewport`, `Fixed`, `Grid`, decided by the first class of the displayable), anchored at the nearest widget id or mark `id` above it; the position of a node counts the nodes under the same kept ancestor in tree order, so two texts in two boxes never share an id; the full path stays the key of `ui_marks` and the name in a message; a derived id is still never cut (over 64: `exporter.id_too_long`), and two elements of one screen and one file with one id are refused with the new Ren'Py-only code `exporter.id_collision`, never merged or numbered. The default template's `preferences` screen (117-character path ids) now exports with no marks (level 4 `template_preferences`); the `skip` mark on its `Viewport` still works. The Godot, Unity and Unreal rule of section 3 is unchanged. No format or REST contract is touched. |
+| 0.5.0 | 2026-12-29 | E48 (design only, no code): new section 15 "MonoGame and FNA", approved the same day (`DECISIONS.md` #60): MonoGame 3.8.6.1 DesktopGL first and FNA 26.12 second from one source, the Unity C# Core linked in place with an XNA session class of its own (no file of the Unity exporter changes), a verdict for each of the seven formats (UI contrast and layout stress only from data the game gives), probes of both frameworks running under Xvfb with software rendering, licences (OpenAL Soft is LGPL, test image only), decisions EX-55 to EX-62 and the tasks E49 to E53, X29 and X30. Section 2's table gains a row; sections 1 and 3 to 14 are unchanged. |
 
 ## 1. Goal and scope
 
@@ -76,6 +77,7 @@ Every module of ShipCheck reads a file that the game's developer has to produce:
 | **Unity** | proprietary (EULA) | **No.** The editor needs an activated licence, which even the free Personal tier ties to a Unity account; CI images for Unity activate with an account-derived licence file. `AGENTS.md` forbids accounts and paid services for the project | **Second, with limits** (below) |
 | **Unreal** | source-available under Epic's EULA | **No.** Getting the engine needs an Epic account and the EULA; a source build is tens of GB; the plugin is C++ built against that tree | **Not planned in 0.1.0 to 0.2.1; since 0.3.0 a draft, section 13** (engine-free C++ core tested in Docker, the engine seam unproved, as Unity) |
 | **Ren'Py** | MIT, with LGPL-derived parts (`LICENSE.txt` of the SDK) | **Yes.** The SDK is a public download that runs headless in Docker (lint, compile, scripted testcases under Xvfb, `distribute`) | **Draft in section 14** (since 0.4.0): 8.6.2 on Linux, a pure-Python core, five of the seven formats |
+| **MonoGame, FNA** | Ms-PL (frameworks); native parts zlib, OpenAL Soft LGPL | **Yes.** Both ran headless in Docker under Xvfb with a software renderer (FNA's native libraries built from source) | **Planned: design in section 15** (since 0.5.0), approved 2026-12-29 (`DECISIONS.md` #60), not built yet |
 
 **Godot first, and why.** It is MIT, so the project's own rules (MIT, no accounts, everything in Docker) hold completely: the real engine runs in CI, a fixture project produces every file, and the files go through the real backend. Its editor API is small (`EditorPlugin`, `EditorExportPlugin`) and its counters cover the performance and session formats (`Performance.get_monitor`). A GDScript plugin works with the standard Godot build; the C# (.NET) build is not required of users (EX-5). It also matches `docs/modules.md`, which names Godot as the MVP engine in several examples.
 
@@ -848,3 +850,207 @@ IDs are placeholders; the coordinator assigns them (next free: E27 and X28). Eac
 | E29 | exporters | Ren'Py manifest and UI: the `shipcheck_manifest` command over a built folder, the screen walk, the class table as data, the contrast and layout builders (the layout at the virtual size, EX-53), the omission reporting, the `testcase shipcheck_export_ui`; the question of 14.6 (the matrix against a real window) answered or asked. |
 | E30 | exporters | Ren'Py fixture and package: the small visual novel and its expectations (the non-UI ones asserted equal to the Godot 4.8 fixture where the data are the same), `dist/fixture-renpy/`, level 5, `make package-renpy`, the README labelled as EX-47, the content test of the zip, **the Ren'Py section of `docs/manual-tests.md`**, the `CHANGELOG.md` and `ROADMAP.md` lines. |
 | X28 | infra | The Exporters workflow runs the Ren'Py tests; `make smoke-exporters` also takes `/samples/exporters-renpy`; the release workflow attaches `shipcheck-renpy-<version>.zip` and its checksum (never half a release) and the notes carry the label; path filters, workflow tests, the secret-scan and `check-builds` lists follow. No product code. |
+
+## 15. MonoGame and FNA (E48, approved 2026-12-29, `DECISIONS.md` #60)
+
+MonoGame and FNA are C# reimplementations of Microsoft's XNA 4 API. They are **frameworks, not engines**: there is no editor, no scene, no UI system and no build export. The game is an ordinary .NET program. That decides most of this section: what the exporter can read by itself is small and exact, and everything else the game has to tell it. Unlike Unity and Unreal, **the real framework runs in Docker without an account** (both did, under Xvfb with a software renderer), so the seam can be tested in CI, as the Godot and Ren'Py ones are. No code exists yet.
+
+Marks: **V** = seen in a saved probe output of 2026-12-29 (15.2, P1 to P11); **S** = read in a source file (at the tags of 15.1, or in this repository), not run; **U** = unverified, to be checked in the implementing task.
+
+### 15.1 Target and versions
+
+Checked on 2026-12-29 against the projects' own sources.
+
+| Fact | Value |
+| --- | --- |
+| MonoGame | **3.8.6.1**, the latest stable (GitHub releases API, published 2026-11-04; `api.nuget.org` lists `3.8.7-preview.1` above it, not targeted; **V**, P1). Tag `v3.8.6.1`, commit `76ed1c24f7dbe91421023c553978fa723548b22a`, equal to the `repository commit` of the NuGet package (**V**, P1) |
+| MonoGame package | **`MonoGame.Framework.DesktopGL`** (SDL2 and OpenGL; Windows, Linux, macOS), `lib/net8.0`, nupkg SHA-256 `c255521cbd47b87c786208b4a6c9d857d40d7fdff5967ff3279c7737a1a638db` (**V**). `MonoGame.Framework.WindowsDX` is `net8.0-windows7.0` (**V**, its nupkg) and cannot run in Docker |
+| FNA | **26.12** (GitHub releases API, published 2026-12-01; the releases feed shows one a month; **V**, P1). Tag `26.12`, commit `ee5f78df57d5f76fe48991ad99bff92b9eac2c91`; submodules `FAudio` `fc207d37223bc93d8e00e0db6f679b289d08e8e3` and `FNA3D` `bdef55ae4255dfdadcb876dccf5534d4386d2d06` (**V**). **Source only:** its set-up document tells a game to reference the project, and no official NuGet package was found (the `FNA.NET` package on nuget.org describes itself as "Fork of FNA with nuget packages", by another author, **V**; not used). A game references `FNA.Core.csproj` (`net8.0`); `FNA.NetFramework.csproj` (`net4.0`) and `FNA.NetStandard.csproj` also exist (**S**) |
+| FNA native libraries | SDL3, FNA3D and FAudio. The project's own binaries are GitHub Actions artifacts of `FNA-XNA/fnalibs-dailies`: an anonymous download answers **401** and the artifacts have an expiry date (**V**, P9), so they cannot be pinned for CI without an account. **They build from source** at the commits above and SDL `release-3.4.22` (`4efb4a0d95e8187a77f2574d197e6843e483c5bf`) with CMake (**V**, P3) |
+| .NET | The .NET release index: 8 and 9 ended support on 2026-11-10, 10 is LTS, 11 is current (**V**, P1). The MonoGame 3.8.6.1 packages target `net8.0` (**V**), `FNA.Core` targets `net8.0` (**S**), and MonoGame's 3.8.6.1 template targets `net9.0` with `RollForward Major` (`MonoGame.Templates.CSharp`, **V**). Which framework the exporter targets is EX-57 |
+| .NET Framework FNA games | **Not offered.** The linked Core compiles as `net472` (**V**, P4), but no seam was built or run there |
+
+**One package for both, MonoGame first (EX-55).** Both frameworks expose the same namespaces (`Microsoft.Xna.Framework.*`) from different assemblies (`MonoGame.Framework`, `FNA`), so one binary cannot serve both and **the same source compiled twice can**. The probe game is one source file compiled against both, with a few dozen lines per framework for what differs (**V**, P2 and P3). Differences found: draw-call counter (MonoGame only), `SpriteBatch.Begin` with only a sort mode (MonoGame's parameters are optional; FNA has no such overload, **S**), `LaunchParameters` (FNA parses `-key:value`, MonoGame gave an empty set for the same arguments), trigger dead zone (15.4), order of the `MediaPlayer` events. No reflection and no preprocessor trick beyond one symbol (`SHIPCHECK_FNA`) is needed.
+
+### 15.2 Probes
+
+In throw-away containers from the pinned `mcr.microsoft.com/dotnet/sdk:11.0.101-resolute` image (digest of `unity/Dockerfile`) with Xvfb 21.1.22, Mesa 26.2.4 (llvmpipe), CMake 4.2.3 and GCC 15.2.0. For P10 and the second run of P3 the image also held the `Microsoft.NETCore.App` 8.0.34 and 10.0.16 runtimes copied from the official images (`mcr.microsoft.com/dotnet/runtime:8.0@sha256:21b0f8ba67bef2f121781d17a8e21956aeaa2d8da8e4b5db0da1ea8f91e2b6a1` and `10.0@sha256:5248d1fe87c7a74753b99db96a1509850cd22329285e614a2b58a21956ab785d`). Network only for the image build, NuGet restore and the downloads. The probe files and outputs are not in the repository; the images and containers were removed.
+
+| Probe | What ran | Result |
+| --- | --- | --- |
+| P1 | Versions, packages, tags, nuspec and licence files from nuget.org, GitHub and the .NET release index | 15.1 and 15.8 |
+| P2 | MonoGame DesktopGL game, 320 by 180, 300 frames (10 sprites in a deferred batch and 3 immediate), `xvfb-run`, `SDL_AUDIODRIVER=dummy`, `ALSOFT_DRIVERS=null`, Release and Debug | **Ran and exited normally** on llvmpipe in about 5.3 s. `SoundEffect`, `SoundEffectInstance`, `MediaPlayer` with an `.ogg` through `Song.FromUri` worked |
+| P3 | SDL 3.4.22, FNA3D and FAudio built from source; the same game against `FNA.Core.csproj`, `FNA3D_FORCE_DRIVER=OpenGL` | **All three built; the game ran and exited normally** (FNA3D OpenGL driver on llvmpipe, FAudio with the dummy audio driver), on the 11 runtime and again on 8.0.34 |
+| P4 | `unity/.../Core`, `Runtime/Pure` and `Shared/IRecorderBackend.cs`, sources unchanged, as `net8.0`, `netstandard2.1`, `netstandard2.0`, `net472` | **0 errors.** Inside a project with `Nullable` enabled and warnings as errors: 120 errors, so the sources must be built as their own project, not pasted into the game's. As a referenced project with its own settings: 0 errors in a strict game |
+| P5 | `dotnet publish` of a MonoGame game: default, `-c Debug`, self-contained single file, trimmed, NativeAOT; a target `AfterTargets="Publish"` that counts the files | The target saw the final count (24/24, single file 4/4, trimmed 29/29). NativeAOT failed to link in this image (not investigated, **U**) |
+| P6 | The Core's manifest builder as a console program over a folder; the Core's captures driven by both probe games through the Unity `Recorder` and an `IHost` of a few lines | The manifest was written. Both games got a performance capture with two scenes, accepted by the Core's validator (not sent to the backend). Without a `signature` it says `x-exporter: shipcheck-unity` (15.3) |
+| P7 | Compile only: a library referencing DesktopGL with `PrivateAssets="All"`, referenced by a game on the WindowsDX package | Builds with 0 errors. Not run (Windows), **U** |
+| P8 | A virtual gamepad (`SDL_JoystickAttachVirtual`, SDL2; `SDL_AttachVirtualJoystick`, SDL3) with known axis values, read through `GamePad.GetState` | Raw, dead-zoned and trigger values as in 15.4, in both |
+| P9 | Anonymous download of the newest `fnalibs-dailies` artifact | HTTP 401 |
+| P10 | The MonoGame game on a real .NET 8.0.34 runtime and rolled forward to 11.0.1; 1000 reads of each memory and process counter (also in FNA on 8.0.34) | Ran on both; costs in 15.4 |
+| P11 | `dotnet publish` of a console program as `Release`, `Debug`, `Shipping`, `ReleaseSteam` (the last with `Optimize`) and without `-c` | `DebuggableAttribute.IsJITOptimizerDisabled`: false, true, **true**, false, false |
+
+### 15.3 Reusing the Unity C# code
+
+**What is engine-free.** All of `unity/.../Core/` (43 files, no `UnityEngine` reference, **V**, P4): model, validator, the seven writers, sink, hash, messages, the manifest walk, the captures and the UI builders over plain node records. `Runtime/Pure/` (the `Recorder`, `IHost`, `SeamConfig`) compiles without Unity too, but it is the wiring **of the Unity seam**, and it does not fit XNA as it stands (**S**, `Recorder.cs`):
+
+- `Poll` calls only `IHost.Down`, so it reads **buttons and keys, never an axis**.
+- `Frame` does everything at once: called after drawing, it would sample input once per draw, not once per update.
+- It names `UnityTables` (counter and input tables), and hardcodes `metrics = [memoryBytes]`, `drawCalls` 0 and `Counter("memory_total")`.
+- It passes no `signature`, so every file would say `shipcheck-unity`.
+
+**Two ways (EX-56).**
+
+*(a) Link `Core/` only and write `ShipCheckSession` for XNA.* **No file under `exporters/unity/` changes.** The captures, the manifest builder and the UI export already accept a `signature` in their config (`Session.cs`, `Builder.cs`, `UiExport.cs`, **S**), and their default is `shipcheck-unity`, so every XNA call passes one and a test reads it back from every file. New code, all under `exporters/xna/src/`: the session (options, start all or nothing, per update and per frame dispatch, stability sampling, input polling **with axes** through `InputCapture`, `applied`, scene, cue, visual, counter, stop summaries), the XNA source and counter tables, direction and marks. The price is a second wiring of about the size of the 419-line `Recorder`, which can drift from it; the format rules cannot, they stay in the one Core.
+
+*(b) Link `Core/` and the `Recorder` and parameterise it.* Changes to the released Unity package:
+
+| File | Change |
+| --- | --- |
+| `unity/Packages/com.shipcheck.exporter/Runtime/Pure/IHost.cs` | new members: signature, counter table, input table, metric list, draw calls, memory value, axis value |
+| `unity/Packages/com.shipcheck.exporter/Runtime/Pure/Recorder.cs` | take those from the host instead of `UnityTables` and constants; pass `signature` to four captures; split `Frame` into an update part and a draw part; poll axis sources |
+| `unity/Packages/com.shipcheck.exporter/Runtime/UnityHost.cs` | implement the new members. **This file is compiled only against stubs and has never run in Unity** (6.4), so the change cannot be proved |
+| `unity/tests/Core.Tests/SeamTests.cs` | the fake host and the new paths |
+
+**Recommended (a).** It changes nothing that is released, needs no unprovable edit, and the XNA loop (update, then draw, with axes) differs enough that a shared class would carry two behaviours. (b) is worth it only if the Unity recorder itself is going to gain axes.
+
+**`x-exporter` values:** `shipcheck-monogame <version>` (MonoGame build), `shipcheck-fna <version>` (FNA build, symbol `SHIPCHECK_FNA`), `shipcheck-xna <version>` (the manifest tool, which depends on neither). The version is the linked `Core/Version.cs`.
+
+**Messages.** The `exporter.*` codes and texts come from the linked `MessageTable`. `exporter.capture_release_blocked` names a Godot setting (`shipcheck/capture/allow_in_release`) and `exporter.input_action_missing` names `InputMap` (**S**); XNA overrides the texts that do not fit in its own small table, codes unchanged, with a test that lists the overrides. The language ceiling of the linked files (C# 9, `netstandard2.1`), set by the Unity test project, stays.
+
+### 15.4 The seven formats
+
+| Format | Verdict | Where the data comes from | What the game must give |
+| --- | --- | --- | --- |
+| Build manifest | **Feasible** | The files of the `dotnet publish` folder; no framework API | the manifest settings (groups, ignore, references) |
+| Performance capture | **Feasible**; draw calls on MonoGame only | frame time: a `Stopwatch` read once per drawn frame; draw calls: `GraphicsDevice.Metrics.DrawCount`; memory: `Environment.WorkingSet` (EX-59) | the call each frame, the scene names, the budget |
+| Session stability | **Feasible** | managed heap, working set, `Process.Threads`, `Process.HandleCount`, custom counters | resources, interval, warm-up |
+| Input sequence | **Feasible**, polled once per update | `GamePad.GetState`, `Keyboard.GetState`, `Mouse.GetState` | which controls, and how the game treats them (`applied`) |
+| Audio cues | **Partial**: only what the game reports | none: there is no playback hook | one call where each sound and each visual plays, and the cue table |
+| UI contrast | **Partial**: only what the game reports | none: there is no UI tree | every checked element: box, colours, background, size, weight |
+| Layout stress | **Partial**: only what the game reports | none | every element's box per resolution, and a layout callback that lays out at a given size |
+
+**The exporter cannot produce by itself:** either UI file (without reports it has nothing), an audio cue log (without the calls), scene names, the budget, or anything at run time without a session start and the per-update and per-frame calls. It reads by itself only the manifest's files, frame times, draw calls (MonoGame), process counters and input states.
+
+**Frames and scenes.** In the default fixed time step `GameTime.ElapsedGameTime` is not a measurement: it is built from the target. In `Update` it is the target (16666 µs, **V**; MonoGame also showed 0) even while a frame took 96 ms. In `Draw` both frameworks set it to `TargetElapsedTime * stepCount` (**S**, `Game.cs`), and the probes read there only 16666, 50000, 66666 and 166667 µs (**V**, P10 and P3), whole numbers of updates. It is therefore never used: the frame time is the interval between two drawn frames on a monotonic clock. The probe's deliberate 80 ms sleep showed as one frame of 96 to 97 ms followed by a catch-up frame of about 0.6 to 1.1 ms, in both. `Update` ran 304 to 312 times for 300 draws, so the capture counts draws, not updates. There is no scene concept; the game calls `Scene("name")`.
+
+**Draw calls.** MonoGame: `DrawCount` read 4 (one deferred batch of ten sprites and three immediate sprites) in a component drawn last, and 0 after `Present` (**V**, P2): it is per frame and is reset by `Present`. It must be read after the game's last draw call and before `Present` (15.5). FNA 26.12 has no such counter (**S**, searched): the metric is left out, never faked.
+
+**Audio.** `SoundEffect.Play` returns a `bool`; `SoundEffectInstance` and `Cue` raise no start event (**S**, the public events of both `Audio` and `Media` folders). `MediaPlayer` has `ActiveSongChanged` and `MediaStateChanged`, raised on the main thread (**V**), for songs only and in a different order in the two frameworks. So, as Godot (0.1.5): **explicit `Cue` and `Visual` calls, no automatic hook**. XACT (`AudioEngine`, `SoundBank`) exists in both (**S**) and was not run (it needs files built by the XACT tool); the game reports the cue at its own call, so it needs nothing special (**U** in a real game). Direction: a helper over `AudioListener` and `AudioEmitter` vectors (forward is -Z, **S**) on the Core's `Direction.FromVectors`.
+
+**Gamepad raw and applied** (**V**, P8). `GetState(index, GamePadDeadZone.None)` is the raw value: SDL 3277 read 0.1000, where `IndependentAxes` (the default) and `Circular` read 0. SDL Y down is positive up in both. The extreme -32768 read exactly -1, inside the format's range. At SDL 16384 the raw stick read 0.5000, independent 0.342, circular 0.435. **FNA also applies a dead zone to triggers** in the default state (0.717 against 0.750 raw); MonoGame does not (0.750 both). The Core's `InputMapping` accepts no dead-zone key: a control's `applied` is `{"negative", "positive"}`, `{"action"}` or `{"call": true}` (**S**). So the XNA seam offers **named applied values** that the game picks, for example `{"negative": "left_x_circular", "positive": "left_x_circular"}` or `{"action": "left_trigger_independent"}`, or `{"call": true}` with `RecordApplied` for a game that has its own curve. Raw rows, axes included, are polled in `Update` by the XNA session. Keyboard and mouse are polled states: a press shorter than one update is not seen (a limit). Virtual pads only: no real device was read (**U**).
+
+**Memory (EX-59).** `docs/performance-budget.md` 2.5 defines `memoryBytes` as "memory the game held at that frame, in bytes (the producer decides which counter, and says so in `capture.engine` or a `x-` note; the module compares a scene with itself)". `GC.GetTotalMemory` is the managed heap only: 0.9 to 16 MiB against a working set of 162 to 185 MiB in the probes (**V**), so a `maxMemoryMiB` budget would nearly always pass and native textures and audio would be invisible. Cost per read (**V**, P10, one machine): `GC.GetTotalMemory` under 0.1 µs, `Environment.WorkingSet` 17 to 26 µs, `Process.Refresh` plus `WorkingSet64` or `PrivateMemorySize64` 310 to 350 µs (about 2% of a 60 FPS frame). Recommended: **the working set through `Environment.WorkingSet`**, named in `capture.engine`. It includes shared pages and the runtime itself, and the operating system may trim it; its meaning on Windows and macOS is **U**.
+
+**Counters.** Offered for a stability series: the managed heap (kind `memory`, said as such), the working set, `Threads.Count`, `HandleCount`, and the game's own. All answered in both (**V**; on Linux `HandleCount` was one less than the entries of `/proc/self/fd`, 60 against 61). Unlike Unity, handles and threads are therefore offered; a sample with `Process.Refresh` costs under 1 ms at one sample a second (**V**, P10). Video memory has no API and is not offered. Their meaning on Windows is **U**.
+
+**UI contrast and layout stress (EX-60).** (a) A **marks API**: the game, in the screens it wants checked, reports each element, and the seam builds the Core's node records; the existing builders and validators do the rest (**S**: `Classify`, `Contrast`, `Layout`, `UiExport`; not built or run for XNA). It carries what the two formats can hold from a game:
+
+| Report | Members |
+| --- | --- |
+| Contrast element | id, box, `kind` `text`, `component` or `exempt`, foreground, background, and for text size and weight |
+| Layout element | id, box, `kind` `button`, `text`, `image`, `container` or `decor`, `interactive`, parent, z, clip (yes or no: it cuts its children to its own box, as the Core's `Node.Clips`; another rectangle needs a container element with that box), `scrolls` (only with a clip), `textOverflow` as the game's own answer (text only, left out when the game has none) |
+| Per screen and size | screen id, resolution, `safeArea` insets (left out means the rule does not run) |
+
+For layout stress the game registers a callback `(width, height, recorder)` that lays the screen out at that size; without one only the current back buffer is exported.
+
+**Trigger and guard:** `session.ExportUi()` from game code, or the switch `--shipcheck-ui`, runs the callbacks and writes the files. It runs inside the game, so it needs the same opt-in as a capture (15.5).
+
+**It departs from `DECISIONS.md` #54.** That decision says unmarked UI elements are omitted **and counted**, with a strict setting that fails. Here there is no UI tree to walk, so an element the game does not report cannot be seen or counted. Counting and `strict` apply only to a reported element that lacks what the rule needs (no background, say). Approving (a) accepts this for MonoGame and FNA only.
+
+(b) Not offered. (c) Read a UI library (Myra, Gum and others): a dependency per library, licences not checked, and many XNA games draw their own UI. **Recommended (a), as the last and separate task**: the checks are real (the backend judges contrast and overlap of what the game says it draws), and so is the limit: the file is only as true as the reports.
+
+### 15.5 Integration, manifest, guard, threads
+
+- **Seam: explicit calls on one object**, `ShipCheckSession`: created in `Initialize`, `Update(gameTime)` in the game's `Update`, `Frame()` in an override of `Game.EndDraw` **before** `base.EndDraw()` (after all drawing, before `Present`; that `base.EndDraw` presents is **S**, the reset by `Present` **V**), and `Scene`, `Cue`, `Visual`, `RecordApplied`, `Counter` where they happen. A `DrawableGameComponent` with the last `DrawOrder` works without the override (**V**) but misses anything the game draws after `base.Draw`, so it is not offered. `Game.Exiting` is raised on the main thread (**V**) and finalises the files.
+- **Manifest:** a console project `shipcheck-manifest --manifest-folder <publish folder>`, run after `dotnet publish`, over the Core's builder (**V**, P6) with the signature of 15.3. The README gives the short MSBuild target `AfterTargets="Publish"` (**V**, P5) for a developer who wants it in the build; the exporter adds no target by itself, so it never fails somebody's publish. With single-file publish the manifest lists the few files that exist, not what is inside the executable (a documented limit).
+- **Release guard (EX-58): the game opts in, in code, in every configuration.** `new ShipCheckSession(this, new ShipCheckOptions { AllowCapture = ... })`, default **false**: with it false nothing is recorded or exported, whatever the switch says (`exporter.capture_release_blocked`, text overridden to name the option). No build detection. Why not detect: the SDK optimises by default only the configuration named `Release`, so a game shipped from a configuration `Shipping` without `Optimize` publishes with `IsJITOptimizerDisabled` true, exactly like `Debug` (**V**, P11), and would record from the command line alone. **The trade-off:** a developer adds a line even to try it in a debug build, and one who writes `AllowCapture = true` without a condition ships a game in which the switch works. The README shows `#if DEBUG` (or the developer's own symbol) around it. This is stricter than `DECISIONS.md` #54 asks ("off in release builds unless explicitly enabled"): it is off in every build until enabled.
+- **Switches:** the Core's `Guard.ParseSwitch` (`--shipcheck-capture` and its companions) over `Environment.GetCommandLineArgs()` (**V** that the arguments arrive; the parser was not run in the games). The parser refuses any other `--shipcheck-*` argument as `exporter.switch_invalid` (**S**), so the session takes `--shipcheck-ui` out of the list before calling it. `LaunchParameters` is not used (it differs, 15.1).
+- **Threads:** `Update` and `Draw` ran on the main thread in both (**V**). The Core is single-threaded, and a game may play sounds from another thread, so the session takes one lock around every entry point; its cost is measured in E50 (**U**).
+- **Memory bounds and sink:** the Core's own (fixed buffers, spool, rollover, segment caps, temporary file and rename, never overwrite), unchanged. Output goes under a data folder the developer gives, by default `Environment.SpecialFolder.LocalApplicationData/<entry assembly name>/shipcheck` (**U** per platform), and never under the game's own folder.
+
+### 15.6 Layout and tests
+
+```text
+exporters/xna/
+  ShipCheck.MonoGame.csproj   library: the Core linked from unity/, plus src/
+  ShipCheck.FNA.csproj        the same files, SHIPCHECK_FNA, $(ShipCheckFnaProject)
+  src/                        session, source tables, direction, marks, messages (the only new code)
+  tool/                       shipcheck-manifest
+  tests/  fixture-game/  Dockerfile(s)
+```
+
+The MonoGame project references DesktopGL with `PrivateAssets="All"`, so the game keeps its own platform package (**V** to build, P7); `$(ShipCheckMonoGameVersion)` lets a game on another 3.8 patch match it (other versions **U**). The library targets `net8.0` (EX-57). `make -C exporters test-monogame` and `test-fna` join `make -C exporters test`, with the lane's rules (pinned images, no network at run time, read-only root, E11 and E13 checks).
+
+| Level | What it proves |
+| --- | --- |
+| 1. Unit and conformance | the engine-free part of `src/` (xunit), and the shared vectors and the 384 invalid cases against the `net8.0` build of the linked Core on a real 8.0 runtime. The Unity tests keep covering the same files as `netstandard2.1` |
+| 2. Compile | both library projects against the MonoGame package, the FNA source and, compile only, a WindowsDX game |
+| 3. Seam in the real framework | the fixture game under Xvfb and llvmpipe, on the 8.0 and on the 11 runtime: captures, frame times, draw calls, virtual gamepad, counters, guard |
+| 4. Fixture | the files and `expectations.json`; the non-UI ones equal to the Godot 4.8 fixture where the scripted data are the same; the round trip through the real backend (`make smoke-exporters`) |
+| 5. Package | the unzipped package added to a fresh game, published, the manifest tool over the result, the guard in the published build with and without the opt-in |
+
+**Coverage** (extends `DECISIONS.md` #52): the 80% gate on lines, methods and classes stays on the Core as it is, and applies to the new engine-free code of `exporters/xna/src/` (the session over an interface, so that a fake host can drive it); the framework glue is outside the gate and proved by levels 3 to 5. **Message parity:** the same `MessageTable` plus the listed overrides.
+
+**CI cannot prove:** Windows and macOS, WindowsDX at run time, a real GPU, audio device or gamepad, a game other than the fixture, other MonoGame or FNA versions, a game on `net9.0` or later with the `net8.0` library (a `net8.0` game on the 8.0.34 and 11 runtimes was run, **V**). A manual checklist (`docs/manual-tests.md`, a new section) covers the first three.
+
+### 15.7 Package, release, security
+
+- **`shipcheck-monogame-<version>.zip`, source only:** a folder `shipcheck/` with the two library projects, the linked Core copied in, the manifest tool, `LICENSE`, `README`. Release assets only, as `DECISIONS.md` #54 already settles. Deterministic zip as the other trees (two builds, one SHA-256), a content test (no framework file, no binary), one more asset with its line in `SHA256SUMS.txt`, never half a release. **No NuGet package**: a binary ties to one build of the frameworks, and publishing to a registry needs the owner's explicit request each time (#54). The name says MonoGame; the README and release notes add FNA once E52 ships.
+- **Security** (section 9 applies): a source scan of `src/` and `tool/` for network, process start and reflection load APIs (reading `Environment.WorkingSet` and `Process.GetCurrentProcess` for counters is the one allowed use of `Process`); no `eval`-like code; names and labels validated by the Core; no path or user name inside a file; the guard of 15.5; the manifest tool hashes files and runs nothing. No shipped third-party code, so the `licenses` inventory stays empty.
+
+### 15.8 Licences
+
+Read from the files at the tags and in the nupkgs (**V**, P1). This is the author's reading, not legal advice.
+
+| Part | Licence | Where it is |
+| --- | --- | --- |
+| MonoGame framework | **Ms-PL**, with MIT portions of the Mono.Xna Team (`LICENSE.txt`) | test image and the developer's game |
+| FNA | **Ms-PL** (`licenses/LICENSE`), MIT Mono.Xna parts; `LzxDecoder.cs` dual Ms-PL or LGPL 2.1 (both frameworks carry it) | test image |
+| SDL2 (`MonoGame.Library.SDL`), SDL3, FNA3D, MojoShader, FAudio, SDL2-CS, SDL3-CS | zlib | test image |
+| `NVorbis` 0.10.4 | MIT | test image |
+| `MonoGame.Library.OpenAL` 1.24.3.4 (OpenAL Soft binaries) | **LGPL-2.1-or-later** per MonoGame's `THIRD-PARTY-NOTICES.txt` (the package's own `LICENSE` file shows only BSD-3 portions) | **test image only** |
+| .NET 8.0 and 10.0 runtimes (official images) | MIT (**U**, licence file not read) | test image only |
+| Mesa, Xvfb and the other Debian or Ubuntu packages | MIT, X11, LGPL and others | test image, as the other trees |
+
+**We redistribute nothing of the above.** The zip holds only ShipCheck's MIT source; the developer's game already depends on the framework. Ms-PL is a weak copyleft on what is **distributed** of the covered code (conditions 3(C) and 3(D)), so it binds nothing we ship; the project rule names GPL, AGPL, LGPL, MPL and EPL, not Ms-PL, but it is not MIT-like either, so EX-61 asks the owner to record it. **OpenAL Soft is LGPL, so running MonoGame in the test image needs an owner decision** (`DECISIONS.md` #13).
+
+### 15.9 Limits and what is not proved
+
+1. Only MonoGame 3.8.6.1 DesktopGL and FNA 26.12 on Linux x86_64, headless with software rendering and dummy audio, would be tested.
+2. Frame times under llvmpipe prove the plumbing, not any performance number.
+3. No draw calls on FNA; no video memory on either.
+4. Audio and UI files are only what the game reports; nothing checks that it drew or played it.
+5. Input is polled once per update by the XNA session; a shorter press is lost. Raw values are after SDL's own mapping.
+6. The manifest walk is the linked Core's, so it inherits the Unity limit of E25 (6.4): it cannot tell a FIFO from an empty file without opening it, so a named pipe in the publish folder blocks the manifest export (Linux and macOS only).
+7. NativeAOT, mobile, consoles, `net4.x` games and MonoGame's other platform packages are not claimed.
+8. No file made by the probes was sent to the backend (E51 does the round trip).
+
+### 15.10 Decisions for the owner
+
+Numbered from EX-55. **Approved by the owner on 2026-12-29, all eight as recommended** (`DECISIONS.md` #60).
+
+| # | Decision | Options | Recommended |
+| --- | --- | --- | --- |
+| EX-55 | **Target** | (a) MonoGame 3.8.6.1 first and FNA 26.12 as a following task, one source and one package; (b) MonoGame only; (c) both at once; (d) none | **(a).** Both ran (P2, P3) and differ little, but FNA adds a native build of three libraries to CI. A new FNA release is adopted only by a task |
+| EX-56 | **Reuse of the Unity C# code** | (a) link `Core/` only, own XNA session class, nothing under `unity/` changes; (b) link `Core/` and the `Recorder` and parameterise it; (c) copy the code; (d) move it to a neutral folder | **(a)** (15.3). (b) edits released files, one of which cannot be proved; (c) drifts; (d) breaks the UPM git URL, whose files must be inside the package folder |
+| EX-57 | **Target framework** (against `DECISIONS.md` #6, latest stable) | (a) `net8.0` only, past end of support since 2026-11-10, tested on 8.0.34 and on the 11 runtime; (b) `net10.0` LTS only; (c) both | **(a).** It is what the frameworks' own packages target, and a `net8.0` library serves later games, while a `net10.0` library shuts out games on 8 and on 9 (MonoGame's template). (c) doubles the builds for no user that (a) does not serve. The cost: an end-of-support runtime in the test image and as the floor. The build tool stays the latest (SDK 11.0.101); the owner accepts the older floor |
+| EX-58 | **Release guard** | (a) explicit `AllowCapture` in the game's code, default off in every configuration; (b) detect release from `DebuggableAttribute`, with an override; (c) `#if DEBUG` inside the library | **(a)** (15.5). (b) records in a `Shipping` build without `Optimize` (**V**, P11); (c) reads the library's configuration, not the game's |
+| EX-59 | **What `memoryBytes` is** | (a) working set (`Environment.WorkingSet`, about 20 µs a frame); (b) private bytes (`Process`, about 330 µs a frame); (c) managed heap (`GC.GetTotalMemory`) | **(a)** (15.4). (c) misses almost all of the memory; (b) costs about 2% of a frame |
+| EX-60 | **UI contrast and layout stress** | (a) a marks API as the last separate task, accepting the departure from #54; (b) not offered; (c) read a UI library | **(a)** (15.4). (b) is the smaller, honest choice if hand-reporting is not worth a task |
+| EX-61 | **Licences in the test image** | (a) record that MonoGame and FNA (Ms-PL) are build and test dependencies only, and approve OpenAL Soft (LGPL) **in the test image only**, never shipped; (b) compile MonoGame but never run it (loses the proof of the seam); (c) FNA only | **(a)** |
+| EX-62 | **Coverage and support claim** | (a) the gate of 15.6 (#52 extended); the label "MonoGame 3.8.6.1 DesktopGL (and FNA 26.12, once E52 ships) tested in CI on Linux x86_64, headless, on .NET 8 and 11 runtimes; Windows, macOS, a real GPU, audio device or gamepad and other versions not tested"; (b) no claim until a person ran the checklist | **(a)**, as EX-47 |
+
+### 15.11 Tasks
+
+Sizes are relative (S, M, L), not times. Each task has an acceptance test named after its ID, a `CHANGELOG.md` line and a `ROADMAP.md` item, and stops and reports if a **U** it needs fails.
+
+| ID | Lane | Size | Task |
+| --- | --- | --- | --- |
+| E49 | exporters | M | Base: `exporters/xna/`, the MonoGame test image (with the 8.0 runtime) and Compose service, the linked Core library, the manifest tool, level 1, level 2 for the MonoGame projects (the FNA compile comes with E52), the coverage gate, `docs/testing.md` "Tools" lines. Nothing under `unity/` changes |
+| E50 | exporters | L | MonoGame runtime seam: `ShipCheckSession`, performance with draw calls and memory, stability, input with axes and named applied values, audio cues, the opt-in guard, switches, the lock, the message overrides, level 3 on a minimal test game that E50 adds and E51 grows into the fixture game |
+| E51 | exporters | M | Fixture game and expectations for the five non-UI formats, `make package-monogame`, level 5, README with the label, the manual-test section |
+| E52 | exporters | M | FNA: the pinned source build of the native libraries in its image, `ShipCheck.FNA.csproj`, levels 2, 3 and 5 on FNA; **updates `package-monogame`, the README, the label and the release note text** |
+| E53 | exporters | M | Marks API for UI contrast and layout stress, its fixture screens and expectations (EX-60 (a) only); **updates `package-monogame`, the README and the release note text** |
+| X29 | infra | M | After E51 (the workflow already runs the MonoGame tests from E49 on, through `make -C exporters test`): `make smoke-exporters` takes the fixture's folder (five formats); the release attaches `shipcheck-monogame-<version>.zip` and its checksum (never half a release), notes with the label; path filters, workflow tests, secret-scan and `check-builds` lists |
+| X30 | infra | S | After E52 and E53 (or after each, if they ship apart; the FNA tests run in the workflow from E52 on): after E52 the smoke also takes the FNA fixture's folder (five formats), after E53 the two UI files of every fixture that exists then, and with both shipped seven formats on both fixtures; the release notes' label follows each time |
