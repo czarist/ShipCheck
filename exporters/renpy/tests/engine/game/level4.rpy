@@ -92,6 +92,7 @@ label l4_hang:
     $ renpy.quit()
 
 label l4_audio:
+    $ l4_note("entered")
     $ l4_note("start=%r" % (shipcheck.start(),))
     $ l4_note("objects_cost_us=%d" % l4_objects_cost())
     $ renpy.music.play("audio/a.wav", channel="sound")
@@ -110,6 +111,7 @@ label l4_audio:
     $ renpy.pause(60, hard=True)
 
 label l4_reload:
+    $ l4_note("entered")
     $ l4_note("start=%r sessions=%d" % (shipcheck.start(), shipcheck.runtime.instance.sessions))
     $ renpy.pause(0.6, hard=True)
     $ renpy.checkpoint()
