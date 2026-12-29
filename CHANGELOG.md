@@ -4,6 +4,8 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.10.3.0] - 2026-12-29
+
 ### Changed
 
 - E47: case 9 of `exporters/renpy/tools/test-xvfb-exec.sh` (the authorisation cookie) once failed with an empty output and nothing else; a failure now prints the launcher's exit status, stderr and phase log. The cause was not found: it did not reproduce under CPU load.
