@@ -17,6 +17,7 @@ namespace ShipCheck.Exporters.Tests
     /// The engine-free session of the MonoGame exporter over a fake host with a synthetic clock (level 1). What the
     /// framework answers is proved by level 3 (SeamTests3).
     /// </summary>
+    [Collection(FullDisk.Collection)]
     public partial class SessionTests
     {
         private sealed class FakeHost : IHost

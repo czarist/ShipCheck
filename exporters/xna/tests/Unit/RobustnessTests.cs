@@ -101,11 +101,12 @@ namespace ShipCheck.Exporters.Tests
             Assert.False(session.Cue("beep"));
             Assert.True(session.Running);
             Assert.False(session.Cue("beep"));
-            Assert.Equal(1, Lines(log, "exporter.spool_failed"));
             Collect();
             File.Delete(filler);
             Turn(session, host, 3);
             var summary = session.Stop();
+            // E54: the Core reports the failed audio itself, so the one line comes with the end of the session.
+            Assert.Equal(1, Lines(log, "exporter.spool_failed"));
             Assert.Equal(Session.Failed, summary.State);
             Assert.EndsWith(PerformanceBudget.Suffix, Assert.Single(summary.Files));
             Assert.Empty(Directory.GetFiles(options.DataFolder, "*" + Spool.Suffix));
@@ -139,6 +140,110 @@ namespace ShipCheck.Exporters.Tests
             var summary = session.Stop();
             Assert.Equal(Session.Failed, summary.State);
             Assert.EndsWith(AudioCues.Suffix, Assert.Single(summary.Files));
+        }
+
+        [Fact]
+        public void A_read_of_the_game_that_fails_in_a_sample_deletes_the_spools_and_is_said_once()
+        {
+            var log = new List<string>();
+            var host = new FakeHost();
+            var options = Options(log, "stability", "audio");
+            var session = ShipCheckSession.Over(host, options);
+            Assert.Empty(session.Start());
+            Turn(session, host, 20);
+            host.Broken = true;
+            Turn(session, host, 20);
+            host.Broken = false;
+            Assert.Equal(1, Lines(log, "exporter.spool_failed"));
+            Assert.Empty(Directory.GetFiles(options.DataFolder, "*.stab_*" + Spool.Suffix, SearchOption.AllDirectories));
+            Assert.True(session.Cue("beep"));
+            Assert.Equal(Session.Failed, session.Stop().State);
+            Assert.Equal(1, Lines(log, "exporter.spool_failed"));
+        }
+
+        /// <summary>E54: the files this process still holds open in the data folder (a deleted one is still listed).</summary>
+        private static int OpenSpools(string folder)
+        {
+            return Directory.GetFiles("/proc/self/fd").Count(fd =>
+            {
+                var target = new FileInfo(fd).LinkTarget;
+                return target != null && target.StartsWith(folder, StringComparison.Ordinal) && target.Contains(Spool.Suffix);
+            });
+        }
+
+        [Fact]
+        public void E54_a_capture_given_up_holds_no_file_open()
+        {
+            var host = new FakeHost();
+            var options = Options(new List<string>(), "performance", "stability");
+            var session = ShipCheckSession.Over(host, options);
+            Assert.Empty(session.Start());
+            Turn(session, host, 20);
+            var folder = Path.GetFullPath(options.DataFolder);
+            Assert.NotEqual(0, OpenSpools(folder));
+            host.Broken = true;
+            Turn(session, host, 20);
+            Assert.False(session.Running);
+            Assert.Equal(0, OpenSpools(folder));
+            Assert.Empty(Directory.GetFiles(folder, "*" + Spool.Suffix, SearchOption.AllDirectories));
+        }
+
+        [Fact]
+        public void E54_a_null_character_in_the_destination_is_refused_not_thrown()
+        {
+            var options = Options(new List<string>(), All);
+            options.DataFolder += "\0x";
+            var session = ShipCheckSession.Over(new FakeHost(), options);
+            var line = Assert.Single(session.Start());
+            Assert.StartsWith("exporter.destination_refused:", line);
+            Assert.False(session.Running);
+        }
+
+        [Fact]
+        public void E54_a_pad_number_past_32_bits_is_refused_and_is_not_player_0()
+        {
+            var options = Options(new List<string>(), "input");
+            var control = Control("lx", "axis", "pad_axis", 0);
+            ((Obj)control["source"]).Set("joy_device", 4294967296L);
+            options.Input = Devices(control);
+            var session = ShipCheckSession.Over(new FakeHost(), options);
+            Assert.StartsWith("exporter.input_mapping_invalid:", Assert.Single(session.Start()));
+            Assert.False(session.Running);
+        }
+
+        [Theory]
+        [InlineData("cue")]
+        [InlineData("visual")]
+        [InlineData("applied")]
+        public void E54_the_session_ends_at_the_cap_reached_by_a_call_of_the_game(string call)
+        {
+            var host = new FakeHost();
+            var options = Options(new List<string>(), call == "applied" ? "input" : "audio");
+            options.Log = null;
+            options.MaxSegments = 1;
+            if (call == "applied")
+            {
+                var control = Control("lx", "axis", "pad_axis", 0);
+                control.Set("applied", O().Set("call", true));
+                options.Input = Devices(control);
+            }
+            var session = ShipCheckSession.Over(host, options);
+            Assert.Empty(session.Start());
+            for (var i = 0; i < 2 * Rollover.InputRows; i++)
+            {
+                host.Time += 1000;
+                var taken = call == "cue" ? session.Cue("beep") : call == "visual" ? session.Visual("icon") : session.RecordApplied("pad", "lx", (i + 1) % 2);
+                if (!taken) break;
+            }
+            Assert.False(session.Running);
+            Assert.Single(Json(options.DataFolder));
+        }
+
+        [Fact]
+        public void E54_a_value_that_looks_like_a_placeholder_is_written_as_it_is()
+        {
+            var problem = O().Set("code", "exporter.input_action_missing").Set("action", "{device}").Set("device", "pad").Set("control", "lx");
+            Assert.Contains("\"{device}\" of the device \"pad\"", XnaMessages.Line(problem));
         }
 
         [Fact]

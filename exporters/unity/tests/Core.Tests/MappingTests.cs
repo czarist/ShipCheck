@@ -158,6 +158,7 @@ namespace ShipCheck.Exporters.Tests
                 Tuple.Create("pad on a key", (object)L(new Obj().Set("id", "kb").Set("kind", "keyboard").Set("controls", L(C("b", "button").Set("source", new Obj().Set("physical_key", 1L).Set("joy_device", 0L))))), "source_invalid"),
                 Tuple.Create("pad type", (object)Pad(C("a", "axis").Set("source", new Obj().Set("joy_axis", 0L).Set("joy_device", "0"))), "source_invalid"),
                 Tuple.Create("pad negative", (object)Pad(C("a", "axis").Set("source", new Obj().Set("joy_axis", 0L).Set("joy_device", -2L))), "source_invalid"),
+                Tuple.Create("pad past 32 bits", (object)Pad(C("a", "axis").Set("source", new Obj().Set("joy_axis", 0L).Set("joy_device", 4294967296L))), "source_invalid"),
                 Tuple.Create("button on an axis", (object)Pad(C("a", "button").Set("source", new Obj().Set("joy_axis", 0L))), "source_type"),
                 Tuple.Create("axis on a button", (object)Pad(C("a", "axis").Set("source", new Obj().Set("joy_button", 0L))), "source_type"),
                 Tuple.Create("key on a pad", (object)Pad(C("b", "button").Set("source", new Obj().Set("physical_key", 5L))), "source_type"),

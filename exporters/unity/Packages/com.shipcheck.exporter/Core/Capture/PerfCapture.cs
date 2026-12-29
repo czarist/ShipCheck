@@ -271,6 +271,9 @@ namespace ShipCheck.Exporters.Core.Capture
             return true;
         }
 
+        /// <summary>Closes and deletes the spool files of a capture that is given up; nothing is written.</summary>
+        internal void Abandon() { _spool.Discard(); }
+
         /// <summary>
         /// Ends the capture: the last file is written (a capture with no frame writes none) and the summary is returned.
         /// Safe to call twice and when nothing runs.
@@ -330,7 +333,7 @@ namespace ShipCheck.Exporters.Core.Capture
             _spool.Discard();
             if (left > 0)
             {
-                Session.Fail(new Obj().Set("code", "exporter.spool_failed").Set("step", "short").Set("error", 0L));
+                Session.Fail(new Obj().Set("code", "exporter.spool_failed").Set("step", _spool.Failed ? "read" : "short").Set("error", _spool.Failed ? (long)_spool.Error : 0L));
                 return;
             }
             var result = Session.WriteSeries(PerformanceBudget.Suffix, output.ToArray());

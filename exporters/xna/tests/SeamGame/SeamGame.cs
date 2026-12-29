@@ -141,6 +141,7 @@ public sealed class SeamGame : Game
             case 50:
                 var listener = new AudioListener();  // at the origin, facing -Z
                 var emitter = new AudioEmitter { Position = new Vector3(3, 0, 0) };
+                if (ShipCheckSession.DirectionOf(null, emitter) != 0 || ShipCheckSession.DirectionOf(listener, null) != 0) throw new InvalidOperationException("nothing has no direction");
                 var direction = ShipCheckSession.DirectionOf(listener, emitter);
                 session.Cue("door_open", direction);
                 session.Visual("door_icon", direction);

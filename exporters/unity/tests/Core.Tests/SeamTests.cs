@@ -16,6 +16,7 @@ namespace ShipCheck.Exporters.Tests
     /// real host reads from Unity, the Editor part and the UI snapshot are NOT tested here (the seam is only compiled against
     /// stubs, see docs/manual-tests.md).
     /// </summary>
+    [Collection(FullDisk.Collection)]
     public class SeamTests
     {
         private sealed class FakeHost : IHost
@@ -190,6 +191,35 @@ namespace ShipCheck.Exporters.Tests
             Assert.False(Directory.Exists(host.Folder + "/refused-stem"));
             Assert.False(Directory.Exists(host.Folder + "/refused-name"));
             Assert.False(Directory.Exists(host.Folder + "/refused-audio"));
+        }
+
+        [Fact]
+        public void E54_a_full_disk_at_stop_ends_every_capture_without_throwing()
+        {
+            var host = new FakeHost { Folder = FullDisk.Empty() };
+            Directory.CreateDirectory(host.Folder);
+            var backend = Backend(host, "", false, Log());
+            var options = "{\"kinds\": [\"performance\", \"stability\"], \"stability\": {\"resources\": [{\"id\": \"mem\", \"source\": \"memory_total\"}], \"interval_ms\": 100}}";
+            Assert.Empty(backend.Start(options));
+            Run(backend, host, 200, 16667);
+            var filler = FullDisk.Fill();
+            var said = backend.Stop();
+            Assert.False(backend.Running);
+            Assert.Equal(2, said.Count(line => line.StartsWith("exporter.spool_failed:", StringComparison.Ordinal)));
+            Assert.Empty(Directory.GetFiles(host.Folder, "*", SearchOption.AllDirectories));
+            FullDisk.Collect();
+            File.Delete(filler);
+            Assert.Empty(backend.Start(options));
+            Run(backend, host, 200, 16667);
+            Assert.DoesNotContain(backend.Stop(), line => line.StartsWith("exporter.spool_failed:", StringComparison.Ordinal));
+            Assert.Equal(2, Directory.GetFiles(host.Folder, "*.json", SearchOption.AllDirectories).Length);
+        }
+
+        [Fact]
+        public void E54_a_log_line_names_the_message_code_once()
+        {
+            var problem = new Obj().Set("code", "exporter.spool_failed").Set("step", "read");
+            Assert.Equal("exporter.spool_failed: The spool file failed at the step \"read\"; the capture stopped.", RecorderBackend.Line(problem));
         }
 
         [Fact]

@@ -363,6 +363,8 @@ services:
       - no-new-privileges:true
     tmpfs:
       - /tmp:mode=1777,exec
+      # A small filesystem that the tests fill, to see the captures survive a full disk (E54).
+      - /full:size=8m,mode=1777
     restart: "no"
     entrypoint: ["/bin/sh", "/repo/exporters/unity/tools/run-tests.sh"]
     volumes:

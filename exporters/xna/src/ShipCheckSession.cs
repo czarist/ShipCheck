@@ -168,7 +168,8 @@ namespace ShipCheck.Exporters.Xna
             path = "";
             var root = string.IsNullOrEmpty(_options.DataFolder) ? _host.DefaultDataFolder : _options.DataFolder;
             var refused = new Obj().Set("code", "exporter.destination_refused").Set("destination", root);
-            if (!Path.IsPathFullyQualified(root)) return One(refused);
+            // A null character is a name no system takes, and Path.GetFullPath throws on it.
+            if (root.IndexOf('\0') >= 0 || !Path.IsPathFullyQualified(root)) return One(refused);
             var inside = Sink.Inside(Path.GetFullPath(root).Replace(Path.DirectorySeparatorChar, '/'), folder);
             if (!inside.Ok) return inside.Problems;
             var fromGame = Path.GetRelativePath(_host.GameFolder, inside.Path);
@@ -403,13 +404,14 @@ namespace ShipCheck.Exporters.Xna
             lock (_gate)
             {
                 if (!_kinds.Contains("audio")) return false;
-                try { return _audio.Cue(_host.Now(), id, direction); }
+                var taken = false;
+                try { taken = _audio.Cue(_host.Now(), id, direction); }
                 catch (Exception e) when (Unwritable(e))
                 {
                     Lose("audio", e);
-                    EndWhenDone();
-                    return false;
                 }
+                EndWhenDone();  // the call may have been the one that reached the segment cap
+                return taken;
             }
         }
 
@@ -419,13 +421,14 @@ namespace ShipCheck.Exporters.Xna
             lock (_gate)
             {
                 if (!_kinds.Contains("audio")) return false;
-                try { return _audio.Visual(_host.Now(), id, direction); }
+                var taken = false;
+                try { taken = _audio.Visual(_host.Now(), id, direction); }
                 catch (Exception e) when (Unwritable(e))
                 {
                     Lose("audio", e);
-                    EndWhenDone();
-                    return false;
                 }
+                EndWhenDone();  // the call may have been the one that reached the segment cap
+                return taken;
             }
         }
 
@@ -441,13 +444,14 @@ namespace ShipCheck.Exporters.Xna
                     _input.Session.Note("exporter.event_dropped", "reason", "unknown_control");
                     return false;
                 }
-                try { return _input.Applied(_host.Now(), target[0], target[1], Conversion.Millionths(value)); }
+                var taken = false;
+                try { taken = _input.Applied(_host.Now(), target[0], target[1], Conversion.Millionths(value)); }
                 catch (Exception e) when (Unwritable(e))
                 {
                     Lose("input", e);
-                    EndWhenDone();
-                    return false;
                 }
+                EndWhenDone();  // the call may have been the one that reached the segment cap
+                return taken;
             }
         }
 
@@ -476,7 +480,15 @@ namespace ShipCheck.Exporters.Xna
                 _ended = null;
                 foreach (var path in summary.Files) Write("wrote " + Path.GetFileName(path));
                 Write(Core.Text.Str((long)summary.Files.Count) + " file(s) written, " + Core.Text.Str(summary.Ignored) + " row(s) ignored");
-                Say(_saidFailure ? summary.Notes.FindAll(note => Core.Text.Str(note["code"]) != SpoolFailed) : summary.Notes);
+                // One spool_failed line for the session, however many captures met the full disk; the summary keeps every note.
+                var said = _saidFailure;
+                Say(summary.Notes.FindAll(note =>
+                {
+                    if (Core.Text.Str(note["code"]) != SpoolFailed) return true;
+                    var first = !said;
+                    said = true;
+                    return first;
+                }));
                 return summary;
             }
         }
@@ -497,27 +509,15 @@ namespace ShipCheck.Exporters.Xna
         }
 
         /// <summary>
-        /// The capture whose file call threw is given up: what it wrote stays, its spool files are deleted and a new one
-        /// takes its place (the failed one may be half way through a file). Said once. Returns what it did.
+        /// The capture whose file call threw is given up: what it wrote stays, its spool files are closed and deleted (a
+        /// deletion that fails is left to the next start) and a new one takes its place (the failed one may be half way
+        /// through a file). Said once. Returns what it did.
         /// </summary>
         private Summary Drop(string kind, string step, Exception e)
         {
             var session = SessionOf(kind);
             if (session.State == Session.Running) session.Fail(Unwritten(step, e));
             var part = session.Summarize();
-            var spools = new List<string>();
-            if (kind == "performance") spools.Add("perf");
-            else if (kind == "input") spools.AddRange(new[] { InputCapture.KindEvents, InputCapture.KindApplied });
-            else if (kind == "audio") spools.AddRange(new[] { AudioCapture.KindAudio, AudioCapture.KindVisual });
-            else
-            {
-                foreach (var resource in _counters.Resources) spools.Add(StabilityCapture.KindPrefix + (string)resource["id"]);
-            }
-            foreach (var spool in spools)
-            {
-                try { File.Delete(session.SpoolPath(spool)); }
-                catch (Exception left) when (Unwritable(left)) { }  // the next start deletes it
-            }
             Renew(kind);
             _kinds.Remove(kind);
             if (!_saidFailure)
@@ -538,6 +538,10 @@ namespace ShipCheck.Exporters.Xna
 
         private void Renew(string kind)
         {
+            if (kind == "stability") _stability.Abandon();
+            else if (kind == "input") _input.Abandon();
+            else if (kind == "audio") _audio.Abandon();
+            else _perf.Abandon();
             if (kind == "stability") _stability = new StabilityCapture();
             else if (kind == "input") _input = new InputCapture();
             else if (kind == "audio") _audio = new AudioCapture();

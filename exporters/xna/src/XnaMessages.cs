@@ -22,8 +22,7 @@ namespace ShipCheck.Exporters.Xna
             var code = Core.Text.Str(problem.Get("code"));
             string text;
             if (!Overrides.TryGetValue(code, out text)) return Messages.Text(problem);
-            foreach (var key in problem.Keys) text = text.Replace("{" + key + "}", Core.Text.Str(problem[key]));
-            return code + ": " + text;
+            return code + ": " + Messages.Fill(text, problem);  // one pass: a value is never read as a placeholder
         }
     }
 }

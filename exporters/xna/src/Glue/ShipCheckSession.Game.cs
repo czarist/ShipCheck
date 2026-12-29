@@ -39,9 +39,10 @@ namespace ShipCheck.Exporters.Xna
         /// <summary>One `Game.Update`. The elapsed time of `gameTime` is not a measurement and is never used.</summary>
         public void Update(GameTime gameTime) { Update(); }
 
-        /// <summary>The sector 1 to 8 of an emitter as the listener hears it, 0 when there is none.</summary>
+        /// <summary>The sector 1 to 8 of an emitter as the listener hears it, 0 when there is none (also with no listener or emitter).</summary>
         public static int DirectionOf(AudioListener listener, AudioEmitter emitter)
         {
+            if (listener == null || emitter == null) return 0;
             return Listener.Sector(Framework.Plain(listener.Position), Framework.Plain(listener.Forward), Framework.Plain(listener.Up), Framework.Plain(emitter.Position));
         }
     }
