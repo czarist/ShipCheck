@@ -160,7 +160,7 @@ make env     # uma vez: um .env local com um token de sessão gerado (nunca impr
 make up      # banco, backend e servidor de desenvolvimento do frontend no Docker (FRONTEND=0: só o backend)
 make samples   # gera os exemplos de todos os módulos (uma vez, antes de `make smoke`; `make samples-export DEST=<pasta>` copia tudo para o host)
 make smoke   # verificações de HTTP, fluxo de cada módulo nos seus exemplos, portas publicadas e logs do ambiente em execução
-make smoke-exporters   # a saída dos exportadores dos projetos de exemplo Godot 4, Godot 3 e Ren'Py e do fixture roteirizado do Unreal por todos os módulos do ambiente em execução, comparada com as expectativas
+make smoke-exporters   # a saída dos exportadores dos projetos de exemplo Godot 4, Godot 3 e Ren'Py e dos fixtures roteirizados do Unreal e do MonoGame por todos os módulos do ambiente em execução, comparada com as expectativas
 make test    # testes rápidos de todas as partes
 make smoke-external EXTERNAL=1   # o app Electron real contra o ambiente (depois de `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # todas as telas do app real contra o backend real e um banco descartável, com capturas de tela e vídeo (depois de `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; depois `make down EXTERNAL=1 E2E_DB=1`)

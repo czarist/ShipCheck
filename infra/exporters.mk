@@ -1,9 +1,9 @@
 # X20: the exporter round trip. Included by the root Makefile.
 #
-#   make smoke-exporters           make up, then the fixtures of the exporters (make -C exporters fixture, fixture-godot3 and
-#                                  fixture-unreal and fixture-renpy, each in its own pinned image), their import into the volume `samples` and
+#   make smoke-exporters           make up, then the fixtures of the exporters (make -C exporters fixture, fixture-godot3,
+#                                  fixture-unreal, fixture-renpy and fixture-monogame, each in its own pinned image), their import into the volume `samples` and
 #                                  the run of every module on each of them through the real backend (infra/scripts/smoke_ex.py);
-#                                  all four checks always run, exit 0 only when every check of all four passed (X26, X27, X28)
+#                                  all five checks always run, exit 0 only when every check of all five passed (X26, X27, X28, X29)
 #   make exporters-fixture         only the Godot 4 fixture: exporters/dist/fixture/ (git-ignored), about 15 s once the image is built
 #   make exporters-check           only the runs through the backend, on the fixture the volume holds now (exit 0 when all pass)
 #   make exporters-import          only the import: the fixture is streamed as a tar into the `infra-samples` container,
@@ -20,6 +20,10 @@
 #                                  the same three steps for the Ren'Py fixture, written by the plugin in the real Ren'Py 8.6.2 engine
 #                                  (headless): exporters/dist/fixture-renpy/ into /samples/exporters-renpy/, checks named `exr.*` (X28).
 #                                  It feeds five of the seven modules (`notFed` of its expectations names the others, EX-43): 6 runs
+#   make exporters-fixture-monogame, exporters-import-monogame, exporters-check-monogame
+#                                  the same three steps for the MonoGame fixture, written inside a real MonoGame 3.8.6.1 game (headless)
+#                                  from scripted sessions: exporters/dist/fixture-monogame/ into /samples/exporters-monogame/, checks
+#                                  named `exm.*` (X29). It feeds five of the seven modules (`notFed`: the two UI ones, E53): 6 runs
 #   make down                      as for every stack target (never -v)
 #
 # The import replaces /samples/exporters only: `make samples` and its verify never see it, and the volume is mounted read-only
@@ -29,8 +33,9 @@ EXPORTERS_FIXTURE := exporters/dist/fixture
 EXPORTERS_FIXTURE_GODOT3 := exporters/dist/fixture-godot3
 EXPORTERS_FIXTURE_UNREAL := exporters/dist/fixture-unreal
 EXPORTERS_FIXTURE_RENPY := exporters/dist/fixture-renpy
+EXPORTERS_FIXTURE_MONOGAME := exporters/dist/fixture-monogame
 
-.PHONY: exporters-fixture exporters-import exporters-check exporters-fixture-godot3 exporters-import-godot3 exporters-check-godot3 exporters-fixture-unreal exporters-import-unreal exporters-check-unreal exporters-fixture-renpy exporters-import-renpy exporters-check-renpy smoke-exporters
+.PHONY: exporters-fixture exporters-import exporters-check exporters-fixture-godot3 exporters-import-godot3 exporters-check-godot3 exporters-fixture-unreal exporters-import-unreal exporters-check-unreal exporters-fixture-renpy exporters-import-renpy exporters-check-renpy exporters-fixture-monogame exporters-import-monogame exporters-check-monogame smoke-exporters
 
 exporters-fixture:
 	@$(MAKE) --no-print-directory -C exporters fixture
@@ -76,11 +81,22 @@ exporters-import-renpy:
 exporters-check-renpy:
 	@$(SMOKE) exporters-renpy
 
+# X29: the MonoGame fixture, the same way into its own folder of the volume.
+exporters-fixture-monogame:
+	@$(MAKE) --no-print-directory -C exporters fixture-monogame
+
+exporters-import-monogame:
+	@test -s $(EXPORTERS_FIXTURE_MONOGAME)/expectations.json || { echo "exporters-import-monogame: $(EXPORTERS_FIXTURE_MONOGAME)/expectations.json does not exist, run make exporters-fixture-monogame first" >&2; exit 1; }
+	@{ tar cf - -C $(EXPORTERS_FIXTURE_MONOGAME) . || { echo "exporters-import-monogame: tar failed" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE) --profile tools run --rm -T --entrypoint python infra-samples -I -B /repo/infra/scripts/exporter_fixture.py import /samples/exporters-monogame
+
+exporters-check-monogame:
+	@$(SMOKE) exporters-monogame
+
 # Every tree is built and imported in turn and a failed build or import is only counted (status=1), never an exit: the check of every tree whose
 # import succeeded still runs, so one red tree never hides another. Exit 0 only when every build, import and check passed.
 smoke-exporters: up
 	@status=0; checks=""; \
-	for tree in "" -godot3 -unreal -renpy; do \
+	for tree in "" -godot3 -unreal -renpy -monogame; do \
 		if $(MAKE) --no-print-directory exporters-fixture$$tree && $(MAKE) --no-print-directory exporters-import$$tree; then checks="$$checks exporters-check$$tree"; else status=1; fi; \
 	done; \
 	for check in $$checks; do $(MAKE) --no-print-directory $$check || status=1; done; \
