@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- E57: `make -C exporters version` no longer skips a version file in silence: a target that is missing, unreadable or not writable ends the command with its name and a non-zero status before anything is written, and each file is read back after writing.
+
 ## [0.11.0.0] - 2026-12-31
 
 ### Added
