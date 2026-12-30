@@ -94,7 +94,7 @@ class Services(unittest.TestCase):
 
     def test_infra_tools_can_read_the_files_the_x2_tests_need(self):
         block = self.blocks["infra-tools"]
-        for source in ("./docker-compose.integrated.yml", "./docker-compose.external.yml", "./Makefile", "./.env.example", "./desktop/README.md", "./docs/manifest.md"):
+        for source in ("./docker-compose.integrated.yml", "./docker-compose.external.yml", "./Makefile", "./.env.example", "./desktop/README.md", "./docs/manifest.md", "./exporters/Makefile"):
             self.assertIn(f"        source: {source}\n", block)
 
     def test_infra_tools_has_no_network_and_mounts_the_environment_example_read_only(self):

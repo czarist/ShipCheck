@@ -74,6 +74,48 @@ def jobs(text):
     return dict(zip(parts[1::2], parts[2::2]))
 
 
+def exporter_split_files():
+    """exporters/Makefile, the root Makefile and the Exporters workflow, with LF."""
+    return tuple((ROOT / name).read_text(encoding="utf-8").replace("\r\n", "\n")
+                 for name in ("exporters/Makefile", "Makefile", ".github/workflows/exporters.yml"))
+
+
+def exporter_split_problems(lane, root, workflow):
+    """Why the jobs of the Exporters workflow are not exactly the prerequisites of `test` in exporters/Makefile (X30)."""
+    # Every rule that names `test`, not only the first: make adds up the prerequisites of all of them.
+    rules = re.findall(r"(?m)^(?:[\w.-]+[ \t]+)*test(?:[ \t]+[\w.-]+)*[ \t]*::?(?!=)((?:.*\\\n)*.*)\n((?:\t.*\n)*)",
+                       lane)
+    problems = [] if len(rules) == 1 else [f"{len(rules)} rules name `test`: keep its parts in one rule"]
+    wanted = [part for prerequisites, _ in rules for part in prerequisites.replace("\\\n", " ").split()]
+    if any(recipe for _, recipe in rules):
+        problems.append("`test` has a recipe, which no job can be seen to run")
+    for line in re.findall(r"(?m)^ +(?:- )?(?:if|continue-on-error):.*$", workflow):
+        problems.append(f"{line.strip()}: a red part could leave its job green")
+
+    def parts(script, seen=()):
+        """The parts of the lane's `test` that every `make` call of a script runs."""
+        found = []
+        for arguments in re.findall(r"(?<![\w-])(?:make|\$\(MAKE\))[ \t]+([^\n;&|]*)", script):
+            words = arguments.split()
+            direct = "exporters" in words  # make -C exporters <targets>
+            for word in words[words.index("exporters") + 1 if direct else 0:]:
+                if word in ("test", "test-exporters"):
+                    found += wanted
+                elif direct:
+                    found += [] if word.startswith("-") else [word]
+                elif word not in seen:
+                    recipe = re.search(rf"(?m)^{re.escape(word)}:.*\n((?:\t.*\n)*)", root)
+                    found += parts(recipe.group(1), (*seen, word)) if recipe else []
+        return found
+
+    # Every line of every step, whatever its form (`run:`, `- run:`, a block); comments and names run nothing.
+    called = parts("\n".join(line for line in workflow.split("\n") if not re.match(r" *(#|(- )?name:)", line)))
+    for part in sorted(set(wanted) | set(called)):
+        if (wanted.count(part), called.count(part)) != (1, 1):
+            problems.append(f"{part}: {wanted.count(part)} time(s) in `test`, {called.count(part)} in the jobs")
+    return problems
+
+
 class WorkflowRules(unittest.TestCase):
     def test_workflows_exist_for_every_lane_and_for_infra(self):
         names = {path.stem for path in WORKFLOWS}
@@ -123,19 +165,58 @@ class WorkflowRules(unittest.TestCase):
                 paths = set(trigger_paths(text, "push"))
                 self.assertIn(f"{lane}/**", paths)
                 self.assertTrue(COMMON_PATHS <= paths, COMMON_PATHS - paths)
-                self.assertIn(f"run: make {target}\n", text)
+                if lane != "exporters":  # X30: split into jobs, see test_the_exporter_jobs_run_every_part_of_the_lane_test_once
+                    self.assertIn(f"run: make {target}\n", text)
 
     def test_exporters_lane_is_in_the_root_makefile(self):
         # X19, DECISIONS.md #51: the one lane added to LANES after #21, so test, version and the licence check include it.
         make = (ROOT / "Makefile").read_text(encoding="utf-8")
         self.assertRegex(make, r"(?m)^LANES := backend frontend desktop exporters$")
 
-    def test_the_exporters_step_names_both_engines_not_only_godot(self):
-        # X22, X26, X27, X28, X29: `make test-exporters` runs the Godot 4, Godot 3, Unity Core, Unreal Core, Ren'Py and MonoGame tests, so the step name says so.
-        text = (ROOT / ".github" / "workflows" / "exporters.yml").read_text(encoding="utf-8")
-        self.assertIn("      - name: Exporters tests in Docker (Godot 4, Godot 3, Unity Core, Unreal Core, Ren'Py and MonoGame)\n        run: make test-exporters\n", text)
-        self.assertNotIn("Godot and Unity", text)
-        self.assertNotIn("Godot headless", text)
+    def test_the_exporter_jobs_run_every_part_of_the_lane_test_once(self):
+        # X30: the four jobs together are `make test-exporters`; no part is lost or run twice.
+        self.assertEqual(exporter_split_problems(*exporter_split_files()), [])
+
+    def test_the_exporter_split_check_fails_when_a_tree_is_added_dropped_or_run_twice(self):
+        lane, root, workflow = exporter_split_files()
+        rule = re.search(r"(?m)^test:.*$", lane).group(0)  # the mutations of the lane change this line only
+
+        def mutated(new):
+            return lane.replace(f"\n{rule}\n", f"\n{new}\n")
+
+        def after_renpy(extra):
+            line = "        run: make test-exporters-renpy\n"
+            return workflow.replace(line, line + extra)
+
+        cases = {
+            "added": (mutated(rule + " test-love"), root, workflow, "test-love"),
+            "dropped from the lane": (mutated(rule.replace(" test-unreal", "")), root, workflow, "test-unreal"),
+            "dropped from a job": (lane, root.replace("test-unity test-unreal", "test-unity"), workflow, "test-unreal"),
+            "twice": (lane, root.replace("test-monogame test-fna", "test-monogame test-fna test-renpy"), workflow, "test-renpy"),
+            "a job gone": (lane, root, workflow.replace("        run: make test-exporters-renpy\n", ""), "test-renpy"),
+            "a recipe in test": (mutated(rule + "\n\t@$(LOVE)"), root, workflow, "recipe"),
+            "a second test rule": (mutated(rule + "\ntest: test-love"), root, workflow, "rule"),
+            "again in a run block": (lane, root, after_renpy("      - run: |\n          make test-exporters-renpy\n"), "test-renpy"),
+            "again through the lane": (lane, root, after_renpy("      - run: make -C exporters test-renpy\n"), "test-renpy"),
+            "the whole lane again": (lane, root, after_renpy("      - run: make test-exporters\n"), "test-godot"),
+            "a step that may fail": (lane, root, after_renpy("        continue-on-error: true\n"), "continue-on-error"),
+            "a step that may be skipped": (lane, root, after_renpy("        if: false\n"), "if:"),
+        }
+        for name, (lane_text, root_text, workflow_text, word) in cases.items():
+            with self.subTest(name):
+                self.assertNotEqual((lane_text, root_text, workflow_text), (lane, root, workflow), "the mutation changed nothing")
+                self.assertIn(word, " ".join(exporter_split_problems(lane_text, root_text, workflow_text)))
+
+    def test_the_exporter_jobs_are_named_after_their_target_and_stay_within_45_minutes(self):
+        workflow = exporter_split_files()[2]
+        found = jobs(workflow)
+        self.assertEqual(list(found), ["godot", "unity-unreal", "renpy", "monogame-fna"])
+        for job, body in found.items():
+            with self.subTest(job=job):
+                self.assertIn(f"    name: make test-exporters-{job}\n", body)
+                self.assertIn(f"        run: make test-exporters-{job}\n", body)
+                self.assertLessEqual(int(re.search(r"(?m)^    timeout-minutes: (\d+)$", body).group(1)), 45)
+                self.assertNotRegex(body, r"(?m)^ +(?:- )?(needs|if|continue-on-error):")  # job or step
 
     def test_each_lane_runs_when_a_contract_or_input_it_consumes_changes(self):
         for lane, required in LANE_INPUTS.items():
@@ -170,6 +251,7 @@ class WorkflowRules(unittest.TestCase):
                 # Performance Budget captures and of the Audio Cues logs (test_perf_samples.py and test_audio_samples.py compare the generated
                 # files with their section 8).
                 self.assertTrue({"docs/manifest.md", "docs/performance-budget.md", "docs/audio-cues.md", "docs/ui-contrast.md", "docs/layout-stress.md", "docs/session-stability.md", "desktop/README.md"} <= paths, paths)
+                self.assertIn("exporters/Makefile", paths)  # X30: a tree added there must run the guard of the exporter jobs
         self.assertEqual(trigger_paths(infra, "push"), trigger_paths(infra, "pull_request"))
         licenses = (ROOT / ".github" / "workflows" / "licenses.yml").read_text(encoding="utf-8")
         self.assertIn("run: make -k license-check notices-check\n", licenses)

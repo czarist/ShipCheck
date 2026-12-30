@@ -211,7 +211,8 @@ class Import(unittest.TestCase):
         # Ren'Py leaves out exactly performance_budget and input_sequence (EX-43), whatever reason a fixture gives.
         self.assertEqual(fixture.ALLOWED_NOT_FED, {"exporters": (), "exporters-godot3": (), "exporters-unreal": (),
                                                    "exporters-renpy": ("input_sequence", "performance_budget"),
-                                                   "exporters-monogame": ("layout_stress", "ui_contrast")})
+                                                   "exporters-monogame": ("layout_stress", "ui_contrast"),
+                                                   "exporters-fna": ("layout_stress", "ui_contrast")})
         for tree in ("exporters", "exporters-godot3", "exporters-unreal"):
             with self.subTest(tree=tree):
                 with self.assertRaises(fixture.Refused) as caught:  # a five-module fixture dressed with notFed
@@ -259,9 +260,19 @@ class Import(unittest.TestCase):
                 with self.assertRaises(fixture.Refused):
                     fixture.validate_expectations(json.loads(json.dumps(other)), tree)
 
+    def test_the_fna_tree_has_the_coverage_policy_of_monogame(self):
+        # X30: /samples/exporters-fna; the same five modules, and no seven-module fixture
+        data = json.loads(json.dumps(MINI))
+        for left in ("ui_contrast", "layout_stress"):
+            data["modules"].pop(left)
+        data["notFed"] = {"ui_contrast": "no marks API yet (E53)", "layout_stress": "no marks API yet (E53)"}
+        self.assertEqual(fixture.import_fixture(make_tar(mini_files(data)), Path(self.tmp.name) / "exporters-fna"), 6)
+        with self.assertRaises(fixture.Refused):
+            fixture.validate_expectations(json.loads(json.dumps(MINI)), "exporters-fna")
+
     def test_the_destination_must_be_a_folder_named_exporters_and_never_the_root(self):
         for dest in (Path(self.tmp.name) / "other", Path(Path(self.tmp.name).anchor) / "exporters", Path(self.tmp.name) / "exporters-godot4",
-                     *(Path(self.tmp.name) / name for name in ("exporters-unrealx", "Exporters-Unreal", "exporters-unreal.", "exporters-godot3x", "exporters-renpyx", "Exporters-Renpy", "exporters-renpy.", "exporters-monogamex", "Exporters-Monogame"))):
+                     *(Path(self.tmp.name) / name for name in ("exporters-unrealx", "Exporters-Unreal", "exporters-unreal.", "exporters-godot3x", "exporters-renpyx", "Exporters-Renpy", "exporters-renpy.", "exporters-monogamex", "Exporters-Monogame", "exporters-fnax", "Exporters-Fna"))):
             with self.subTest(dest=str(dest)):
                 with self.assertRaises(fixture.Refused):
                     fixture.import_fixture(make_tar(mini_files()), dest)
