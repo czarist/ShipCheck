@@ -17,16 +17,15 @@ expectations (`exporters/README.md`, "How X20 consumes the fixture"; `docs/expor
     `byRule`) instead of a result, worked out from the counts of the export entry.
 
 X29: and on the MonoGame fixture, /samples/exporters-monogame/ (`smoke.py exporters-monogame`, checks `exm.*`, its own project): written inside a real
-MonoGame 3.8.6.1 game from scripted sessions, it feeds five modules (`notFed` names UI Contrast and Layout Stress, which wait for the marks API of E53),
-so its plan has 6 runs; its expectations are `confirmed` (this run matched every one) and a difference is reported exactly.
+MonoGame 3.8.6.1 game from scripted sessions, it feeds all seven modules (the two UI files hold the elements the game reports, E53), so its plan
+has 8 runs; a difference is reported exactly, with the `basis` of the expectation.
 
 X28: and on the Ren'Py fixture, /samples/exporters-renpy/ (`smoke.py exporters-renpy`, checks `exr.*`, its own project): written by the plugin in the
 real Ren'Py 8.6.2 engine, it feeds five modules (`notFed` names the other two, EX-43), so its plan has 6 runs; the contrast and layout expectations are
 `derived` and this run confirms them against the backend or reports the exact difference.
 
 X30: and on the FNA fixture, /samples/exporters-fna/ (`smoke.py exporters-fna`, checks `exf.*`, its own project): the MonoGame fixture game written
-inside a real FNA 26.12 game. The same five modules and 6 runs; FNA counts no draw calls, so its performance expectations have no `draw_calls_over`.
-Its expectations are `confirmed` (this run matched every one) and a difference is reported exactly.
+inside a real FNA 26.12 game. The same seven modules and 8 runs; FNA counts no draw calls, so its performance expectations have no `draw_calls_over`.
 
 X27: and on the SCRIPTED Unreal fixture, /samples/exporters-unreal/ (`smoke.py exporters-unreal`, checks `exu.*`, its own project): a scripted
 session through the engine-free core, never Unreal itself; its contrast and layout expectations are hand-derived (`basis` `derived`).

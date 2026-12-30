@@ -207,13 +207,12 @@ class Import(unittest.TestCase):
             fixture.validate_expectations(data, "exporters-renpy")
 
     def test_the_coverage_policy_is_the_trees_not_the_fixtures(self):
-        # X28 review: a fixture cannot shrink its own coverage. Godot 4, Godot 3 and Unreal feed all seven (no notFed at all);
+        # X28 review: a fixture cannot shrink its own coverage. Godot 4, Godot 3, Unreal, MonoGame and FNA feed all seven (no notFed at all);
         # Ren'Py leaves out exactly performance_budget and input_sequence (EX-43), whatever reason a fixture gives.
         self.assertEqual(fixture.ALLOWED_NOT_FED, {"exporters": (), "exporters-godot3": (), "exporters-unreal": (),
                                                    "exporters-renpy": ("input_sequence", "performance_budget"),
-                                                   "exporters-monogame": ("layout_stress", "ui_contrast"),
-                                                   "exporters-fna": ("layout_stress", "ui_contrast")})
-        for tree in ("exporters", "exporters-godot3", "exporters-unreal"):
+                                                   "exporters-monogame": (), "exporters-fna": ()})
+        for tree in ("exporters", "exporters-godot3", "exporters-unreal", "exporters-monogame", "exporters-fna"):
             with self.subTest(tree=tree):
                 with self.assertRaises(fixture.Refused) as caught:  # a five-module fixture dressed with notFed
                     fixture.import_fixture(make_tar(mini_files(self.fed_five())), Path(self.tmp.name) / tree)
@@ -247,28 +246,19 @@ class Import(unittest.TestCase):
         with self.assertRaises(fixture.Refused):  # a name that is no tree
             fixture.validate_expectations(self.fed_five(), "exporters-other")
 
-    def test_the_monogame_tree_leaves_out_exactly_the_two_ui_formats_and_has_six_runs(self):
-        # X29: /samples/exporters-monogame; five fed modules until the marks API of E53
-        data = json.loads(json.dumps(MINI))
+    def test_the_monogame_and_fna_trees_feed_all_seven_modules_and_refuse_not_fed(self):
+        # X30: E53 gave the XNA fixtures the two UI formats, so a fixture of theirs may leave nothing out
+        five = json.loads(json.dumps(MINI))
         for left in ("ui_contrast", "layout_stress"):
-            data["modules"].pop(left)
-        data["notFed"] = {"ui_contrast": "no marks API yet (E53)", "layout_stress": "no marks API yet (E53)"}
-        self.assertEqual(fixture.import_fixture(make_tar(mini_files(data)), Path(self.tmp.name) / "exporters-monogame"), 6)
-        for name, other, tree in (("all seven", MINI, "exporters-monogame"), ("Ren'Py's two", self.fed_five(), "exporters-monogame"),
-                                  ("MonoGame's two in Ren'Py's folder", data, "exporters-renpy")):
-            with self.subTest(name):
-                with self.assertRaises(fixture.Refused):
-                    fixture.validate_expectations(json.loads(json.dumps(other)), tree)
-
-    def test_the_fna_tree_has_the_coverage_policy_of_monogame(self):
-        # X30: /samples/exporters-fna; the same five modules, and no seven-module fixture
-        data = json.loads(json.dumps(MINI))
-        for left in ("ui_contrast", "layout_stress"):
-            data["modules"].pop(left)
-        data["notFed"] = {"ui_contrast": "no marks API yet (E53)", "layout_stress": "no marks API yet (E53)"}
-        self.assertEqual(fixture.import_fixture(make_tar(mini_files(data)), Path(self.tmp.name) / "exporters-fna"), 6)
-        with self.assertRaises(fixture.Refused):
-            fixture.validate_expectations(json.loads(json.dumps(MINI)), "exporters-fna")
+            five["modules"].pop(left)
+        five["notFed"] = {"ui_contrast": "no marks API", "layout_stress": "no marks API"}
+        for tree in ("exporters-monogame", "exporters-fna"):
+            with self.subTest(tree=tree):
+                self.assertEqual(fixture.import_fixture(make_tar(mini_files()), Path(self.tmp.name) / tree), 8)
+                for other in (five, self.fed_five()):
+                    with self.assertRaises(fixture.Refused) as caught:
+                        fixture.validate_expectations(json.loads(json.dumps(other)), tree)
+                    self.assertIn("may leave out exactly []", str(caught.exception))
 
     def test_the_destination_must_be_a_folder_named_exporters_and_never_the_root(self):
         for dest in (Path(self.tmp.name) / "other", Path(Path(self.tmp.name).anchor) / "exporters", Path(self.tmp.name) / "exporters-godot4",

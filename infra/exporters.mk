@@ -23,11 +23,11 @@
 #   make exporters-fixture-monogame, exporters-import-monogame, exporters-check-monogame
 #                                  the same three steps for the MonoGame fixture, written inside a real MonoGame 3.8.6.1 game (headless)
 #                                  from scripted sessions: exporters/dist/fixture-monogame/ into /samples/exporters-monogame/, checks
-#                                  named `exm.*` (X29). It feeds five of the seven modules (`notFed`: the two UI ones, E53): 6 runs
+#                                  named `exm.*` (X29). It feeds all seven modules (E53): 8 runs
 #   make exporters-fixture-fna, exporters-import-fna, exporters-check-fna
 #                                  the same three steps for the FNA fixture (X30): the MonoGame fixture game written inside a real FNA 26.12
-#                                  game (headless): exporters/dist/fixture-fna/ into /samples/exporters-fna/, checks named `exf.*`. Five
-#                                  modules as for MonoGame, and no `draw_calls_over` (FNA counts no draw calls): 6 runs
+#                                  game (headless): exporters/dist/fixture-fna/ into /samples/exporters-fna/, checks named `exf.*`. All seven
+#                                  modules as for MonoGame, and no `draw_calls_over` (FNA counts no draw calls): 8 runs
 #   make down                      as for every stack target (never -v)
 #
 # The import replaces /samples/exporters only: `make samples` and its verify never see it, and the volume is mounted read-only
