@@ -20,7 +20,8 @@ namespace ShipCheck.Exporters.Xna
         private string _uiFolder = "";  // `--shipcheck-out`, below the data folder
 
         /// <summary>
-        /// Runs the UI callbacks of the options and writes the UI contrast and layout stress files, all or nothing as far
+        /// Runs the UI callbacks of the options and writes the UI contrast and layout stress files (each only when something
+        /// of its kind is reported), all or nothing as far
         /// as they can be refused: a problem of one writes neither. Needs `AllowCapture`. Never throws into the game.
         /// </summary>
         public UiResult ExportUi()
@@ -197,11 +198,13 @@ namespace ShipCheck.Exporters.Xna
             }
 
             // Contrast has no size: the first call is written. The others are judged all the same (all or nothing), and
-            // what an element lacks only at one of them is counted as if it were written; once for each element.
+            // what an element lacks only at one of them is noted like any other, once for each element. The counts of the
+            // summary describe the file, which may well hold that element, so those are counted apart (`laterSizes`).
             var first = recorders[0];
             var late = new HashSet<string>(StringComparer.Ordinal);
             var lost = new HashSet<string>(StringComparer.Ordinal);
             var contrast = new Built();
+            var later = new Counts();
             for (var r = 0; r < recorders.Count; r++)
             {
                 foreach (var screen in recorders[r].Screens)
@@ -217,15 +220,19 @@ namespace ShipCheck.Exporters.Xna
                         var judged = Core.Ui.Contrast.Screen(new[] { node }, backdrop, ledger, new ClassTable());
                         elements += judged.Elements.Count;
                         var key = screen.Id + "\n" + element;
-                        var isNew = judged.Counts.Hidden > 0 && lost.Add(key + "\nhidden");
-                        foreach (var note in ledger.All())
-                        {
-                            if (!lost.Add(key + "\n" + note["code"] + note.Get("reason"))) continue;
-                            // The first size is counted by the files' own build.
-                            if (r > 0) Note(notes, order, (string)note["code"], note.Get("reason") as string ?? "", (long)note["count"], note);
-                        }
+                        // The first size is counted by the files' own build.
+                        var unseen = judged.Counts.Hidden > 0 && lost.Add(key + "\nhidden");
+                        var omitted = judged.Counts.Omitted > 0 && lost.Add(key + "\nomitted");
                         if (r == 0) continue;
-                        if (isNew) contrast.Counts.Hidden++;
+                        if (unseen) later.Hidden++;
+                        if (omitted)
+                        {
+                            later.Omitted++;
+                            foreach (var note in ledger.All())
+                            {
+                                Note(notes, order, (string)note["code"], note.Get("reason") as string ?? "", (long)note["count"], note);
+                            }
+                        }
                         if (written != null && written.HasContrast(element)) continue;
                         if (late.Add(key)) Note(notes, order, XnaMessages.UiContrastNotWritten, "", 1, new Obj().Set("element", node.Path));
                     }
@@ -283,7 +290,7 @@ namespace ShipCheck.Exporters.Xna
             // The order the Core gives: screen by screen, then size by size.
             layout.Units.Sort((a, b) => a.Screen != b.Screen ? a.Screen.CompareTo(b.Screen) : a.Size.CompareTo(b.Size));
 
-            var hidden = contrast.Counts.Hidden + layout.Counts.Hidden;
+            var hidden = contrast.Counts.Hidden + later.Hidden + layout.Counts.Hidden;
             if (hidden > 0) Note(notes, order, XnaMessages.UiHidden, "", hidden, new Obj());
 
             var all = new UiResult { Ok = true };
@@ -298,6 +305,8 @@ namespace ShipCheck.Exporters.Xna
                     "screen(s)", "screens", problems);
                 Pack(all, UiExport.Layout, "layouts", layout, LayoutStress.MaxLayouts, LayoutStress.MaxElementsExport, LayoutStress.MaxExports,
                     "screen layout(s)", "screen layouts", problems);
+                var written = all.Summary.Get(UiExport.Contrast) as Obj;
+                if (written != null) written.Set("laterSizes", new Obj().Set("omitted", later.Omitted).Set("hidden", later.Hidden));
             }
             if (problems.Count == 0 && given.Has("strict") && (bool)given["strict"])
             {

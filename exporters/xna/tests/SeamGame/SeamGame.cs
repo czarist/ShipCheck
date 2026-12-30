@@ -82,6 +82,7 @@ public sealed class SeamGame : Game
             {
                 Report(ui);
                 if (width != 800) return;
+                Console.WriteLine("seam: leaving from the ui callback");
                 if (scenario == "exit-ui") Environment.Exit(0);
                 Dispose();
             };
@@ -288,6 +289,7 @@ public sealed class SeamGame : Game
 
     private static int Main(string[] args)
     {
+        Console.WriteLine("seam: main");  // the marks say how far a game that does not end has got
         if (args.Length == 3 && args[0] == "fixture")
         {
             using (var fixture = new FixtureGame(args[1], args[2]))
@@ -298,6 +300,7 @@ public sealed class SeamGame : Game
         }
 
         var game = new SeamGame(args[0], args[1]);
+        Console.WriteLine("seam: running the framework");
         game.Run();
         Console.WriteLine("seam: exit handlers=" + Hooks());
         // No Stop() here: the session must finalise by itself, on Game.Disposed or at the end of the process.

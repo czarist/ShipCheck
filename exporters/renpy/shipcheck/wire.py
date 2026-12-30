@@ -57,7 +57,9 @@ def manifest(host, settings, renpy):
 def install(config, renpy, settings=settings_module):
     host = host_module.EngineHost(config, renpy.version_only)
     runtime = runtime_module.install(host, settings)
-    ui_module.install(host, settings, engine_module.Engine(renpy, config))
+    export = ui_module.install(host, settings, engine_module.Engine(renpy, config))
+    if export.periodic not in config.periodic_callbacks:
+        config.periodic_callbacks.append(export.periodic)
     if not getattr(config.audio_filename_callback, "shipcheck", False):
         config.audio_filename_callback = chain(runtime, config.audio_filename_callback)
     if runtime.periodic not in config.periodic_callbacks:

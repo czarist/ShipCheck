@@ -4,7 +4,7 @@ lane (CPython 3.12.8, run with -I so nothing of the current folder is imported).
     package.py [version]
 
 Writes /dist/shipcheck-renpy-<version>.zip from /repo/exporters/renpy/shipcheck only: the plugin source (`__init__.py`, `core/`, the
-seam files `engine.py host.py manifest_command.py runtime.py settings.py ui.py uiwalk.py wire.py` and `seam.rpy` and `ui.rpy`),
+seam files `engine.py host.py manifest_command.py runtime.py settings.py ui.py uiwalk.py watchdog.py wire.py` and `seam.rpy` and `ui.rpy`),
 with the top folder `shipcheck/` to unzip into a project's `game/`, and beside the source the repository LICENSE and the plugin
 README, both as `shipcheck/LICENSE` and `shipcheck/README.md`. No tests, tools, fixture, stub, compiled file or Ren'Py file (the
 engine is never copied into a package: docs/exporters.md 14.8). The version is the argument or, without one, /repo/VERSION; the
@@ -29,7 +29,7 @@ OUT = os.environ.get("SHIPCHECK_RENPY_OUT", "/dist")
 LABEL = "Ren'Py 8.6.2 tested in CI on Linux x86_64 (headless); Windows, macOS, a real GPU or audio device and other versions not tested"
 PLUGIN = "shipcheck"
 # The files of the plugin folder that are not under core/: the seam. Nothing else may sit there.
-SEAM = ("__init__.py", "engine.py", "host.py", "manifest_command.py", "runtime.py", "seam.rpy", "settings.py", "ui.py", "ui.rpy", "uiwalk.py", "wire.py")
+SEAM = ("__init__.py", "engine.py", "host.py", "manifest_command.py", "runtime.py", "seam.rpy", "settings.py", "ui.py", "ui.rpy", "uiwalk.py", "watchdog.py", "wire.py")
 BANNED = ("tests", "tools", "fixture-project", "fixture", "stubs", "__pycache__", "renpy", "cache", "saves")
 IDENTITY = {}
 FIXED_TIME = (1980, 1, 1, 0, 0, 0)
