@@ -399,6 +399,105 @@ services:
         bind:
           create_host_path: false
 
+  # `make -C exporters fixture-monogame` (E51): the MonoGame fixture game's exports, in exporters/dist/fixture-monogame/, written inside a
+  # real MonoGame game under Xvfb (xna/tools/fixture.sh).
+  exporters-fixture-monogame:
+    build:
+      context: ./xna
+      dockerfile: Dockerfile
+    image: shipcheck-exporters-monogame:3.8.6.1
+    user: "${EXPORTERS_UID:-1000}:${EXPORTERS_GID:-1000}"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:mode=1777,exec
+      - /home/ubuntu:mode=1777
+    restart: "no"
+    entrypoint: ["/bin/sh", "/repo/exporters/xna/tools/fixture.sh", "/dist/fixture-monogame"]
+    volumes:
+      - type: bind
+        source: ./xna
+        target: /repo/exporters/xna
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./unity
+        target: /repo/exporters/unity
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./renpy/tools
+        target: /repo/exporters/renpy/tools
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./conformance
+        target: /repo/exporters/conformance
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./godot/fixture-project
+        target: /repo/exporters/godot/fixture-project
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./dist
+        target: /dist
+
+  # `make -C exporters package-monogame` (E51): exporters/dist/shipcheck-monogame-<version>.zip, the sources only (xna/tools/package.sh).
+  exporters-package-monogame:
+    build:
+      context: ./xna
+      dockerfile: Dockerfile
+    image: shipcheck-exporters-monogame:3.8.6.1
+    user: "${EXPORTERS_UID:-1000}:${EXPORTERS_GID:-1000}"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:mode=1777,exec
+      - /home/ubuntu:mode=1777
+    restart: "no"
+    entrypoint: ["/bin/sh", "/repo/exporters/xna/tools/package.sh"]
+    volumes:
+      - type: bind
+        source: ./xna
+        target: /repo/exporters/xna
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./unity
+        target: /repo/exporters/unity
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../LICENSE
+        target: /repo/LICENSE
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./dist
+        target: /dist
+
   # `make -C exporters test-monogame` (E49): the MonoGame exporter (docs/exporters.md 15), its tests on the real .NET 8.0
   # runtime with the 80% gate, then the compile checks (xna/tools/run-tests.sh). No network: the NuGet packages were
   # restored into the image when it was built. unity/ is mounted too: the Core and its tests are linked from there.
@@ -457,6 +556,18 @@ services:
       - type: bind
         source: ./godot/addons/shipcheck/core/messages.gd
         target: /repo/exporters/godot/addons/shipcheck/core/messages.gd
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../LICENSE
+        target: /repo/LICENSE
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./godot/fixture-project
+        target: /repo/exporters/godot/fixture-project
         read_only: true
         bind:
           create_host_path: false

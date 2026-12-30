@@ -8,6 +8,10 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <!-- Runs on a later .NET runtime where 8.0 is not installed. -->
+    <RollForward>Major</RollForward>
+    <ShipCheckCore Condition="Exists('$(MSBuildThisFileDirectory)../Core')">$(MSBuildThisFileDirectory)../Core</ShipCheckCore>
+    <ShipCheckCore Condition="'$(ShipCheckCore)' == ''">../../unity/Packages/com.shipcheck.exporter/Core</ShipCheckCore>
     <AssemblyName>shipcheck-manifest</AssemblyName>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -15,7 +19,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="../../unity/Packages/com.shipcheck.exporter/Core/**/*.cs" LinkBase="Core" />
+    <Compile Include="$(ShipCheckCore)/**/*.cs" LinkBase="Core" />
     <Compile Include="ManifestTool.cs" />
   </ItemGroup>
 

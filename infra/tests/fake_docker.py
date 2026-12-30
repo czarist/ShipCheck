@@ -88,13 +88,17 @@ def run_desktop(options):
     # this process: its going away is the same news as the signal (the real docker CLI is the job itself).
     parent, deadline = os.getppid(), time.monotonic() + SCENARIO["run_seconds"]
     while time.monotonic() < deadline:
+        # `hold_until_inspected`: the run goes on until the full inspect of its container was answered, then ends.
+        if SCENARIO["hold_until_inspected"] and (STATE / "inspected").exists():
+            break
         if os.getppid() != parent:
             terminated(signal.SIGTERM, None)
         time.sleep(0.02)
-    marker.unlink(missing_ok=True)
     if not SCENARIO["never_running"] and "--rm" not in options:
         # Started without --rm: the finished container stays (exited) until `docker rm -f` removes it by name.
+        # Written before `running` goes, so there is never a moment with no container; `exited` wins in `inspect`.
         (STATE / "exited").write_text(options.get("--name", ""), encoding="utf-8")
+    marker.unlink(missing_ok=True)
     say(SCENARIO["run_output"])
     return SCENARIO["run_rc"]
 
@@ -133,13 +137,14 @@ def inspect(args):
             say(f"Error: No such object: {target}\n", sys.stderr)
             return 1
         if template == "{{.State.Status}}":
-            say("running\n" if running else "exited\n")
+            say("exited\n" if exited else "running\n")
             return 0
         if template is None:
             item = json.loads(json.dumps(SCENARIO["container_inspect"]))
             if exited:  # what Docker keeps of a finished container: the configuration, with the state it ended in
                 item["State"] = {"Running": False, "Status": "exited", "ExitCode": SCENARIO["run_rc"], "StartedAt": "2026-12-15T10:00:00Z"}
             say(json.dumps([item]))
+            (STATE / "inspected").touch()  # only after the answer: a held run must not end before the state was read
             return 0
         return fail(f"unexpected inspect template for the container: {template}")
     if target not in SCENARIO["stack_ids"].values():
