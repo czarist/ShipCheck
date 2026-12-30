@@ -11,6 +11,7 @@ reach a file."""
 from .. import check
 from .. import exporter
 from .. import formats
+from .. import model as model_data
 from .. import sink
 from . import counters
 from . import rollover
@@ -62,6 +63,8 @@ class StabilityCapture:
             problems = head["problems"]
         if problems:
             return self._refuse(problems)
+        # E60: the game keeps its resources and may change them; the lists below and every file follow the copy.
+        self._resources = model_data.copy(self._resources)
         self._head = len(head["bytes"])
         self.samples_written = 0
         self._next_due = 0

@@ -1750,4 +1750,96 @@ def check_failed_wins_over_exhausted_and_stopped_when_the_captures_end_in_mixed_
             os.remove(out + "/" + name)
 
 
+# ---------------------------------------------------------------- E60: the game's tables, changed during a capture
+
+def _owned_run(folder, capture, problems, drive):
+    eq(problems, [], "starts")
+    drive(capture)
+    summary = capture.stop()
+    files = []
+    for name in names(folder):
+        with open(folder + "/" + name, "rb") as stream:
+            files.append((name, stream.read()))
+    return files, summary["state"], codes(summary)
+
+
+def _owned_stability(change):
+    folder = scratch("owned-stab")
+    resources = [dict(resource) for resource in RESOURCES]
+    capture, problems = stability(folder, resources=resources, max_samples=2)
+    if change:
+        change(resources)
+
+    def drive(capture):
+        for step in range(3):
+            capture.sample(0, step * 1000, 1)
+            capture.sample(1, step * 1000, 2)
+            capture.sample(2, step * 1000, 3)  # not declared: dropped, also after the game adds a third
+
+    return _owned_run(folder, capture, problems, drive)
+
+
+def _owned_audio(change):
+    folder = scratch("owned-audio")
+    cues = [{"id": "door", "role": "gameplay", "alternatives": []},
+            {"id": "step", "role": "flavor", "alternatives": ["door_open"]}]
+    visuals = list(VISUALS)
+    capture, problems = audio(folder, cues=cues, visuals=visuals, max_audio=1)
+    if change:
+        change(cues, visuals)
+
+    def drive(capture):
+        capture.cue(1000, "step")
+        capture.visual(1001, "alarm_light")
+        capture.cue(2000000, "door")
+
+    return _owned_run(folder, capture, problems, drive)
+
+
+def check_a_resource_added_during_a_capture_does_not_raise():
+    eq(_owned_stability(lambda r: r.append({"id": "new", "kind": "objects", "unit": "count"})), _owned_stability(None), "the same files")
+
+
+def check_a_resource_removed_during_a_capture_stays_in_the_file():
+    eq(_owned_stability(lambda r: r.pop()), _owned_stability(None), "the same files")
+
+
+def check_a_resource_renamed_during_a_capture_keeps_its_id():
+    eq(_owned_stability(lambda r: r[0].update(id="other")), _owned_stability(None), "the same files")
+
+
+def check_a_cue_removed_during_a_capture_does_not_shift_the_catalogue():
+    eq(_owned_audio(lambda c, v: c.pop(0)), _owned_audio(None), "the same files")
+
+
+def check_a_cue_edited_during_a_capture_does_not_reach_the_file():
+    eq(_owned_audio(lambda c, v: c[1]["alternatives"].clear()), _owned_audio(None), "the same files")
+
+
+def check_a_visual_removed_during_a_capture_does_not_shift_the_catalogue():
+    eq(_owned_audio(lambda c, v: v.pop(0)), _owned_audio(None), "the same files")
+
+
+def check_the_runtime_keeps_its_tables_when_the_game_changes_them():
+    def run(change):
+        out = scratch("owned-rt")
+        cues = [dict(cue, alternatives=list(cue["alternatives"])) for cue in CUES]
+        visuals, files = list(VISUALS), {"a.ogg": "door"}
+        counters_given = [{"id": "mine", "kind": "other", "unit": "count"}]
+        host = Host()
+        runtime = runtime_for(host, out_dir=out, cues=cues, visuals=visuals, files=files, counters=counters_given)
+        eq(runtime.start(), [], "starts")
+        if change:
+            cues.clear()
+            visuals.clear()
+            files.clear()
+            counters_given[0]["id"] = "other"
+        runtime.audio_file("a.ogg")
+        runtime.periodic()
+        summary = runtime.stop()
+        return [(name, open(out + "/" + name, "rb").read()) for name in names(out)], codes(summary)
+
+    eq(run(True), run(False), "the same files")
+
+
 CHECKS = sorted(name for name in dir(sys.modules[__name__]) if name.startswith("check_") and callable(globals()[name]))

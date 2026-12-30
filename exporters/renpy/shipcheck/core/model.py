@@ -4,3 +4,12 @@ The shipped core reads no JSON (14.4): the reader that turns the conformance vec
 refuses a float and a repeated member."""
 
 MAX_SAFE = 9007199254740991
+
+
+def copy(value):
+    """A deep copy of a model (dicts, lists, scalars). For a model a validator accepted, which holds nothing else and no cycle."""
+    if type(value) is dict:
+        return {key: copy(item) for key, item in value.items()}
+    if type(value) is list:
+        return [copy(item) for item in value]
+    return value

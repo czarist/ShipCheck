@@ -61,6 +61,8 @@ namespace ShipCheck.Exporters.Core.Capture
                 problems = head.Problems;
             }
             if (problems.Count > 0) return Refuse(problems);
+            // E60: the game keeps its resources and may change them; the arrays below and every file follow the copy.
+            _resources = (List<object>)Model.Copy(_resources);
             _head = head.Bytes.Length;
             SamplesWritten = 0;
             _nextDue = 0;

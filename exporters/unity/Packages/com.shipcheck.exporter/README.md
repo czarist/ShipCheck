@@ -63,6 +63,8 @@ Files are `<stem>-<nnn>.<suffix>`; the stem may carry the start date and time fr
 
 ## Limits
 
+A capture keeps its own copy of the tables given at start (scenes, budget, cue catalogue, visuals, devices, resources), so changing them during a capture changes nothing. Do not change a table from another thread while the start call runs: that can throw into the game.
+
 1000 elements and 256 interactive per layout, 5000 elements per contrast file, 120 layouts per file and at most four files per run, 100000 files in a manifest, 8 MiB per file. The files hold no absolute path, user name or machine name.
 
 Known limit: on Linux and macOS a named pipe (FIFO) in the build folder blocks the manifest export, because the walk cannot tell a FIFO from an empty file without opening it and no managed API of netstandard2.1 exposes the file type. Windows has no FIFOs in the file system. Remove such entries from the build folder first. A Unix socket is refused as `exporter.file_unreadable`.

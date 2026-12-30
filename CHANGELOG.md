@@ -12,6 +12,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Fixed
 
+- E60: a game that changes its own tables during a capture (scenes, budget, metrics, cue catalogue, visuals, devices, resources) can no longer make a later call throw or leave a file out of step with what was validated at start: the captures of the Unity C# core (also used by MonoGame and FNA), Godot 4.8 and Godot 3.x keep their own copy, and so do Ren'Py's core captures (its public calls already copied the settings). Changing a table from another thread while the start call runs is not protected. The Unreal core was already safe (its values are copies), now covered by a test.
 - E57: `make -C exporters version` no longer skips a version file in silence: a target that is missing, unreadable or not writable ends the command with its name and a non-zero status before anything is written, and each file is read back after writing.
 
 ## [0.11.0.0] - 2026-12-31

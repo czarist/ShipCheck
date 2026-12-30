@@ -771,3 +771,55 @@ TEST_CASE("regression: a failed commit keeps both problems of the sink with thei
   AssertBothProblemsKept("audio", audio.Stop());
   Env::Remove(audioFolder);
 }
+
+// ---- E60: the caller's tables, changed during a capture ----------------------------------------------------------
+
+namespace {
+
+// Starts `capture` on `config`, empties the caller's `key` afterwards when `change` is set, drives it and returns the files.
+template <typename Capture, typename Drive>
+std::string Owned(const char* extra, const char* key, bool change, Drive drive) {
+  const std::string folder = Env::Scratch("owned");
+  Capture capture;
+  Value config = Config(folder, extra);
+  REQUIRE(capture.Start(config).empty());
+  if (change) REQUIRE(config.Erase(key));
+  drive(capture);
+  const Summary summary = capture.Stop();
+  std::string text;
+  for (std::size_t i = 0; i < summary.files.size(); i++) text += FileOf(summary, i);
+  CHECK(summary.notes.empty());
+  Env::Remove(folder);
+  return text;
+}
+
+}  // namespace
+
+TEST_CASE("a capture keeps its own copy of the tables the caller gave (E60)") {
+  const char* perf = "{\"scenes\": {\"A\": \"menu\", \"B\": \"level_1\"}, \"budget\": {\"default\": {\"minFps\": 30}}, \"metrics\": [\"memoryBytes\"]}";
+  auto frames = [](PerfCapture& c) {
+    c.Scene(0, "A");
+    c.Frame(1, 16000, 0, 2);
+    c.Scene(20000, "B");
+    c.Frame(20001, 16000, 0, 4);
+  };
+  for (const char* key : {"scenes", "budget", "metrics"}) CHECK_MESSAGE(Owned<PerfCapture>(perf, key, true, frames) == Owned<PerfCapture>(perf, key, false, frames), key);
+
+  const char* audio = "{\"cues\": [{\"id\": \"beep\", \"role\": \"gameplay\", \"alternatives\": []}], \"visuals\": [\"icon\"]}";
+  auto events = [](AudioCapture& c) {
+    c.Cue(1000, "beep");
+    c.Visual(1001, "icon");
+  };
+  for (const char* key : {"cues", "visuals"}) CHECK_MESSAGE(Owned<AudioCapture>(audio, key, true, events) == Owned<AudioCapture>(audio, key, false, events), key);
+
+  const char* input = "{\"devices\": [{\"id\": \"pad\", \"kind\": \"gamepad\", \"controls\": [{\"name\": \"a\", \"type\": \"button\"}]}]}";
+  auto rows = [](InputCapture& c) {
+    c.Begin(0);
+    c.Event(10, 0, 0, 1000000);
+  };
+  CHECK(Owned<InputCapture>(input, "devices", true, rows) == Owned<InputCapture>(input, "devices", false, rows));
+
+  const char* stability = "{\"resources\": [{\"id\": \"one\", \"kind\": \"objects\", \"unit\": \"count\"}]}";
+  auto samples = [](StabilityCapture& c) { c.Sample(0, 1000, 1); };
+  CHECK(Owned<StabilityCapture>(stability, "resources", true, samples) == Owned<StabilityCapture>(stability, "resources", false, samples));
+}

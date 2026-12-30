@@ -33,7 +33,7 @@
     <ProjectReference Include="../../ShipCheck.FNA.csproj" Condition="'$(ShipCheckFramework)' == 'FNA'" />
     <!-- The tool compiles the Core too, so its types stay behind an alias. -->
     <ProjectReference Include="../../tool/ShipCheck.Manifest.csproj" Aliases="Tool" />
-    <Compile Include="../../../unity/tests/Core.Tests/*.cs" Exclude="../../../unity/tests/Core.Tests/SeamTests.cs;../../../unity/tests/Core.Tests/SecurityTests.cs" LinkBase="Core" />
+    <Compile Include="../../../unity/tests/Core.Tests/*.cs" Exclude="../../../unity/tests/Core.Tests/SeamTests.cs;../../../unity/tests/Core.Tests/SecurityTests.cs;../../../unity/tests/Core.Tests/SeamOwnedTablesTests.cs" LinkBase="Core" />
     <Compile Include="../../../unity/tests/CoverageGate/Gate.cs" Link="Gate.cs" />
   </ItemGroup>
 
