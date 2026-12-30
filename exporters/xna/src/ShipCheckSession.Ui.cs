@@ -54,7 +54,8 @@ namespace ShipCheck.Exporters.Xna
         {
             var blocked = Guard.Decide(true, false, _options.AllowCapture);
             if (blocked.Count > 0) return Refused(blocked);
-            var given = _options.Ui ?? new Obj();
+            // A copy to the last list and object: the callbacks are the game's code and may change what it gave.
+            var given = (Obj)Snapshot(_options.Ui ?? new Obj(), 0);
             var layoutCallback = _options.UiLayout;
             var current = _options.UiCurrent;
             foreach (var key in given.Keys)
@@ -116,6 +117,21 @@ namespace ShipCheck.Exporters.Xna
                 recorders.Add(recorder);
             }
             return Build(given, recorders);
+        }
+
+        /// <summary>The objects and lists of a setting, copied; deeper than any setting goes, a value is kept as it is (the check refuses it).</summary>
+        private static object Snapshot(object value, int depth)
+        {
+            if (depth > 4) return value;
+            var obj = value as Obj;
+            if (obj != null)
+            {
+                var copy = new Obj();
+                foreach (var pair in obj) copy.Set(pair.Key, Snapshot(pair.Value, depth + 1));
+                return copy;
+            }
+            var list = value as List<object>;
+            return list == null ? value : list.ConvertAll(item => Snapshot(item, depth + 1));
         }
 
         /// <summary>One screen at one size as the Core built it, with where it goes in the files.</summary>
@@ -180,34 +196,47 @@ namespace ShipCheck.Exporters.Xna
                 }
             }
 
-            // Contrast has no size: the first call is written. The others are checked all the same, all or nothing.
+            // Contrast has no size: the first call is written. The others are judged all the same (all or nothing), and
+            // what an element lacks only at one of them is counted as if it were written; once for each element.
             var first = recorders[0];
             var late = new HashSet<string>(StringComparer.Ordinal);
-            for (var r = 1; r < recorders.Count; r++)
+            var lost = new HashSet<string>(StringComparer.Ordinal);
+            var contrast = new Built();
+            for (var r = 0; r < recorders.Count; r++)
             {
                 foreach (var screen in recorders[r].Screens)
                 {
-                    var checkedScreen = Core.Ui.Contrast.Screen(screen.ContrastNodes, null, new Ledger(), new ClassTable());
-                    problems.AddRange(checkedScreen.Problems);
-                    if (checkedScreen.Elements.Count > UiContrast.MaxElements)
-                    {
-                        problems.Add(new Obj().Set("code", "exporter.limit_elements").Set("screen", screen.Id)
-                            .Set("count", (long)checkedScreen.Elements.Count).Set("limit", (long)UiContrast.MaxElements));
-                    }
+                    var colour = Colour.Parse(screen.Backdrop ?? given.Get("backdrop") as string);
+                    var backdrop = colour == null ? null : new[] { colour[0], colour[1], colour[2] };
                     var written = first.Find(screen.Id);
+                    var elements = 0;
                     foreach (var node in screen.ContrastNodes)
                     {
-                        var element = node.Marks["id"] as string;
-                        if (element == null || (written != null && written.HasContrast(element))) continue;
-                        if (late.Add(screen.Id + "\n" + element))
+                        var element = (string)node.Marks["id"];
+                        var ledger = new Ledger();
+                        var judged = Core.Ui.Contrast.Screen(new[] { node }, backdrop, ledger, new ClassTable());
+                        elements += judged.Elements.Count;
+                        var key = screen.Id + "\n" + element;
+                        var isNew = judged.Counts.Hidden > 0 && lost.Add(key + "\nhidden");
+                        foreach (var note in ledger.All())
                         {
-                            Note(notes, order, XnaMessages.UiContrastNotWritten, "", 1, new Obj().Set("element", node.Path));
+                            if (!lost.Add(key + "\n" + note["code"] + note.Get("reason"))) continue;
+                            // The first size is counted by the files' own build.
+                            if (r > 0) Note(notes, order, (string)note["code"], note.Get("reason") as string ?? "", (long)note["count"], note);
                         }
+                        if (r == 0) continue;
+                        if (isNew) contrast.Counts.Hidden++;
+                        if (written != null && written.HasContrast(element)) continue;
+                        if (late.Add(key)) Note(notes, order, XnaMessages.UiContrastNotWritten, "", 1, new Obj().Set("element", node.Path));
+                    }
+                    if (r > 0 && elements > UiContrast.MaxElements)
+                    {
+                        problems.Add(new Obj().Set("code", "exporter.limit_elements").Set("screen", screen.Id)
+                            .Set("count", (long)elements).Set("limit", (long)UiContrast.MaxElements));
                     }
                 }
             }
 
-            var contrast = new Built();
             var shown = new List<UiScreenMarks>();
             foreach (var screen in first.Screens)
             {
