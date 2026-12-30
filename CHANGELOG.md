@@ -6,11 +6,16 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Added
 
+- E51: the MonoGame fixture game, package and README (`exporters/xna/`): `make -C exporters fixture-monogame` writes five formats and their expectations from a real MonoGame game; `package-monogame` writes `shipcheck-monogame-<version>.zip` (source only, the C# core copied in), from which CI builds a clean game; `shipcheck-manifest` takes `--settings <file.json>`. The fixture's data are scripted (clock, counters, input states) and its performance rows go straight into the Core's capture; the seam's frame, scene, memory and draw-call path and `src/Glue/XnaHost.cs` are covered by level 3, not by the fixture. Not released yet (X29).
+- X29: MonoGame in the exporter smoke and in the release. `make smoke-exporters` also builds, imports and checks the MonoGame fixture (`/samples/exporters-monogame`, five formats, 6 runs, `exm.*` checks); the release also attaches `shipcheck-monogame-<version>.zip` (source only, no UI contrast or layout stress, no FNA) with its checksum, and the notes carry its label.
+
+## [0.10.4.0] - 2026-12-30
+
+### Added
+
 - E48: design of a MonoGame and FNA exporter, `docs/exporters.md` 0.5.0 section 15 (approved by the owner, `DECISIONS.md` #60; no code): target, reuse of the Unity C# core, the seven formats, headless probes of both frameworks, licences, decisions EX-55 to EX-62 and the proposed tasks.
 - E49: base of the MonoGame exporter (`exporters/xna/`, in progress, not released): the library with the Unity C# core linked, the `shipcheck-manifest` console tool, and `make -C exporters test-monogame` (tests on the .NET 8.0 runtime with the 80% gate; DesktopGL and WindowsDX games compiled, never run).
 - E50: the MonoGame runtime seam (`exporters/xna/`, not released): `ShipCheckSession` records performance (with draw calls and working set), session stability, input (raw and named applied values) and audio cues, only when the game sets `AllowCapture`; level 3 runs a real MonoGame game under Xvfb on the .NET 8.0 and 11 runtimes.
-- E51: the MonoGame fixture game, package and README (`exporters/xna/`): `make -C exporters fixture-monogame` writes five formats and their expectations from a real MonoGame game; `package-monogame` writes `shipcheck-monogame-<version>.zip` (source only, the C# core copied in), from which CI builds a clean game; `shipcheck-manifest` takes `--settings <file.json>`. The fixture's data are scripted (clock, counters, input states) and its performance rows go straight into the Core's capture; the seam's frame, scene, memory and draw-call path and `src/Glue/XnaHost.cs` are covered by level 3, not by the fixture. Not released yet (X29).
-- X29: MonoGame in the exporter smoke and in the release. `make smoke-exporters` also builds, imports and checks the MonoGame fixture (`/samples/exporters-monogame`, five formats, 6 runs, `exm.*` checks); the release also attaches `shipcheck-monogame-<version>.zip` (source only, no UI contrast or layout stress, no FNA) with its checksum, and the notes carry its label.
 
 ### Fixed
 

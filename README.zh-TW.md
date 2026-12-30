@@ -41,7 +41,7 @@
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/backend.yml"><img alt="後端測試" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/backend.yml?branch=main&label=backend&logo=quarkus&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/frontend.yml"><img alt="前端測試" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/frontend.yml?branch=main&label=frontend&logo=angular&logoColor=white"></a>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/desktop.yml"><img alt="桌面端測試" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/desktop.yml?branch=main&label=desktop&logo=electron&logoColor=white"></a>
-  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="版本 0.10.3.0" src="https://img.shields.io/badge/version-0.10.3.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
+  <a href="https://github.com/czarist/ShipCheck/releases"><img alt="版本 0.10.4.0" src="https://img.shields.io/badge/version-0.10.4.0-8957E5?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTIgMmg5bDExIDExLTkgOUwyIDExek03IDVhMiAyIDAgMSAwIDAgNCAyIDIgMCAwIDAgMC00eiIvPjwvc3ZnPg=="></a>
   <br>
   <a href="https://github.com/czarist/ShipCheck/actions/workflows/release.yml"><img alt="冒煙測試（Linux 與 Windows）" src="https://img.shields.io/github/actions/workflow/status/czarist/ShipCheck/release.yml?label=smoke&logo=githubactions&logoColor=white"></a>
   <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D6?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0wIDMuNCA5LjggMnY5LjVIMHpNMTEgMS44IDI0IDB2MTEuNEgxMXpNMCAxMi42aDkuOHY5LjVMMCAyMC42ek0xMSAxMi42aDEzVjI0bC0xMy0xLjh6Ii8+PC9zdmc+">
@@ -60,7 +60,7 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **狀態：早期開發中。** 0.10.3.0 版已發行，提供 Windows 與 Linux 安裝程式，Build Integrity、Input Sequence、效能預算、音訊提示、介面對比度、版面壓力測試與工作階段穩定性模組皆可運作。1.0 之前請預期會有變動；`ROADMAP.md` 記錄了已完成的項目。Godot 4.8 與 Unity 的匯出器也隨版本提供（Unity 套件尚未在 Unity 中驗證）；Godot 3.x 移植版已在 Godot 3.6.3 上測試，自 0.8.0.0 起隨版本提供；Unreal Engine 5 外掛（目標 5.9，核心在 CI 中測試，尚未在 Unreal 中驗證）自 0.9.0.0 起隨版本提供；Ren'Py 外掛（在 Ren'Py 8.6.2 上測試，僅在 Linux 上以無介面方式執行）自 0.10.0.0 起隨版本提供。
+> **狀態：早期開發中。** 0.10.4.0 版已發行，提供 Windows 與 Linux 安裝程式，Build Integrity、Input Sequence、效能預算、音訊提示、介面對比度、版面壓力測試與工作階段穩定性模組皆可運作。1.0 之前請預期會有變動；`ROADMAP.md` 記錄了已完成的項目。Godot 4.8 與 Unity 的匯出器也隨版本提供（Unity 套件尚未在 Unity 中驗證）；Godot 3.x 移植版已在 Godot 3.6.3 上測試，自 0.8.0.0 起隨版本提供；Unreal Engine 5 外掛（目標 5.9，核心在 CI 中測試，尚未在 Unreal 中驗證）自 0.9.0.0 起隨版本提供；Ren'Py 外掛（在 Ren'Py 8.6.2 上測試，僅在 Linux 上以無介面方式執行）自 0.10.0.0 起隨版本提供。
 
 ## 功能特色
 

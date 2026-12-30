@@ -46,7 +46,7 @@ namespace ShipCheck.Exporters.Xna.Tool
             if (settings != "")
             {
                 var wrong = Read(settings, config);
-                if (wrong != "")
+                if (wrong != null)
                 {
                     Line(error, Messages.Text(new Obj().Set("code", "exporter.config_invalid").Set("key", wrong)));
                     return 1;
@@ -88,7 +88,8 @@ namespace ShipCheck.Exporters.Xna.Tool
         }
 
         /// <summary>
-        /// The members of the settings file into `config`; returns what is wrong, "" when it is right. At most the limit
+        /// The members of the settings file into `config`; returns what is wrong (a key may be the empty string), null when it is right. At most
+        /// the limit
         /// and one byte more are read, whatever length the file system reports (a device reports 0), and a file that
         /// cannot be sought (a pipe) is refused. .NET cannot tell a named pipe before opening it, so one with no writer
         /// blocks the tool, as in the Unity manifest walk.
@@ -123,7 +124,7 @@ namespace ShipCheck.Exporters.Xna.Tool
                 if (Array.IndexOf(SettingsKeys, pair.Key) < 0) return pair.Key;
                 config[pair.Key] = pair.Value;
             }
-            return "";
+            return null;
         }
 
         /// <summary>A key that one object holds twice (the Core keeps the last one), "settings" when it cannot be said, null when none.</summary>
