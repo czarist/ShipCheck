@@ -211,6 +211,21 @@ namespace ShipCheck.Exporters.Tests
             Assert.False(session.Running);
         }
 
+        /// <summary>E56: SDL puts `Keys.None` (0) in the pressed list for any key the framework has no value for.</summary>
+        [Theory]
+        [InlineData("keyboard", "key")]
+        [InlineData("gamepad", "pad_button")]
+        public void E56_code_0_is_refused_because_it_is_not_one_key_or_button(string kind, string source)
+        {
+            var options = Options(new List<string>(), "input");
+            var control = new Obj().Set("name", "a").Set("type", "button").Set("source", new Obj().Set(source, 0L));
+            options.Input = new Obj().Set("devices", new List<object> { new Obj().Set("id", "d").Set("kind", kind).Set("controls", new List<object> { control }) });
+            var session = ShipCheckSession.Over(new FakeHost(), options);
+            var line = Assert.Single(session.Start());
+            Assert.Contains("source_invalid", line);
+            Assert.False(session.Running);
+        }
+
         [Theory]
         [InlineData("cue")]
         [InlineData("visual")]

@@ -248,7 +248,7 @@ namespace ShipCheck.Exporters.Xna
                 var at = map.Sources[key];
                 var source = key.Substring(0, key.IndexOf(':'));
                 var code = long.Parse(key.Substring(source.Length + 1).Split('@')[0], CultureInfo.InvariantCulture);
-                if (code > Tables.MaxCode(source) || at.Pad > 3) return One(BadSource(map, at.Device, at.Control));
+                if (code < Tables.MinCode(source) || code > Tables.MaxCode(source) || at.Pad > 3) return One(BadSource(map, at.Device, at.Control));
                 var player = Math.Max(0, at.Pad);
                 players[at.Device + "/" + at.Control] = player;
                 _polled.Add(new Polled { Source = source, Code = (int)code, Player = player, Device = at.Device, Control = at.Control });
