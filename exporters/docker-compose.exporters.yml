@@ -276,7 +276,8 @@ services:
         source: ./dist
         target: /dist
 
-  # `make -C exporters version`: writes SHIPCHECK_VERSION into the plugin's version script, nothing else.
+  # `make -C exporters version`: writes SHIPCHECK_VERSION into the version files below, nothing else. The script
+  # expects every one of them (E57): a new file is added both here and to its list.
   exporters-version:
     <<: *godot
     user: "${EXPORTERS_UID:-1000}:${EXPORTERS_GID:-1000}"
