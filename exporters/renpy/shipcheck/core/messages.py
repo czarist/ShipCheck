@@ -78,6 +78,12 @@ ENGINE_TEXTS = {
     # EX-54: the ids of the Ren'Py elements are derived from the render path without its structure-only segments; two elements of one screen that
     # come out with the same id are refused, never merged or numbered. The other trees take ids from the game's own names, so the code is Ren'Py's.
     "exporter.id_collision": "The elements \"{path}\" and \"{other}\" both get the id \"{id}\"; ids are never merged or numbered, give one of them an id with the screen-language id or the mark \"id\"; nothing was written.",
+    # E59: the time limit of one declared screen of the UI export, and a screen whose action leaves the export. Only the Ren'Py export runs the
+    # game's screens live in an interaction, so the codes are its own.
+    "exporter.screen_timeout": "The screen \"{screen}\" did not finish within {limit} seconds (setting ui_screen_timeout) and was stopped; the export fails and writes no file.",
+    "exporter.screen_stuck": "The screen \"{screen}\" did not finish within {limit} seconds (setting ui_screen_timeout) and the engine has not come back from it, so it may be impossible to stop from inside the game: end the run from outside if it does not end by itself; screens still waiting: {rest}.",
+    "exporter.screen_left": "The screen \"{screen}\" handed the game back to the engine ({error}) before it was captured: the export ends without a file; screens not reached: {rest}.",
+    "exporter.screen_failed": "The screen \"{screen}\" raised an error ({error}) while it was shown (an action that starts a second interaction does too): the export ends without a file; screens not reached: {rest}.",
     # Not a problem: the one line of a successful `shipcheck_manifest` (E32, R4), in the log of the developer's CI. The code is stable like the others.
     "exporter.manifest_written": "The manifest \"{name}\" was written to \"{folder}\": {listed} file(s) listed, {walked} file(s) walked, {bytes} bytes in the listed files.",
 }

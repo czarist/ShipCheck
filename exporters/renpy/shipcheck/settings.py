@@ -55,3 +55,6 @@ ui_backdrop = ""
 ui_safe_area = {}
 ui_strict = False
 ui_stem = ""
+# The most seconds one declared screen of the UI export may take (1 to 100). Over it the screen is stopped when the engine allows it,
+# the log names it (`exporter.screen_timeout`, `exporter.screen_stuck`) and the export fails.
+ui_screen_timeout = 20

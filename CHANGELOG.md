@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Fixed
+
+- E59: a declared screen that blocks the Ren'Py UI export no longer ends in a silent timeout: each screen has a time limit (`ui_screen_timeout`, 20 s); a screen held in an interaction is stopped and named (`exporter.screen_timeout`) and the others are still handled; a screen that cannot be stopped (a loop, a bare `except:`) is named in the log (`exporter.screen_stuck`); a screen that raises is named (`exporter.screen_failed`); a screen that leaves the export is named (`exporter.screen_left`), and after a jump or a call the testcase fails at once (a quit or a script reload keeps its own exit status, so CI checks that the files exist or reads the log).
+
 ## [0.11.0.0] - 2026-12-31
 
 ### Added

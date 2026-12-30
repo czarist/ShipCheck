@@ -10,6 +10,7 @@ import sys
 from shipcheck import manifest_command
 from shipcheck import ui as ui_module
 from shipcheck import uiwalk
+from shipcheck import watchdog
 from shipcheck import wire
 from shipcheck.core import exporter
 from shipcheck.core import messages
@@ -24,7 +25,7 @@ from shipcheck.core.ui import ledger as ledger_module
 from shipcheck.core.ui import marks
 
 from . import vectors
-from .capture_checks import Host, Settings
+from .capture_checks import MS, Host, Settings
 from .shared import eq, ok, put, scratch
 
 
@@ -1361,7 +1362,7 @@ def check_a_quit_of_the_engine_during_the_export_is_not_an_internal_error_and_go
     eq(export.last["state"], "interrupted", "the run is said to have ended without a file")
     eq(export.last["problems"], [], "and it is no problem")
     ok(export.finished() and not export.succeeded(), "finished, not succeeded")
-    eq(host.lines, [], "nothing in the log: a quit is not an error")
+    eq([line.split(":")[0] for line in host.lines], ["exporter.screen_left"], "the log names the screen it left (E59), and no error")
     eq(engine.events[-1], "hide hud", "the screen was hidden again")
     eq(os.listdir(out), [], "nothing was written")
     from shipcheck import engine as engine_module
@@ -1380,6 +1381,179 @@ def check_a_quit_of_the_engine_during_the_export_is_not_an_internal_error_and_go
     ok(real.is_control(Game.QuitException()) and real.is_control(Game.JumpException()), "the engine's control flow is told by its classes")
     ok(not real.is_control(RuntimeError("a bug")), "a bug is not")
     ok(not engine_module.Engine(object(), None).is_control(FakeQuit()), "an engine object with no game module tells none")
+
+
+# ---------------------------------------------------------------- E59: the time limit of one declared screen
+
+class FakeTimer:
+    """A `threading.Timer` that fires only when the test says so."""
+
+    def __init__(self, seconds, function):
+        self.seconds = seconds
+        self.function = function
+        self.daemon = False
+        self.started = False
+        self.cancelled = False
+
+    def start(self):
+        self.started = True
+
+    def cancel(self):
+        self.cancelled = True
+
+
+def watch_for(host):
+    timers = []
+
+    def timer(seconds, function):
+        timers.append(FakeTimer(seconds, function))
+        return timers[-1]
+
+    return watchdog.ScreenWatch(host.monotonic_ns, timer), timers
+
+
+def check_the_screen_watch_raises_once_after_the_limit_and_says_stuck_only_while_armed():
+    host = Host()
+    watch, timers = watch_for(host)
+    watch.periodic()  # nothing armed
+    eq(watch.disarm(), False, "nothing armed, nothing expired")
+    said = []
+    watch.arm(3, lambda: said.append(1))
+    eq((timers[0].seconds, timers[0].daemon, timers[0].started), (3 + watchdog.GRACE_S, True, True), "a daemon timer, after the grace")
+    host.now += 2999 * MS
+    watch.periodic()
+    host.now += 1 * MS
+    try:
+        watch.periodic()
+        raise AssertionError("the limit passed")
+    except watchdog.ScreenTimeout:
+        pass
+    watch.periodic()  # raised once
+    timers[0].function()
+    eq(said, [1], "a screen still running after the grace is said, though periodic had raised: it may have caught that")
+    del said[:]
+    eq(watch.disarm(), True, "expired")
+    ok(timers[0].cancelled, "the timer is cancelled")
+    ok(not issubclass(watchdog.ScreenTimeout, Exception), "a game's `except Exception` does not swallow it")
+    watch.arm(3, lambda: said.append(2))
+    timers[1].function()
+    eq(said, [2], "a screen with no interaction: only the message")
+    host.now += 3000 * MS
+    eq(watch.disarm(), True, "late without periodic is expired too")
+    watch.arm(3, lambda: said.append(3))
+    eq(watch.disarm(), False, "in time")
+    timers[2].function()
+    watch.periodic()
+    eq(said, [2], "a timer that fires after disarm says nothing")
+
+
+THREE = [{"id": name, "screen": name, "backdrop": "#101010"} for name in ["one", "two", "three"]]
+
+
+def blocked_export(out, **settings):
+    host = Host()
+    engine = FakeEngine()
+    export = ui_for(host, engine, out_dir=out, ui_screens=THREE, ui_screen_timeout=3, **settings)
+    export.watch, timers = watch_for(host)
+    return export, host, engine, timers
+
+
+def check_a_screen_over_its_limit_is_named_the_others_are_still_handled_and_nothing_is_written():
+    out = scratch("ui_timeout")
+    export, host, engine, _ = blocked_export(out, ui_marks={"two/score": {"weight": 300}})
+    calls = []
+
+    def settle():
+        calls.append(1)
+        if len(calls) == 2:  # the second screen holds its interaction; the engine's periodic callback runs inside it
+            host.now += 3000 * MS
+            export.periodic()
+
+    result = export.run(settle)
+    eq(result["state"], "failed", "the run fails")
+    eq(result["problems"], [{"code": "exporter.screen_timeout", "screen": "two", "limit": 3, "rest": "three"}], "the screen is named; its own unmatched mark is not")
+    eq([line for line in host.lines if "screen_timeout" in line], [messages.text(result["problems"][0])], "said once")
+    eq([event for event in engine.events if not event.startswith("capture")], ["show one", "hide one", "show two", "hide two", "show three", "hide three"], "hidden, and the next screen handled")
+    eq(os.listdir(out), [], "nothing was written")
+    ok(export.finished() and not export.succeeded(), "finished, not succeeded")
+
+
+def check_a_screen_that_comes_back_late_and_one_the_engine_refused_after_it_are_both_reported():
+    out = scratch("ui_late")
+    export, host, engine, timers = blocked_export(out)
+    calls = []
+
+    def settle():
+        calls.append(1)
+        if len(calls) == 1:  # no interaction runs: the timer says it, then the screen comes back by itself
+            host.now += 9000 * MS
+            timers[0].function()
+            engine.missing = True  # the next screen is then refused
+
+    result = export.run(settle)
+    eq([line.split(":")[0] for line in host.lines][:2], ["exporter.screen_stuck", "exporter.screen_timeout"], "the message first, then the outcome")
+    ok('screens still waiting: two, three.' in host.lines[0], "the screens not reached are listed")
+    eq([problem["code"] for problem in result["problems"]], ["exporter.screen_timeout", "exporter.resource_unreadable"], "both")
+    eq(os.listdir(out), [], "nothing was written")
+
+
+def check_an_error_after_the_limit_is_the_timeout_and_before_it_names_the_screen():
+    export, host, _, _ = blocked_export(scratch("ui_late_error"))
+
+    def late():
+        host.now += 3000 * MS
+        raise RuntimeError("broke while being stopped")
+
+    eq([problem["code"] for problem in export.run(late)["problems"]], ["exporter.screen_timeout"] * 3, "each screen is over its limit")
+
+    def early():
+        raise RuntimeError("a screen that raises")
+
+    eq(export.run(early)["problems"], [{"code": "exporter.screen_failed", "screen": "one", "error": "RuntimeError", "rest": "two, three"}], "the screen that raised is named")
+
+
+def check_regression_a_screen_that_catches_the_timeout_and_blocks_on_is_still_said_stuck():
+    """E59 review: `periodic` raises once; a screen with a bare `except:` around its pause, or one that blocks again in its `finally`,
+    swallowed it and ended with no line of the plugin, because the timer then stayed silent."""
+    export, host, _, timers = blocked_export(scratch("ui_swallow"))
+
+    def swallows():
+        host.now += 3000 * MS
+        try:
+            export.periodic()
+        except:  # noqa: E722 - the game's own bare except
+            pass
+        export.periodic()  # it blocks on: nothing is raised again
+        timers[-1].function()  # the timer, after the grace
+
+    export.run(swallows)
+    eq([line.split(":")[0] for line in host.lines][:2], ["exporter.screen_stuck", "exporter.screen_timeout"], "said while it runs")
+
+
+def check_regression_a_timer_that_cannot_start_leaves_no_limit_armed():
+    """E59 review: `arm` was outside the `try`, so the limit of a screen whose timer thread did not start stayed armed and raised later."""
+    host = Host()
+
+    def no_thread(seconds, function):
+        class Dead(FakeTimer):
+            def start(self):
+                raise RuntimeError("can't start new thread")
+
+        return Dead(seconds, function)
+
+    export = ui_for(host, out_dir=scratch("ui_nothread"))
+    export.watch = watchdog.ScreenWatch(host.monotonic_ns, no_thread)
+    eq([problem["code"] for problem in export.run(lambda: None)["problems"]], ["exporter.internal_error"], "said")
+    host.now += 1000000 * MS
+    export.periodic()  # raises ScreenTimeout when the limit was left armed
+
+
+def check_a_wrong_screen_timeout_is_refused():
+    out = scratch("ui_limit")
+    for value in [0, 101, 3.0, True, "3"]:
+        result = ui_for(Host(), out_dir=out, ui_screen_timeout=value).run(lambda: None)
+        eq(result["problems"], [{"code": "exporter.config_invalid", "key": "ui_screen_timeout"}], repr(value))
+    eq(os.listdir(out), [], "nothing was written")
 
 
 def check_the_module_entry_points_answer_without_an_installed_seam_and_after_one():
@@ -1527,7 +1701,10 @@ def check_install_registers_the_two_commands_with_the_right_display_flag():
     ui_module.instance = None
     renpy = FakeRenpy("/x")
     try:
-        wire.install(FakeConfig(), renpy, UiSettings())
+        config = FakeConfig()
+        wire.install(config, renpy, UiSettings())
+        wire.install(config, renpy, UiSettings())
+        eq(config.periodic_callbacks.count(ui_module.instance.periodic), 1, "the screen limit runs as a periodic callback, once (E59)")
         eq(sorted(renpy.arguments.commands), ["shipcheck_capture", "shipcheck_manifest"], "both commands")
         eq(renpy.arguments.commands["shipcheck_manifest"][1], False, "the manifest needs no display (dummy drivers)")
         eq(renpy.arguments.commands["shipcheck_capture"][1], True, "the capture does")

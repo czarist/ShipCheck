@@ -14,6 +14,7 @@ values set at init. The two files are validated and encoded before either is wri
 import os
 
 from . import uiwalk
+from . import watchdog
 from .core import messages
 from .core.capture import guard
 from .core.ui import contrast_export
@@ -24,17 +25,27 @@ from .runtime import plain
 
 instance = None
 
+# The default and the most seconds of one screen (`ui_screen_timeout`). The testcase of ui.rpy has 120 s for all the screens together:
+# the maximum, with the grace of the stuck message, fits in them for the first screen only, so later long limits can end at Ren'Py's own.
+SCREEN_TIMEOUT_S = 20
+MAX_SCREEN_TIMEOUT_S = 100
+
 
 class UiExport:
     def __init__(self, host, settings, engine):
         self.host = host
         self.settings = settings
         self.engine = engine
+        self.watch = watchdog.ScreenWatch(host.monotonic_ns)
         self.done = False
         self.last = {"state": "idle", "files": [], "problems": [], "notes": [], "summary": {}}
 
     def _get(self, name, default):
         return plain(getattr(self.settings, name, default))
+
+    def periodic(self):
+        """One of the engine's periodic callbacks (wire.py): ends a screen that is over its time limit."""
+        self.watch.periodic()
 
     def finished(self):
         """Whether a run has ended."""
@@ -98,15 +109,28 @@ class UiExport:
         folder = found["folder"]
         if guard.inside(folder, self.host.gamedir()):
             return self._failed([{"code": "exporter.destination_in_game", "destination": folder}])
+        limit = self._get("ui_screen_timeout", SCREEN_TIMEOUT_S)
+        if type(limit) is not int or not 1 <= limit <= MAX_SCREEN_TIMEOUT_S:
+            return self._failed([{"code": "exporter.config_invalid", "key": "ui_screen_timeout"}])
         shots = []
         used = []
+        timed_out = []
         size = self.engine.size()
-        for screen in config["screens"]:
-            shown = self._shot(screen, size, settle, declared)
+        for index, screen in enumerate(config["screens"]):
+            rest = ", ".join(later["id"] for later in config["screens"][index + 1:]) or "none"
+            shown = self._shot(screen, size, settle, declared, limit, rest)
+            if "timeout" in shown:
+                self._say([shown["timeout"]])  # at once: a later screen may never give the main thread back
+                timed_out.append(shown["timeout"])
+                continue
             if "refused" in shown:
-                return self._failed(shown["refused"])
+                failed = self._failed(shown["refused"])
+                failed["problems"] = timed_out + failed["problems"]
+                return failed
             shots.append({"screen": screen["id"], "nodes": shown["nodes"]})
             used.extend(shown["used"])
+        if timed_out:  # already in the log; nothing is written, and the marks of a stopped screen cannot be matched
+            return {"state": "failed", "files": [], "problems": timed_out, "notes": [], "summary": {}}
         unmatched = [{"code": "exporter.mark_invalid", "path": key, "key": "node"} for key in declared if key not in used]
         if unmatched:
             return self._failed(unmatched[0:20])
@@ -148,14 +172,35 @@ class UiExport:
         config["engine"] = self._get("engine", "") or self.host.engine()
         return config
 
-    def _shot(self, screen, size, settle, declared):
-        """One declared screen shown, settled, rendered and walked; hidden again whatever happens."""
-        self.engine.show(screen)
+    def _shot(self, screen, size, settle, declared, limit, rest):
+        """One declared screen shown, settled, rendered and walked within `limit` seconds; hidden again whatever happens."""
+        problem = {"screen": screen["id"], "limit": limit, "rest": rest}
+        expired = False
+        captured = None
+        running = False  # the screen's own code runs: what it raises is the screen's
         try:
-            settle()
-            captured = self.engine.capture(screen, size[0], size[1])
-        finally:
-            self.engine.hide(screen)
+            try:
+                self.watch.arm(limit, lambda: self._say([dict(problem, code="exporter.screen_stuck")]))
+                running = True
+                self.engine.show(screen)
+                settle()
+                running = False
+                captured = self.engine.capture(screen, size[0], size[1])
+            finally:
+                expired = self.watch.disarm()
+                self.engine.hide(screen)
+        except watchdog.ScreenTimeout:
+            expired = True
+        except Exception as failure:  # noqa: BLE001 - looked at and sent on
+            if self.engine.is_control(failure):
+                self._say([{"code": "exporter.screen_left", "screen": screen["id"], "error": type(failure).__name__, "rest": rest}])
+                raise
+            if not expired:
+                if not running:
+                    raise
+                return {"refused": [{"code": "exporter.screen_failed", "screen": screen["id"], "error": type(failure).__name__, "rest": rest}]}
+        if expired:
+            return {"timeout": dict(problem, code="exporter.screen_timeout")}
         if captured is None:
             return {"refused": [{"code": "exporter.resource_unreadable", "path": screen["screen"]}]}
         walked = uiwalk.walk(captured["root"], captured["render_type"], captured["widgets"], screen["id"], declared)

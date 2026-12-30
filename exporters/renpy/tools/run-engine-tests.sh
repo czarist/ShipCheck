@@ -17,6 +17,7 @@
 #   template_preferences  (E32, R9, E33) the SDK's own `preferences` screen with no marks: its texts sit in a viewport and their full path ids are 117 characters, but the ids drop the structure-only segments (EX-54), so it is written, status 0, every id at most 64
 #   template_preferences_skip  the same screen with one `skip` mark on its viewport (keyed by the full path, as before): written, status 0, nothing below the viewport
 #   template_confirm  (E32, R9) the SDK's own modal `confirm` screen: exported (a timed pause holds while a modal screen is shown, so the export hung)
+#   ui_blocked, ui_stuck, ui_except, ui_finally, ui_raise, ui_left  (E59) declared screens that block, raise or leave the export: named in the log with a stable code, the run fails
 #   tags        the text tags that leave the size alone ({i}, {u}, {s}) against one that does not
 #   window      the question of 14.6 (E29): the real frame stays at the virtual size when the window is resized, and `render` at
 #               another size is not what the window shows
@@ -173,6 +174,45 @@ if want template_confirm; then
   L4_SCREENS=confirm L4_SCENARIO=ui engine template_confirm 150 test shipcheck_export_ui
   check template_confirm
 fi
+
+# E59: a declared screen that blocks the testcase. `blocked`: two screens hold an interaction open (a new context, the game menu); each is
+# stopped after its 3 s limit, the good screen after them is still walked and the testcase fails. `stuck`: a loop in Python gives the main
+# thread back never, so only the message can be written; the runner ends the run once it is there (`engine_until`). `left`: a screen jumps away, and the testcase
+# fails at once instead of waiting for its 120 s. `except` and `finally`: a screen that
+# catches the plugin's exception, or blocks again while it unwinds, is as stuck and is said the same way. `raise`: a second interaction
+# in the same context raises, and the screen is named. The 90 s of `blocked`, `raise` and `left` are below the testcase's 120 s on purpose.
+# engine_until <name> <text> <engine arguments...>: a run that nothing inside can end. It is ended by its limit (SIGALRM to `timeout`, as
+# in timeout_dump: status 124) as soon as <text> is in engine.log, so the display start and the engine's init never count against a
+# short limit; without the text it goes on for 120 s and is then ended the same way (the check fails on the missing line).
+engine_until() {
+  name=$1
+  text=$2
+  shift 2
+  d=$base/$name
+  L4_OUT="$d/out" L4_RESULT="$d/result.txt" XVFB_EXEC_LOG="$d/runner.log" XVFB_EXEC_ABORT_DUMP=1 PYTHONFAULTHANDLER=1 \
+    timeout --foreground -k 30 600 sh "$work/tools/xvfb-exec.sh" 1280x720x24 "$sdk/renpy.sh" "$d/project" "$@" > "$d/engine.log" 2>&1 &
+  until_pid=$!
+  ticks=0
+  until grep -q -- "$text" "$d/engine.log" 2>/dev/null || ! kill -0 "$until_pid" 2>/dev/null || [ "$ticks" -ge 600 ]; do
+    ticks=$((ticks + 1))
+    sleep 0.2
+  done
+  kill -ALRM "$until_pid" 2>/dev/null || true
+  status=0
+  wait "$until_pid" || status=$?
+  echo "$status" > "$d/status"
+}
+
+for kind in blocked stuck except finally raise left; do
+  if want "ui_$kind"; then
+    prepare "ui_$kind"
+    case $kind in
+      stuck | except | finally) L4_SCREENS=$kind L4_SCENARIO=ui engine_until "ui_$kind" "exporter.screen_stuck" test shipcheck_export_ui ;;
+      *) L4_SCREENS=$kind L4_SCENARIO=ui engine "ui_$kind" 90 test shipcheck_export_ui ;;
+    esac
+    check "ui_$kind"
+  fi
+done
 
 if want tags; then
   prepare tags
