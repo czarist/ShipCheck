@@ -4,6 +4,10 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+### Added
+
+- E52: the exporter also builds for FNA 26.12 from the same sources (`ShipCheck.FNA.csproj`; no draw calls, which FNA does not count), tested in an image with SDL3, FNA3D and FAudio built from source (`make -C exporters test-fna`, `fixture-fna`); the `shipcheck-monogame-<version>.zip` package serves both frameworks. Not released, and its fixture is not yet run through the backend (X30).
+
 ### Fixed
 
 - E57: `make -C exporters version` no longer skips a version file in silence: a target that is missing, unreadable or not writable ends the command with its name and a non-zero status before anything is written, and each file is read back after writing.

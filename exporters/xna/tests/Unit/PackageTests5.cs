@@ -23,11 +23,17 @@ namespace ShipCheck.Exporters.Tests
         private static readonly string Xna = Env.Repo + "/exporters/xna";
         private static readonly string Unity = Env.Repo + "/exporters/unity/Packages/com.shipcheck.exporter/Core";
 
+#if SHIPCHECK_FNA
+        private const string Library = "ShipCheck.FNA.dll", Exporter = "shipcheck-fna ";
+#else
+        private const string Library = "ShipCheck.MonoGame.dll", Exporter = "shipcheck-monogame ";
+#endif
+
         /// <summary>Name in the zip to the repository file it must be a copy of.</summary>
         private static SortedDictionary<string, string> Wanted()
         {
             var wanted = new SortedDictionary<string, string>(StringComparer.Ordinal);
-            foreach (var name in new[] { "ShipCheck.MonoGame.csproj", "Directory.Build.props", "README.md", "tool/ShipCheck.Manifest.csproj", "tool/ManifestTool.cs" })
+            foreach (var name in new[] { "ShipCheck.MonoGame.csproj", "ShipCheck.FNA.csproj", "Directory.Build.props", "README.md", "tool/ShipCheck.Manifest.csproj", "tool/ManifestTool.cs" })
             {
                 wanted["shipcheck/" + name] = Xna + "/" + name;
             }
@@ -70,7 +76,7 @@ namespace ShipCheck.Exporters.Tests
             var parsed = (Obj)Model.FromJson(Env.Read(Work + "/published/" + Manifest.Name)).Value;
             var paths = ((List<object>)parsed["files"]).Select(f => (string)((Obj)f)["path"]).ToList();
             Assert.Contains("PackageGame.dll", paths);
-            Assert.Contains("ShipCheck.MonoGame.dll", paths);
+            Assert.Contains(Library, paths);
             Assert.DoesNotContain(Manifest.Name, paths);
         }
 
@@ -87,7 +93,7 @@ namespace ShipCheck.Exporters.Tests
             var file = Assert.Single(Directory.GetFiles(Work + "/data-allowed"));
             Assert.EndsWith(".perf-capture.json", file);
             var model = (Obj)Model.FromJson(Env.Read(file)).Value;
-            Assert.Equal("shipcheck-monogame " + Env.Read(Env.Repo + "/VERSION").Trim(), (string)model[Check.ExporterMember]);
+            Assert.Equal(Exporter + Env.Read(Env.Repo + "/VERSION").Trim(), (string)model[Check.ExporterMember]);
             Assert.True(((List<object>)model["frames"]).Count > 0);
             model.Remove("format");
             model.Remove("formatVersion");

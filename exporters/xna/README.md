@@ -1,20 +1,22 @@
-# ShipCheck exporter for MonoGame
+# ShipCheck exporter for MonoGame and FNA
 
-**MonoGame 3.8.6.1 DesktopGL tested in CI on Linux x86_64, headless, on .NET 8 and 11 runtimes; Windows, macOS, a real GPU, audio device or gamepad and other versions not tested.**
+**MonoGame 3.8.6.1 DesktopGL and FNA 26.12 tested in CI on Linux x86_64, headless, on .NET 8 and 11 runtimes; Windows, macOS, a real GPU, audio device or gamepad and other versions not tested.**
 
 Source code you add to your game. It writes the input files that ShipCheck analyses; it sends nothing anywhere and analyses nothing itself.
 
 | ShipCheck module | What the exporter writes | What your game must give |
 | --- | --- | --- |
 | Build integrity | `shipcheck.manifest.json` over your `dotnet publish` folder (the tool `shipcheck-manifest`) | the manifest settings, if any |
-| Performance budget | frame times, draw calls, working set per scene | one call per update and per frame, scene names, the budget |
+| Performance budget | frame times, draw calls (MonoGame only), working set per scene | one call per update and per frame, scene names, the budget |
 | Session stability | managed heap, working set, threads, handles, your own counters | the resources to sample |
 | Input sequence | gamepad, keyboard and mouse states, polled once per update | the controls, and how the game treats them (`applied`) |
 | Audio cues | the sounds and visual events **you report** | a call where each plays, and the cue table |
 
-**Not in this package: UI contrast and layout stress** (no way to report UI elements yet). FNA is not supported by this package. The runtime floor is `net8.0`, which is past its end of support and is what the framework's own packages target.
+**Not in this package: UI contrast and layout stress** (no way to report UI elements yet). One source, two projects: `ShipCheck.MonoGame.csproj` and `ShipCheck.FNA.csproj`; take the one of your framework. The runtime floor is `net8.0`, which is past its end of support and is what both frameworks target.
 
 ## Install
+
+### MonoGame
 
 Unzip so that the folder `shipcheck/` sits **beside** your game project's folder, not inside it (an SDK-style project compiles every `.cs` file below its own folder). The paths below assume that. **If you put it inside the project's folder instead**, add `<Compile Remove="shipcheck/**" />` and `<EmbeddedResource Remove="shipcheck/**" />` to your project, and write `shipcheck/` wherever this file says `../shipcheck/`: in the `ProjectReference`, in the `dotnet run --project` command and in the MSBuild target. The nested layout is not tested. Then:
 
@@ -23,6 +25,24 @@ Unzip so that the folder `shipcheck/` sits **beside** your game project's folder
 ```
 
 Your game keeps its own `MonoGame.Framework.*` package reference; the library's is private to it. The library is built against DesktopGL 3.8.6.1; `-p:ShipCheckMonoGameVersion=<3.8 patch>` selects another, which is not tested. The package holds no NuGet lock file, so your project's restore decides the versions.
+
+### FNA
+
+FNA is used from its source. Unzip so that `shipcheck/` sits beside your game project's folder **and beside the folder `FNA/`**, then:
+
+```xml
+<ProjectReference Include="../shipcheck/ShipCheck.FNA.csproj" />
+<ProjectReference Include="../FNA/FNA.Core.csproj" />
+```
+
+If FNA is somewhere else, give the full path of the same `FNA.Core.csproj` your game references as the property `ShipCheckFnaProject` (an environment variable of that name, or `-p:ShipCheckFnaProject=...` on `dotnet restore`, `build` and `publish`); the default layout is the one tested. The library is compiled against your FNA tree; only 26.12 is tested. `FNA.NetFramework.csproj` and `FNA.NetStandard.csproj` games are not offered. FNA's native libraries (SDL3, FNA3D, FAudio) are your game's, as without the exporter; the package holds none. Everywhere below, `ShipCheck.FNA.csproj` stands for the MonoGame project.
+
+What differs on FNA:
+
+- **No draw calls.** FNA has no draw counter, so the performance capture has no `drawCalls` column at all (not zeros) and a `maxDrawCalls` budget has nothing to judge.
+- The files say `shipcheck-fna`, the engine label is `fna 26.12`.
+- FNA applies a dead zone to the triggers in its default state (MonoGame does not): `{left,right}_trigger_independent` is the value with it.
+- An exit cannot be cancelled in FNA, so there is nothing to keep recording through one.
 
 ## Record
 
@@ -110,8 +130,8 @@ The tool lists and hashes the files and runs none of them. It never overwrites a
 - An unhandled exception or a killed process loses the open segment of each capture: finished segments stay, the `*.shipcheck-spool` files (and possibly a `.partial` file, yours to delete) stay in the data folder, and the next start deletes the spool files.
 - With single-file publish the manifest lists the files that exist, not what is inside the executable.
 - A named pipe in the publish folder blocks the manifest export (Linux and macOS): it cannot be told from an empty file without opening it.
-- NativeAOT, trimming, mobile, consoles and MonoGame's other platform packages are not claimed.
+- NativeAOT, trimming, mobile, consoles, `net4.x` games and MonoGame's other platform packages are not claimed.
 
 ## Licence
 
-This code is MIT (`LICENSE`). The package holds no third-party code and no framework file; your game depends on MonoGame (Ms-PL) as it already does.
+This code is MIT (`LICENSE`). The package holds no third-party code and no framework or native library file; your game depends on MonoGame or FNA (both Ms-PL) as it already does.

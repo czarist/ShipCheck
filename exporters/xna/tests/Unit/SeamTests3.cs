@@ -10,7 +10,8 @@ using Xunit;
 namespace ShipCheck.Exporters.Tests
 {
     /// <summary>
-    /// Level 3 (docs/exporters.md 15.6): the game of tests/SeamGame in the real MonoGame framework, under Xvfb and the
+    /// Level 3 (docs/exporters.md 15.6): the game of tests/SeamGame in the real framework (MonoGame, or FNA in the build
+    /// with SHIPCHECK_FNA), under Xvfb and the
     /// software renderer, on the .NET 8.0 and 11 runtimes. run-tests.sh runs it apart from level 1, with the built game
     /// in SHIPCHECK_SEAM_GAME. Nothing is asserted about how fast the machine is, only that the deliberate 150 ms frame is
     /// at least that long.
@@ -19,6 +20,14 @@ namespace ShipCheck.Exporters.Tests
     public class SeamTests3
     {
         private static readonly string Game = Environment.GetEnvironmentVariable("SHIPCHECK_SEAM_GAME") ?? "";
+
+#if SHIPCHECK_FNA
+        private const string Exporter = "shipcheck-fna ", Engine = "fna 26.12";
+        private static readonly bool DrawCalls = false;  // FNA has no counter: the column is absent, never zero
+#else
+        private const string Exporter = "shipcheck-monogame ", Engine = "monogame 3.8.6.1";
+        private static readonly bool DrawCalls = true;
+#endif
 
         private sealed class Run
         {
@@ -117,7 +126,7 @@ namespace ShipCheck.Exporters.Tests
             Assert.True(parsed.Ok);
             Assert.Empty(validate(parsed.Value));
             var model = (Obj)parsed.Value;
-            Assert.Equal("shipcheck-monogame " + Core.Version.Value, model["x-exporter"]);
+            Assert.Equal(Exporter + Core.Version.Value, model["x-exporter"]);
             return model;
         }
 
@@ -137,19 +146,23 @@ namespace ShipCheck.Exporters.Tests
 
             var perf = Read(run.Folder, PerformanceBudget.Suffix, PerformanceBudget.Validate, run);
             Assert.Equal(new object[] { "menu", "level_1" }, (List<object>)perf["scenes"]);
-            Assert.Equal(new object[] { "drawCalls", "memoryBytes" }, (List<object>)perf["metrics"]);
-            Assert.Equal("monogame 3.8.6.1, memory: working set", ((Obj)perf["capture"])["engine"]);
+            var metrics = DrawCalls ? new object[] { "drawCalls", "memoryBytes" } : new object[] { "memoryBytes" };
+            Assert.Equal(metrics, (List<object>)perf["metrics"]);
+            Assert.Equal(Engine + ", memory: working set", ((Obj)perf["capture"])["engine"]);
             Assert.Equal(30L, N(((Obj)((Obj)perf["budget"])["default"])["minFps"]));
             var frames = Rows(perf["frames"]);
-            // One row per frame drawn after the first, also those drawn after the two cancelled exits.
+            // One row per frame drawn after the first, also those drawn after the two cancelled exits (MonoGame).
             Assert.Equal(119, frames.Count);
+            // Every row has `t`, `ft` and exactly the metrics named: memory is the last.
+            Assert.All(frames, f => Assert.Equal(2 + metrics.Length, f.Length));
             var markers = Rows(perf["markers"]);
             Assert.Equal(new long[] { 0, 1 }, markers.Select(m => N(m[1])));
             // The level starts with frame 41 (row 39), exactly where its seven draw calls start.
             Assert.Equal(N(frames[39][0]), N(markers[1][0]));
-            Assert.Equal(Enumerable.Repeat(4L, 39).Concat(Enumerable.Repeat(7L, 80)), frames.Select(f => N(f[2])));
+            if (DrawCalls) Assert.Equal(Enumerable.Repeat(4L, 39).Concat(Enumerable.Repeat(7L, 80)), frames.Select(f => N(f[2])));
+            else Assert.DoesNotContain("\"drawCalls\"", Env.Read(Assert.Single(Directory.GetFiles(run.Folder, "*" + PerformanceBudget.Suffix))));
             Assert.True(N(frames[59][1]) >= 150000, "the slow frame 61 took " + frames[59][1] + " us");
-            Assert.All(frames, f => Assert.True(N(f[3]) > 16L * 1024 * 1024, "working set " + f[3]));
+            Assert.All(frames, f => Assert.True(N(f[f.Length - 1]) > 16L * 1024 * 1024, "working set " + f[f.Length - 1]));
 
             var stability = Read(run.Folder, SessionStability.Suffix, SessionStability.Validate, run);
             var series = ((List<object>)stability["resources"]).Cast<Obj>().ToDictionary(r => (string)r["id"], r => Rows(r["samples"]));

@@ -22,6 +22,33 @@ namespace ShipCheck.Exporters.Tests
 
         private static string Version() { return Env.Read(Env.Repo + "/VERSION").Trim(); }
 
+#if SHIPCHECK_FNA
+        private const string Exporter = "shipcheck-fna ", EngineLabel = ", \"engine\": \"fna 26\\.12\"", Basis = "derived";
+#else
+        private const string Exporter = "shipcheck-monogame ", EngineLabel = ", \"engine\": \"monogame 3\\.8\\.6\\.[0-9]+\"", Basis = "confirmed";
+#endif
+
+        /// <summary>
+        /// The sample the file must be. The data are the same for both frameworks but for the draw calls, which FNA does
+        /// not count (15.4): its performance capture is the sample without that column.
+        /// </summary>
+        private static string Sample(string name)
+        {
+            var text = Env.Read(Env.Conformance + "/" + name + ".expected.json");
+#if SHIPCHECK_FNA
+            if (name.StartsWith("performance-budget/", StringComparison.Ordinal))
+            {
+                var metrics = "\"metrics\": [\"drawCalls\", \"memoryBytes\"]";
+                Assert.Contains(metrics, text);
+                text = text.Replace(metrics, "\"metrics\": [\"memoryBytes\"]");
+                var row = new Regex(@"^(\s*\[[0-9]+, ?[0-9]+), ?[0-9]+(, ?[0-9]+\],?)$", RegexOptions.Multiline);
+                Assert.True(row.Matches(text).Count > 3000, "the rows of the sample were not found");
+                text = row.Replace(text, "$1$2");
+            }
+#endif
+            return text;
+        }
+
         private static object Json(string path)
         {
             var parsed = Model.FromJson(Env.Read(path));
@@ -33,10 +60,10 @@ namespace ShipCheck.Exporters.Tests
         private static string AsSample(string path, bool engine)
         {
             var text = Env.Read(path);
-            var signature = "\"x-exporter\": \"shipcheck-monogame " + Version() + "\",\n";
+            var signature = "\"x-exporter\": \"" + Exporter + Version() + "\",\n";
             Assert.Single(Regex.Matches(text, Regex.Escape(signature)));
             text = text.Replace(signature, "");
-            var label = new Regex(", \"engine\": \"monogame 3\\.8\\.6\\.[0-9]+\"");
+            var label = new Regex(EngineLabel);
             Assert.Equal(engine ? 1 : 0, label.Matches(text).Count);
             return label.Replace(text, "");
         }
@@ -49,7 +76,7 @@ namespace ShipCheck.Exporters.Tests
         [InlineData("audio_cues/session-001.audio-cues.json", "audio-cues/broken", true)]
         public void A_capture_is_the_bytes_of_its_sample(string file, string sample, bool engine)
         {
-            Assert.Equal(Env.Read(Env.Conformance + "/" + sample + ".expected.json"), AsSample(Out + "/" + file, engine));
+            Assert.Equal(Sample(sample), AsSample(Out + "/" + file, engine));
         }
 
         [Fact]
@@ -76,9 +103,18 @@ namespace ShipCheck.Exporters.Tests
             foreach (var name in fed)
             {
                 var entry = (Obj)modules[name];
-                Assert.Equal("confirmed", (string)entry["basis"]);
+                Assert.Equal(Basis, (string)entry["basis"]);
                 entry["basis"] = "document";
-                Assert.True(Deep.Equal(godot[name], entry), name + " is not the Godot fixture's");
+                var wanted = (Obj)godot[name];
+#if SHIPCHECK_FNA
+                // Without the metric the draw-call ceiling has nothing to judge (performance-budget.md 3.2).
+                if (name == "performance_budget")
+                {
+                    var findings = (List<object>)wanted["findings"];
+                    Assert.Equal(1, findings.RemoveAll(x => (string)((Obj)x)["code"] == "performance_budget.draw_calls_over"));
+                }
+#endif
+                Assert.True(Deep.Equal(wanted, entry), name + " is not the Godot fixture's");
                 foreach (string file in (List<object>)entry["files"]) Assert.True(File.Exists(Out + "/" + (string)entry["folder"] + "/" + file), file);
             }
         }
