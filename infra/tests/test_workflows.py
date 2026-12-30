@@ -80,6 +80,28 @@ def exporter_split_files():
                  for name in ("exporters/Makefile", "Makefile", ".github/workflows/exporters.yml"))
 
 
+# The one shape a root recipe of an exporter job may have, and the one of a `test-*` part of the lane: no comment, `-`,
+# `echo`, `|| true` or second command fits, so what is listed is what runs.
+JOB_RECIPE = re.compile(r"\t@\$\(MAKE\) -k --no-print-directory -C exporters((?: [a-z][a-z0-9-]*)+)")
+PART_RECIPE = re.compile(r"\t@\$\([A-Z][A-Z0-9_]*\)")
+
+
+def make_rules(makefile, target):
+    """(rest of the rule line, recipe lines) of every rule that names `target`."""
+    rules = re.findall(rf"(?m)^(?:[\w.%-]+[ \t]+)*{re.escape(target)}(?:[ \t]+[\w.%-]+)*[ \t]*::?(?!=)(.*)\n"
+                       r"((?:(?:\t|#).*\n|\n)*)", makefile)
+    # A commented-out command (`#<tab>...` or `# $(...)`) stays a recipe line, so that the shapes refuse it.
+    return [(rest, re.findall(r"(?m)^(?:\t|#\t|#[ \t]*[@+-]*\$\().*$", body)) for rest, body in rules]
+
+
+def one_recipe(makefile, target):
+    """The recipe lines of the only rule of `target`; None when there is not exactly one plain rule."""
+    rules = make_rules(makefile, target)
+    if len(rules) != 1 or rules[0][0].strip():
+        return None
+    return rules[0][1]
+
+
 def exporter_split_problems(lane, root, workflow):
     """Why the jobs of the Exporters workflow are not exactly the prerequisites of `test` in exporters/Makefile (X30)."""
     # Every rule that names `test`, not only the first: make adds up the prerequisites of all of them.
@@ -89,27 +111,46 @@ def exporter_split_problems(lane, root, workflow):
     wanted = [part for prerequisites, _ in rules for part in prerequisites.replace("\\\n", " ").split()]
     if any(recipe for _, recipe in rules):
         problems.append("`test` has a recipe, which no job can be seen to run")
-    for line in re.findall(r"(?m)^ +(?:- )?(?:if|continue-on-error):.*$", workflow):
-        problems.append(f"{line.strip()}: a red part could leave its job green")
+    for line in re.findall(r"(?m)^ *(?:- )?(?:if|continue-on-error|shell|env|defaults|working-directory):.*$", workflow):
+        problems.append(f"{line.strip()}: a step could be skipped, changed or left green")
+    if re.search(r"(?m)^\.IGNORE\b", lane + "\n" + root):
+        problems.append(".IGNORE: a red part would be green")
 
-    def parts(script, seen=()):
-        """The parts of the lane's `test` that every `make` call of a script runs."""
-        found = []
-        for arguments in re.findall(r"(?<![\w-])(?:make|\$\(MAKE\))[ \t]+([^\n;&|]*)", script):
-            words = arguments.split()
-            direct = "exporters" in words  # make -C exporters <targets>
-            for word in words[words.index("exporters") + 1 if direct else 0:]:
-                if word in ("test", "test-exporters"):
-                    found += wanted
-                elif direct:
-                    found += [] if word.startswith("-") else [word]
-                elif word not in seen:
-                    recipe = re.search(rf"(?m)^{re.escape(word)}:.*\n((?:\t.*\n)*)", root)
-                    found += parts(recipe.group(1), (*seen, word)) if recipe else []
-        return found
+    for line in re.findall(r"(?m)^ *(?:- )?run:.*$", workflow):
+        step = re.fullmatch(r"        run: make (info|test-exporters-[a-z-]+)", line)
+        if not step:
+            problems.append(f"{line.strip()}: not a plain `run: make <job target>` step")
+        elif step.group(1) != "info":
+            recipe = one_recipe(root, step.group(1))
+            if recipe is None or len(recipe) != 1 or not JOB_RECIPE.fullmatch(recipe[0]):
+                problems.append(f"{step.group(1)}: its recipe is not the one call of the lane's parts")
+
+    for part in wanted:
+        recipe = one_recipe(lane, part)
+        if part.startswith("test-"):
+            plain = recipe and all(PART_RECIPE.fullmatch(line) for line in recipe)
+        else:  # the two checks are shell scripts: at least one command, and none whose failure is thrown away
+            recipe = [line for line in recipe or [] if not re.match(r"#|\t[@+ \t-]*#", line)]  # comments run nothing
+            plain = recipe and not any(re.match(r"\t[@+ \t]*-", line) or re.search(r"(\|\||;)\s*(true|:)\s*$", line)
+                                       for line in recipe)
+        if not plain:
+            problems.append(f"{part}: its recipe in exporters/Makefile runs nothing or can hide a failure")
 
     # Every line of every step, whatever its form (`run:`, `- run:`, a block); comments and names run nothing.
-    called = parts("\n".join(line for line in workflow.split("\n") if not re.match(r" *(#|(- )?name:)", line)))
+    called = []
+    script = "\n".join(line for line in workflow.split("\n") if not re.match(r" *(#|(- )?name:)", line))
+    for arguments in re.findall(r"(?<![\w-])make[ \t]+([^\n;&|]*)", script):
+        words = arguments.split()
+        direct = "exporters" in words  # make -C exporters <targets>
+        for word in words[words.index("exporters") + 1 if direct else 0:]:
+            if word in ("test", "test-exporters"):
+                called += wanted
+            elif direct:
+                called += [] if word.startswith("-") else [word]
+            else:
+                for _, recipe in make_rules(root, word):
+                    for match in filter(None, map(JOB_RECIPE.fullmatch, recipe)):
+                        called += match.group(1).split()
     for part in sorted(set(wanted) | set(called)):
         if (wanted.count(part), called.count(part)) != (1, 1):
             problems.append(f"{part}: {wanted.count(part)} time(s) in `test`, {called.count(part)} in the jobs")
@@ -188,6 +229,17 @@ class WorkflowRules(unittest.TestCase):
             line = "        run: make test-exporters-renpy\n"
             return workflow.replace(line, line + extra)
 
+        call = "$(MAKE) -k --no-print-directory -C exporters test-renpy"
+
+        def renpy_job(line):
+            return root.replace(f"\t@{call}\n", f"\t{line}\n")
+
+        def part(old, new):
+            return lane.replace(old + "\n", new + "\n", 1)
+
+        def renpy_step(new):
+            return workflow.replace("run: make test-exporters-renpy\n", new + "\n")
+
         cases = {
             "added": (mutated(rule + " test-love"), root, workflow, "test-love"),
             "dropped from the lane": (mutated(rule.replace(" test-unreal", "")), root, workflow, "test-unreal"),
@@ -201,6 +253,23 @@ class WorkflowRules(unittest.TestCase):
             "the whole lane again": (lane, root, after_renpy("      - run: make test-exporters\n"), "test-godot"),
             "a step that may fail": (lane, root, after_renpy("        continue-on-error: true\n"), "continue-on-error"),
             "a step that may be skipped": (lane, root, after_renpy("        if: false\n"), "if:"),
+            "a commented-out root recipe": (lane, renpy_job("@# " + call), workflow, "test-renpy"),
+            "a root recipe that ignores errors": (lane, renpy_job("-@" + call), workflow, "test-exporters-renpy"),
+            "an echoed root recipe": (lane, renpy_job("@echo " + call), workflow, "test-renpy"),
+            "a root recipe with || true": (lane, renpy_job("@" + call + " || true"), workflow, "test-exporters-renpy"),
+            "a root recipe with ; true": (lane, renpy_job("@" + call + "; true"), workflow, "test-exporters-renpy"),
+            "make replaced for one job": (lane, root + "test-exporters-renpy: MAKE := true\n", workflow, "test-exporters-renpy"),
+            "errors ignored everywhere": (lane, root + ".IGNORE:\n", workflow, ".IGNORE"),
+            "a commented-out lane recipe": (part("@$(RENPY)", "@# $(RENPY)"), root, workflow, "test-renpy"),
+            "a lane recipe line commented at column 0": (part("\t@$(RENPY)", "#\t@$(RENPY)"), root, workflow, "test-renpy"),
+            "a lane part with no command left": (part("\t@$(UNREAL)", "#\t@$(UNREAL)"), root, workflow, "test-unreal"),
+            "a lane part that ignores errors": (part("@$(FNA)", "-@$(FNA)"), root, workflow, "test-fna"),
+            "a lane part with || true": (part("@$(FNA)", "@$(FNA) || true"), root, workflow, "test-fna"),
+            "a lane check that ignores errors": (part("@sh tools/check-curl-retry.sh selftest", "-@sh tools/check-curl-retry.sh selftest"),
+                                                 root, workflow, "check-compose"),
+            "an echoed step": (lane, root, renpy_step("run: echo make test-exporters-renpy"), "run:"),
+            "a step with || true": (lane, root, renpy_step("run: make test-exporters-renpy || true"), "run:"),
+            "a step with another shell": (lane, root, after_renpy("        shell: echo {0}\n"), "shell:"),
         }
         for name, (lane_text, root_text, workflow_text, word) in cases.items():
             with self.subTest(name):
