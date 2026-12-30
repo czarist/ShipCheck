@@ -60,7 +60,7 @@
   <a href="CHANGELOG.md">更新日志</a>
 </p>
 
-> **状态：早期开发。** 版本 0.11.0.0 已发布，提供 Windows 和 Linux 安装包，Build Integrity、Input Sequence、性能预算、音频提示、界面对比度、布局压力测试和会话稳定性模块可以正常使用。1.0 之前可能会有变动；`ROADMAP.md` 记录了已完成的内容。Godot 4.8 和 Unity 的导出器也随版本提供（Unity 包尚未在 Unity 中验证）；Godot 3.x 移植版已在 Godot 3.6.3 上测试，自 0.8.0.0 起随版本提供；Unreal Engine 5 插件（目标 5.9，核心在 CI 中测试，尚未在 Unreal 中验证）自 0.9.0.0 起随版本提供；Ren'Py 插件（在 Ren'Py 8.6.2 上测试，仅在 Linux 上以无界面方式运行）自 0.10.0.0 起随版本提供。MonoGame 库（在 MonoGame 3.8.6.1 DesktopGL 上测试，仅在 Linux 上以无界面方式运行）自 0.11.0.0 起随版本提供。
+> **状态：早期开发。** 版本 0.11.0.0 已发布，提供 Windows 和 Linux 安装包，Build Integrity、Input Sequence、性能预算、音频提示、界面对比度、布局压力测试和会话稳定性模块可以正常使用。1.0 之前可能会有变动；`ROADMAP.md` 记录了已完成的内容。Godot 4.8 和 Unity 的导出器也随版本提供（Unity 包尚未在 Unity 中验证）；Godot 3.x 移植版已在 Godot 3.6.3 上测试，自 0.8.0.0 起随版本提供；Unreal Engine 5 插件（目标 5.9，核心在 CI 中测试，尚未在 Unreal 中验证）自 0.9.0.0 起随版本提供；Ren'Py 插件（在 Ren'Py 8.6.2 上测试，测试环境仅限 Linux 无界面环境）自 0.10.0.0 起随版本提供。MonoGame 库（在 MonoGame 3.8.6.1 DesktopGL 上测试，测试环境仅限 Linux 无界面环境）自 0.11.0.0 起随版本提供。
 
 ## 功能特性
 

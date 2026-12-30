@@ -18,7 +18,7 @@ expectations (`exporters/README.md`, "How X20 consumes the fixture"; `docs/expor
 
 X29: and on the MonoGame fixture, /samples/exporters-monogame/ (`smoke.py exporters-monogame`, checks `exm.*`, its own project): written inside a real
 MonoGame 3.8.6.1 game from scripted sessions, it feeds five modules (`notFed` names UI Contrast and Layout Stress, which wait for the marks API of E53),
-so its plan has 6 runs; its expectations are `derived` and this run confirms them against the backend or reports the exact difference.
+so its plan has 6 runs; its expectations are `confirmed` (this run matched every one) and a difference is reported exactly.
 
 X28: and on the Ren'Py fixture, /samples/exporters-renpy/ (`smoke.py exporters-renpy`, checks `exr.*`, its own project): written by the plugin in the
 real Ren'Py 8.6.2 engine, it feeds five modules (`notFed` names the other two, EX-43), so its plan has 6 runs; the contrast and layout expectations are
