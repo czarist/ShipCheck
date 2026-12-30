@@ -397,14 +397,30 @@ namespace ShipCheck.Exporters.Tests
             Assert.Empty(Directory.GetFiles(options.DataFolder));
         }
 
+        /// <summary>A recording that is valid but for its one event row: the validator looks at rows only then.</summary>
+        private static List<Obj> ReadRecording(string row)
+        {
+            var parsed = Model.FromJson("{\"format\":\"" + InputSequence.Format + "\",\"formatVersion\":1,"
+                + "\"devices\":[{\"id\":\"pad\",\"kind\":\"gamepad\",\"controls\":[{\"name\":\"a\",\"type\":\"button\"}]}],"
+                + "\"events\":[" + row + "]}");
+            Assert.True(parsed.Ok);
+            return InputFile.Validate(parsed.Value);
+        }
+
+        [Fact]
+        public void A_recording_row_of_four_fields_is_read_by_the_test_reader()
+        {
+            Assert.Empty(ReadRecording("[0,0,0,0]"));
+        }
+
         [Theory]
         [InlineData("[0,0,0]")]
         [InlineData("[0,0,0,0,0]")]
         public void A_recording_row_without_four_fields_is_refused_by_the_test_reader(string row)
         {
-            var parsed = Model.FromJson("{\"events\":[" + row + "]}");
-            Assert.True(parsed.Ok);
-            Assert.NotEmpty(InputFile.Validate(parsed.Value));
+            var problem = Assert.Single(ReadRecording(row));
+            Assert.Equal("invalid_value", problem["problem"]);
+            Assert.Equal("/events/0", problem["pointer"]);
         }
 
         [Fact]
