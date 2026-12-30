@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Level 5 (tools/level5.sh): a clean game outside the repository, beside the unpacked package (../shipcheck). The
+    target is the one the README offers for writing the manifest after a publish; here it runs only when asked.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../shipcheck/ShipCheck.MonoGame.csproj" />
+    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
+  </ItemGroup>
+
+  <Target Name="ShipCheckManifest" AfterTargets="Publish" Condition="'$(ShipCheckManifest)' == 'true'">
+    <Delete Files="$(PublishDir)shipcheck.manifest.json" />
+    <Exec Command="dotnet run --project ../shipcheck/tool -c Release -- --manifest-folder &quot;$(PublishDir).&quot;" />
+  </Target>
+
+</Project>

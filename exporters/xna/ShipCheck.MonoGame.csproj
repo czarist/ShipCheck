@@ -14,10 +14,13 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <ShipCheckMonoGameVersion Condition="'$(ShipCheckMonoGameVersion)' == ''">3.8.6.1</ShipCheckMonoGameVersion>
+    <!-- The package holds a copy of the Core beside this file; in the repository it is linked in place. -->
+    <ShipCheckCore Condition="Exists('$(MSBuildThisFileDirectory)Core')">$(MSBuildThisFileDirectory)Core</ShipCheckCore>
+    <ShipCheckCore Condition="'$(ShipCheckCore)' == ''">../unity/Packages/com.shipcheck.exporter/Core</ShipCheckCore>
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="../unity/Packages/com.shipcheck.exporter/Core/**/*.cs" LinkBase="Core" />
+    <Compile Include="$(ShipCheckCore)/**/*.cs" LinkBase="Core" />
     <Compile Include="src/**/*.cs" />
   </ItemGroup>
 

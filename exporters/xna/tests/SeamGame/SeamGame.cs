@@ -17,6 +17,7 @@ using ShipCheck.Exporters.Xna;
 ///   blocked  the same without AllowCapture: nothing may be written
 ///   switch   no call to Start, the default data folder and no Dispose: the command line starts it, the end of the process ends it
 ///   crash    as full, with an exception that nothing catches at frame 60
+///   fixture  the sessions of the fixture game (Fixture.cs; its arguments are the output and conformance folders)
 /// </summary>
 public sealed class SeamGame : Game
 {
@@ -210,6 +211,15 @@ public sealed class SeamGame : Game
 
     private static int Main(string[] args)
     {
+        if (args.Length == 3 && args[0] == "fixture")
+        {
+            using (var fixture = new FixtureGame(args[1], args[2]))
+            {
+                fixture.Run();
+                return fixture.Failed ? 1 : 0;
+            }
+        }
+
         var game = new SeamGame(args[0], args[1]);
         game.Run();
         Console.WriteLine("seam: exit handlers=" + Hooks());
