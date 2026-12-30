@@ -47,8 +47,8 @@ init python:
         shipcheck_settings.ui_screens = [{"id": "confirm", "screen": "confirm", "args": ["Are you sure you want to quit?", None, None]}]
         shipcheck_settings.ui_marks = {}
     # E59: screens that block, each followed by a good one
-    if os.environ.get("L4_SCREENS") in ("blocked", "stuck", "left", "except", "finally", "raise"):
-        l4_bad = {"blocked": ["l4_newcontext", "l4_menu"], "stuck": ["l4_spin"], "left": ["l4_jump"], "except": ["l4_except"], "finally": ["l4_finally"], "raise": ["l4_nest"]}[os.environ["L4_SCREENS"]]
+    if os.environ.get("L4_SCREENS") in ("blocked", "stuck", "left", "except", "finally", "raise", "hide", "hidestuck"):
+        l4_bad = {"blocked": ["l4_newcontext", "l4_menu"], "stuck": ["l4_spin"], "left": ["l4_jump"], "except": ["l4_except"], "finally": ["l4_finally"], "raise": ["l4_nest"], "hide": ["l4_onshow", "l4_onhide"], "hidestuck": ["l4_hidespin"]}[os.environ["L4_SCREENS"]]
         shipcheck_settings.ui_screens = [{"id": name[3:], "screen": name} for name in l4_bad] + [{"id": "hud", "screen": "l4_hud", "set": {"l4_label": "Ready"}}]
         shipcheck_settings.ui_marks = {}
         shipcheck_settings.ui_screen_timeout = 3

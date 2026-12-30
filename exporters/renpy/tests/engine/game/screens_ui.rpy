@@ -83,6 +83,19 @@ screen l4_nest():
     text "nest"
     timer 0.1 action Function(renpy.pause, hard=True)
 
+## Game code that runs outside the screen's body: an `on "show"` and an `on "hide"` action.
+screen l4_onshow():
+    text "on show"
+    on "show" action Function(renpy.invoke_in_new_context, renpy.pause, hard=True)
+
+screen l4_onhide():
+    text "on hide"
+    on "hide" action Function(renpy.invoke_in_new_context, renpy.pause, hard=True)
+
+screen l4_hidespin():
+    text "on hide, a loop"
+    on "hide" action Function(l4_spin)
+
 screen l4_jump():
     text "jump"
     timer 0.1 action Jump("l4_elsewhere")

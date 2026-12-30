@@ -1115,8 +1115,8 @@ class FakeEngine:
     def show(self, declared):
         self.events.append("show " + declared["screen"])
 
-    def hide(self, declared):
-        self.events.append("hide " + declared["screen"])
+    def hide(self, declared, immediately=False):
+        self.events.append(("remove " if immediately else "hide ") + declared["screen"])
 
     def capture(self, declared, width, height):
         self.events.append("capture %dx%d" % (width, height))
@@ -1327,13 +1327,13 @@ def check_a_screen_that_is_not_shown_and_an_engine_failure_are_reported_and_the_
     engine = FakeEngine(missing=True)
     result = ui_for(Host(), engine, out_dir=out).run(lambda: None)
     eq(result["problems"], [{"code": "exporter.resource_unreadable", "path": "hud"}], "no such screen")
-    eq(engine.events[-1], "hide hud", "hidden again")
+    eq(engine.events[-1], "remove hud", "hidden again")
     host = Host()
     failing = FakeEngine(fail_capture=True)
     result = ui_for(host, failing, out_dir=out).run(lambda: None)
     eq(result["state"], "failed", "failed, not raised")
     eq(result["problems"], [{"code": "exporter.internal_error", "error": "RuntimeError"}], "the code of a bug")
-    eq(failing.events[-1], "hide hud", "hidden again after a failure")
+    eq(failing.events[-1], "remove hud", "hidden again after a failure")
     ok(any(line.startswith("exporter.internal_error") for line in host.lines), "said in the log")
     eq(os.listdir(out), [], "nothing was written")
     ok(ui_for(Host(), out_dir=out).finished() is False, "not finished before a run")
@@ -1363,7 +1363,7 @@ def check_a_quit_of_the_engine_during_the_export_is_not_an_internal_error_and_go
     eq(export.last["problems"], [], "and it is no problem")
     ok(export.finished() and not export.succeeded(), "finished, not succeeded")
     eq([line.split(":")[0] for line in host.lines], ["exporter.screen_left"], "the log names the screen it left (E59), and no error")
-    eq(engine.events[-1], "hide hud", "the screen was hidden again")
+    eq(engine.events[-1], "remove hud", "the screen was hidden again")
     eq(os.listdir(out), [], "nothing was written")
     from shipcheck import engine as engine_module
 
@@ -1473,7 +1473,7 @@ def check_a_screen_over_its_limit_is_named_the_others_are_still_handled_and_noth
     eq(result["state"], "failed", "the run fails")
     eq(result["problems"], [{"code": "exporter.screen_timeout", "screen": "two", "limit": 3, "rest": "three"}], "the screen is named; its own unmatched mark is not")
     eq([line for line in host.lines if "screen_timeout" in line], [messages.text(result["problems"][0])], "said once")
-    eq([event for event in engine.events if not event.startswith("capture")], ["show one", "hide one", "show two", "hide two", "show three", "hide three"], "hidden, and the next screen handled")
+    eq([event for event in engine.events if not event.startswith("capture")], ["show one", "hide one", "show two", "remove two", "show three", "hide three"], "removed, and the next screen handled")
     eq(os.listdir(out), [], "nothing was written")
     ok(export.finished() and not export.succeeded(), "finished, not succeeded")
 
@@ -1546,6 +1546,81 @@ def check_regression_a_timer_that_cannot_start_leaves_no_limit_armed():
     eq([problem["code"] for problem in export.run(lambda: None)["problems"]], ["exporter.internal_error"], "said")
     host.now += 1000000 * MS
     export.periodic()  # raises ScreenTimeout when the limit was left armed
+
+
+class HidingEngine(FakeEngine):
+    """The game's `on "hide"` of the screen `two` does what the test gives."""
+
+    def __init__(self, on_hide):
+        FakeEngine.__init__(self)
+        self.on_hide = on_hide
+
+    def hide(self, declared, immediately=False):
+        FakeEngine.hide(self, declared, immediately)
+        if declared["screen"] == "two" and not immediately:
+            self.on_hide()
+
+
+def check_regression_a_screen_that_blocks_or_fails_while_it_is_hidden_is_named_and_removed():
+    """E59, review of PR #74: the limit ended before the screen was hidden, so an `on "hide"` that blocked hung the export with no line."""
+    out = scratch("ui_hide")
+    export, host, engine, timers = blocked_export(out)
+
+    def blocks():
+        host.now += 3000 * MS
+        export.periodic()
+
+    export.engine = HidingEngine(blocks)
+    result = export.run(lambda: None)
+    eq(result["problems"], [{"code": "exporter.screen_timeout", "screen": "two", "limit": 3, "rest": "three"}], "named, once")
+    eq([event for event in export.engine.events if not event.startswith("capture")], ["show one", "hide one", "show two", "hide two", "remove two", "show three", "hide three"], "removed at once, then the next screen")
+    eq(os.listdir(out), [], "no file")
+
+    def loops():
+        host.now += 9000 * MS
+        timers[-1].function()
+
+    del host.lines[:]
+    export.engine = HidingEngine(loops)
+    export.run(lambda: None)
+    eq([line.split(":")[0] for line in host.lines][:2], ["exporter.screen_stuck", "exporter.screen_timeout"], "a hide that never returns is said while it runs")
+
+    def raises():
+        raise RuntimeError("on hide")
+
+    export.engine = HidingEngine(raises)
+    eq(export.run(lambda: None)["problems"], [{"code": "exporter.screen_failed", "screen": "two", "error": "RuntimeError", "rest": "three"}], "an error of the hide is the screen's")
+
+    def jumps():
+        raise FakeQuit()
+
+    del host.lines[:]
+    export.engine = HidingEngine(jumps)
+    try:
+        export.run(lambda: None)
+        raise AssertionError("the engine's control flow goes on")
+    except FakeQuit:
+        pass
+    eq([line.split(":")[0] for line in host.lines], ["exporter.screen_left"], "and the screen it left is named")
+    eq(export.engine.events[-1], "remove two", "removed")
+
+
+def check_a_failed_show_is_not_hidden_by_the_hide_because_the_screen_is_removed_without_it():
+    export, _, _, _ = blocked_export(scratch("ui_show_then_hide"))
+
+    def never():
+        raise AssertionError("the game's `on hide` must not run after a failed show")
+
+    export.engine = HidingEngine(never)
+    calls = []
+
+    def settle():
+        calls.append(1)
+        if len(calls) == 2:
+            raise RuntimeError("the show")
+
+    eq([problem["code"] for problem in export.run(settle)["problems"]], ["exporter.screen_failed"], "the show's error")
+    eq(export.engine.events[-1], "remove two", "removed")
 
 
 def check_a_wrong_screen_timeout_is_refused():

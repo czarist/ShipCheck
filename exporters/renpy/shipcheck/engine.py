@@ -35,8 +35,9 @@ class Engine:
             setattr(store, name, declared["set"][name])
         self._renpy.show_screen(declared["screen"], *declared.get("args", []), **declared.get("kwargs", {}))
 
-    def hide(self, declared):
-        self._renpy.hide_screen(declared["screen"])
+    def hide(self, declared, immediately=False):
+        """`immediately` removes the screen without its `on "hide"`, so without running any code of the game."""
+        self._renpy.hide_screen(declared["screen"], immediately=immediately)
 
     def capture(self, declared, width, height):
         """The render of the shown screen at `width` by `height`, with what the walk needs; None when no such screen is shown."""

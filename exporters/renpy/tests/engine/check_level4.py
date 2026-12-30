@@ -11,7 +11,7 @@ import sys
 # signal) is never a pass, whatever the log says: a run that hung after printing the refusal is not a refusal.
 EXPECTED_STATUS = {"audio": 0, "reload": 0, "command": 0, "command_auto": 0, "wrong": 0, "auto": 0, "release": 0, "release_set": 0, "ui": 0, "ui_size": 0, "ui_refused": 1, "tags": 0, "window": 0, "package": 0,
                    "package_again": 1, "package_refused": 1, "template_preferences": 0, "template_preferences_skip": 0, "template_confirm": 0,
-                   "ui_blocked": 1, "ui_stuck": 124, "ui_left": 1, "ui_except": 124, "ui_finally": 124, "ui_raise": 1}
+                   "ui_blocked": 1, "ui_stuck": 124, "ui_left": 1, "ui_except": 124, "ui_finally": 124, "ui_raise": 1, "ui_hide": 1, "ui_hidestuck": 124}
 
 
 def status_problem(status, scenario):
@@ -380,8 +380,15 @@ def main(argv):
         # the last screen was still shown and walked: the capture is wrapped to note the frame it read
         expect(result.count("surftree ") == 1, "the good screen after them was captured: %d capture(s)" % result.count("surftree "))
         expect(os.listdir(out) == [], "no file: %s" % os.listdir(out))
-    elif scenario in ("ui_stuck", "ui_except", "ui_finally"):
-        screen = {"ui_stuck": "spin", "ui_except": "except", "ui_finally": "finally"}[scenario]
+    elif scenario == "ui_hide":
+        for screen in ["onshow", "onhide"]:
+            expect(log.count('exporter.screen_timeout: The screen "%s" did not finish within 3 seconds' % screen) == 1, "the screen blocked by its own %s action is named once" % screen)
+        expect("exporter.screen_stuck" not in log and "exporter.internal_error" not in log and '"hud"' not in log, "both were stopped, and the screen after them is clean")
+        # `onhide` was captured before its hide blocked, then `hud`
+        expect(result.count("surftree ") == 2, "the screen after them was captured: %d capture(s)" % result.count("surftree "))
+        expect(os.listdir(out) == [], "no file: %s" % os.listdir(out))
+    elif scenario in ("ui_stuck", "ui_except", "ui_finally", "ui_hidestuck"):
+        screen = {"ui_stuck": "spin", "ui_except": "except", "ui_finally": "finally", "ui_hidestuck": "hidespin"}[scenario]
         expect('exporter.screen_stuck: The screen "%s" did not finish within 3 seconds' % screen in log and "screens still waiting: hud." in log, "the message is in the log before the run is ended from outside")
         expect(os.listdir(out) == [], "no file: %s" % os.listdir(out))
     elif scenario == "ui_raise":

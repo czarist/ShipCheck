@@ -82,8 +82,8 @@ ENGINE_TEXTS = {
     # game's screens live in an interaction, so the codes are its own.
     "exporter.screen_timeout": "The screen \"{screen}\" did not finish within {limit} seconds (setting ui_screen_timeout) and was stopped; the export fails and writes no file.",
     "exporter.screen_stuck": "The screen \"{screen}\" did not finish within {limit} seconds (setting ui_screen_timeout) and the engine has not come back from it, so it may be impossible to stop from inside the game: end the run from outside if it does not end by itself; screens still waiting: {rest}.",
-    "exporter.screen_left": "The screen \"{screen}\" handed the game back to the engine ({error}) before it was captured: the export ends without a file; screens not reached: {rest}.",
-    "exporter.screen_failed": "The screen \"{screen}\" raised an error ({error}) while it was shown (an action that starts a second interaction does too): the export ends without a file; screens not reached: {rest}.",
+    "exporter.screen_left": "The screen \"{screen}\" handed the game back to the engine ({error}) while the export showed or hid it: the export ends without a file; screens not reached: {rest}.",
+    "exporter.screen_failed": "The screen \"{screen}\" raised an error ({error}) while it was shown or hidden (an action that starts a second interaction does too): the export ends without a file; screens not reached: {rest}.",
     # Not a problem: the one line of a successful `shipcheck_manifest` (E32, R4), in the log of the developer's CI. The code is stable like the others.
     "exporter.manifest_written": "The manifest \"{name}\" was written to \"{folder}\": {listed} file(s) listed, {walked} file(s) walked, {bytes} bytes in the listed files.",
 }
