@@ -91,7 +91,7 @@ Each engine first gets a design document shown to the owner, the way `docs/expor
 - [ ] GameMaker (GML)
 - [ ] Defold (Lua)
 - [ ] LÖVE / Love2D (Lua)
-- [ ] MonoGame 3.8.6.1 and FNA 26.12 (C#; design approved, E48, `DECISIONS.md` #60: the Unity C# core reused, both tested headless in CI on Linux): base (E49), MonoGame captures (E50), fixture and package (E51), FNA (E52), UI marks (E53), CI and release (X29, X30)
+- [x] MonoGame 3.8.6.1 and FNA 26.12 (C#; design approved, E48, `DECISIONS.md` #60: the Unity C# core reused, both tested headless in CI on Linux): base (E49), MonoGame captures (E50), fixture and package (E51), FNA (E52), UI marks (E53), CI and release (X29, X30); released in 0.11.0.0, with FNA and the UI marks in 0.12.0.0
 - [ ] Stride (C#)
 - [ ] Flax Engine (C#)
 - [ ] Bevy (Rust)
