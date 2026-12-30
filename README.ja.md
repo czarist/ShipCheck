@@ -160,7 +160,7 @@ make env     # once: a local .env with a generated session token (never printed)
 make up      # database, backend and frontend dev server in Docker (FRONTEND=0: backend only)
 make samples   # すべてのモジュールのサンプルを生成 (`make smoke` の前に 1 回; `make samples-export DEST=<folder>` でホストにコピー)
 make smoke   # 実行中の環境の HTTP、各モジュールのサンプルでのフロー、公開ポートとログの確認
-make smoke-exporters   # Godot 4、Godot 3 と Ren'Py のフィクスチャプロジェクトとスクリプト化した Unreal と MonoGame のフィクスチャのエクスポーター出力を実行中の環境の全モジュールに通し、期待値と比較
+make smoke-exporters   # Godot 4、Godot 3 と Ren'Py のフィクスチャプロジェクトとスクリプト化した Unreal と MonoGame のフィクスチャのエクスポーター出力を、実行中の環境でそれぞれが対象とするモジュールに通し、期待値と比較
 make test    # fast tests of every part
 make smoke-external EXTERNAL=1   # the real Electron app against the stack (after `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # every screen of the real app against the real backend and a throwaway database, with screenshots and a video (after `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; then `make down EXTERNAL=1 E2E_DB=1`)

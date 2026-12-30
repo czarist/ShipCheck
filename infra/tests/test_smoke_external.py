@@ -28,7 +28,7 @@ PREFLIGHT = "docker compose -p shipcheck --env-file .env.example --profile tools
 CONTAINER_PREFIX = "shipcheck-desktop-external-smoke-"
 NAME_PATTERN = rf"^{CONTAINER_PREFIX}\d+-\d+$"  # the process id and the time: no other run shares it
 RUN_MARK = "external-check: the line of the run that must be shown"
-CONTAINER_JSON = {"Id": "abc", "State": {"Running": True}, "Config": {"Env": [f"SHIPCHECK_SESSION_TOKEN={TOKEN}"]}}
+CONTAINER_JSON = {"Id": "abc", "State": {"Status": "running", "Running": True}, "Config": {"Env": [f"SHIPCHECK_SESSION_TOKEN={TOKEN}"]}}
 
 
 def scenario(**changes):
@@ -40,7 +40,7 @@ def scenario(**changes):
         "run_rc": 0, "run_output": RUN_MARK + "\nexternal-check: ok\n", "run_seconds": 0.5, "never_running": False,
         "container_inspect": CONTAINER_JSON, "flags_rc": 0, "flags_output": "ok   container.user: runs as 1000:1000\n",
         "scan_rc": 0, "scan_output": "ok   external.secrets: none of the secrets is in the output\n",
-        "restart_during_run": False,
+        "restart_during_run": False, "hold_until_inspected": False,
     }
     base.update(changes)
     return base
@@ -116,7 +116,8 @@ def run_script(build=True, env=None, signal_when_running=None, **changes):
 class PassingRun(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.result = run_script()
+        # Held until the flags were read, so the state they were read in is the running one however slow the host (X31).
+        cls.result = run_script(hold_until_inspected=True, run_seconds=30)
 
     def test_it_exits_0_and_shows_the_run_the_flags_and_the_scan(self):
         r = self.result
@@ -266,6 +267,16 @@ class OtherProblems(unittest.TestCase):
                 inspected = json.loads(r.state["container-stdin.txt"])[0]
                 self.assertIn(inspected["State"]["Status"], ("running", "exited"))
                 self.assertNotIn(TOKEN, r.all_output())
+
+    def test_keyerror_status_when_the_run_is_still_going_at_the_inspect(self):
+        # X31: the stand-in's running state had no `Status`, so a run that outlived the second `docker inspect` raised
+        # KeyError: 'Status'. The run is held until that inspect has been made (at most `run_seconds`), never by timing.
+        r = run_script(hold_until_inspected=True, run_seconds=30)
+        self.assertEqual((r.code, r.err), (0, ""), r.out)
+        inspected = json.loads(r.state["container-stdin.txt"])[0]
+        self.assertEqual(inspected["State"]["Status"], "running")
+        self.assertTrue(inspected["State"]["Running"])
+        self.assertNotIn(TOKEN, r.all_output())
 
     def test_the_container_is_inspected_after_it_exited_and_removed_only_at_the_end(self):
         r = run_script(run_seconds=0)
