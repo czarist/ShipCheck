@@ -19,7 +19,11 @@ using ShipCheck.Exporters.Xna;
 ///   crash    as full, with an exception that nothing catches at frame 60
 ///   exit-counter     as full; a counter of the game calls Environment.Exit from frame 60 on
 ///   dispose-counter  as full; a counter of the game disposes the game from frame 60 on
+///   exit-ui          as full; the UI callback calls Environment.Exit at the second size of an export at frame 60
+///   dispose-ui       as full; the UI callback disposes the game at the second size of an export at frame 60
 ///   exit-update      as full; Update calls Environment.Exit at frame 60, outside any callback
+///   ui       no capture: `ExportUi` from code, the screens at the back buffer's size (`UiCurrent`)
+///   ui-switch  no capture and no call: `--shipcheck-ui` exports two sizes through `UiLayout` at the first update
 ///   fixture  the sessions of the fixture game (Fixture.cs; its arguments are the output and conformance folders)
 /// </summary>
 public sealed class SeamGame : Game
@@ -35,7 +39,9 @@ public sealed class SeamGame : Game
     private string scene = "menu";
     private int drawn;
     private int step = -1;
+#if !SHIPCHECK_FNA
     private int exits;
+#endif
     private bool left;
 
     public SeamGame(string scenario, string folder)
@@ -69,6 +75,27 @@ public sealed class SeamGame : Game
             Scenes = O().Set("menu", "menu").Set("level", "level_1"),
             Budget = O().Set("default", O().Set("minFps", 30L).Set("maxDrawCalls", 100L)),
         };
+        if (scenario == "exit-ui" || scenario == "dispose-ui")
+        {
+            options.Ui = O().Set("resolutions", L(O().Set("width", 640L).Set("height", 360L), O().Set("width", 800L).Set("height", 600L)));
+            options.UiLayout = (width, height, ui) =>
+            {
+                Report(ui);
+                if (width != 800) return;
+                if (scenario == "exit-ui") Environment.Exit(0);
+                Dispose();
+            };
+        }
+        if (scenario == "ui") options.UiCurrent = ui => Report(ui);
+        if (scenario == "ui-switch" || scenario == "blocked")
+        {
+            options.Ui = O().Set("resolutions", L(O().Set("width", 640L).Set("height", 360L), O().Set("width", 800L).Set("height", 600L)));
+            options.UiLayout = (width, height, ui) =>
+            {
+                Console.WriteLine("seam: ui callback " + width + "x" + height);
+                Report(ui);
+            };
+        }
         options.Stability = O().Set("interval_ms", 100L).Set("resources", L(
             O().Set("id", "managed").Set("source", "memory_managed"),
             O().Set("id", "working_set").Set("source", "memory_working_set"),
@@ -95,6 +122,13 @@ public sealed class SeamGame : Game
         return options;
     }
 
+    private static void Report(UiRecorder ui)
+    {
+        var menu = ui.Screen("menu");
+        menu.Contrast("title", "text", 10, 10, 100, 20, fg: "#ffffff", bg: "#000000", size: 20);
+        menu.Layout("play", "button", true, 10, 40, 100, 32);
+    }
+
     /// <summary>The counter of the scenarios that leave from inside a callback of the session.</summary>
     private long Leave()
     {
@@ -113,10 +147,12 @@ public sealed class SeamGame : Game
         base.Initialize();
         Console.WriteLine("seam: started runtime=" + Environment.Version.Major);
         session = new ShipCheckSession(this, Options());
+#if !SHIPCHECK_FNA
         // Subscribed after the session, so it cancels after anything the session does on Exiting.
         Exiting += (sender, args) => args.Cancel |= exits == 1;
+#endif
         session.Scene("menu");  // before Start: the session remembers it
-        if (scenario != "switch") session.Start();
+        if (scenario != "switch" && !scenario.StartsWith("ui", StringComparison.Ordinal)) session.Start();
         Sdl.AttachPad();
     }
 
@@ -135,6 +171,12 @@ public sealed class SeamGame : Game
             Script();
         }
         if (scenario == "exit-update" && step == 60) Environment.Exit(0);
+        if ((scenario == "exit-ui" || scenario == "dispose-ui") && step == 60)
+        {
+            var result = session.ExportUi();
+            Console.WriteLine("seam: ui ok=" + result.Ok + " files=" + result.Paths.Count + " running=" + session.Running);
+            Environment.Exit(0);  // the framework is gone: nothing of the game may run on
+        }
         session.Counter("sprites", 10);
         session.Update(gameTime);
         base.Update(gameTime);
@@ -144,6 +186,9 @@ public sealed class SeamGame : Game
     {
         switch (step)
         {
+            case 5:
+                if (scenario == "ui") Console.WriteLine("seam: ui ok=" + session.ExportUi().Ok);
+                break;
             case 10: Sdl.Axis(0, 3277); break;
             case 20:
                 Sdl.Axis(0, 16384);
@@ -180,8 +225,10 @@ public sealed class SeamGame : Game
                 if (scenario == "crash") throw new InvalidOperationException("the game crashed");
                 break;
             case 70: Sdl.DetachPad(); break;  // unplugged with sticks and triggers held
+#if !SHIPCHECK_FNA  // FNA 26.12 has no way to cancel an exit
             case 100: Exit(); break;  // cancelled by a handler: the session must go on
             case 110: Exit(); break;  // cancelled by the override, after base.OnExiting
+#endif
             case Frames: Exit(); break;
         }
     }
@@ -192,12 +239,14 @@ public sealed class SeamGame : Game
         catch (Exception e) { return e.GetType().Name; }
     }
 
+#if !SHIPCHECK_FNA
     protected override void OnExiting(object sender, ExitingEventArgs args)
     {
         exits++;
         base.OnExiting(sender, args);
         if (exits == 2) args.Cancel = true;
     }
+#endif
 
     protected override void Draw(GameTime gameTime)
     {
@@ -207,7 +256,11 @@ public sealed class SeamGame : Game
         sprites.Begin();
         for (var i = 0; i < 10; i++) sprites.Draw(white, new Rectangle(i * 20, 10, 10, 10), Color.White);
         sprites.End();
+#if SHIPCHECK_FNA
+        sprites.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend);  // FNA has no overload with only a sort mode
+#else
         sprites.Begin(SpriteSortMode.Immediate);
+#endif
         for (var i = 0; i < (scene == "menu" ? 3 : 6); i++) sprites.Draw(white, new Rectangle(i * 20, 40, 10, 10), Color.Red);
         sprites.End();
         base.Draw(gameTime);

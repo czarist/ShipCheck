@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The exporter library for FNA (docs/exporters.md 15, E52): the same files as ShipCheck.MonoGame.csproj, compiled with
+    SHIPCHECK_FNA against FNA's source (FNA has no official package). A game references this project and its own
+    FNA.Core.csproj. ShipCheckFnaProject says where that is (also an environment variable or -p:); by default the folder
+    FNA/ beside this one. net8.0 as the other library (DECISIONS.md #60). Its obj/ and bin/ are set apart in
+    Directory.Build.props, because both library projects live in this folder.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);SHIPCHECK_FNA</DefineConstants>
+    <ShipCheckFnaProject Condition="'$(ShipCheckFnaProject)' == ''">$(MSBuildThisFileDirectory)../FNA/FNA.Core.csproj</ShipCheckFnaProject>
+    <!-- Never the lock file of the MonoGame project beside this one. FNA brings no package, so there is none here. -->
+    <NuGetLockFilePath>$(MSBuildThisFileDirectory)packages.ShipCheck.FNA.lock.json</NuGetLockFilePath>
+    <ShipCheckCore Condition="Exists('$(MSBuildThisFileDirectory)Core')">$(MSBuildThisFileDirectory)Core</ShipCheckCore>
+    <ShipCheckCore Condition="'$(ShipCheckCore)' == ''">../unity/Packages/com.shipcheck.exporter/Core</ShipCheckCore>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(ShipCheckCore)/**/*.cs" LinkBase="Core" />
+    <Compile Include="src/**/*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(ShipCheckFnaProject)" PrivateAssets="All" />
+  </ItemGroup>
+
+  <Target Name="ShipCheckFnaProjectExists" BeforeTargets="ResolveProjectReferences">
+    <Error Condition="!Exists('$(ShipCheckFnaProject)')" Text="FNA was not found at $(ShipCheckFnaProject): set the property ShipCheckFnaProject to your FNA.Core.csproj." />
+  </Target>
+
+</Project>

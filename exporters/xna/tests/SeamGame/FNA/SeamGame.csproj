@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The game of level 3 in FNA (E52): the same sources as ../SeamGame.csproj with SHIPCHECK_FNA, run under Xvfb by
+    tests/Unit/SeamTests3.cs; its scenario `fixture` is the fixture game.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- FNA's own SDL3 bindings, which the virtual gamepad uses, take pointers. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);SHIPCHECK_FNA</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../*.cs" />
+    <ProjectReference Include="../../../ShipCheck.FNA.csproj" />
+    <ProjectReference Include="../../../../FNA/FNA.Core.csproj" />
+  </ItemGroup>
+
+</Project>

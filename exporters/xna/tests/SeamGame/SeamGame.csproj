@@ -14,6 +14,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The FNA build of the same game has its own project in FNA/. -->
+    <Compile Remove="FNA/**" />
     <ProjectReference Include="../../ShipCheck.MonoGame.csproj" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
   </ItemGroup>

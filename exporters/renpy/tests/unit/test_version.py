@@ -29,7 +29,8 @@ class TheVersionScript(unittest.TestCase):
                 stream.write(content)
 
     def run_script(self, version):
-        environment = dict(os.environ, SHIPCHECK_OUT=self.folder)
+        # Only these three are in the scratch folder, and the script is told so (E57).
+        environment = dict(os.environ, SHIPCHECK_OUT=self.folder, SHIPCHECK_TARGETS="version.gd plugin.cfg RenpyVersion.py")
         return subprocess.run(["sh", SCRIPT, version], env=environment, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
 
     def written(self):

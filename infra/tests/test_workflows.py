@@ -74,6 +74,122 @@ def jobs(text):
     return dict(zip(parts[1::2], parts[2::2]))
 
 
+def exporter_split_files():
+    """exporters/Makefile, the root Makefile and the Exporters workflow, with LF."""
+    return tuple((ROOT / name).read_text(encoding="utf-8").replace("\r\n", "\n")
+                 for name in ("exporters/Makefile", "Makefile", ".github/workflows/exporters.yml"))
+
+
+# The one shape a root recipe of an exporter job may have, and the one of a `test-*` part of the lane: no comment, `-`,
+# `echo`, `|| true` or second command fits, so what is listed is what runs.
+JOB_RECIPE = re.compile(r"\t@\$\(MAKE\) -k --no-print-directory -C exporters((?: [a-z][a-z0-9-]*)+)")
+PART_RECIPE = re.compile(r"\t@\$\(([A-Z][A-Z0-9_]*)\)")
+# What such a variable, and COMPOSE under it, must be: an undefined, empty or `true` runner would leave its part green.
+LANE_COMPOSE = "COMPOSE := docker compose -p shipcheck -f docker-compose.exporters.yml"
+# The two checks are accepted in their known forms only; a new form is red until it is allowed here. A command of
+# check-compose is one script of tools/ with plain words, alone or fed by the Compose configuration.
+CHECK_COMPOSE_LINE = re.compile(r"\t@(?:\$\(COMPOSE\) config \| )?sh tools/[a-z0-9-]+\.sh(?: [A-Za-z0-9_.-]+)*")
+# check-help, word for word; only the list of target names may change.
+CHECK_HELP_RECIPE = re.compile("\n".join((
+    re.escape("\t@out=\"$$($(MAKE) --no-print-directory help)\" || exit 1; \\"),
+    re.escape("\tfor name in") + r"(?: [a-z][a-z0-9-]*)+" + re.escape("; do \\"),
+    re.escape("\t  printf '%s\\n' \"$$out\" | grep -q \"^  $$name \" || "
+              "{ echo \"make help does not name the target $$name\" >&2; exit 1; }; \\"),
+    re.escape("\tdone"),
+)))
+
+
+def make_rules(makefile, target):
+    """(rest of the rule line, recipe lines) of every rule that names `target`."""
+    rules = re.findall(rf"(?m)^(?:[\w.%-]+[ \t]+)*{re.escape(target)}(?:[ \t]+[\w.%-]+)*[ \t]*::?(?!=)(.*)\n"
+                       r"((?:(?:\t|#).*\n|\n)*)", makefile)
+    # A commented-out command (`#<tab>...` or `# $(...)`) stays a recipe line, so that the shapes refuse it.
+    return [(rest, re.findall(r"(?m)^(?:\t|#\t|#[ \t]*[@+-]*\$\().*$", body)) for rest, body in rules]
+
+
+def assignments(makefile, name):
+    """Every line outside recipes and comments that names a variable other than by reading it: `:=`, `define`, `eval` and so on."""
+    return [line for line in makefile.split("\n")
+            if not line.startswith(("\t", "#")) and re.search(rf"(?<!\$\()(?<![\w.]){name}(?!\w)", line)]
+
+
+def one_recipe(makefile, target):
+    """The recipe lines of the only rule of `target`; None when there is not exactly one plain rule."""
+    rules = make_rules(makefile, target)
+    if len(rules) != 1 or rules[0][0].strip():
+        return None
+    return rules[0][1]
+
+
+def exporter_split_problems(lane, root, workflow):
+    """Why the jobs of the Exporters workflow are not exactly the prerequisites of `test` in exporters/Makefile (X30)."""
+    # Every rule that names `test`, not only the first: make adds up the prerequisites of all of them.
+    rules = re.findall(r"(?m)^(?:[\w.-]+[ \t]+)*test(?:[ \t]+[\w.-]+)*[ \t]*::?(?!=)((?:.*\\\n)*.*)\n((?:\t.*\n)*)",
+                       lane)
+    problems = [] if len(rules) == 1 else [f"{len(rules)} rules name `test`: keep its parts in one rule"]
+    wanted = [part for prerequisites, _ in rules for part in prerequisites.replace("\\\n", " ").split()]
+    if any(recipe for _, recipe in rules):
+        problems.append("`test` has a recipe, which no job can be seen to run")
+    for line in re.findall(r"(?m)^ *(?:- )?(?:if|continue-on-error|shell|env|defaults|working-directory):.*$", workflow):
+        problems.append(f"{line.strip()}: a step could be skipped, changed or left green")
+    if re.search(r"(?m)^\.IGNORE\b", lane + "\n" + root):
+        problems.append(".IGNORE: a red part would be green")
+    for name in (r"\.ONESHELL", r"\.SHELLFLAGS", "SHELL", "MAKEFLAGS"):
+        for line in assignments(lane, name) + assignments(root, name):
+            problems.append(f"{line}: it changes how a recipe runs or fails")
+    for line in re.findall(r"(?m)^[ \t]*[-s]?include\b.*$", lane):
+        problems.append(f"{line}: the lane's variables must all be in exporters/Makefile")
+    if assignments(lane, "COMPOSE") != [LANE_COMPOSE]:
+        problems.append("COMPOSE: not the one definition of the lane's Compose command")
+
+    for line in re.findall(r"(?m)^ *(?:- )?run:.*$", workflow):
+        step = re.fullmatch(r"        run: make (info|test-exporters-[a-z-]+)", line)
+        if not step:
+            problems.append(f"{line.strip()}: not a plain `run: make <job target>` step")
+        elif step.group(1) != "info":
+            recipe = one_recipe(root, step.group(1))
+            if recipe is None or len(recipe) != 1 or not JOB_RECIPE.fullmatch(recipe[0]):
+                problems.append(f"{step.group(1)}: its recipe is not the one call of the lane's parts")
+
+    for part in wanted:
+        recipe = one_recipe(lane, part)
+        if part.startswith("test-"):
+            runs = [PART_RECIPE.fullmatch(line) for line in recipe or []]
+            plain = runs and all(runs)
+            for name in (run.group(1) for run in runs if run):
+                defined = assignments(lane, name)
+                if len(defined) != 1 or not re.fullmatch(rf"{name} := \$\(COMPOSE\) run --rm -T [a-z0-9-]+", defined[0]):
+                    problems.append(f"{part}: {name} is not defined once as a `$(COMPOSE) run` of the lane")
+        else:
+            lines = [line for line in recipe or [] if not re.match(r"#|\t[@+ \t-]*#", line)]  # comments run nothing
+            if part == "check-compose":
+                plain = lines and all(CHECK_COMPOSE_LINE.fullmatch(line) for line in lines)
+            else:  # any other part that is not `test-*` must be check-help, or it is red
+                plain = part == "check-help" and CHECK_HELP_RECIPE.fullmatch("\n".join(lines))
+        if not plain:
+            problems.append(f"{part}: its recipe in exporters/Makefile runs nothing or can hide a failure")
+
+    # Every line of every step, whatever its form (`run:`, `- run:`, a block); comments and names run nothing.
+    called = []
+    script = "\n".join(line for line in workflow.split("\n") if not re.match(r" *(#|(- )?name:)", line))
+    for arguments in re.findall(r"(?<![\w-])make[ \t]+([^\n;&|]*)", script):
+        words = arguments.split()
+        direct = "exporters" in words  # make -C exporters <targets>
+        for word in words[words.index("exporters") + 1 if direct else 0:]:
+            if word in ("test", "test-exporters"):
+                called += wanted
+            elif direct:
+                called += [] if word.startswith("-") else [word]
+            else:
+                for _, recipe in make_rules(root, word):
+                    for match in filter(None, map(JOB_RECIPE.fullmatch, recipe)):
+                        called += match.group(1).split()
+    for part in sorted(set(wanted) | set(called)):
+        if (wanted.count(part), called.count(part)) != (1, 1):
+            problems.append(f"{part}: {wanted.count(part)} time(s) in `test`, {called.count(part)} in the jobs")
+    return problems
+
+
 class WorkflowRules(unittest.TestCase):
     def test_workflows_exist_for_every_lane_and_for_infra(self):
         names = {path.stem for path in WORKFLOWS}
@@ -123,19 +239,108 @@ class WorkflowRules(unittest.TestCase):
                 paths = set(trigger_paths(text, "push"))
                 self.assertIn(f"{lane}/**", paths)
                 self.assertTrue(COMMON_PATHS <= paths, COMMON_PATHS - paths)
-                self.assertIn(f"run: make {target}\n", text)
+                if lane != "exporters":  # X30: split into jobs, see test_the_exporter_jobs_run_every_part_of_the_lane_test_once
+                    self.assertIn(f"run: make {target}\n", text)
 
     def test_exporters_lane_is_in_the_root_makefile(self):
         # X19, DECISIONS.md #51: the one lane added to LANES after #21, so test, version and the licence check include it.
         make = (ROOT / "Makefile").read_text(encoding="utf-8")
         self.assertRegex(make, r"(?m)^LANES := backend frontend desktop exporters$")
 
-    def test_the_exporters_step_names_both_engines_not_only_godot(self):
-        # X22, X26, X27, X28, X29: `make test-exporters` runs the Godot 4, Godot 3, Unity Core, Unreal Core, Ren'Py and MonoGame tests, so the step name says so.
-        text = (ROOT / ".github" / "workflows" / "exporters.yml").read_text(encoding="utf-8")
-        self.assertIn("      - name: Exporters tests in Docker (Godot 4, Godot 3, Unity Core, Unreal Core, Ren'Py and MonoGame)\n        run: make test-exporters\n", text)
-        self.assertNotIn("Godot and Unity", text)
-        self.assertNotIn("Godot headless", text)
+    def test_the_exporter_jobs_run_every_part_of_the_lane_test_once(self):
+        # X30: the four jobs together are `make test-exporters`; no part is lost or run twice.
+        self.assertEqual(exporter_split_problems(*exporter_split_files()), [])
+
+    def test_the_exporter_split_check_fails_when_a_tree_is_added_dropped_or_run_twice(self):
+        lane, root, workflow = exporter_split_files()
+        rule = re.search(r"(?m)^test:.*$", lane).group(0)  # the mutations of the lane change this line only
+
+        def mutated(new):
+            return lane.replace(f"\n{rule}\n", f"\n{new}\n")
+
+        def after_renpy(extra):
+            line = "        run: make test-exporters-renpy\n"
+            return workflow.replace(line, line + extra)
+
+        call = "$(MAKE) -k --no-print-directory -C exporters test-renpy"
+
+        def renpy_job(line):
+            return root.replace(f"\t@{call}\n", f"\t{line}\n")
+
+        def part(old, new):
+            return lane.replace(old + "\n", new + "\n", 1)
+
+        def variable(name, new):
+            return re.sub(rf"(?m)^{name} :=.*$", lambda _: new, lane)
+
+        def renpy_step(new):
+            return workflow.replace("run: make test-exporters-renpy\n", new + "\n")
+
+        cases = {
+            "added": (mutated(rule + " test-love"), root, workflow, "test-love"),
+            "dropped from the lane": (mutated(rule.replace(" test-unreal", "")), root, workflow, "test-unreal"),
+            "dropped from a job": (lane, root.replace("test-unity test-unreal", "test-unity"), workflow, "test-unreal"),
+            "twice": (lane, root.replace("test-monogame test-fna", "test-monogame test-fna test-renpy"), workflow, "test-renpy"),
+            "a job gone": (lane, root, workflow.replace("        run: make test-exporters-renpy\n", ""), "test-renpy"),
+            "a recipe in test": (mutated(rule + "\n\t@$(LOVE)"), root, workflow, "recipe"),
+            "a second test rule": (mutated(rule + "\ntest: test-love"), root, workflow, "rule"),
+            "again in a run block": (lane, root, after_renpy("      - run: |\n          make test-exporters-renpy\n"), "test-renpy"),
+            "again through the lane": (lane, root, after_renpy("      - run: make -C exporters test-renpy\n"), "test-renpy"),
+            "the whole lane again": (lane, root, after_renpy("      - run: make test-exporters\n"), "test-godot"),
+            "a step that may fail": (lane, root, after_renpy("        continue-on-error: true\n"), "continue-on-error"),
+            "a step that may be skipped": (lane, root, after_renpy("        if: false\n"), "if:"),
+            "a commented-out root recipe": (lane, renpy_job("@# " + call), workflow, "test-renpy"),
+            "a root recipe that ignores errors": (lane, renpy_job("-@" + call), workflow, "test-exporters-renpy"),
+            "an echoed root recipe": (lane, renpy_job("@echo " + call), workflow, "test-renpy"),
+            "a root recipe with || true": (lane, renpy_job("@" + call + " || true"), workflow, "test-exporters-renpy"),
+            "a root recipe with ; true": (lane, renpy_job("@" + call + "; true"), workflow, "test-exporters-renpy"),
+            "make replaced for one job": (lane, root + "test-exporters-renpy: MAKE := true\n", workflow, "test-exporters-renpy"),
+            "errors ignored everywhere": (lane, root + ".IGNORE:\n", workflow, ".IGNORE"),
+            "a commented-out lane recipe": (part("@$(RENPY)", "@# $(RENPY)"), root, workflow, "test-renpy"),
+            "a lane recipe line commented at column 0": (part("\t@$(RENPY)", "#\t@$(RENPY)"), root, workflow, "test-renpy"),
+            "a lane part with no command left": (part("\t@$(UNREAL)", "#\t@$(UNREAL)"), root, workflow, "test-unreal"),
+            "a lane part that ignores errors": (part("@$(FNA)", "-@$(FNA)"), root, workflow, "test-fna"),
+            "a lane part with || true": (part("@$(FNA)", "@$(FNA) || true"), root, workflow, "test-fna"),
+            "a lane check that ignores errors": (part("@sh tools/check-curl-retry.sh selftest", "-@sh tools/check-curl-retry.sh selftest"),
+                                                 root, workflow, "check-compose"),
+            **{f"a lane check followed by {tail}": (part("@sh tools/check-curl-retry.sh selftest",
+                                                         f"@sh tools/check-curl-retry.sh selftest{tail}"), root, workflow, "check-compose")
+               for tail in ("; echo done", "; exit 0", " | cat", " &", " || echo", " > /dev/null", " $(true)", " && true")},
+            **{f"check-help followed by {tail}": (part("\tdone", f"\tdone{tail}"), root, workflow, "check-help")
+               for tail in ("; echo done", "; exit 0", " | cat", " &", " || echo")},
+            "check-help whose test cannot fail": (part("exit 1; }; \\", "exit 0; }; \\"), root, workflow, "check-help"),
+            "a lane part with a misspelt runner": (part("\t@$(GODOT)", "\t@$(GODTO)"), root, workflow, "GODTO"),
+            "an empty runner": (variable("RENPY", "RENPY :="), root, workflow, "RENPY"),
+            "a runner that is true": (variable("RENPY", "RENPY := true"), root, workflow, "RENPY"),
+            "a runner defined again": (lane + "RENPY := true\n", root, workflow, "RENPY"),
+            "a runner redefined for a pattern": (lane + "%: FNA := true\n", root, workflow, "FNA"),
+            "a runner redefined by eval": (lane + "$(eval UNITY = true)\n", root, workflow, "UNITY"),
+            "a runner defined by define": (lane + "define UNREAL\ntrue\nendef\n", root, workflow, "UNREAL"),
+            "a Compose command that runs nothing": (variable("COMPOSE", "COMPOSE := true"), root, workflow, "COMPOSE"),
+            "an included file": (lane + "include other.mk\n", root, workflow, "include"),
+            **{f"{line} in the {where} Makefile": (lane + (line + "\n") * (where == "lane"),
+                                                  root + (line + "\n") * (where == "root"), workflow, line.split()[0].rstrip(":"))
+               for where in ("lane", "root")
+               for line in (".ONESHELL:", ".SHELLFLAGS := -c", "SHELL := true", "override SHELL = true", "MAKEFLAGS += -n")},
+            "an echoed step": (lane, root, renpy_step("run: echo make test-exporters-renpy"), "run:"),
+            "a step with || true": (lane, root, renpy_step("run: make test-exporters-renpy || true"), "run:"),
+            "a step with another shell": (lane, root, after_renpy("        shell: echo {0}\n"), "shell:"),
+        }
+        for name, (lane_text, root_text, workflow_text, word) in cases.items():
+            with self.subTest(name):
+                self.assertNotEqual((lane_text, root_text, workflow_text), (lane, root, workflow), "the mutation changed nothing")
+                self.assertIn(word, " ".join(exporter_split_problems(lane_text, root_text, workflow_text)))
+
+    def test_the_exporter_jobs_are_named_after_their_target_and_stay_within_45_minutes(self):
+        workflow = exporter_split_files()[2]
+        found = jobs(workflow)
+        self.assertEqual(list(found), ["godot", "unity-unreal", "renpy", "monogame-fna"])
+        for job, body in found.items():
+            with self.subTest(job=job):
+                self.assertIn(f"    name: make test-exporters-{job}\n", body)
+                self.assertIn(f"        run: make test-exporters-{job}\n", body)
+                self.assertLessEqual(int(re.search(r"(?m)^    timeout-minutes: (\d+)$", body).group(1)), 45)
+                self.assertNotRegex(body, r"(?m)^ +(?:- )?(needs|if|continue-on-error):")  # job or step
 
     def test_each_lane_runs_when_a_contract_or_input_it_consumes_changes(self):
         for lane, required in LANE_INPUTS.items():
@@ -170,6 +375,7 @@ class WorkflowRules(unittest.TestCase):
                 # Performance Budget captures and of the Audio Cues logs (test_perf_samples.py and test_audio_samples.py compare the generated
                 # files with their section 8).
                 self.assertTrue({"docs/manifest.md", "docs/performance-budget.md", "docs/audio-cues.md", "docs/ui-contrast.md", "docs/layout-stress.md", "docs/session-stability.md", "desktop/README.md"} <= paths, paths)
+                self.assertIn("exporters/Makefile", paths)  # X30: a tree added there must run the guard of the exporter jobs
         self.assertEqual(trigger_paths(infra, "push"), trigger_paths(infra, "pull_request"))
         licenses = (ROOT / ".github" / "workflows" / "licenses.yml").read_text(encoding="utf-8")
         self.assertIn("run: make -k license-check notices-check\n", licenses)

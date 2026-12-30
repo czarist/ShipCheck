@@ -26,14 +26,14 @@ EXPECTATIONS = "expectations.json"
 MAX_MEMBERS = 2000
 MAX_BYTES = 64 * 1024 * 1024
 TAMPERED_SUFFIX = "-tampered"
-# The folders of the samples volume the import may replace: the Godot 4 fixture and, X26, the Godot 3 one and, X27, the scripted Unreal one, X28, the Ren'Py one and, X29, the MonoGame one (each its own tree).
-DEST_NAMES = ("exporters", "exporters-godot3", "exporters-unreal", "exporters-renpy", "exporters-monogame")
+# The folders of the samples volume the import may replace: the Godot 4 fixture and, X26, the Godot 3 one and, X27, the scripted Unreal one, X28, the Ren'Py one and, X29, the MonoGame one and, X30, the FNA one (each its own tree).
+DEST_NAMES = ("exporters", "exporters-godot3", "exporters-unreal", "exporters-renpy", "exporters-monogame", "exporters-fna")
 # X28: the coverage policy belongs to the TREE, not to the fixture: the modules a destination may leave out (`notFed`), exactly.
-# Godot 4, Godot 3 and Unreal feed all seven; Ren'Py feeds five (docs/exporters.md EX-43: no frame cost, no gamepad axes) and
-# X29: MonoGame five too (no marks API for the two UI formats yet, task E53).
+# Godot 4, Godot 3, Unreal and, since E53 (X30), MonoGame and FNA feed all seven; Ren'Py feeds five (docs/exporters.md EX-43: no
+# frame cost, no gamepad axes).
 # A fixture that names other modules, more or fewer, or any for another tree, is refused by the import and by the smoke.
 ALLOWED_NOT_FED = {"exporters": (), "exporters-godot3": (), "exporters-unreal": (), "exporters-renpy": ("input_sequence", "performance_budget"),
-                   "exporters-monogame": ("layout_stress", "ui_contrast")}
+                   "exporters-monogame": (), "exporters-fna": ()}
 # The module folders `make -C exporters fixture` writes (the module ids), in the order of docs/exporters.md.
 MODULES = ("build_integrity", "performance_budget", "session_stability", "input_sequence", "audio_cues", "ui_contrast", "layout_stress")
 

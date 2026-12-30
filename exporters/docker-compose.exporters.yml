@@ -276,7 +276,8 @@ services:
         source: ./dist
         target: /dist
 
-  # `make -C exporters version`: writes SHIPCHECK_VERSION into the plugin's version script, nothing else.
+  # `make -C exporters version`: writes SHIPCHECK_VERSION into the version files below, nothing else. The script
+  # expects every one of them (E57): a new file is added both here and to its list.
   exporters-version:
     <<: *godot
     user: "${EXPORTERS_UID:-1000}:${EXPORTERS_GID:-1000}"
@@ -417,7 +418,7 @@ services:
       - /home/ubuntu:mode=1777
     restart: "no"
     entrypoint: ["/bin/sh", "/repo/exporters/xna/tools/fixture.sh", "/dist/fixture-monogame"]
-    volumes:
+    volumes: &xna-fixture-volumes
       - type: bind
         source: ./xna
         target: /repo/exporters/xna
@@ -521,7 +522,7 @@ services:
       - /full:size=8m,mode=1777
     restart: "no"
     entrypoint: ["/bin/sh", "/repo/exporters/xna/tools/run-tests.sh"]
-    volumes:
+    volumes: &xna-test-volumes
       - type: bind
         source: ../docs
         target: /repo/docs
@@ -572,11 +573,56 @@ services:
         bind:
           create_host_path: false
       - type: bind
+        source: ./unreal/fixture/godot48
+        target: /repo/exporters/unreal/fixture/godot48
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
         source: ../VERSION
         target: /repo/VERSION
         read_only: true
         bind:
           create_host_path: false
+
+  # `make -C exporters test-fna` (E52): the FNA side of the same exporter (xna/tools/run-tests-fna.sh), in its own image with
+  # FNA 26.12's source and SDL3, FNA3D and FAudio built from source (xna/Dockerfile.fna). No network. Same mounts as
+  # exporters-monogame.
+  exporters-fna:
+    build: &fna-build
+      context: ./xna
+      dockerfile: Dockerfile.fna
+    image: shipcheck-exporters-fna:26.12
+    user: "1000:1000"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:mode=1777,exec
+      - /home/ubuntu:mode=1777
+    restart: "no"
+    entrypoint: ["/bin/sh", "/repo/exporters/xna/tools/run-tests-fna.sh"]
+    volumes: *xna-test-volumes
+
+  # `make -C exporters fixture-fna` (E52): the fixture game's exports written inside a real FNA game, in
+  # exporters/dist/fixture-fna/ (xna/tools/fixture.sh ... fna). Same mounts as exporters-fixture-monogame.
+  exporters-fixture-fna:
+    build: *fna-build
+    image: shipcheck-exporters-fna:26.12
+    user: "${EXPORTERS_UID:-1000}:${EXPORTERS_GID:-1000}"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:mode=1777,exec
+      - /home/ubuntu:mode=1777
+    restart: "no"
+    entrypoint: ["/bin/sh", "/repo/exporters/xna/tools/fixture.sh", "/dist/fixture-fna", "fna"]
+    volumes: *xna-fixture-volumes
 
   # `make -C exporters unity-meta` (E9): writes the .meta file of every file and folder of the Unity package (guid = MD5 of the path).
   exporters-unity-meta:

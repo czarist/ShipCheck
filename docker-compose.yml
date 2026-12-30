@@ -94,6 +94,13 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      # The parts of the exporters lane's `test`, read (never changed) by the test of the Exporters workflow's jobs (X30).
+      - type: bind
+        source: ./exporters/Makefile
+        target: /repo/exporters/Makefile
+        read_only: true
+        bind:
+          create_host_path: false
       # The exit-code table of the desktop lane, read (never changed) by the test of smoke-external.sh.
       - type: bind
         source: ./desktop/README.md

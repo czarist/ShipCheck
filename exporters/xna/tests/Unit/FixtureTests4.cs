@@ -22,6 +22,33 @@ namespace ShipCheck.Exporters.Tests
 
         private static string Version() { return Env.Read(Env.Repo + "/VERSION").Trim(); }
 
+#if SHIPCHECK_FNA
+        private const string Exporter = "shipcheck-fna ", EngineLabel = ", \"engine\": \"fna 26\\.12\"";
+#else
+        private const string Exporter = "shipcheck-monogame ", EngineLabel = ", \"engine\": \"monogame 3\\.8\\.6\\.[0-9]+\"";
+#endif
+
+        /// <summary>
+        /// The sample the file must be. The data are the same for both frameworks but for the draw calls, which FNA does
+        /// not count (15.4): its performance capture is the sample without that column.
+        /// </summary>
+        private static string Sample(string name)
+        {
+            var text = Env.Read(Env.Conformance + "/" + name + ".expected.json");
+#if SHIPCHECK_FNA
+            if (name.StartsWith("performance-budget/", StringComparison.Ordinal))
+            {
+                var metrics = "\"metrics\": [\"drawCalls\", \"memoryBytes\"]";
+                Assert.Contains(metrics, text);
+                text = text.Replace(metrics, "\"metrics\": [\"memoryBytes\"]");
+                var row = new Regex(@"^(\s*\[[0-9]+, ?[0-9]+), ?[0-9]+(, ?[0-9]+\],?)$", RegexOptions.Multiline);
+                Assert.True(row.Matches(text).Count > 3000, "the rows of the sample were not found");
+                text = row.Replace(text, "$1$2");
+            }
+#endif
+            return text;
+        }
+
         private static object Json(string path)
         {
             var parsed = Model.FromJson(Env.Read(path));
@@ -33,10 +60,10 @@ namespace ShipCheck.Exporters.Tests
         private static string AsSample(string path, bool engine)
         {
             var text = Env.Read(path);
-            var signature = "\"x-exporter\": \"shipcheck-monogame " + Version() + "\",\n";
+            var signature = "\"x-exporter\": \"" + Exporter + Version() + "\",\n";
             Assert.Single(Regex.Matches(text, Regex.Escape(signature)));
             text = text.Replace(signature, "");
-            var label = new Regex(", \"engine\": \"monogame 3\\.8\\.6\\.[0-9]+\"");
+            var label = new Regex(EngineLabel);
             Assert.Equal(engine ? 1 : 0, label.Matches(text).Count);
             return label.Replace(text, "");
         }
@@ -49,7 +76,24 @@ namespace ShipCheck.Exporters.Tests
         [InlineData("audio_cues/session-001.audio-cues.json", "audio-cues/broken", true)]
         public void A_capture_is_the_bytes_of_its_sample(string file, string sample, bool engine)
         {
-            Assert.Equal(Env.Read(Env.Conformance + "/" + sample + ".expected.json"), AsSample(Out + "/" + file, engine));
+            Assert.Equal(Sample(sample), AsSample(Out + "/" + file, engine));
+        }
+
+        /// <summary>
+        /// The marks of the fixture carry what Godot 4.8 laid out for its fixture: the two files are Godot's but for the
+        /// signature and the engine label.
+        /// </summary>
+        [Theory]
+        [InlineData("ui_contrast/fixture-default-001.ui-contrast.json", "ui-contrast.json")]
+        [InlineData("layout_stress/fixture-001.layout-stress.json", "layout-stress.json")]
+        public void E53_a_ui_file_is_the_godot_fixtures(string file, string godot)
+        {
+            var wanted = Env.Read(Env.Repo + "/exporters/unreal/fixture/godot48/" + godot);
+            var signature = new Regex("\"x-exporter\": \"shipcheck-godot [0-9.]+\",\n");
+            var label = new Regex(", \"engine\": \"godot 4\\.8 stable\"");
+            Assert.Single(signature.Matches(wanted));
+            Assert.Single(label.Matches(wanted));
+            Assert.Equal(label.Replace(signature.Replace(wanted, ""), ""), AsSample(Out + "/" + file, true));
         }
 
         [Fact]
@@ -70,15 +114,32 @@ namespace ShipCheck.Exporters.Tests
             var ours = (Obj)Json(Out + "/expectations.json");
             var godot = (Obj)((Obj)Json(Env.Repo + "/exporters/godot/fixture-project/expectations.json"))["modules"];
             var modules = (Obj)ours["modules"];
-            var fed = new[] { "audio_cues", "build_integrity", "input_sequence", "performance_budget", "session_stability" };
+            var fed = new[] { "audio_cues", "build_integrity", "input_sequence", "layout_stress", "performance_budget", "session_stability", "ui_contrast" };
             Assert.Equal(fed, modules.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray());
-            Assert.Equal(new[] { "layout_stress", "ui_contrast" }, ((Obj)ours["notFed"]).Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray());
+            Assert.False(ours.Has("notFed"));
             foreach (var name in fed)
             {
                 var entry = (Obj)modules[name];
+                // Every file of the fixture has been run through the real backend (X29, X30).
+                var ui = name == "ui_contrast" || name == "layout_stress";
                 Assert.Equal("confirmed", (string)entry["basis"]);
-                entry["basis"] = "document";
-                Assert.True(Deep.Equal(godot[name], entry), name + " is not the Godot fixture's");
+                entry["basis"] = name == "layout_stress" ? "derived" : "document";
+                var wanted = (Obj)godot[name];
+                // A note is for the reader: Godot's name its own tests and task, ours must not.
+                if (ui)
+                {
+                    Assert.DoesNotMatch("E7|X20", (string)entry["note"]);
+                    entry["note"] = wanted["note"];
+                }
+#if SHIPCHECK_FNA
+                // Without the metric the draw-call ceiling has nothing to judge (performance-budget.md 3.2).
+                if (name == "performance_budget")
+                {
+                    var findings = (List<object>)wanted["findings"];
+                    Assert.Equal(1, findings.RemoveAll(x => (string)((Obj)x)["code"] == "performance_budget.draw_calls_over"));
+                }
+#endif
+                Assert.True(Deep.Equal(wanted, entry), name + " is not the Godot fixture's");
                 foreach (string file in (List<object>)entry["files"]) Assert.True(File.Exists(Out + "/" + (string)entry["folder"] + "/" + file), file);
             }
         }
@@ -104,7 +165,7 @@ namespace ShipCheck.Exporters.Tests
         public void No_file_holds_a_machine_path_a_carriage_return_or_a_date()
         {
             var files = Directory.GetFiles(Out, "*.json", SearchOption.AllDirectories).Where(p => !p.EndsWith("expectations.json", StringComparison.Ordinal)).ToList();
-            Assert.Equal(6, files.Count);
+            Assert.Equal(8, files.Count);
             foreach (var path in files)
             {
                 var text = Env.Read(path);

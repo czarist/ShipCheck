@@ -34,8 +34,13 @@ public sealed class FixtureGame : Game
         public string GameFolder { get { return AppContext.BaseDirectory; } }
         public string Engine { get { return FixtureGame.Engine(); } }
         public string Stamp() { return "0"; }
+#if SHIPCHECK_FNA
+        public bool HasDrawCalls { get { return false; } }
+#else
         public bool HasDrawCalls { get { return true; } }
+#endif
         public long DrawCalls() { return 0; }
+        public void BackBuffer(out int width, out int height) { width = 320; height = 180; }
         public long Counter(string source) { return -1; }
         public double Axis(PadAxis axis, PadZone zone, int player) { double value; return Axes.TryGetValue(axis, out value) ? value : 0; }
         public bool Down(string source, int code, int player) { return Held.Contains(source + ":" + code.ToString(CultureInfo.InvariantCulture)); }
@@ -58,7 +63,11 @@ public sealed class FixtureGame : Game
 
     public bool Failed { get { return failed || script != null; } }
 
+#if SHIPCHECK_FNA
+    private static string Engine() { return "fna " + typeof(Game).Assembly.GetName().Version.ToString(2); }
+#else
     private static string Engine() { return "monogame " + typeof(Game).Assembly.GetName().Version; }
+#endif
 
     protected override void Initialize()
     {
@@ -89,6 +98,7 @@ public sealed class FixtureGame : Game
         foreach (var step in Input("a")) yield return step;
         foreach (var step in Input("b")) yield return step;
         foreach (var step in Audio()) yield return step;
+        foreach (var step in Ui()) yield return step;
     }
 
     private Obj Sample(string relative)
@@ -136,7 +146,7 @@ public sealed class FixtureGame : Game
         foreach (string id in scenes) table.Set(id, id);
         var capture = new PerfCapture();
         Refused("performance", capture.Start(new Obj().Set("requested", true).Set("allow_release", true).Set("folder", Folder("performance_budget"))
-            .Set("stem", "session").Set("signature", Signature.Game()).Set("metrics", model["metrics"]).Set("scenes", table).Set("budget", model["budget"])
+            .Set("stem", "session").Set("signature", Signature.Game()).Set("metrics", Metrics(model)).Set("scenes", table).Set("budget", model["budget"])
             .Set("name", ((Obj)model["capture"])["name"]).Set("engine", Engine())));
         var markers = Items(model, "markers");
         var next = 0;
@@ -152,6 +162,16 @@ public sealed class FixtureGame : Game
             if (++done % FramesPerUpdate == 0) yield return true;
         }
         Report("performance", capture.Stop());
+    }
+
+    /// <summary>The sample's metrics; without the draw calls where the framework does not count them (the column is left out).</summary>
+    private static object Metrics(Obj model)
+    {
+#if SHIPCHECK_FNA
+        return new List<object> { PerfCapture.Memory };
+#else
+        return model["metrics"];
+#endif
     }
 
     /// <summary>A session started by its switches (so the stem is the sample's), over the scripted host.</summary>
@@ -250,6 +270,74 @@ public sealed class FixtureGame : Game
             yield return true;
         }
         Report("input " + profile, session.Stop());
+    }
+
+    /// <summary>
+    /// The screens of the Godot fixture (exporters/godot/fixture-project/ui), with its intentional defects, reported
+    /// through the marks API: the ids, colours, sizes and boxes are those Godot 4.8 laid out (the files
+    /// exporters/unreal/fixture/godot48 keeps). Hand-written: no framework lays anything out here.
+    /// </summary>
+    private static void Screens(UiRecorder ui)
+    {
+        const string Dark = "#202020", Black = "#000000", White = "#ffffff", Red = "#ff0000";
+        var menu = ui.Screen("main_menu");
+        menu.Contrast("title", "text", 100, 40, 400, 50, White, Dark, 32, 700);
+        menu.Contrast("error_text", "text", 100, 120, 300, 30, Red, Dark, 16);
+        menu.Contrast("play_border", "component", 100, 180, 200, 60, "#e0e0e0", Dark);
+        menu.Contrast("divider", "component", 100, 260, 400, 4, "#404040", Dark);
+        menu.Layout("title", "text", false, 100, 40, 400, 50, textOverflow: false);
+        menu.Layout("error_text", "text", false, 100, 120, 300, 30, textOverflow: false);
+        var hud = ui.Screen("hud");
+        hud.Contrast("danger_label", "text", 40, 40, 200, 30, Red, Black, 18);
+        hud.Contrast("health_icon", "component", 40, 90, 32, 32, Red, "#004000");
+        hud.Layout("danger_label", "text", false, 40, 40, 200, 30, textOverflow: false);
+        var settings = ui.Screen("settings");
+        settings.Contrast("label_hint", "text", 100, 40, 300, 30, "#777777", White, 16);
+        settings.Contrast("label_ok", "text", 100, 90, 300, 30, "#767676", White, 16);
+        settings.Contrast("caption_large", "text", 100, 140, 400, 50, "#959595", White, 24);
+        settings.Contrast("old_logo", "exempt", 100, 220, 64, 64);
+        settings.Layout("label_hint", "text", false, 100, 40, 300, 30, textOverflow: false);
+        settings.Layout("label_ok", "text", false, 100, 90, 300, 30, textOverflow: false);
+        settings.Layout("caption_large", "text", false, 100, 140, 400, 50, textOverflow: false);
+        var stress = ui.Screen("stress");
+        stress.Contrast("overflow_title", "exempt", 400, 100, 120, 24);
+        stress.Layout("overflow_title", "text", false, 400, 100, 120, 24, textOverflow: true);
+        stress.Layout("item_icon", "image", false, 1240, 100, 100, 100);
+        stress.Layout("clipper", "container", false, 20, 400, 200, 100, clip: true);
+        stress.Layout("inner_button", "button", true, 170, 410, 200, 40, parent: "clipper");
+        stress.Layout("heal_button", "button", true, 500, 600, 100, 48);
+        stress.Layout("buff_button", "button", true, 560, 600, 100, 48);
+        stress.Layout("menu_button", "button", true, 900, 600, 80, 20);
+        stress.Layout("mute_button", "button", true, 1000, 600, 10, 10);
+        stress.Layout("use_button", "button", true, 1300, 600, 120, 56);
+    }
+
+    private IEnumerable<bool> Ui()
+    {
+        var host = new ScriptedHost();
+        var folder = Folder("ui");
+        var session = ShipCheckSession.Over(host, new ShipCheckOptions
+        {
+            AllowCapture = true,
+            DataFolder = folder,
+            Log = line => Console.WriteLine(line),
+            Ui = new Obj().Set("name", "Menu, HUD and settings").Set("stem", "fixture").Set("resolutions", new List<object>
+            {
+                new Obj().Set("width", 1280L).Set("height", 720L), new Obj().Set("width", 3440L).Set("height", 1440L),
+            }),
+            UiLayout = (width, height, ui) => Screens(ui),
+        });
+        var result = session.ExportUi();
+        Console.WriteLine("fixture-ui: ok=" + result.Ok + " files=" + result.Paths.Count + " notes=" + result.Notes.Count);
+        if (!result.Ok || result.Paths.Count != 2 || result.Notes.Count != 0) failed = true;
+        // One folder per module, as the other fixtures.
+        foreach (var path in result.Paths)
+        {
+            var module = path.EndsWith(".ui-contrast.json", StringComparison.Ordinal) ? "ui_contrast" : "layout_stress";
+            File.Move(path, Folder(module) + "/" + Path.GetFileName(path));
+        }
+        Directory.Delete(folder);
+        yield return true;
     }
 
     private IEnumerable<bool> Audio()

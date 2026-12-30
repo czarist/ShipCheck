@@ -82,7 +82,7 @@ def exporter_note(version):
     The Godot 3 line says only what is tested: Godot 3.6.3 (EX-17, DECISIONS.md #55).
     The Unreal line carries the label of docs/exporters.md 13: source only, built with the reader's own engine.
     The Ren'Py line carries the EX-47 label of docs/exporters.md 14.
-    The MonoGame line carries the EX-62 label of docs/exporters.md 15 as far as it has shipped: FNA (E52) and the UI formats (E53) are not in it."""
+    The MonoGame line carries the EX-62 label of docs/exporters.md 15 as far as it has shipped: MonoGame and FNA (E52), all seven formats (E53)."""
     return (f"Godot exporter plugin: `shipcheck-godot-{version}.zip` (unzip into a Godot project; "
             "checksum in `SHA256SUMS.txt`).\n\n"
             f"Godot 3 exporter plugin: `shipcheck-godot3-{version}.zip` (unzip into a Godot 3 project; tested on Godot 3.6.3 only, 3.0 to 3.5 and 3.7 are not tested; "
@@ -92,9 +92,9 @@ def exporter_note(version):
             f"Ren'Py exporter plugin: `shipcheck-renpy-{version}.zip` (unzip into your project's `game` folder; "
             "Ren'Py 8.6.2 tested in CI on Linux x86_64 (headless); Windows, macOS, a real GPU or audio device and other versions not tested; "
             "checksum in `SHA256SUMS.txt`).\n\n"
-            f"MonoGame exporter: `shipcheck-monogame-{version}.zip` (source zip: add the project in its `shipcheck` folder to your game; "
-            "writes five formats, without UI contrast and layout stress; FNA is not in it. "
-            "MonoGame 3.8.6.1 DesktopGL tested in CI on Linux x86_64, headless, on .NET 8 and 11 runtimes; "
+            f"MonoGame and FNA exporter: `shipcheck-monogame-{version}.zip` (source zip: add the project of your framework, in its `shipcheck` folder, to your game; "
+            "writes all seven formats; the UI contrast and layout stress files hold only the elements the game reports. "
+            "MonoGame 3.8.6.1 DesktopGL and FNA 26.12 tested in CI on Linux x86_64, headless, on .NET 8 and 11 runtimes; "
             "Windows, macOS, a real GPU, audio device or gamepad and other versions not tested; "
             "checksum in `SHA256SUMS.txt`).\n\n"
             f"Unity exporter package: `shipcheck-unity-{version}.tgz` (Unity Package Manager tarball; checksum in "

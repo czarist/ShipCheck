@@ -21,6 +21,8 @@ namespace ShipCheck.Exporters.Xna
         string Engine { get; }
         /// <summary>The wall clock, in a file name only.</summary>
         string Stamp();
+        /// <summary>The size of the back buffer in pixels, for the UI exports.</summary>
+        void BackBuffer(out int width, out int height);
         /// <summary>False on a framework with no draw counter: the metric is then left out.</summary>
         bool HasDrawCalls { get; }
         /// <summary>The draw calls since the last present.</summary>

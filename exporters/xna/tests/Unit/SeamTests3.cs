@@ -10,7 +10,8 @@ using Xunit;
 namespace ShipCheck.Exporters.Tests
 {
     /// <summary>
-    /// Level 3 (docs/exporters.md 15.6): the game of tests/SeamGame in the real MonoGame framework, under Xvfb and the
+    /// Level 3 (docs/exporters.md 15.6): the game of tests/SeamGame in the real framework (MonoGame, or FNA in the build
+    /// with SHIPCHECK_FNA), under Xvfb and the
     /// software renderer, on the .NET 8.0 and 11 runtimes. run-tests.sh runs it apart from level 1, with the built game
     /// in SHIPCHECK_SEAM_GAME. Nothing is asserted about how fast the machine is, only that the deliberate 150 ms frame is
     /// at least that long.
@@ -19,6 +20,14 @@ namespace ShipCheck.Exporters.Tests
     public class SeamTests3
     {
         private static readonly string Game = Environment.GetEnvironmentVariable("SHIPCHECK_SEAM_GAME") ?? "";
+
+#if SHIPCHECK_FNA
+        private const string Exporter = "shipcheck-fna ", Engine = "fna 26.12";
+        private static readonly bool DrawCalls = false;  // FNA has no counter: the column is absent, never zero
+#else
+        private const string Exporter = "shipcheck-monogame ", Engine = "monogame 3.8.6.1";
+        private static readonly bool DrawCalls = true;
+#endif
 
         private sealed class Run
         {
@@ -85,6 +94,31 @@ namespace ShipCheck.Exporters.Tests
             Assert.Empty(files.Where(name => name.EndsWith(Core.Capture.Spool.Suffix, StringComparison.Ordinal)));
         }
 
+        /// <summary>The end of the process from a UI callback: it ends (the run is limited), and no file is left, UI or capture.</summary>
+        [Theory]
+        [InlineData("8")]
+        [InlineData("11")]
+        public void E53_Environment_Exit_from_a_ui_callback_ends_the_game_without_files(string runtime)
+        {
+            var run = Play(runtime, "exit-ui");
+            Assert.DoesNotContain("seam: ui ok=", run.Output);
+            Assert.DoesNotContain(Files(run.Folder), name => name.EndsWith(".json", StringComparison.Ordinal));
+        }
+
+        /// <summary>Disposing from a UI callback: the captures are written, and the export then finishes whole.</summary>
+        [Theory]
+        [InlineData("8")]
+        [InlineData("11")]
+        public void E53_disposing_from_a_ui_callback_writes_the_captures_and_the_whole_export(string runtime)
+        {
+            var run = Play(runtime, "dispose-ui");
+            Assert.Contains("seam: ui ok=True files=2 running=False", run.Output);
+            var files = Files(run.Folder);
+            Assert.Equal(6, files.Count(name => name.EndsWith(".json", StringComparison.Ordinal)));
+            Assert.DoesNotContain(files, name => name.EndsWith(Core.Capture.Spool.Suffix, StringComparison.Ordinal));
+            Assert.Equal(2, ((List<object>)Read(run.Folder, LayoutStress.Suffix, LayoutStress.Validate, run)["layouts"]).Count);
+        }
+
         private static readonly Dictionary<string, Run> FullRuns = new Dictionary<string, Run>();
 
         /// <summary>The `full` game of a runtime, played once; the tests of one class never run at the same time.</summary>
@@ -117,7 +151,7 @@ namespace ShipCheck.Exporters.Tests
             Assert.True(parsed.Ok);
             Assert.Empty(validate(parsed.Value));
             var model = (Obj)parsed.Value;
-            Assert.Equal("shipcheck-monogame " + Core.Version.Value, model["x-exporter"]);
+            Assert.Equal(Exporter + Core.Version.Value, model["x-exporter"]);
             return model;
         }
 
@@ -137,19 +171,23 @@ namespace ShipCheck.Exporters.Tests
 
             var perf = Read(run.Folder, PerformanceBudget.Suffix, PerformanceBudget.Validate, run);
             Assert.Equal(new object[] { "menu", "level_1" }, (List<object>)perf["scenes"]);
-            Assert.Equal(new object[] { "drawCalls", "memoryBytes" }, (List<object>)perf["metrics"]);
-            Assert.Equal("monogame 3.8.6.1, memory: working set", ((Obj)perf["capture"])["engine"]);
+            var metrics = DrawCalls ? new object[] { "drawCalls", "memoryBytes" } : new object[] { "memoryBytes" };
+            Assert.Equal(metrics, (List<object>)perf["metrics"]);
+            Assert.Equal(Engine + ", memory: working set", ((Obj)perf["capture"])["engine"]);
             Assert.Equal(30L, N(((Obj)((Obj)perf["budget"])["default"])["minFps"]));
             var frames = Rows(perf["frames"]);
-            // One row per frame drawn after the first, also those drawn after the two cancelled exits.
+            // One row per frame drawn after the first, also those drawn after the two cancelled exits (MonoGame).
             Assert.Equal(119, frames.Count);
+            // Every row has `t`, `ft` and exactly the metrics named: memory is the last.
+            Assert.All(frames, f => Assert.Equal(2 + metrics.Length, f.Length));
             var markers = Rows(perf["markers"]);
             Assert.Equal(new long[] { 0, 1 }, markers.Select(m => N(m[1])));
             // The level starts with frame 41 (row 39), exactly where its seven draw calls start.
             Assert.Equal(N(frames[39][0]), N(markers[1][0]));
-            Assert.Equal(Enumerable.Repeat(4L, 39).Concat(Enumerable.Repeat(7L, 80)), frames.Select(f => N(f[2])));
+            if (DrawCalls) Assert.Equal(Enumerable.Repeat(4L, 39).Concat(Enumerable.Repeat(7L, 80)), frames.Select(f => N(f[2])));
+            else Assert.DoesNotContain("\"drawCalls\"", Env.Read(Assert.Single(Directory.GetFiles(run.Folder, "*" + PerformanceBudget.Suffix))));
             Assert.True(N(frames[59][1]) >= 150000, "the slow frame 61 took " + frames[59][1] + " us");
-            Assert.All(frames, f => Assert.True(N(f[3]) > 16L * 1024 * 1024, "working set " + f[3]));
+            Assert.All(frames, f => Assert.True(N(f[f.Length - 1]) > 16L * 1024 * 1024, "working set " + f[f.Length - 1]));
 
             var stability = Read(run.Folder, SessionStability.Suffix, SessionStability.Validate, run);
             var series = ((List<object>)stability["resources"]).Cast<Obj>().ToDictionary(r => (string)r["id"], r => Rows(r["samples"]));
@@ -205,12 +243,32 @@ namespace ShipCheck.Exporters.Tests
         [InlineData("11")]
         public void Without_AllowCapture_the_switch_and_the_calls_write_nothing(string runtime)
         {
-            var run = Play(runtime, "blocked", "--shipcheck-capture");
+            var run = Play(runtime, "blocked", "--shipcheck-capture", "--shipcheck-ui");
+            Assert.DoesNotContain("seam: ui callback", run.Output);
             Assert.Contains("seam: exit handlers=0", run.Output);
             Assert.Contains("exporter.capture_release_blocked: Nothing is recorded: the game has not set ShipCheckOptions.AllowCapture.", run.Output);
             Assert.Empty(Files(run.Folder));
             Assert.Empty(Directory.GetFileSystemEntries(run.Folder));
             Assert.Empty(Directory.GetFiles(run.Home, "*.json", SearchOption.AllDirectories));
+        }
+
+        [Theory]
+        [InlineData("8", "ui")]
+        [InlineData("11", "ui")]
+        [InlineData("8", "ui-switch")]
+        [InlineData("11", "ui-switch")]
+        public void E53_the_ui_marks_of_a_running_game_become_the_two_files(string runtime, string scenario)
+        {
+            var switched = scenario == "ui-switch";
+            var run = Play(runtime, scenario, switched ? new[] { "--shipcheck-ui" } : new string[0]);
+            Assert.Contains(switched ? "seam: ui callback 800x600" : "seam: ui ok=True", run.Output);
+            var contrast = Read(run.Folder, UiContrast.Suffix, UiContrast.Validate, run);
+            Assert.Equal(Engine, ((Obj)contrast["export"])["engine"]);
+            var layouts = ((List<object>)Read(run.Folder, LayoutStress.Suffix, LayoutStress.Validate, run)["layouts"]).Cast<Obj>()
+                .Select(l => (Obj)l["viewport"]).Select(v => v["width"] + "x" + v["height"]).ToArray();
+            // The back buffer of the game without a layout callback, the sizes of the settings with one.
+            Assert.Equal(switched ? new[] { "640x360", "800x600" } : new[] { "320x180" }, layouts);
+            Assert.Equal(2, Files(run.Folder).Length);
         }
 
         [Theory]
