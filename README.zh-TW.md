@@ -160,7 +160,7 @@ make env     # once: a local .env with a generated session token (never printed)
 make up      # database, backend and frontend dev server in Docker (FRONTEND=0: backend only)
 make samples   # 產生所有模組的範例（在 `make smoke` 之前執行一次；`make samples-export DEST=<folder>` 會複製到主機）
 make smoke   # 對執行中的環境檢查 HTTP、每個模組在其範例上的流程、已發布的連接埠與記錄
-make smoke-exporters   # 將 Godot 4、Godot 3 與 Ren'Py 範例專案以及腳本化 Unreal 範例的匯出器輸出送進執行中環境的每個模組，並與預期結果比較
+make smoke-exporters   # 將 Godot 4、Godot 3 與 Ren'Py 範例專案以及腳本化的 Unreal 與 MonoGame 範例的匯出器輸出送進執行中環境的每個模組，並與預期結果比較
 make test    # fast tests of every part
 make smoke-external EXTERNAL=1   # the real Electron app against the stack (after `make up EXTERNAL=1`, `make frontend-build`, `make desktop-image`)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # every screen of the real app against the real backend and a throwaway database, with screenshots and a video (after `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1`; then `make down EXTERNAL=1 E2E_DB=1`)
