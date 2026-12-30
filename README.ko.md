@@ -160,7 +160,7 @@ make env     # 최초 1회: 생성된 세션 토큰이 들어 있는 로컬 .env
 make up      # Docker에서 데이터베이스, 백엔드, 프론트엔드 개발 서버 실행 (FRONTEND=0: 백엔드만)
 make samples   # 모든 모듈의 샘플 생성 (`make smoke` 전에 1회; `make samples-export DEST=<folder>`는 호스트로 복사)
 make smoke   # 실행 중인 환경의 HTTP, 각 모듈의 샘플 흐름, 게시된 포트 및 로그 점검
-make smoke-exporters   # Godot 4, Godot 3 및 Ren'Py 픽스처 프로젝트와 스크립트로 만든 Unreal 및 MonoGame 픽스처의 익스포터 출력을 실행 중인 환경의 모든 모듈에 통과시켜 기대값과 비교
+make smoke-exporters   # Godot 4, Godot 3 및 Ren'Py 픽스처 프로젝트와 스크립트로 만든 Unreal 및 MonoGame 픽스처의 익스포터 출력을 실행 중인 환경에서 각각이 대상으로 하는 모듈에 통과시켜 기대값과 비교
 make test    # 모든 구성 요소의 빠른 테스트
 make smoke-external EXTERNAL=1   # 스택을 대상으로 한 실제 Electron 앱 (`make up EXTERNAL=1`, `make frontend-build`, `make desktop-image` 이후)
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # 실제 앱의 모든 화면을 실제 백엔드와 일회용 데이터베이스로 점검, 스크린샷 및 동영상 포함 (`make up FRONTEND=0 EXTERNAL=1 E2E_DB=1` 이후; 그다음 `make down EXTERNAL=1 E2E_DB=1`)
