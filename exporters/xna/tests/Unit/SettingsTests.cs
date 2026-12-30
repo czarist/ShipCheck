@@ -86,9 +86,24 @@ namespace ShipCheck.Exporters.Tests
         {
             var folder = Published();
             var settings = folder + ".json";
+            File.WriteAllText(settings, "{\"rules\": [{\"match\": \"Game.dll\", \"group\": \"data\"}, {\"match\": \"Game.dll\", \"group\": \"code\"}]}");
+            var result = Run(folder, settings);
+            Assert.True(result.Code == 0, result.Error);
+            Assert.True(File.Exists(folder + "/" + Manifest.Name));
+            File.Delete(settings);
+            Directory.Delete(folder, true);
+        }
+
+        /// <summary>Quotes, a colon and a brace inside a string are read as text: the refusal is of the value, not of a key.</summary>
+        [Fact]
+        public void A_string_that_looks_like_structure_is_refused_as_a_rules_value()
+        {
+            var folder = Published();
+            var settings = folder + ".json";
             File.WriteAllText(settings, "{\"rules\": [{\"match\": \"Game.dll\", \"group\": \"a:{b\\\"\"}, {\"match\": \"Game.dll\", \"group\": \"code\"}]}");
             var result = Run(folder, settings);
-            Assert.DoesNotContain("\"settings\"", result.Error);
+            Refused(folder, result);
+            Assert.Contains("\"rules\"", result.Error);
             File.Delete(settings);
             Directory.Delete(folder, true);
         }

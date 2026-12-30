@@ -65,7 +65,7 @@ namespace ShipCheck.Exporters.Tests
         }
 
         [Fact]
-        public void The_expectations_are_the_godot_fixtures_marked_as_derived()
+        public void The_expectations_are_the_godot_fixtures_marked_as_confirmed()
         {
             var ours = (Obj)Json(Out + "/expectations.json");
             var godot = (Obj)((Obj)Json(Env.Repo + "/exporters/godot/fixture-project/expectations.json"))["modules"];
@@ -76,7 +76,7 @@ namespace ShipCheck.Exporters.Tests
             foreach (var name in fed)
             {
                 var entry = (Obj)modules[name];
-                Assert.Equal("derived", (string)entry["basis"]);
+                Assert.Equal("confirmed", (string)entry["basis"]);
                 entry["basis"] = "document";
                 Assert.True(Deep.Equal(godot[name], entry), name + " is not the Godot fixture's");
                 foreach (string file in (List<object>)entry["files"]) Assert.True(File.Exists(Out + "/" + (string)entry["folder"] + "/" + file), file);

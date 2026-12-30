@@ -27,12 +27,14 @@ namespace ShipCheck.Exporters.Tests
 
         private static Run Play(string runtime, string scenario, params string[] switches)
         {
+            // A game that does not end is the failure of these: the limit is short.
+            var limit = scenario.StartsWith("exit-", StringComparison.Ordinal) || scenario.StartsWith("dispose-", StringComparison.Ordinal) ? "40" : "90";
             Assert.True(File.Exists(Game), "SHIPCHECK_SEAM_GAME is not the built game: " + Game);
             var run = new Run { Folder = Env.Scratch("seam3"), Home = Env.Scratch("seam3-home") };
             var log = run.Home + "/xvfb.log";
             // timeout ends the whole group, xvfb-exec.sh then stops the game and its server (E42).
             var start = new ProcessStartInfo("timeout") { RedirectStandardOutput = true, RedirectStandardError = true };
-            foreach (var part in new[] { "-k", "10", "90", "sh", Env.Repo + "/exporters/renpy/tools/xvfb-exec.sh", "320x180x24", "dotnet", Game, scenario, run.Folder }.Concat(switches))
+            foreach (var part in new[] { "-k", "10", limit, "sh", Env.Repo + "/exporters/renpy/tools/xvfb-exec.sh", "320x180x24", "dotnet", Game, scenario, run.Folder }.Concat(switches))
             {
                 start.ArgumentList.Add(part);
             }
@@ -57,6 +59,30 @@ namespace ShipCheck.Exporters.Tests
             Assert.True(process.ExitCode == 0, "status " + process.ExitCode + "\n" + run.Output + phases);
             Assert.Contains("runtime=" + runtime, run.Output);
             return run;
+        }
+
+        [Theory]
+        [InlineData("8", "exit-counter")]
+        [InlineData("11", "exit-counter")]
+        public void Environment_Exit_from_a_counter_ends_the_game_without_its_files(string runtime, string scenario)
+        {
+            var run = Play(runtime, scenario);
+            Assert.Empty(Files(run.Folder).Where(name => name.EndsWith(".json", StringComparison.Ordinal)));
+            Assert.NotEmpty(Files(run.Folder).Where(name => name.EndsWith(Core.Capture.Spool.Suffix, StringComparison.Ordinal)));
+        }
+
+        [Theory]
+        [InlineData("8", "dispose-counter")]
+        [InlineData("11", "dispose-counter")]
+        [InlineData("8", "exit-update")]
+        [InlineData("11", "exit-update")]
+        public void Disposing_from_a_counter_and_exiting_from_Update_write_the_files(string runtime, string scenario)
+        {
+            var run = Play(runtime, scenario);
+            if (scenario == "dispose-counter") Assert.Contains("seam: disposed in a counter running=False exit handlers=0", run.Output);
+            var files = Files(run.Folder);
+            Assert.Equal(4, files.Count(name => name.EndsWith(".json", StringComparison.Ordinal)));
+            Assert.Empty(files.Where(name => name.EndsWith(Core.Capture.Spool.Suffix, StringComparison.Ordinal)));
         }
 
         private static readonly Dictionary<string, Run> FullRuns = new Dictionary<string, Run>();

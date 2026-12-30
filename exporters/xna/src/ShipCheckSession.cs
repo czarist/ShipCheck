@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Threading;
 using ShipCheck.Exporters.Core;
 using ShipCheck.Exporters.Core.Capture;
 
@@ -13,8 +14,12 @@ namespace ShipCheck.Exporters.Xna
     /// `RecordApplied`, `Counter`). Every format rule is in the Core; this wires its four captures to an
     /// <see cref="IHost"/>. Nothing is recorded without `AllowCapture`. One lock covers every entry point, so a sound
     /// may be reported from any thread. A callback of the game (`Log`, a counter's callable) runs under that lock, so
-    /// it must not wait for another thread that calls the session. No call throws into the game: a file that cannot be
-    /// written ends its capture, said once, and the others go on.
+    /// it must not wait for another thread that calls the session. It must not call the session either, which is in the
+    /// middle of an operation: every call that records, starts or stops is refused from inside a callback with
+    /// `exporter.call_in_callback` and changes nothing (`Counter` and `Running` are allowed). Disposing the game from
+    /// a callback writes the files; `Environment.Exit` from a callback ends the game without them (the callback never
+    /// returns, so the session is never free again), so call it outside callbacks. No call throws into the game: a file
+    /// that cannot be written ends its capture, said once, and the others go on.
     /// </summary>
     public sealed partial class ShipCheckSession
     {
@@ -52,7 +57,11 @@ namespace ShipCheck.Exporters.Xna
         private long _frameStart = -1;
         private Summary _ended;     // what the captures that failed left behind, until the session stops
         private bool _saidFailure;  // exporter.spool_failed was logged: once per session
-        private Action _recording;  // set by a game's constructor: told each time a session starts
+        private int _inCallback;    // above zero while a callback of the game runs (only the thread that holds the lock)
+        private bool _saidRefusal;  // exporter.call_in_callback was logged: once per session, so a Log that calls back ends
+        private readonly Action _recording;  // a game's: told each time a session starts
+        private bool _stopping;     // Stop is running: a disposal from its own log line leaves it to finish
+        private const int ExitWaitMs = 2000;
 
         /// <summary>
         /// A session over any host (a game passes itself to the constructor instead). A method and not a constructor, so
@@ -61,10 +70,11 @@ namespace ShipCheck.Exporters.Xna
         public static ShipCheckSession Over(IHost host, ShipCheckOptions options) { return new ShipCheckSession(host, options); }
 
         /// <summary>It starts at once when the command line has `--shipcheck-capture`.</summary>
-        private ShipCheckSession(IHost host, ShipCheckOptions options)
+        private ShipCheckSession(IHost host, ShipCheckOptions options, Func<ShipCheckSession, Action> recording = null)
         {
             _host = host;
             _options = options;
+            _recording = recording?.Invoke(this);  // before the switch starts anything
             var args = Guard.ParseSwitch(host.CommandLine);
             if (args.Problems.Count > 0) Say(args.Problems);
             else if (args.Requested) Begin(args.Folder, args.Stem, args.MaxSegments, args.Kinds.Count > 0 ? args.Kinds.ToArray() : null);
@@ -74,7 +84,14 @@ namespace ShipCheck.Exporters.Xna
         public bool Running { get { lock (_gate) return _kinds.Count > 0; } }
 
         /// <summary>Starts the captures of the options, all or nothing. Returns the lines of the problems, none when they run.</summary>
-        public string[] Start() { return Begin("", "", 0, null); }
+        public string[] Start()
+        {
+            lock (_gate)
+            {
+                if (_inCallback > 0) return new[] { Refuse("Start") };
+                return Begin("", "", 0, null);
+            }
+        }
 
         private string[] Begin(string folder, string stem, int segments, string[] kinds)
         {
@@ -83,8 +100,8 @@ namespace ShipCheck.Exporters.Xna
                 var problems = Open(folder, stem, segments > 0 ? segments : _options.MaxSegments, kinds ?? _options.Kinds);
                 if (problems.Count == 0)
                 {
+                    _recording?.Invoke();  // first: the game may be disposed from the line below
                     Write("capture started");
-                    _recording?.Invoke();
                 }
                 return Say(problems);
             }
@@ -110,6 +127,7 @@ namespace ShipCheck.Exporters.Xna
             if (segments > 0) basis.Set("max_segments", (long)segments);
             _ended = null;
             _saidFailure = false;
+            _saidRefusal = false;
             var started = new List<string>();
             foreach (var kind in wanted)
             {
@@ -298,6 +316,7 @@ namespace ShipCheck.Exporters.Xna
         {
             lock (_gate)
             {
+                if (_inCallback > 0) { Refuse("Update"); return; }
                 if (_kinds.Count == 0) return;
                 var t = _host.Now();
                 if (_kinds.Contains("stability"))
@@ -322,6 +341,7 @@ namespace ShipCheck.Exporters.Xna
         {
             lock (_gate)
             {
+                if (_inCallback > 0) { Refuse("Frame"); return; }
                 if (!_kinds.Contains("performance")) return;
                 var t = _host.Now();
                 try
@@ -353,10 +373,12 @@ namespace ShipCheck.Exporters.Xna
         }
 
         /// <summary>A counter of the game's own; one that throws has no value, and its sample is counted as dropped.</summary>
-        private static long Asked(Func<long> counter)
+        private long Asked(Func<long> counter)
         {
+            _inCallback++;
             try { return counter(); }
             catch (Exception) { return -1; }
+            finally { _inCallback--; }
         }
 
         /// <summary>The raw state of every source, then the named values the game uses: the Core writes a row only on a change.</summary>
@@ -386,6 +408,7 @@ namespace ShipCheck.Exporters.Xna
         {
             lock (_gate)
             {
+                if (_inCallback > 0) { Refuse("Scene"); return; }
                 if (!_options.AllowCapture) return;
                 _scene = name ?? "";
                 if (!_kinds.Contains("performance")) return;
@@ -403,6 +426,7 @@ namespace ShipCheck.Exporters.Xna
         {
             lock (_gate)
             {
+                if (_inCallback > 0) { Refuse("Cue"); return false; }
                 if (!_kinds.Contains("audio")) return false;
                 var taken = false;
                 try { taken = _audio.Cue(_host.Now(), id, direction); }
@@ -420,6 +444,7 @@ namespace ShipCheck.Exporters.Xna
         {
             lock (_gate)
             {
+                if (_inCallback > 0) { Refuse("Visual"); return false; }
                 if (!_kinds.Contains("audio")) return false;
                 var taken = false;
                 try { taken = _audio.Visual(_host.Now(), id, direction); }
@@ -437,6 +462,7 @@ namespace ShipCheck.Exporters.Xna
         {
             lock (_gate)
             {
+                if (_inCallback > 0) { Refuse("RecordApplied"); return false; }
                 if (!_kinds.Contains("input")) return false;
                 int[] target;
                 if (!_names.TryGetValue(device + "/" + control, out target))
@@ -464,33 +490,97 @@ namespace ShipCheck.Exporters.Xna
             }
         }
 
-        /// <summary>Ends the session: the last files are written and one summary returned. Safe to call at any time.</summary>
+        /// <summary>
+        /// Ends the session: the last files are written and one summary returned. Safe to call at any time; from inside a
+        /// callback of the game it stops nothing and the summary carries the refusal.
+        /// </summary>
         public Summary Stop()
         {
             lock (_gate)
             {
-                if (_kinds.Count == 0 && _ended == null) return new Summary { State = Session.Idle };
-                var summary = _ended ?? new Summary { State = Session.Stopped };
-                foreach (var kind in _kinds.ToArray())  // a capture that fails here takes itself out of the list
+                if (_inCallback > 0)
                 {
-                    try { Add(summary, StopKind(kind)); }
-                    catch (Exception e) when (Unwritable(e)) { Add(summary, Drop(kind, "stop", e)); }
+                    var refused = new Summary { State = _kinds.Count > 0 ? Session.Running : Session.Idle };
+                    refused.Notes.Add(InCallback("Stop"));
+                    Refuse("Stop");
+                    return refused;
                 }
-                _kinds.Clear();
-                _ended = null;
-                foreach (var path in summary.Files) Write("wrote " + Path.GetFileName(path));
-                Write(Core.Text.Str((long)summary.Files.Count) + " file(s) written, " + Core.Text.Str(summary.Ignored) + " row(s) ignored");
-                // One spool_failed line for the session, however many captures met the full disk; the summary keeps every note.
-                var said = _saidFailure;
-                Say(summary.Notes.FindAll(note =>
-                {
-                    if (Core.Text.Str(note["code"]) != SpoolFailed) return true;
-                    var first = !said;
-                    said = true;
-                    return first;
-                }));
-                return summary;
+                if (_kinds.Count == 0 && _ended == null) return new Summary { State = Session.Idle };
+                _stopping = true;
+                try { return End(); }
+                finally { _stopping = false; }
             }
+        }
+
+        private Summary End()
+        {
+            var summary = _ended ?? new Summary { State = Session.Stopped };
+            foreach (var kind in _kinds.ToArray())  // a capture that fails here takes itself out of the list
+            {
+                try { Add(summary, StopKind(kind)); }
+                catch (Exception e) when (Unwritable(e))
+                {
+                    Add(summary, Drop(kind, e, "stop"));
+                    SayFailed("stop", e);
+                }
+            }
+            _kinds.Clear();
+            _ended = null;
+            foreach (var path in summary.Files) Write("wrote " + Path.GetFileName(path));
+            Write(Core.Text.Str((long)summary.Files.Count) + " file(s) written, " + Core.Text.Str(summary.Ignored) + " row(s) ignored");
+            // One spool_failed line for the session, however many captures met the full disk; the summary keeps every note.
+            var said = _saidFailure;
+            Say(summary.Notes.FindAll(note =>
+            {
+                if (Core.Text.Str(note["code"]) != SpoolFailed) return true;
+                var first = !said;
+                said = true;
+                return first;
+            }));
+            return summary;
+        }
+
+        /// <summary>
+        /// The stop of the game's disposal. There is no later moment to stop at, so it is taken inside a callback too;
+        /// nothing can start again before that callback returns. A `Stop` already running finishes by itself.
+        /// </summary>
+        internal void Finish()
+        {
+            lock (_gate)
+            {
+                if (_stopping) return;
+                var inside = _inCallback;
+                _inCallback = 0;
+                try { Stop(); }
+                finally { _inCallback = inside; }
+            }
+        }
+
+        /// <summary>
+        /// The stop of the end of the process, which .NET raises on a thread of its own. It waits a bounded time for the
+        /// session: another thread holds it only for one operation (at most the writing of a segment), so two seconds is
+        /// ample and exit stays prompt. A callback that called `Environment.Exit` holds it for ever: then nothing is
+        /// touched, that capture's file is not written and the next start deletes its spool files.
+        /// </summary>
+        internal void FinishAtExit()
+        {
+            if (!Monitor.TryEnter(_gate, ExitWaitMs)) return;
+            try { Finish(); }
+            finally { Monitor.Exit(_gate); }
+        }
+
+        private static Obj InCallback(string call) { return new Obj().Set("code", XnaMessages.CallInCallback).Set("call", call); }
+
+        /// <summary>The line of a refused call. Logged once: the log is a callback too, and may call again.</summary>
+        private string Refuse(string call)
+        {
+            var line = XnaMessages.Line(InCallback(call));
+            if (!_saidRefusal)
+            {
+                _saidRefusal = true;
+                Write(line);
+            }
+            return line;
         }
 
         private const string SpoolFailed = "exporter.spool_failed";
@@ -511,29 +601,33 @@ namespace ShipCheck.Exporters.Xna
         /// <summary>
         /// The capture whose file call threw is given up: what it wrote stays, its spool files are closed and deleted (a
         /// deletion that fails is left to the next start) and a new one takes its place (the failed one may be half way
-        /// through a file). Said once. Returns what it did.
+        /// through a file). Returns what it did; the caller keeps that and only then says it, with `SayFailed`.
         /// </summary>
-        private Summary Drop(string kind, string step, Exception e)
+        private Summary Drop(string kind, Exception e, string step)
         {
             var session = SessionOf(kind);
             if (session.State == Session.Running) session.Fail(Unwritten(step, e));
             var part = session.Summarize();
             Renew(kind);
             _kinds.Remove(kind);
-            if (!_saidFailure)
-            {
-                _saidFailure = true;
-                Say(One(Unwritten(step, e)));
-            }
             return part;
+        }
+
+        /// <summary>One line for a failed capture, once per session. The log may dispose the game: nothing may follow it.</summary>
+        private void SayFailed(string step, Exception e)
+        {
+            if (_saidFailure) return;
+            _saidFailure = true;
+            Say(One(Unwritten(step, e)));
         }
 
         /// <summary>A capture lost while the session goes on.</summary>
         private void Lose(string kind, Exception e)
         {
-            var part = Drop(kind, "write", e);
+            var part = Drop(kind, e, "write");
             if (_ended == null) _ended = new Summary { State = Session.Stopped };
             Add(_ended, part);
+            SayFailed("write", e);
         }
 
         private void Renew(string kind)
@@ -576,8 +670,10 @@ namespace ShipCheck.Exporters.Xna
 
         private void Write(string line)
         {
+            _inCallback++;
             try { _options.Log?.Invoke("shipcheck: " + line); }
             catch (Exception) { }  // the game's own log: its failure is not the capture's, and there is nowhere to say it
+            finally { _inCallback--; }
         }
 
         private string[] Say(IList<Obj> problems)

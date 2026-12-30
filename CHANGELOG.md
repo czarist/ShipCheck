@@ -11,6 +11,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Fixed
 
+- E58: a callback of the game (`Log`, a counter's callable) that calls the MonoGame `ShipCheckSession` no longer mixes the running operation with a new capture (a counter value fed to the replacement capture, an old failure inherited, a capture left running after `Stop()`): such calls are refused with `exporter.call_in_callback`, disposing the game from a callback writes the files, and `Environment.Exit` from a callback, which hung the game for ever, now ends it without them (call it outside callbacks); a disposal from the log line of a failed capture no longer lists a file twice or leaves a summary behind. `Messages.Fill` of the Unity core is private again; the manual steps M3 and M7 expect what the exporter does; the fixture's expectations are `confirmed` by X29's round trip.
 - X31: the external-check tests no longer depend on the fake run ending before the second `docker inspect` (`KeyError: 'Status'`): the stand-in's running state has `Status`, the finished state is written before the running marker goes, and a regression test holds the run through the inspect. `smoke-external.sh` is unchanged.
 
 ## [0.10.4.0] - 2026-12-30
