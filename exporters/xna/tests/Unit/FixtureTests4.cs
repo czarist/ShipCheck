@@ -96,8 +96,7 @@ namespace ShipCheck.Exporters.Tests
             var missing = times * samples.Count - samples.Sum(s => s.Count);
             Assert.True(missing > 0);
             var stability = lines.Single(line => line.StartsWith("fixture: stability ", StringComparison.Ordinal));
-            Assert.Contains("exporter.sample_dropped:no_value", stability);
-            Assert.Contains("*" + missing, stability);
+            Assert.EndsWith(" notes=[exporter.sample_dropped:no_value*" + missing + " x1]", stability);
             Assert.All(lines.Where(line => line != stability), line => Assert.EndsWith("notes=[]", line));
         }
 

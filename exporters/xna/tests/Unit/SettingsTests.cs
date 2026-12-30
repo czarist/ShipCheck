@@ -125,5 +125,25 @@ namespace ShipCheck.Exporters.Tests
             File.Delete(settings);
             Directory.Delete(folder, true);
         }
+
+        /// <summary>An empty key is a key: it once read as "nothing wrong", and the settings after it were dropped.</summary>
+        [Theory]
+        [InlineData("{\"\": 1, \"ignore\": [\"Game.dll\"]}")]
+        [InlineData("{\"ignore\": [\"Game.dll\"], \"\": 1}")]
+        [InlineData("{\"\": 1, \"\": 2, \"ignore\": [\"Game.dll\"]}")]
+        [InlineData("{\"build\": {\"\": 1}}")]
+        [InlineData("{\"build\": {\"\": \"a\", \"\": \"b\"}}")]
+        [InlineData("{\"rules\": [{\"match\": \"Game.dll\", \"\": 1}]}")]
+        [InlineData("{\"rules\": [{\"match\": \"Game.dll\", \"\": 1, \"\": 2}]}")]
+        [InlineData("{\"references\": [{\"match\": \"Game.dll\", \"paths\": [\"Game.dll\"], \"\": 1}]}")]
+        public void An_empty_key_unknown_or_repeated_is_refused(string text)
+        {
+            var folder = Published();
+            var settings = folder + ".json";
+            File.WriteAllText(settings, text);
+            Refused(folder, Run(folder, settings));
+            File.Delete(settings);
+            Directory.Delete(folder, true);
+        }
     }
 }
