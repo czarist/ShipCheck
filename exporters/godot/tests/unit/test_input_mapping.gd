@@ -101,3 +101,10 @@ func test_a_float_becomes_whole_millionths_half_away_from_zero_and_a_button_is_z
 	equal(Mapping.button(false), 0, "released")
 	equal(Mapping.key_of("joy_axis", 3, -1), "joy_axis:3", "any pad")
 	equal(Mapping.key_of("joy_axis", 3, 0), "joy_axis:3@0", "pad 0")
+
+
+func test_e55_a_pad_number_past_32_bits_is_refused_and_is_not_pad_0() -> void:
+	# Device numbers are 32-bit, a larger one could never match an event; refused as in the other trees.
+	for pad in [2147483648, 4294967296]:
+		equal(_reason(_pad([{"name": "a", "type": "button", "source": {"joy_button": 0, "joy_device": pad}}])), "source_invalid", str(pad))
+	equal(_reason(_pad([{"name": "a", "type": "button", "source": {"joy_button": 0, "joy_device": 2147483647}}])), "ok", "the largest 32-bit number")

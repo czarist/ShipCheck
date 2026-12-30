@@ -62,7 +62,7 @@ def inside(root, relative):
     """The folder `relative` below `root` (an absolute folder the developer chose). Refused, never followed: an absolute
     `relative`, a drive letter, a backslash, an empty, `.` or `..` segment."""
     refused = _problem("exporter.destination_refused", {"destination": relative})
-    if not is_absolute(root):
+    if not is_absolute(root) or "\0" in root or "\0" in relative:
         return _result("", refused)
     if relative == "":
         return _result(root, [])

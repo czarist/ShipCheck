@@ -101,3 +101,19 @@ func test_a_float_becomes_whole_millionths_half_away_from_zero_and_a_button_is_z
 	equal(Mapping.button(false), 0, "released")
 	equal(Mapping.key_of("joy_axis", 3, -1), "joy_axis:3", "any pad")
 	equal(Mapping.key_of("joy_axis", 3, 0), "joy_axis:3@0", "pad 0")
+
+
+func test_e55_a_pad_number_past_32_bits_is_refused_and_is_not_pad_0() -> void:
+	# The engine takes a 32-bit device number, so 4294967296 would read pad 0.
+	for pad in [2147483648, 4294967296]:
+		equal(_reason(_pad([{"name": "a", "type": "button", "source": {"joy_button": 0, "joy_device": pad}}])), "source_invalid", str(pad))
+	equal(_reason(_pad([{"name": "a", "type": "button", "source": {"joy_button": 0, "joy_device": 2147483647}}])), "ok", "the largest 32-bit number")
+
+
+func test_e55_a_source_code_past_32_bits_is_refused_and_is_not_another_button() -> void:
+	# The poll gives the code to `Input`, which takes 32 bits: 4294967297 would read mouse button 1.
+	for which in [["joy_axis", "axis", "gamepad"], ["joy_button", "button", "gamepad"], ["physical_key", "button", "keyboard"], ["mouse_button", "button", "mouse"]]:
+		for code in [2147483648, 4294967297]:
+			var declared = [{"id": "d", "kind": which[2], "controls": [{"name": "a", "type": which[1], "source": {which[0]: code}}]}]
+			equal(_reason(declared), "source_invalid", which[0] + " " + str(code))
+		equal(_reason([{"id": "d", "kind": which[2], "controls": [{"name": "a", "type": which[1], "source": {which[0]: 2147483647}}]}]), "ok", which[0] + " at the limit")

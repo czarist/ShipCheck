@@ -141,7 +141,9 @@ public sealed class SeamGame : Game
             case 50:
                 var listener = new AudioListener();  // at the origin, facing -Z
                 var emitter = new AudioEmitter { Position = new Vector3(3, 0, 0) };
-                if (ShipCheckSession.DirectionOf(null, emitter) != 0 || ShipCheckSession.DirectionOf(listener, null) != 0) throw new InvalidOperationException("nothing has no direction");
+                // Reported, not thrown: SeamTests3 has a test of its own for it (E54).
+                Console.WriteLine("seam: null listener=" + Answer(() => ShipCheckSession.DirectionOf(null, emitter)));
+                Console.WriteLine("seam: null emitter=" + Answer(() => ShipCheckSession.DirectionOf(listener, null)));
                 var direction = ShipCheckSession.DirectionOf(listener, emitter);
                 session.Cue("door_open", direction);
                 session.Visual("door_icon", direction);
@@ -157,6 +159,12 @@ public sealed class SeamGame : Game
             case 110: Exit(); break;  // cancelled by the override, after base.OnExiting
             case Frames: Exit(); break;
         }
+    }
+
+    private static string Answer(Func<int> call)
+    {
+        try { return call().ToString(); }
+        catch (Exception e) { return e.GetType().Name; }
     }
 
     protected override void OnExiting(object sender, ExitingEventArgs args)
