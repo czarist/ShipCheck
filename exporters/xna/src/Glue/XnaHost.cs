@@ -16,6 +16,13 @@ namespace ShipCheck.Exporters.Xna
 
         public override long DrawCalls() { return Framework.DrawCalls(_game.GraphicsDevice); }
 
+        public override void BackBuffer(out int width, out int height)
+        {
+            var parameters = _game.GraphicsDevice.PresentationParameters;
+            width = parameters.BackBufferWidth;
+            height = parameters.BackBufferHeight;
+        }
+
         public override double Axis(PadAxis axis, PadZone zone, int player)
         {
             var mode = zone == PadZone.None ? GamePadDeadZone.None : zone == PadZone.Circular ? GamePadDeadZone.Circular : GamePadDeadZone.IndependentAxes;

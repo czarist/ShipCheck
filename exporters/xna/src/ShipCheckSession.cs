@@ -13,9 +13,9 @@ namespace ShipCheck.Exporters.Xna
     /// once per drawn frame before it is presented, and says what only it knows (`Scene`, `Cue`, `Visual`,
     /// `RecordApplied`, `Counter`). Every format rule is in the Core; this wires its four captures to an
     /// <see cref="IHost"/>. Nothing is recorded without `AllowCapture`. One lock covers every entry point, so a sound
-    /// may be reported from any thread. A callback of the game (`Log`, a counter's callable) runs under that lock, so
+    /// may be reported from any thread. A callback of the game (`Log`, a counter's callable, a UI callback) runs under that lock, so
     /// it must not wait for another thread that calls the session. It must not call the session either, which is in the
-    /// middle of an operation: every call that records, starts or stops is refused from inside a callback with
+    /// middle of an operation: every call that records, exports, starts or stops is refused from inside a callback with
     /// `exporter.call_in_callback` and changes nothing (`Counter` and `Running` are allowed). Disposing the game from
     /// a callback writes the files; `Environment.Exit` from a callback ends the game without them (the callback never
     /// returns, so the session is never free again), so call it outside callbacks. No call throws into the game: a file
@@ -69,15 +69,25 @@ namespace ShipCheck.Exporters.Xna
         /// </summary>
         public static ShipCheckSession Over(IHost host, ShipCheckOptions options) { return new ShipCheckSession(host, options); }
 
-        /// <summary>It starts at once when the command line has `--shipcheck-capture`.</summary>
+        /// <summary>It starts at once when the command line has `--shipcheck-capture`; `--shipcheck-ui` exports the UI at the first `Update`.</summary>
         private ShipCheckSession(IHost host, ShipCheckOptions options, Func<ShipCheckSession, Action> recording = null)
         {
             _host = host;
             _options = options;
             _recording = recording?.Invoke(this);  // before the switch starts anything
-            var args = Guard.ParseSwitch(host.CommandLine);
-            if (args.Problems.Count > 0) Say(args.Problems);
-            else if (args.Requested) Begin(args.Folder, args.Stem, args.MaxSegments, args.Kinds.Count > 0 ? args.Kinds.ToArray() : null);
+            var line = host.CommandLine;
+            var args = Guard.ParseSwitch(Array.FindAll(line, arg => arg != UiSwitch));  // the Core refuses a switch it does not know
+            if (args.Problems.Count > 0)
+            {
+                Say(args.Problems);
+                return;
+            }
+            _uiFolder = args.Folder;
+            if (args.Requested) Begin(args.Folder, args.Stem, args.MaxSegments, args.Kinds.Count > 0 ? args.Kinds.ToArray() : null);
+            if (Array.IndexOf(line, UiSwitch) < 0) return;
+            // At the first Update, when the game has its content. Without the opt-in it is said here and no callback runs.
+            if (options.AllowCapture) _uiPending = true;
+            else if (!args.Requested) Say(Guard.Decide(true, false, false));
         }
 
         /// <summary>Whether a session is recording.</summary>
@@ -317,6 +327,7 @@ namespace ShipCheck.Exporters.Xna
             lock (_gate)
             {
                 if (_inCallback > 0) { Refuse("Update"); return; }
+                if (_uiPending) ExportUi();
                 if (_kinds.Count == 0) return;
                 var t = _host.Now();
                 if (_kinds.Contains("stability"))

@@ -43,6 +43,8 @@ namespace ShipCheck.Exporters.Tests
             public string Stamp() { return "20261229T120000"; }
             public bool HasDrawCalls { get { return CountsDraws; } }
             public long DrawCalls() { return Draws; }
+            public int Width = 1920, Height = 1080;
+            public void BackBuffer(out int width, out int height) { width = Width; height = Height; }
             public long Counter(string source)
             {
                 if (Broken) throw new IOException("the read failed");
@@ -235,7 +237,7 @@ namespace ShipCheck.Exporters.Tests
         public void A_wrong_switch_starts_nothing()
         {
             var log = new List<string>();
-            var host = new FakeHost { Args = new[] { "--shipcheck-capture", "--shipcheck-ui" } };
+            var host = new FakeHost { Args = new[] { "--shipcheck-capture", "--shipcheck-uix" } };
             var session = ShipCheckSession.Over(host, Options(log));
             Assert.False(session.Running);
             Assert.StartsWith("shipcheck: exporter.switch_invalid", Assert.Single(log));
@@ -491,6 +493,7 @@ namespace ShipCheck.Exporters.Tests
             public string Stamp() { return _inner.Stamp(); }
             public bool HasDrawCalls { get { return false; } }
             public long DrawCalls() { return 0; }
+            public void BackBuffer(out int width, out int height) { _inner.BackBuffer(out width, out height); }
             public long Counter(string source) { return 0; }
             public double Axis(PadAxis axis, PadZone zone, int player) { return 0; }
             public bool Down(string source, int code, int player) { return false; }
@@ -594,6 +597,7 @@ namespace ShipCheck.Exporters.Tests
             public override string Engine { get { return ""; } }
             public override bool HasDrawCalls { get { return false; } }
             public override long DrawCalls() { return 0; }
+            public override void BackBuffer(out int width, out int height) { width = 800; height = 600; }
             public override double Axis(PadAxis axis, PadZone zone, int player) { return 0; }
             public override bool Down(string source, int code, int player) { return false; }
         }
@@ -620,11 +624,22 @@ namespace ShipCheck.Exporters.Tests
         public void The_message_overrides_are_the_listed_ones_and_name_codes_of_the_core()
         {
             Assert.Equal(
-                new[] { "exporter.capture_release_blocked", "exporter.destination_refused", "exporter.input_action_missing" },
+                new[]
+                {
+                    "exporter.background_unknown", "exporter.capture_release_blocked", "exporter.destination_refused", "exporter.element_unresolved",
+                    "exporter.id_invalid", "exporter.id_too_long", "exporter.input_action_missing", "exporter.limit_elements",
+                    "exporter.limit_exports", "exporter.limit_interactive", "exporter.mark_invalid",
+                },
                 XnaMessages.Overrides.Keys.OrderBy(k => k, StringComparer.Ordinal));
             Assert.All(XnaMessages.Overrides.Keys, code => Assert.Contains(code, Messages.Codes()));
-            Assert.Equal(new[] { XnaMessages.CallInCallback }, XnaMessages.Own.Keys);
-            Assert.DoesNotContain(XnaMessages.CallInCallback, Messages.Codes());
+            Assert.Equal(
+                new[]
+                {
+                    XnaMessages.CallInCallback, XnaMessages.UiCallbackFailed, XnaMessages.UiNothingReported, XnaMessages.UiLimit,
+                    XnaMessages.UiNotReported, XnaMessages.UiContrastNotWritten, XnaMessages.UiHidden,
+                },
+                XnaMessages.Own.Keys);
+            Assert.All(XnaMessages.Own.Keys, code => Assert.DoesNotContain(code, Messages.Codes()));
             // The seam fills its own texts: known names once, unknown ones as written, the same as the Core does.
             Assert.StartsWith("exporter.call_in_callback: \"{call}\" was", XnaMessages.Line(new Obj().Set("code", XnaMessages.CallInCallback)));
             Assert.StartsWith("exporter.call_in_callback: \"{call}x$0\" was", XnaMessages.Line(new Obj().Set("code", XnaMessages.CallInCallback).Set("call", "{call}x$0")));

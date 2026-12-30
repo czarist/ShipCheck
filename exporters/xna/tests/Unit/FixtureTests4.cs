@@ -79,6 +79,23 @@ namespace ShipCheck.Exporters.Tests
             Assert.Equal(Sample(sample), AsSample(Out + "/" + file, engine));
         }
 
+        /// <summary>
+        /// The marks of the fixture carry what Godot 4.8 laid out for its fixture: the two files are Godot's but for the
+        /// signature and the engine label.
+        /// </summary>
+        [Theory]
+        [InlineData("ui_contrast/fixture-default-001.ui-contrast.json", "ui-contrast.json")]
+        [InlineData("layout_stress/fixture-001.layout-stress.json", "layout-stress.json")]
+        public void E53_a_ui_file_is_the_godot_fixtures(string file, string godot)
+        {
+            var wanted = Env.Read(Env.Repo + "/exporters/unreal/fixture/godot48/" + godot);
+            var signature = new Regex("\"x-exporter\": \"shipcheck-godot [0-9.]+\",\n");
+            var label = new Regex(", \"engine\": \"godot 4\\.8 stable\"");
+            Assert.Single(signature.Matches(wanted));
+            Assert.Single(label.Matches(wanted));
+            Assert.Equal(label.Replace(signature.Replace(wanted, ""), ""), AsSample(Out + "/" + file, true));
+        }
+
         [Fact]
         public void The_manifest_is_the_starfall_sample_as_content()
         {
@@ -97,15 +114,23 @@ namespace ShipCheck.Exporters.Tests
             var ours = (Obj)Json(Out + "/expectations.json");
             var godot = (Obj)((Obj)Json(Env.Repo + "/exporters/godot/fixture-project/expectations.json"))["modules"];
             var modules = (Obj)ours["modules"];
-            var fed = new[] { "audio_cues", "build_integrity", "input_sequence", "performance_budget", "session_stability" };
+            var fed = new[] { "audio_cues", "build_integrity", "input_sequence", "layout_stress", "performance_budget", "session_stability", "ui_contrast" };
             Assert.Equal(fed, modules.Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray());
-            Assert.Equal(new[] { "layout_stress", "ui_contrast" }, ((Obj)ours["notFed"]).Keys.OrderBy(k => k, StringComparer.Ordinal).ToArray());
+            Assert.False(ours.Has("notFed"));
             foreach (var name in fed)
             {
                 var entry = (Obj)modules[name];
+                // Every file of the fixture has been run through the real backend (X29, X30).
+                var ui = name == "ui_contrast" || name == "layout_stress";
                 Assert.Equal("confirmed", (string)entry["basis"]);
-                entry["basis"] = "document";
+                entry["basis"] = name == "layout_stress" ? "derived" : "document";
                 var wanted = (Obj)godot[name];
+                // A note is for the reader: Godot's name its own tests and task, ours must not.
+                if (ui)
+                {
+                    Assert.DoesNotMatch("E7|X20", (string)entry["note"]);
+                    entry["note"] = wanted["note"];
+                }
 #if SHIPCHECK_FNA
                 // Without the metric the draw-call ceiling has nothing to judge (performance-budget.md 3.2).
                 if (name == "performance_budget")
@@ -140,7 +165,7 @@ namespace ShipCheck.Exporters.Tests
         public void No_file_holds_a_machine_path_a_carriage_return_or_a_date()
         {
             var files = Directory.GetFiles(Out, "*.json", SearchOption.AllDirectories).Where(p => !p.EndsWith("expectations.json", StringComparison.Ordinal)).ToList();
-            Assert.Equal(6, files.Count);
+            Assert.Equal(8, files.Count);
             foreach (var path in files)
             {
                 var text = Env.Read(path);

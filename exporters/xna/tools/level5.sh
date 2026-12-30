@@ -99,12 +99,12 @@ mkdir -p "$work/other"
 echo library > "$work/other/Game.dll"
 DOTNET_ROOT=$later "$later/dotnet" "$work/shipcheck/tool/bin/Release/net8.0/shipcheck-manifest.dll" --manifest-folder "$work/other"
 
-# play <label> <opt-in>: the published game with the capture switch, under Xvfb.
+# play <label> <opt-in>: the published game with the capture and UI switches, under Xvfb.
 play() {
   mkdir -p "$work/data-$1"
   status=0
   SHIPCHECK_TEST_ALLOW=$2 SDL_AUDIODRIVER=dummy ALSOFT_DRIVERS=null XVFB_EXEC_LOG="$work/xvfb-$1.log" timeout -k 10 90 \
-    sh "$repo/renpy/tools/xvfb-exec.sh" 320x180x24 dotnet "$work/published/PackageGame.dll" "$work/data-$1" --shipcheck-capture \
+    sh "$repo/renpy/tools/xvfb-exec.sh" 320x180x24 dotnet "$work/published/PackageGame.dll" "$work/data-$1" --shipcheck-capture --shipcheck-ui \
     > "$work/$1.log" 2>&1 || status=$?
   if [ "$status" != 0 ]; then
     cat "$work/$1.log" "$work/xvfb-$1.log" >&2 || true
