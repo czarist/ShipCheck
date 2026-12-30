@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Added
 
-- E52: the exporter also builds for FNA 26.12 from the same sources (`ShipCheck.FNA.csproj`; no draw calls, which FNA does not count), tested in an image with SDL3, FNA3D and FAudio built from source (`make -C exporters test-fna`, `fixture-fna`); the `shipcheck-monogame-<version>.zip` package serves both frameworks. Not released, and its fixture is not yet run through the backend (X30).
+- E52: the exporter also builds for FNA 26.12 from the same sources (`ShipCheck.FNA.csproj`; no draw calls, which FNA does not count), tested in an image with SDL3, FNA3D and FAudio built from source (`make -C exporters test-fna`, `fixture-fna`); the `shipcheck-monogame-<version>.zip` package serves both frameworks. Not released; its fixture was run through the backend by X30 and every check matched.
 
 ### Fixed
 

@@ -2,7 +2,7 @@
   "format": "shipcheck.exporter-fixture-expectations",
   "version": 1,
   "fixture": "starfall-fna",
-  "about": "What each ShipCheck module must report for the files that `tools/fixture.sh <out> fna` writes with the game of xna/tests/SeamGame in real FNA 26.12. The scripted data are those of expectations.json (the MonoGame fixture), with one difference: FNA counts no draw calls, so its performance capture has no drawCalls column and the module has no draw_calls_over finding. `basis` is `derived`: these files were not run through the backend (X30 does), and they differ from the confirmed MonoGame ones only in the signature, the engine label and that column. The data are scripted and prove nothing a real game, device or gamepad would record.",
+  "about": "What each ShipCheck module must report for the files that `tools/fixture.sh <out> fna` writes with the game of xna/tests/SeamGame in real FNA 26.12. The scripted data are those of expectations.json (the MonoGame fixture), with one difference: FNA counts no draw calls, so its performance capture has no drawCalls column and the module has no draw_calls_over finding. `basis` is `confirmed`: X30's round trip (`make smoke-exporters`) ran these files through the real backend and every figure matched. They differ from the MonoGame ones only in the signature, the engine label and that column. The data are scripted and prove nothing a real game, device or gamepad would record.",
   "notFed": {
     "ui_contrast": "the XNA exporter has no marks API yet (docs/exporters.md 15.4, task E53)",
     "layout_stress": "the XNA exporter has no marks API yet (docs/exporters.md 15.4, task E53)"
@@ -10,7 +10,7 @@
   "modules": {
     "build_integrity": {
       "folder": "build_integrity",
-      "basis": "derived",
+      "basis": "confirmed",
       "area": "build manifest",
       "files": ["shipcheck.manifest.json"],
       "clean": {
@@ -43,7 +43,7 @@
     },
     "performance_budget": {
       "folder": "performance_budget",
-      "basis": "derived",
+      "basis": "confirmed",
       "area": "performance capture",
       "files": ["session-001.perf-capture.json"],
       "findings": [
@@ -56,7 +56,7 @@
     },
     "session_stability": {
       "folder": "session_stability",
-      "basis": "derived",
+      "basis": "confirmed",
       "area": "session stability",
       "files": ["session-001.session-stability.json"],
       "findings": [
@@ -69,7 +69,7 @@
     },
     "input_sequence": {
       "folder": "input_sequence",
-      "basis": "derived",
+      "basis": "confirmed",
       "area": "input sequence",
       "files": ["session-a-001.input-sequence.json", "session-b-001.input-sequence.json"],
       "findings": [
@@ -89,7 +89,7 @@
     },
     "audio_cues": {
       "folder": "audio_cues",
-      "basis": "derived",
+      "basis": "confirmed",
       "area": "audio cues",
       "files": ["session-001.audio-cues.json"],
       "findings": [

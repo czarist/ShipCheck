@@ -48,7 +48,7 @@
 | 0.5.3 | 2026-12-29 | E54 (facts only): the C# Core shared by Unity and MonoGame no longer throws into the game on a full disk: its spool stream has no buffer of its own, so a block that does not fit is `exporter.spool_failed` and nothing is left to throw at the rewind or the close (**V** on a full tmpfs on Linux, .NET; Unity's Mono not verified). The same case run in the Godot 4.8, Godot 3.x, Unreal and Ren'Py captures already ended in `exporter.spool_failed` with no file (Godot by its row count, its `error` 0). That check of the other four trees was a single run on Linux with a full tmpfs; no test of it is committed. |
 | 0.5.4 | 2026-12-29 | E51 (facts only): section 15 says what exists now (the fixture for five formats, `make -C exporters package-monogame`, level 5, the shipped README, the manifest tool's `--settings`), what levels 3 and 4 each run, and the packaging choices (15.7) |
 | 0.5.5 | 2026-12-30 | E58 (facts only): the MonoGame session refuses its own calls from inside a callback of the game (`exporter.call_in_callback`, a code of the XNA seam only; 15.3, 15.5); the Core's `Fill` is private again; the fixture's expectations are `confirmed`, as X29's round trip matched every figure (15.6, 15.9) |
-| 0.5.6 | 2026-12-30 | E52 (facts only): the FNA side exists (`ShipCheck.FNA.csproj` over the same sources, its test image with SDL 3.4.22, FNA3D and FAudio built from source, levels 2 to 5, both projects in the one package); settled by a run on Linux x86_64, headless: no draw calls, an exit cannot be cancelled, the virtual gamepad and a key press through SDL3 and an XTEST mouse button are read; the FNA fixture and its expectations are `derived` until X30 (15.6, 15.9) |
+| 0.5.6 | 2026-12-30 | E52 (facts only): the FNA side exists (`ShipCheck.FNA.csproj` over the same sources, its test image with SDL 3.4.22, FNA3D and FAudio built from source, levels 2 to 5, both projects in the one package); settled by a run on Linux x86_64, headless: no draw calls, an exit cannot be cancelled, the virtual gamepad and a key press through SDL3 and an XTEST mouse button are read; the FNA fixture's expectations are `confirmed`, as X30's round trip matched all 11 `exf.*` checks, 6 runs over 5 modules (15.6, 15.9) |
 
 ## 1. Goal and scope
 
@@ -1041,7 +1041,7 @@ Read from the files at the tags and in the nupkgs (**V**, P1). This is the autho
 5. Input is polled once per update by the XNA session; a shorter press is lost. Raw values are after SDL's own mapping.
 6. The manifest walk is the linked Core's, so it inherits the Unity limit of E25 (6.4): it cannot tell a FIFO from an empty file without opening it, so a named pipe in the publish folder blocks the manifest export (Linux and macOS only).
 7. NativeAOT, mobile, consoles, `net4.x` games and MonoGame's other platform packages are not claimed.
-8. No file made by the probes was sent to the backend. The MonoGame fixture's files were (X29, `make smoke-exporters`): every figure matched; the FNA fixture's were not (X30). Its data are scripted, so this proves nothing about a real run.
+8. No file made by the probes was sent to the backend. The MonoGame fixture's files were (X29, `make smoke-exporters`): every figure matched; so were the FNA fixture's (X30, the same target): all 11 `exf.*` checks matched, 6 runs over 5 modules. Its data are scripted, so this proves nothing about a real run.
 
 ### 15.10 Decisions for the owner
 

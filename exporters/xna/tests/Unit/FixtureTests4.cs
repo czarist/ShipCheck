@@ -23,9 +23,9 @@ namespace ShipCheck.Exporters.Tests
         private static string Version() { return Env.Read(Env.Repo + "/VERSION").Trim(); }
 
 #if SHIPCHECK_FNA
-        private const string Exporter = "shipcheck-fna ", EngineLabel = ", \"engine\": \"fna 26\\.12\"", Basis = "derived";
+        private const string Exporter = "shipcheck-fna ", EngineLabel = ", \"engine\": \"fna 26\\.12\"";
 #else
-        private const string Exporter = "shipcheck-monogame ", EngineLabel = ", \"engine\": \"monogame 3\\.8\\.6\\.[0-9]+\"", Basis = "confirmed";
+        private const string Exporter = "shipcheck-monogame ", EngineLabel = ", \"engine\": \"monogame 3\\.8\\.6\\.[0-9]+\"";
 #endif
 
         /// <summary>
@@ -103,7 +103,7 @@ namespace ShipCheck.Exporters.Tests
             foreach (var name in fed)
             {
                 var entry = (Obj)modules[name];
-                Assert.Equal(Basis, (string)entry["basis"]);
+                Assert.Equal("confirmed", (string)entry["basis"]);
                 entry["basis"] = "document";
                 var wanted = (Obj)godot[name];
 #if SHIPCHECK_FNA

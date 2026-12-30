@@ -23,14 +23,15 @@ EXPORTERS_UID := $(or $(shell id -u 2>/dev/null),1000)
 EXPORTERS_GID := $(or $(shell id -g 2>/dev/null),1000)
 export EXPORTERS_UID EXPORTERS_GID
 
-.PHONY: help check-help build check-compose test unit unit-unreal seam-unreal test-unreal unit-renpy test-renpy unit-godot3 test-godot3 unit-unity test-unity seam-unity test-monogame unity-meta package-unity licenses version package fixture package-godot3 fixture-godot3 package-unreal fixture-unreal package-renpy fixture-renpy fixture-monogame package-monogame test-fna fixture-fna
+.PHONY: help check-help build check-compose test test-godot unit unit-unreal seam-unreal test-unreal unit-renpy test-renpy unit-godot3 test-godot3 unit-unity test-unity seam-unity test-monogame unity-meta package-unity licenses version package fixture package-godot3 fixture-godot3 package-unreal fixture-unreal package-renpy fixture-renpy fixture-monogame package-monogame test-fna fixture-fna
 
 help:
 	@echo "Exporters lane targets:"
 	@echo "  test       the Godot 4 unit tests and the 80 percent gate on its core, then the Godot 3 ones, then the Unity Core tests and gate, then the Unreal core tests and gate, then the RenPy core tests and gate and the SDK levels, then the MonoGame exporter and its FNA side - called by make test-exporters"
+	@echo "  test-godot the Godot 4.8 plugin: unit tests, conformance and the 80 percent gate on its core"
 	@echo "  test-godot3 the Godot 3.6.3 port: unit tests, conformance, parity with the 4.8 core and the 80 percent gate on its core"
 	@echo "  unit-godot3 the Godot 3 unit tests only"
-	@echo "  test-unity the Unity Core (C#, netstandard2.1) unit tests, coverlet and the 80 percent gate on lines, methods and classes, then the Unreal core tests and gate (the same as test-unreal)"
+	@echo "  test-unity the Unity Core (C#, netstandard2.1) unit tests, coverlet and the 80 percent gate on lines, methods and classes"
 	@echo "  unit-unity the Unity Core unit tests only"
 	@echo "  test-unreal the Unreal core (C++17 and C++20, gcc): unit tests, conformance, parity with the other engines and the 80 percent gate on lines, methods and classes"
 	@echo "  unit-unreal the Unreal core unit tests only (C++17)"
@@ -69,19 +70,17 @@ check-compose:
 # E31: `make help` once died with a shell syntax error (the parentheses of one echo line); it must exit 0 and name the main targets.
 check-help:
 	@out="$$($(MAKE) --no-print-directory help)" || exit 1; \
-	for name in test test-godot3 test-unity test-unreal test-renpy test-monogame test-fna package package-monogame fixture fixture-monogame fixture-fna licenses version build; do \
+	for name in test test-godot test-godot3 test-unity test-unreal test-renpy test-monogame test-fna package package-monogame fixture fixture-monogame fixture-fna licenses version build; do \
 	  printf '%s\n' "$$out" | grep -q "^  $$name " || { echo "make help does not name the target $$name" >&2; exit 1; }; \
 	done
 
-test: check-compose check-help
+# Each tree is its own target, so CI can run them apart. Serial, also under -j: the first failure stops the run.
+.NOTPARALLEL:
+test: check-compose check-help test-godot test-godot3 test-unity test-unreal test-renpy test-monogame test-fna
+
+# E1: the Godot 4.8 unit tests and the 80% gate on its core.
+test-godot:
 	@$(GODOT)
-	@$(GODOT3)
-	@$(UNITY)
-	@$(UNREAL)
-	@$(RENPY)
-	@$(RENPY_SDK)
-	@$(MONOGAME)
-	@$(FNA)
 
 # E52: the FNA side of that exporter alone (xna/tools/run-tests-fna.sh).
 test-fna:
@@ -102,7 +101,6 @@ unit-godot3:
 # E8: the Unity Core alone (xunit on net11.0 over the netstandard2.1 Core, then coverlet and the gate).
 test-unity:
 	@$(UNITY)
-	@$(UNREAL)
 
 unit-unity:
 	@$(UNITY) unit
