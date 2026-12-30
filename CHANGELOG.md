@@ -6,8 +6,12 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Added
 
-- E51: the MonoGame fixture game, package and README (`exporters/xna/`): `make -C exporters fixture-monogame` writes five formats and their expectations from a real MonoGame game; `package-monogame` writes `shipcheck-monogame-<version>.zip` (source only, the C# core copied in), from which CI builds a clean game; `shipcheck-manifest` takes `--settings <file.json>`. The fixture's data are scripted (clock, counters, input states) and its performance rows go straight into the Core's capture; the seam's frame, scene, memory and draw-call path and `src/Glue/XnaHost.cs` are covered by level 3, not by the fixture. Not released yet (X29).
+- E51: the MonoGame fixture game, package and README (`exporters/xna/`): `make -C exporters fixture-monogame` writes five formats and their expectations from a real MonoGame game; `package-monogame` writes `shipcheck-monogame-<version>.zip` (source only, the C# core copied in), from which CI builds a clean game; `shipcheck-manifest` takes `--settings <file.json>`. The fixture's data are scripted (clock, counters, input states) and its performance rows go straight into the Core's capture; the seam's frame, scene, memory and draw-call path and `src/Glue/XnaHost.cs` are covered by level 3, not by the fixture.
 - X29: MonoGame in the exporter smoke and in the release. `make smoke-exporters` also builds, imports and checks the MonoGame fixture (`/samples/exporters-monogame`, five formats, 6 runs, `exm.*` checks); the release also attaches `shipcheck-monogame-<version>.zip` (source only, no UI contrast or layout stress, no FNA) with its checksum, and the notes carry its label.
+
+### Fixed
+
+- X31: the external-check tests no longer depend on the fake run ending before the second `docker inspect` (`KeyError: 'Status'`): the stand-in's running state has `Status`, the finished state is written before the running marker goes, and a regression test holds the run through the inspect. `smoke-external.sh` is unchanged.
 
 ## [0.10.4.0] - 2026-12-30
 
