@@ -2,7 +2,7 @@
 
   <!--
     The game of level 3 (docs/exporters.md 15.6): a real MonoGame DesktopGL game that uses the library and is run
-    under Xvfb by tests/Unit/SeamTests3.cs. E51 grows it into the fixture game.
+    under Xvfb by tests/Unit/SeamTests3.cs; its scenario `fixture` is the fixture game (Fixture.cs, tools/fixture.sh).
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>

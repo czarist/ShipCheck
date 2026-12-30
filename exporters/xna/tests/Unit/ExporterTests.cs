@@ -147,12 +147,70 @@ namespace ShipCheck.Exporters.Tests
             Assert.Equal(13, written);
         }
 
+        [Fact]
+        public void The_tool_takes_the_developers_settings_from_a_file()
+        {
+            var folder = Published("settings");
+            var settings = folder + ".json";
+            File.WriteAllText(settings, "\uFEFF{\"build\": {\"name\": \"Game\"}, \"ignore\": [\"Content\"], \"unexpected_report\": true, "
+                + "\"rules\": [{\"match\": \"Game.dll\", \"group\": \"code\", \"critical\": true}]}");
+            var result = Run("--settings", settings, "--manifest-folder", folder);
+            Assert.True(result.Code == 0, result.Error);
+            var manifest = (Obj)Model.FromJson(Env.Read(folder + "/" + Manifest.Name)).Value;
+            Assert.Equal("Game", (string)((Obj)manifest["build"])["name"]);
+            var file = (Obj)Assert.Single((System.Collections.Generic.List<object>)manifest["files"]);
+            Assert.Equal("code", (string)file["group"]);
+            Assert.Equal("shipcheck-xna " + Version(), (string)manifest[Check.ExporterMember]);
+            Directory.Delete(folder, true);
+            File.Delete(settings);
+        }
+
+        [Theory]
+        [InlineData("not json", "settings")]
+        [InlineData("[]", "settings")]
+        [InlineData("{\"root\": \"/\"}", "root")]
+        [InlineData("{\"signature\": \"x\"}", "signature")]
+        [InlineData("{\"max_files\": 1}", "max_files")]
+        [InlineData("{\"rules\": 1}", "rules")]
+        [InlineData(null, "settings")]
+        public void A_settings_file_that_is_wrong_is_refused_and_writes_nothing(string text, string key)
+        {
+            var folder = Published("bad-settings");
+            var settings = folder + ".json";
+            if (text != null) File.WriteAllText(settings, text);
+            var result = Run("--manifest-folder", folder, "--settings", settings);
+            Assert.Equal(1, result.Code);
+            Assert.Contains("exporter.config_invalid", result.Error);
+            Assert.Contains(key, result.Error);
+            Assert.False(File.Exists(folder + "/" + Manifest.Name));
+            Directory.Delete(folder, true);
+            File.Delete(settings);
+        }
+
+        [Fact]
+        public void A_settings_file_too_large_or_not_utf_8_is_refused()
+        {
+            var folder = Published("large-settings");
+            var settings = folder + ".json";
+            File.WriteAllText(settings, "{}" + new string(' ', 1024 * 1024));
+            Assert.Equal(1, Run("--manifest-folder", folder, "--settings", settings).Code);
+            File.WriteAllBytes(settings, new byte[] { (byte)'{', (byte)'"', 0xff, (byte)'"', (byte)'}' });
+            Assert.Equal(1, Run("--manifest-folder", folder, "--settings", settings).Code);
+            Assert.False(File.Exists(folder + "/" + Manifest.Name));
+            Directory.Delete(folder, true);
+            File.Delete(settings);
+        }
+
         [Theory]
         [InlineData()]
         [InlineData("--manifest-folder")]
         [InlineData("--manifest-folder", "")]
         [InlineData("--folder", "/tmp")]
         [InlineData("--manifest-folder", "/tmp", "more")]
+        [InlineData("--settings", "/tmp/x.json")]
+        [InlineData("--manifest-folder", "/tmp", "--settings", "")]
+        [InlineData("--manifest-folder", "/tmp", "--manifest-folder", "/tmp")]
+        [InlineData("--manifest-folder", "/tmp", "--settings", "a", "--settings", "b")]
         public void Wrong_arguments_give_the_usage_and_exit_code_2(params string[] args)
         {
             var result = Run(args);

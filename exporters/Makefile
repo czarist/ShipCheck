@@ -22,7 +22,7 @@ EXPORTERS_UID := $(or $(shell id -u 2>/dev/null),1000)
 EXPORTERS_GID := $(or $(shell id -g 2>/dev/null),1000)
 export EXPORTERS_UID EXPORTERS_GID
 
-.PHONY: help check-help build check-compose test unit unit-unreal seam-unreal test-unreal unit-renpy test-renpy unit-godot3 test-godot3 unit-unity test-unity seam-unity test-monogame unity-meta package-unity licenses version package fixture package-godot3 fixture-godot3 package-unreal fixture-unreal package-renpy fixture-renpy
+.PHONY: help check-help build check-compose test unit unit-unreal seam-unreal test-unreal unit-renpy test-renpy unit-godot3 test-godot3 unit-unity test-unity seam-unity test-monogame unity-meta package-unity licenses version package fixture package-godot3 fixture-godot3 package-unreal fixture-unreal package-renpy fixture-renpy fixture-monogame package-monogame
 
 help:
 	@echo "Exporters lane targets:"
@@ -37,6 +37,8 @@ help:
 	@echo "  test-renpy the RenPy core on Python 3.12.8: unit, conformance, parity with the other engines, the source scans and the 80 percent gate on lines, methods and classes, then in the pinned RenPy 8.6.2 SDK levels 2 and 3 (the core on the own Python of the engine, lint and compile of an empty seam), the engine tests of level 4 (audio, stability, reload, command, auto_start) and the fixture with level 5"
 	@echo "  unit-renpy the RenPy core unit tests only, level 1 without coverage"
 	@echo "  test-monogame the MonoGame 3.8.6.1 exporter: unit and conformance tests on the .NET 8.0 runtime, the 80 percent gate, and the compile checks (DesktopGL and WindowsDX games, never run)"
+	@echo "  package-monogame dist/shipcheck-monogame-VERSION.zip, the MonoGame exporter source as a release asset (deterministic; SHIPCHECK_VERSION or the VERSION file)"
+	@echo "  fixture-monogame dist/fixture-monogame/, the exports of the MonoGame fixture game and its expectations, the input of the round trip (X29)"
 	@echo "  unit       the Godot unit tests only"
 	@echo "  package    dist/shipcheck-godot-VERSION.zip, the plugin as a release asset (deterministic; SHIPCHECK_VERSION or the VERSION file)"
 	@echo "  fixture    dist/fixture/, the exports of the fixture game and its expectations, the input of the round trip (X20)"
@@ -64,7 +66,7 @@ check-compose:
 # E31: `make help` once died with a shell syntax error (the parentheses of one echo line); it must exit 0 and name the main targets.
 check-help:
 	@out="$$($(MAKE) --no-print-directory help)" || exit 1; \
-	for name in test test-godot3 test-unity test-unreal test-renpy test-monogame package fixture licenses version build; do \
+	for name in test test-godot3 test-unity test-unreal test-renpy test-monogame package package-monogame fixture fixture-monogame licenses version build; do \
 	  printf '%s\n' "$$out" | grep -q "^  $$name " || { echo "make help does not name the target $$name" >&2; exit 1; }; \
 	done
 
@@ -193,3 +195,15 @@ package-renpy:
 fixture-renpy:
 	@mkdir -p dist
 	@$(COMPOSE) run --rm -T exporters-fixture-renpy
+
+# E51: the MonoGame exporter package, exporters/dist/shipcheck-monogame-<version>.zip (the release asset of X29), sources only.
+# The version is SHIPCHECK_VERSION when set, else the VERSION file; the linked Core must already carry it (`make version`).
+package-monogame:
+	@mkdir -p dist
+	@$(COMPOSE) run --rm -T exporters-package-monogame "$(SHIPCHECK_VERSION)"
+
+# E51: the MonoGame fixture game's exports in exporters/dist/fixture-monogame/ (one folder per module the seam feeds and
+# expectations.json), written inside a real MonoGame game under Xvfb; the captures are scripted (xna/tests/SeamGame/Fixture.cs).
+fixture-monogame:
+	@mkdir -p dist
+	@$(COMPOSE) run --rm -T exporters-fixture-monogame

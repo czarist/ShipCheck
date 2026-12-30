@@ -451,9 +451,11 @@ What is proved here is the engine-free core and the runtime captures in Godot 3.
 - Limits of this version: there is **no menu entry** (the console command only); **text overflow is not read** from a widget, so `textOverflow` is never set; the layout is read at scale 1 and the project's DPI curve is not applied; there is **no UI commandlet**, so a headless layout is unproven and is a checklist step (U13); the manifest has no automatic hook after packaging (the commandlet is the entry point); only the first local player's Enhanced Input is read.
 - **Label: Unreal Engine 5.9 target; core tested in CI; not verified in Unreal.** The compile check proves only that the seam agrees with our own stubs. Nothing was ever run inside Unreal: no module load, no `.uplugin` or `Build.cs` acceptance, no value read from the engine. `docs/manual-tests.md` section 3 is the checklist; no Unreal version may be called supported before it was run. A Windows path conversion branch (`Path.cpp`) is compiled only on Windows and is not tested.
 
-## The MonoGame exporter (in progress; `docs/exporters.md` 15)
+## The MonoGame exporter (`docs/exporters.md` 15)
 
-`xna/` holds `ShipCheck.MonoGame.csproj` (`net8.0`; the Unity `Core/` linked, not copied; `src/` is the runtime seam) and the console tool `xna/tool/` (`shipcheck-manifest`). There is **no fixture game, package, FNA project or UI export yet**, and nothing here is released. It was run only with MonoGame 3.8.6.1 DesktopGL on Linux x86_64, headless (software renderer, dummy audio, virtual gamepad), on the .NET 8.0 and 11 runtimes; not on Windows or macOS, a real GPU, audio device or gamepad.
+**MonoGame 3.8.6.1 DesktopGL tested in CI on Linux x86_64, headless, on .NET 8 and 11 runtimes; Windows, macOS, a real GPU, audio device or gamepad and other versions not tested.**
+
+`xna/` holds `ShipCheck.MonoGame.csproj` (`net8.0`; the Unity `Core/` linked, not copied; `src/` is the runtime seam), the console tool `xna/tool/` (`shipcheck-manifest`) and `xna/README.md`, the README for developers that ships in the package (install, limits, manifest settings). There is **no FNA project or UI export yet**.
 
 A game references the project and makes one `ShipCheckSession`:
 
@@ -485,13 +487,19 @@ protected override void EndDraw() { session.Frame(); base.EndDraw(); }
 - Switches, read when the session is made; `--shipcheck-capture` starts it at once (a later `Start()` then answers `exporter.capture_already_running`), and its companions count only with it (an explicit `Start()` ignores them and uses `options`): `--shipcheck-capture`, `--shipcheck-out=<folder below the data folder>`, `--shipcheck-session=<stem>`, `--shipcheck-max-segments=<n>`, `--shipcheck-kinds=a,b`.
 - Files go to `options.DataFolder` (absolute, outside the game's folder), by default `<local application data>/<entry assembly name>/shipcheck` (`~/.local/share/...` on Linux). The exporter's lines go to `options.Log` (default: standard error).
 
-`shipcheck-manifest --manifest-folder <publish folder>` writes `shipcheck.manifest.json` into the folder with every file listed (the tool takes no manifest settings yet) and `x-exporter` `shipcheck-xna <version>`. It runs nothing from the folder and never overwrites a manifest. Exit code 0 written, 1 refused (the code is printed), 2 wrong arguments.
+`shipcheck-manifest --manifest-folder <publish folder> [--settings <file.json>]` writes `shipcheck.manifest.json` into the folder with `x-exporter` `shipcheck-xna <version>`. The settings file holds any of `build`, `rules`, `list`, `ignore`, `unexpected_report`, `references`; without it every file is listed. It runs nothing from the folder and never overwrites a manifest. Exit code 0 written, 1 refused (the code is printed), 2 wrong arguments.
+
+**Package.** `make -C exporters package-monogame` writes `dist/shipcheck-monogame-<version>.zip` (`xna/tools/Package`): one folder `shipcheck/` with the two projects and their sources, the Core copied beside them (the projects take `Core/` when it is there, else the Unity package's), `Directory.Build.props`, `LICENSE` and the README. No NuGet lock file, no binary, no framework file; deterministic.
+
+**Fixture.** `make -C exporters fixture-monogame` writes `dist/fixture-monogame/` (five module folders and `expectations.json`; UI contrast and layout stress are `notFed`), inside a real MonoGame game under Xvfb (`xna/tests/SeamGame/Fixture.cs`). The data are the broken samples of the section 8.2 documents: the captures are their bytes but for the signature and engine labels, so the expectations are the Godot fixture's, marked `derived` until a backend has run these files (X29). The session reads a scripted host (clock, counters, input states) and the performance rows go straight into the Core's capture, because the session measures frame times itself: the fixture proves no frame time, counter or device value of a real run.
 
 `make -C exporters test-monogame` (part of `test`) runs, in `shipcheck-exporters-monogame:3.8.6.1` without network:
 
 - **Level 1**, on the .NET **8.0.34** runtime: the xunit tests of `xna/tests/Unit` (the session over a fake host, the tool, the source scan of `src/` and `tool/`) and the Unity tree's Core tests compiled against the `net8.0` library (conformance vectors and the 384 invalid cases among them), then the Unity `CoverageGate` over the library and the tool: at least 80% of lines, methods and classes.
 - **Level 2**, compile only: the library, the tool, a strict game on DesktopGL and on WindowsDX (never run), and the game of `xna/tests/SeamGame`, with warnings as errors.
 - **Level 3**: `xna/tests/SeamGame` run in MonoGame under Xvfb and llvmpipe (`renpy/tools/xvfb-exec.sh`), on the 8.0 and the 11 runtime, its files checked with the Core validator against what each scripted frame did.
+- **Level 4**: the fixture (`xna/tools/fixture.sh`), its files compared with the conformance samples and its expectations with the Godot fixture's.
+- **Level 5**: the package built twice (same bytes) and checked entry by entry; unpacked outside the repository beside a strict clean game, which is published with the README's manifest target and run with and without the opt-in; the tool run where no 8.0 runtime is installed.
 
 The 80% gate is over the linked Core, the engine-free part of `src/` (driven by a fake host) and the tool; `src/Glue/` is outside it and proved by level 3.
 

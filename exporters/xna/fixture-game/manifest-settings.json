@@ -1,0 +1,16 @@
+{
+  "build": {"name": "Starfall", "version": "0.3.1", "platform": "windows-x64"},
+  "unexpected_report": true,
+  "ignore": ["Starfall_Data/Logs"],
+  "rules": [
+    {"match": "Starfall.exe", "group": "executable", "critical": true},
+    {"match": "Starfall_Data/level0", "group": "data"},
+    {"match": "Starfall_Data/textures", "group": "graphics"},
+    {"match": "Starfall_Data/audio", "group": "audio"},
+    {"match": "Starfall_Data/shaders", "group": "shaders"},
+    {"match": "Starfall_Data/credits.txt", "group": "data", "required": false}
+  ],
+  "references": [
+    {"match": "Starfall_Data/level0", "paths": ["Starfall_Data/textures/hero.png", "Starfall_Data/audio/theme.ogg", "Starfall_Data/audio/sfx_jump.ogg", "Starfall_Data/shaders/lit.shader"]}
+  ]
+}
