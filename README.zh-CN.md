@@ -160,7 +160,7 @@ make env     # 仅一次：生成本地 .env，其中包含生成的会话令牌
 make up      # 在 Docker 中启动数据库、后端和前端开发服务器（FRONTEND=0：仅后端）
 make samples   # 生成所有模块的示例（一次即可，在 `make smoke` 之前；`make samples-export DEST=<folder>` 会将它们复制到主机）
 make smoke   # 对运行中的环境进行 HTTP、每个模块在其示例上的流程、已发布端口和日志检查
-make smoke-exporters   # 将 Godot 4、Godot 3 和 Ren'Py 示例项目以及脚本化 Unreal 示例的导出器输出送入运行中环境的每个模块，并与预期结果比较
+make smoke-exporters   # 将 Godot 4、Godot 3 和 Ren'Py 示例项目以及脚本化的 Unreal 和 MonoGame 示例的导出器输出送入运行中环境的每个模块，并与预期结果比较
 make test    # 各部分的快速测试
 make smoke-external EXTERNAL=1   # 针对该环境运行真实的 Electron 应用（在 `make up EXTERNAL=1`、`make frontend-build`、`make desktop-image` 之后）
 make e2e FRONTEND=0 EXTERNAL=1 E2E_DB=1   # 针对真实后端和一次性数据库，遍历真实应用的每个界面，附带截图和视频（在 `make up FRONTEND=0 EXTERNAL=1 E2E_DB=1` 之后；然后 `make down EXTERNAL=1 E2E_DB=1`）

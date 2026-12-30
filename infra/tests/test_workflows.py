@@ -131,9 +131,9 @@ class WorkflowRules(unittest.TestCase):
         self.assertRegex(make, r"(?m)^LANES := backend frontend desktop exporters$")
 
     def test_the_exporters_step_names_both_engines_not_only_godot(self):
-        # X22, X26, X27, X28: `make test-exporters` runs the Godot 4, Godot 3, Unity Core, Unreal Core and Ren'Py tests, so the step name says so.
+        # X22, X26, X27, X28, X29: `make test-exporters` runs the Godot 4, Godot 3, Unity Core, Unreal Core, Ren'Py and MonoGame tests, so the step name says so.
         text = (ROOT / ".github" / "workflows" / "exporters.yml").read_text(encoding="utf-8")
-        self.assertIn("      - name: Exporters tests in Docker (Godot 4, Godot 3, Unity Core, Unreal Core and Ren'Py)\n        run: make test-exporters\n", text)
+        self.assertIn("      - name: Exporters tests in Docker (Godot 4, Godot 3, Unity Core, Unreal Core, Ren'Py and MonoGame)\n        run: make test-exporters\n", text)
         self.assertNotIn("Godot and Unity", text)
         self.assertNotIn("Godot headless", text)
 
@@ -355,6 +355,7 @@ class WorkflowRules(unittest.TestCase):
         self.assertEqual(len(re.findall(r"(?m)^            .*shipcheck-unity-\*\.tgz$", text)), 2)  # X22: uploaded and released
         self.assertEqual(len(re.findall(r"(?m)^            .*shipcheck-unreal-\*\.zip$", text)), 2)  # X27: uploaded and released
         self.assertEqual(len(re.findall(r"(?m)^            .*shipcheck-renpy-\*\.zip$", text)), 2)  # X28: uploaded and released
+        self.assertEqual(len(re.findall(r"(?m)^            .*shipcheck-monogame-\*\.zip$", text)), 2)  # X29: uploaded and released
         make = (ROOT / "infra" / "release.mk").read_text(encoding="utf-8")
         self.assertIn("$(MAKE) --no-print-directory -C desktop package package-test", make)
         self.assertNotIn("docker ", text)
@@ -371,13 +372,14 @@ class WorkflowRules(unittest.TestCase):
         self.assertIn("release-files/shipcheck-godot3-*.zip", publish)  # X26
         self.assertIn("release-files/shipcheck-unreal-*.zip", publish)  # X27
         self.assertIn("release-files/shipcheck-renpy-*.zip", publish)  # X28
+        self.assertIn("release-files/shipcheck-monogame-*.zip", publish)  # X29
         self.assertIn("release-files/shipcheck-unity-*.tgz", publish)
         self.assertIn("draft: true", publish)  # the owner publishes
         self.assertIn("fail_on_unmatched_files: true", publish)  # a missing zip fails the draft
         code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
         self.assertNotRegex(code, r"(?i)asset.?library|openupm|assetstore|fab\.com|npm publish|registry")
         make = (ROOT / "infra" / "release.mk").read_text(encoding="utf-8")
-        self.assertIn("$(MAKE) --no-print-directory -C exporters package package-godot3 package-unreal package-renpy package-unity SHIPCHECK_VERSION=$(VER)", make)
+        self.assertIn("$(MAKE) --no-print-directory -C exporters package package-godot3 package-unreal package-renpy package-unity package-monogame SHIPCHECK_VERSION=$(VER)", make)
         self.assertIn("sh infra/scripts/release-exporters.sh $(VER) $(EXPORTERS_DIST)", make)
         self.assertIn(".PHONY: release-check release-build release-windows release-notes release-published release-exporters", make)
         script = (ROOT / "infra" / "scripts" / "release-exporters.sh").read_text(encoding="utf-8")
@@ -388,6 +390,7 @@ class WorkflowRules(unittest.TestCase):
         self.assertIn("shipcheck-godot3-$version.zip", script)
         self.assertIn("shipcheck-unreal-$version.zip", script)  # X27
         self.assertIn("shipcheck-renpy-$version.zip", script)  # X28
+        self.assertIn("shipcheck-monogame-$version.zip", script)  # X29
         self.assertIn("shipcheck-unity-$version.tgz", script)
 
     def test_the_exporter_release_script_adds_one_sorted_checksum_line_and_replaces_a_repeat(self):
@@ -418,20 +421,22 @@ class WorkflowRules(unittest.TestCase):
             godot3 = work / "exporters" / "dist" / "shipcheck-godot3-1.0.0.0.zip"
             unreal = work / "exporters" / "dist" / "shipcheck-unreal-1.0.0.0.zip"
             renpy = work / "exporters" / "dist" / "shipcheck-renpy-1.0.0.0.zip"
+            monogame = work / "exporters" / "dist" / "shipcheck-monogame-1.0.0.0.zip"
             unity = work / "exporters" / "dist" / "shipcheck-unity-1.0.0.0.tgz"
             before = sums.read_bytes()
             unity.write_bytes(b"tgz one")
-            for missing_one in ("godot3", "unreal", "renpy", "unity", "godot"):  # X26, X27, X28: any single asset missing: fail, never half a release
+            for missing_one in ("godot3", "unreal", "renpy", "unity", "monogame", "godot"):  # X26, X27, X28, X29: any single asset missing: fail, never half a release
                 godot3.write_bytes(b"zip3 one")
                 unreal.write_bytes(b"zipu one")
                 renpy.write_bytes(b"zipr one")
                 unity.write_bytes(b"tgz one")
+                monogame.write_bytes(b"zipm one")
                 asset.write_bytes(b"zip one")
-                {"godot3": godot3, "unreal": unreal, "renpy": renpy, "unity": unity, "godot": asset}[missing_one].unlink()
+                {"godot3": godot3, "unreal": unreal, "renpy": renpy, "unity": unity, "monogame": monogame, "godot": asset}[missing_one].unlink()
                 refused = run("1.0.0.0")
                 self.assertNotEqual(refused.returncode, 0, missing_one)
                 self.assertIn("is missing", refused.stderr, missing_one)
-                for left in ("shipcheck-godot-1.0.0.0.zip", "shipcheck-godot3-1.0.0.0.zip", "shipcheck-unreal-1.0.0.0.zip", "shipcheck-renpy-1.0.0.0.zip", "shipcheck-unity-1.0.0.0.tgz"):
+                for left in ("shipcheck-godot-1.0.0.0.zip", "shipcheck-godot3-1.0.0.0.zip", "shipcheck-unreal-1.0.0.0.zip", "shipcheck-renpy-1.0.0.0.zip", "shipcheck-unity-1.0.0.0.tgz", "shipcheck-monogame-1.0.0.0.zip"):
                     self.assertFalse((work / "desktop" / "release" / left).exists(), (missing_one, left))
                 self.assertEqual(sums.read_bytes(), before, missing_one)  # no new line, byte for byte
             asset.write_bytes(b"zip one")
@@ -439,6 +444,7 @@ class WorkflowRules(unittest.TestCase):
             unreal.write_bytes(b"zipu one")
             renpy.write_bytes(b"zipr one")
             unity.write_bytes(b"tgz one")
+            monogame.write_bytes(b"zipm one")
             for _ in range(2):  # the second run changes nothing: idempotent
                 done = run("1.0.0.0")
                 self.assertEqual(done.returncode, 0, done.stderr)
@@ -447,6 +453,7 @@ class WorkflowRules(unittest.TestCase):
             unreal.write_bytes(b"zipu two")
             renpy.write_bytes(b"zipr two")
             unity.write_bytes(b"tgz two")
+            monogame.write_bytes(b"zipm two")
             self.assertEqual(run("1.0.0.0").returncode, 0)
             lines = sums.read_text(encoding="utf-8").splitlines()
             digest = hashlib.sha256(b"zip two").hexdigest()
@@ -454,6 +461,7 @@ class WorkflowRules(unittest.TestCase):
                                      f"{'a' * 64}  ShipCheck-1.0.0.0.AppImage",
                                      f"{digest}  shipcheck-godot-1.0.0.0.zip",
                                      f"{hashlib.sha256(b'zip3 two').hexdigest()}  shipcheck-godot3-1.0.0.0.zip",
+                                     f"{hashlib.sha256(b'zipm two').hexdigest()}  shipcheck-monogame-1.0.0.0.zip",
                                      f"{hashlib.sha256(b'zipr two').hexdigest()}  shipcheck-renpy-1.0.0.0.zip",  # 'r' sorts after 'g' and before 'u'
                                      f"{hashlib.sha256(b'tgz two').hexdigest()}  shipcheck-unity-1.0.0.0.tgz",  # 'i' sorts before 'r'
                                      f"{hashlib.sha256(b'zipu two').hexdigest()}  shipcheck-unreal-1.0.0.0.zip"])
@@ -462,6 +470,7 @@ class WorkflowRules(unittest.TestCase):
             self.assertEqual((work / "desktop" / "release" / "shipcheck-godot3-1.0.0.0.zip").read_bytes(), b"zip3 two")
             self.assertEqual((work / "desktop" / "release" / "shipcheck-unreal-1.0.0.0.zip").read_bytes(), b"zipu two")
             self.assertEqual((work / "desktop" / "release" / "shipcheck-renpy-1.0.0.0.zip").read_bytes(), b"zipr two")
+            self.assertEqual((work / "desktop" / "release" / "shipcheck-monogame-1.0.0.0.zip").read_bytes(), b"zipm two")
             sums.unlink()
             self.assertNotEqual(run("1.0.0.0").returncode, 0)  # no sums file: release-build did not run
 
