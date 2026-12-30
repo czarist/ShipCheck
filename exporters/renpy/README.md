@@ -86,7 +86,8 @@ interactive, scrolls, skip, decor}`) is the only way to give what the engine can
   still handled. A screen whose Python never returns (a loop) **cannot be stopped**: the log says `exporter.screen_stuck` with its name,
   and the run has to be ended from outside, so give your CI job a timeout. The same holds for a screen that catches everything (a bare
   `except:`) or blocks again in a `finally`. A screen that raises while it is shown or hidden, or starts a second interaction, is
-  `exporter.screen_failed`; an error while it is read afterwards is `exporter.internal_error`, with no screen named. A screen
+  `exporter.screen_failed`; an error while it is read afterwards is `exporter.internal_error`, with no screen named.
+  Any of these after the limit has passed is `exporter.screen_timeout`. A screen
   that jumps away or quits ends the export with `exporter.screen_left`; **a quit or a script reload keeps its own exit status, which can be 0**, so let CI
   start from an empty output folder and check that both files exist (files of an earlier run are never overwritten and would pass the check), or read the log for `exporter.screen_left`. In every case no file is written. The testcase's own 120 s cover all the screens together.
 - **Layout stress is made at one size: the game's virtual size.** The engine only scales and letterboxes a resized window, so no
