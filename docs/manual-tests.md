@@ -212,6 +212,7 @@ One line per run. **A platform, renderer or Ren'Py version may be added to the R
 | M5 | `dotnet publish` your game, then run `shipcheck-manifest` with a settings file over the publish folder, also as single-file publish and from a path with spaces and non-ASCII letters. Then add the README's MSBuild target and publish twice. | The manifest lists the files of the folder with `/` paths and no drive letter or user name; the second publish succeeds. |
 | M6 | Use a small volume as the data folder and let it fill during a capture. | The game keeps running; `exporter.spool_failed` once. |
 | M7 | Put the files of M3 in one folder per module and per M3 run, and analyse each run separately in ShipCheck (the captures of both runs together can pass the six that Performance Budget analyses; a single run that rolls over into more than six files gives `performance_budget.captures_not_analyzed` by design). Run Build Integrity on the complete publish folder of M5, the one that holds the manifest, not on the manifest alone. | Each of the five modules is `completed`, with no `*_invalid` and no `*_not_analyzed` finding (except that one for such a run), and Build Integrity has no `file_missing` finding. |
+| M8 | **macOS and another MonoGame 3.8 patch (optional)**: run M1 and M3 there. | Nothing is claimed for either. Write down what happened. |
 
 | Date | MonoGame version | Platform, GPU, audio and gamepad | Plugin version | Tester | Steps failed (numbers) and what was seen |
 | --- | --- | --- | --- | --- | --- |
