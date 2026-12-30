@@ -695,6 +695,114 @@ namespace ShipCheck.Exporters.Tests
         }
 
         [Fact]
+        public void E53_strict_and_the_sizes_are_those_of_the_start_of_the_export()
+        {
+            var settings = Sizes(640, 360, 800, 600).Set("strict", true);
+            var list = (List<object>)settings["resolutions"];
+            var second = (Obj)list[1];
+            var calls = new List<string>();
+            var run = Export((w, h, ui) =>
+            {
+                calls.Add(w + "x" + h);
+                second.Set("width", 1L);
+                list.Clear();
+                settings["strict"] = false;
+                var s = ui.Screen("s");
+                s.Layout("a", "button", true, 0, 0, 50, 50);
+                s.Contrast("t", "text", 0, 0, 10, 10, bg: "#ffffff", size: 12);
+            }, settings);
+            Assert.Equal(new[] { "640x360", "800x600" }, calls);
+            Nothing(run.Result, run.Options, "exporter.strict_failed");
+        }
+
+        [Fact]
+        public void E53_what_a_later_size_lacks_is_counted_once_and_strict_refuses()
+        {
+            var run = Export((w, h, ui) =>
+            {
+                var s = ui.Screen("s");
+                s.Layout("a", "button", true, 0, 0, 50, 50);
+                s.Contrast("t", "text", 0, 0, 10, 10, fg: w == 640 ? "#000000" : null, bg: "#ffffff", size: 12);
+                s.Contrast("flat", "exempt", 0, 0, w == 640 ? 5 : 0, 5);
+                // Lost at every size: one element, counted once.
+                s.Contrast("never", "text", 0, 0, 10, 10, bg: "#ffffff", size: 12);
+            }, Sizes(640, 360, 800, 600, 1024, 768));
+            Assert.True(run.Result.Ok, string.Join("\n", run.Log));
+            Assert.Equal(2, Note(run.Result, "exporter.element_unresolved", "foreground"));
+            Assert.Equal(1, Note(run.Result, "exporter.ui_hidden"));
+        }
+
+        [Fact]
+        public void E53_strict_refuses_what_only_a_later_size_lacks()
+        {
+            var run = Export((w, h, ui) =>
+            {
+                var s = ui.Screen("s");
+                s.Layout("a", "button", true, 0, 0, 50, 50);
+                s.Contrast("t", "text", 0, 0, 10, 10, fg: w == 640 ? "#000000" : null, bg: "#ffffff", size: 12);
+            }, Sizes(640, 360, 800, 600).Set("strict", true));
+            Nothing(run.Result, run.Options, "exporter.strict_failed");
+        }
+
+        /// <summary>A later size is judged with the screen's backdrop, or the configured one, as the first is.</summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void E53_a_later_size_has_the_backdrop_too(bool ofTheScreen)
+        {
+            var settings = Sizes(640, 360, 800, 600).Set("strict", true);
+            if (!ofTheScreen) settings.Set("backdrop", "#ffffff");
+            var run = Export((w, h, ui) =>
+            {
+                var s = ui.Screen("s", backdrop: ofTheScreen ? "#ffffff" : null);
+                s.Layout("a", "button", true, 0, 0, 50, 50);
+                s.Contrast("t", "text", 0, 0, 10, 10, fg: "#000000", size: 12);
+            }, settings);
+            Assert.True(run.Result.Ok, string.Join("\n", run.Log));
+            Assert.Empty(run.Result.Notes);
+        }
+
+        /// <summary>Reports that are refused, on a screen that holds `shut`, an empty clip: a width or height of 0 or the parent `shut` hides an element.</summary>
+        public static readonly Dictionary<string, (Action<UiScreenMarks> Report, string Code, string Key)> Unseen =
+            new Dictionary<string, (Action<UiScreenMarks>, string, string)>
+            {
+                { "scrolls, empty box", (s => s.Layout("a", "container", false, 0, 0, 0, 5, scrolls: true), "exporter.mark_invalid", "scrolls") },
+                { "scrolls, in an empty clip", (s => s.Layout("a", "container", false, 0, 0, 5, 5, parent: "shut", scrolls: true), "exporter.mark_invalid", "scrolls") },
+                { "bad id, empty box", (s => s.Layout("a b", "button", true, 0, 0, 0, 5), "exporter.id_invalid", null) },
+                { "bad id, in an empty clip", (s => s.Layout("a b", "button", true, 0, 0, 5, 5, parent: "shut"), "exporter.id_invalid", null) },
+                { "long id, empty box", (s => s.Layout(new string('a', 65), "button", true, 0, 0, 5, 0), "exporter.id_too_long", null) },
+                { "bad contrast id, empty box", (s => s.Contrast("a b", "exempt", 0, 0, 0, 5), "exporter.id_invalid", null) },
+                { "long contrast id, empty box", (s => s.Contrast(new string('a', 65), "exempt", 0, 0, 5, 0), "exporter.id_too_long", null) },
+                { "null id, empty box", (s => s.Layout(null, "button", true, 0, 0, 0, 5), "exporter.mark_invalid", "id") },
+                { "kind, empty box", (s => s.Layout("a", "panel", false, 0, 0, 0, 5), "exporter.mark_invalid", "layout") },
+                { "contrast kind, empty box", (s => s.Contrast("a", "button", 0, 0, 0, 5), "exporter.mark_invalid", "contrast") },
+                { "fg, empty box", (s => s.Contrast("a", "text", 0, 0, 0, 5, fg: "red"), "exporter.mark_invalid", "fg") },
+                { "bg, empty box", (s => s.Contrast("a", "text", 0, 0, 0, 5, bg: "#00000080"), "exporter.mark_invalid", "bg") },
+                { "weight, empty box", (s => s.Contrast("a", "exempt", 0, 0, 0, 5, weight: 0), "exporter.mark_invalid", "weight") },
+                { "interactive decor, empty box", (s => s.Layout("a", "decor", true, 0, 0, 0, 5), "exporter.mark_invalid", "interactive") },
+                { "overflow of a button, empty box", (s => s.Layout("a", "button", true, 0, 0, 0, 5, textOverflow: true), "exporter.mark_invalid", "textOverflow") },
+                { "duplicate, empty box", (s => s.Layout("shut", "button", true, 0, 0, 0, 5), "exporter.mark_invalid", "id") },
+                { "parent, empty box", (s => s.Layout("a", "button", true, 0, 0, 0, 5, parent: "none"), "exporter.mark_invalid", "parent") },
+            };
+
+        public static IEnumerable<object[]> UnseenNames() { return Unseen.Keys.Select(k => new object[] { k }); }
+
+        [Theory]
+        [MemberData(nameof(UnseenNames))]
+        public void E53_a_bad_report_of_an_unseen_element_refuses_the_whole_export(string name)
+        {
+            var unseen = Unseen[name];
+            var run = Export((w, h, ui) =>
+            {
+                var s = ui.Screen("s");
+                s.Layout("shut", "container", false, 0, 0, 0, 100, clip: true);
+                unseen.Report(s);
+            });
+            Nothing(run.Result, run.Options, unseen.Code);
+            if (unseen.Key != null) Assert.Contains(run.Result.Problems, p => p.Has("key") && (string)p["key"] == unseen.Key);
+        }
+
+        [Fact]
         public void E53_hidden_elements_are_said_in_the_log()
         {
             var run = Export((w, h, ui) =>

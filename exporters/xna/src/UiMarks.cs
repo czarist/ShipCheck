@@ -181,17 +181,18 @@ namespace ShipCheck.Exporters.Xna
         {
             var node = Take(id, x, y, width, height);
             if (node == null) return;
-            if (id != null && !_contrastIds.Add(id))
-            {
-                _owner.State.Problem(UiRecorder.Invalid(node.Path, "id"));
-                return;
-            }
             node.Marks.Set("contrast", kind);
             if (fg != null) node.Marks.Set("fg", fg);
             if (bg != null) node.Marks.Set("bg", bg);
             if (weight != 400) node.Marks.Set("weight", (long)weight);
             // No colour of its own: the Core's default is opaque black, and a colour is never guessed.
             if (size != 0) node.Text = new TextInfo { Size = size, Fg = new[] { 0, 0, 0, 0 } };
+            if (!Good(node, id, Core.Ui.Contrast.MarkKeys)) return;
+            if (!_contrastIds.Add(id))
+            {
+                _owner.State.Problem(UiRecorder.Invalid(node.Path, "id"));
+                return;
+            }
             ContrastNodes.Add(node);
         }
 
@@ -213,7 +214,15 @@ namespace ShipCheck.Exporters.Xna
             var node = Take(id, x, y, width, height);
             if (node == null) return;
             var index = LayoutNodes.Count;
-            if (id != null && _layoutIds.ContainsKey(id))
+            node.Marks.Set("layout", kind).Set("interactive", interactive);
+            if (scrolls) node.Marks.Set("scrolls", true);
+            if (!Good(node, id, Core.Ui.Layout.MarkKeys)) return;
+            if (scrolls && !clip)
+            {
+                _owner.State.Problem(UiRecorder.Invalid(node.Path, "scrolls"));
+                return;
+            }
+            if (_layoutIds.ContainsKey(id))
             {
                 _owner.State.Problem(UiRecorder.Invalid(node.Path, "id"));
                 return;
@@ -238,14 +247,30 @@ namespace ShipCheck.Exporters.Xna
                 _owner.State.Problem(UiRecorder.Invalid(node.Path, "textOverflow"));
                 return;
             }
-            node.Marks.Set("layout", kind).Set("interactive", interactive);
-            if (scrolls) node.Marks.Set("scrolls", true);
             node.Z = z;
             node.Clips = clip;
             if (textOverflow != null) node.Overflow = new Overflow { Lines = 1, Visible = textOverflow.Value ? 0 : 1 };
             if (clip && (node.Box[2] < 1 || node.Box[3] < 1)) _nothingInside.Add(index);
-            if (id != null) _layoutIds[id] = index;
+            _layoutIds[id] = index;
             LayoutNodes.Add(node);
+        }
+
+        /// <summary>
+        /// The marks and the id of a report, checked when it is made, so that an element that is hidden (and never
+        /// judged by the Core) is refused like any other: the Core's rule for marks, then the id grammar of the formats.
+        /// </summary>
+        private bool Good(Node node, string id, string[] keys)
+        {
+            var bad = Classify.BadMark(node, keys);
+            if (bad != "")
+            {
+                _owner.State.Problem(UiRecorder.Invalid(node.Path, bad));
+                return false;
+            }
+            Obj problem;
+            Classify.ElementId(node, out problem);
+            if (problem != null) _owner.State.Problem(problem);
+            return problem == null;
         }
 
         /// <summary>The node of a report, or null when it is not taken (closed, over the cap, or a box that is none).</summary>
