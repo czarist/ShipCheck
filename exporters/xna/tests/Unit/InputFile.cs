@@ -19,6 +19,11 @@ namespace ShipCheck.Exporters.Tests
                 var rows = new List<object>();
                 foreach (List<object> row in (List<object>)model[array])
                 {
+                    if (row.Count != 4)  // not a row of the format: the validator refuses it as it is
+                    {
+                        rows.Add(row);
+                        continue;
+                    }
                     rows.Add(new List<object> { row[0], row[1], row[2], Conversion.Millionths(Convert.ToDouble(row[3])) });
                 }
                 model[array] = rows;

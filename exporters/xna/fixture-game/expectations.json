@@ -2,7 +2,7 @@
   "format": "shipcheck.exporter-fixture-expectations",
   "version": 1,
   "fixture": "starfall-monogame",
-  "about": "What each ShipCheck module must report for the files that tools/fixture.sh writes with the game of xna/tests/SeamGame in real MonoGame (exporters/README.md, 'The MonoGame exporter'). The shape is the Godot fixture's (exporters/godot/fixture-project/expectations.json) and so are the findings and results, since the scripted data are the same broken samples of the section 8.2 documents. `basis` is `derived`: no file of this fixture has been run through a backend yet (X29 confirms or patches). The data are scripted: stability, input and audio go through the session over a scripted host (clock, counters, input states) and the performance rows go straight into the Core's capture. The session's frame, scene, memory and draw-call path and src/Glue/XnaHost.cs are covered by level 3, not by this fixture, which proves nothing a real game, device or gamepad would record.",
+  "about": "What each ShipCheck module must report for the files that tools/fixture.sh writes with the game of xna/tests/SeamGame in real MonoGame (exporters/README.md, 'The MonoGame exporter'). The shape is the Godot fixture's (exporters/godot/fixture-project/expectations.json) and so are the findings and results, since the scripted data are the same broken samples of the section 8.2 documents. `basis` is `confirmed`: X29's round trip (`make smoke-exporters`) ran these files through the real backend and every figure matched; a mismatch would be reported with the exact difference. The data are scripted: stability, input and audio go through the session over a scripted host (clock, counters, input states) and the performance rows go straight into the Core's capture. The session's frame, scene, memory and draw-call path and src/Glue/XnaHost.cs are covered by level 3, not by this fixture, which proves nothing a real game, device or gamepad would record.",
   "notFed": {
     "ui_contrast": "the MonoGame exporter has no marks API yet (docs/exporters.md 15.4, task E53)",
     "layout_stress": "the MonoGame exporter has no marks API yet (docs/exporters.md 15.4, task E53)"
@@ -10,7 +10,7 @@
   "modules": {
     "build_integrity": {
       "folder": "build_integrity",
-      "basis": "derived",
+      "basis": "confirmed",
       "area": "build manifest",
       "files": ["shipcheck.manifest.json"],
       "clean": {
@@ -43,7 +43,7 @@
     },
     "performance_budget": {
       "folder": "performance_budget",
-      "basis": "derived",
+      "basis": "confirmed",
       "area": "performance capture",
       "files": ["session-001.perf-capture.json"],
       "findings": [
@@ -57,7 +57,7 @@
     },
     "session_stability": {
       "folder": "session_stability",
-      "basis": "derived",
+      "basis": "confirmed",
       "area": "session stability",
       "files": ["session-001.session-stability.json"],
       "findings": [
@@ -70,7 +70,7 @@
     },
     "input_sequence": {
       "folder": "input_sequence",
-      "basis": "derived",
+      "basis": "confirmed",
       "area": "input sequence",
       "files": ["session-a-001.input-sequence.json", "session-b-001.input-sequence.json"],
       "findings": [
@@ -90,7 +90,7 @@
     },
     "audio_cues": {
       "folder": "audio_cues",
-      "basis": "derived",
+      "basis": "confirmed",
       "area": "audio cues",
       "files": ["session-001.audio-cues.json"],
       "findings": [

@@ -397,6 +397,32 @@ namespace ShipCheck.Exporters.Tests
             Assert.Empty(Directory.GetFiles(options.DataFolder));
         }
 
+        /// <summary>A recording that is valid but for its one event row: the validator looks at rows only then.</summary>
+        private static List<Obj> ReadRecording(string row)
+        {
+            var parsed = Model.FromJson("{\"format\":\"" + InputSequence.Format + "\",\"formatVersion\":1,"
+                + "\"devices\":[{\"id\":\"pad\",\"kind\":\"gamepad\",\"controls\":[{\"name\":\"a\",\"type\":\"button\"}]}],"
+                + "\"events\":[" + row + "]}");
+            Assert.True(parsed.Ok);
+            return InputFile.Validate(parsed.Value);
+        }
+
+        [Fact]
+        public void A_recording_row_of_four_fields_is_read_by_the_test_reader()
+        {
+            Assert.Empty(ReadRecording("[0,0,0,0]"));
+        }
+
+        [Theory]
+        [InlineData("[0,0,0]")]
+        [InlineData("[0,0,0,0,0]")]
+        public void A_recording_row_without_four_fields_is_refused_by_the_test_reader(string row)
+        {
+            var problem = Assert.Single(ReadRecording(row));
+            Assert.Equal("invalid_value", problem["problem"]);
+            Assert.Equal("/events/0", problem["pointer"]);
+        }
+
         [Fact]
         public void A_device_with_a_mouse_and_an_unmapped_control_is_taken()
         {
@@ -422,6 +448,8 @@ namespace ShipCheck.Exporters.Tests
             Turn(session, host, 20);
             var summary = session.Stop();
             var series = (List<object>)Read(options.DataFolder, SessionStability.Suffix, SessionStability.Validate)["resources"];
+            Assert.NotEmpty(Rows(((Obj)series[0])["samples"]));
+            Assert.NotEmpty(Rows(((Obj)series[1])["samples"]));
             Assert.All(Rows(((Obj)series[0])["samples"]), s => Assert.Equal(3, N(s[1])));
             Assert.All(Rows(((Obj)series[1])["samples"]), s => Assert.Equal(5, N(s[1])));
             Assert.Empty(Rows(((Obj)series[2])["samples"]));
@@ -595,6 +623,11 @@ namespace ShipCheck.Exporters.Tests
                 new[] { "exporter.capture_release_blocked", "exporter.destination_refused", "exporter.input_action_missing" },
                 XnaMessages.Overrides.Keys.OrderBy(k => k, StringComparer.Ordinal));
             Assert.All(XnaMessages.Overrides.Keys, code => Assert.Contains(code, Messages.Codes()));
+            Assert.Equal(new[] { XnaMessages.CallInCallback }, XnaMessages.Own.Keys);
+            Assert.DoesNotContain(XnaMessages.CallInCallback, Messages.Codes());
+            // The seam fills its own texts: known names once, unknown ones as written, the same as the Core does.
+            Assert.StartsWith("exporter.call_in_callback: \"{call}\" was", XnaMessages.Line(new Obj().Set("code", XnaMessages.CallInCallback)));
+            Assert.StartsWith("exporter.call_in_callback: \"{call}x$0\" was", XnaMessages.Line(new Obj().Set("code", XnaMessages.CallInCallback).Set("call", "{call}x$0")));
             var other = new Obj().Set("code", "exporter.file_exists").Set("name", "a.json");
             Assert.Equal(Messages.Text(other), XnaMessages.Line(other));
         }
