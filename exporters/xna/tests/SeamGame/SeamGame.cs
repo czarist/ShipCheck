@@ -17,6 +17,9 @@ using ShipCheck.Exporters.Xna;
 ///   blocked  the same without AllowCapture: nothing may be written
 ///   switch   no call to Start, the default data folder and no Dispose: the command line starts it, the end of the process ends it
 ///   crash    as full, with an exception that nothing catches at frame 60
+///   exit-counter     as full; a counter of the game calls Environment.Exit from frame 60 on
+///   dispose-counter  as full; a counter of the game disposes the game from frame 60 on
+///   exit-update      as full; Update calls Environment.Exit at frame 60, outside any callback
 ///   fixture  the sessions of the fixture game (Fixture.cs; its arguments are the output and conformance folders)
 /// </summary>
 public sealed class SeamGame : Game
@@ -33,6 +36,7 @@ public sealed class SeamGame : Game
     private int drawn;
     private int step = -1;
     private int exits;
+    private bool left;
 
     public SeamGame(string scenario, string folder)
     {
@@ -71,6 +75,11 @@ public sealed class SeamGame : Game
             O().Set("id", "threads").Set("source", "threads"),
             O().Set("id", "handles").Set("source", "handles"),
             O().Set("id", "sprites").Set("kind", "objects").Set("unit", "count")));
+        if (scenario == "exit-counter" || scenario == "dispose-counter")
+        {
+            Func<long> leaves = Leave;
+            ((List<object>)options.Stability["resources"]).Add(O().Set("id", "leaves").Set("kind", "objects").Set("unit", "count").Set("callable", leaves));
+        }
         options.Input = O().Set("devices", L(
             O().Set("id", "pad").Set("kind", "gamepad").Set("controls", L(
                 Control("left_x", "axis", "pad_axis", 0, Stick("left_x_independent")),
@@ -86,9 +95,23 @@ public sealed class SeamGame : Game
         return options;
     }
 
+    /// <summary>The counter of the scenarios that leave from inside a callback of the session.</summary>
+    private long Leave()
+    {
+        if (step < 60 || left) return 1;
+        left = true;
+        if (scenario == "exit-counter") Environment.Exit(0);
+        Dispose();
+        Console.WriteLine("seam: disposed in a counter running=" + session.Running + " exit handlers=" + Hooks());
+        // The framework is gone: nothing of the game may run on. The session is finished, so this ends the process.
+        Environment.Exit(0);
+        return 1;
+    }
+
     protected override void Initialize()
     {
         base.Initialize();
+        Console.WriteLine("seam: started runtime=" + Environment.Version.Major);
         session = new ShipCheckSession(this, Options());
         // Subscribed after the session, so it cancels after anything the session does on Exiting.
         Exiting += (sender, args) => args.Cancel |= exits == 1;
@@ -111,6 +134,7 @@ public sealed class SeamGame : Game
             step = drawn;
             Script();
         }
+        if (scenario == "exit-update" && step == 60) Environment.Exit(0);
         session.Counter("sprites", 10);
         session.Update(gameTime);
         base.Update(gameTime);

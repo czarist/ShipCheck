@@ -13,27 +13,28 @@ namespace ShipCheck.Exporters.Xna
         /// by a handler or an override that runs after this one. Both events are taken only once something records, so
         /// a game without `AllowCapture` has neither; disposing gives the process-wide one back.
         /// </summary>
-        public ShipCheckSession(Game game, ShipCheckOptions options) : this(new XnaHost(game), options)
+        public ShipCheckSession(Game game, ShipCheckOptions options) : this(new XnaHost(game), options, session => Hook(game, session)) { }
+
+        private static Action Hook(Game game, ShipCheckSession session)
         {
-            EventHandler processEnds = (sender, args) => Stop();
+            EventHandler processEnds = (sender, args) => session.FinishAtExit();
             var hooked = false;
             EventHandler<EventArgs> disposed = null;
             disposed = (sender, args) =>
             {
-                Stop();
+                session.Finish();
                 // The process-wide event would keep this session and its game alive.
                 AppDomain.CurrentDomain.ProcessExit -= processEnds;
                 game.Disposed -= disposed;
                 hooked = false;
             };
-            _recording = () =>
+            return () =>
             {
                 if (hooked) return;
                 hooked = true;
                 game.Disposed += disposed;
                 AppDomain.CurrentDomain.ProcessExit += processEnds;
             };
-            if (Running) _recording();  // the command line started it before the line above
         }
 
         /// <summary>One `Game.Update`. The elapsed time of `gameTime` is not a measurement and is never used.</summary>

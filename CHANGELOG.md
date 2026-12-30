@@ -6,7 +6,11 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ### Added
 
-- E51: the MonoGame fixture game, package and README (`exporters/xna/`): `make -C exporters fixture-monogame` writes five formats and their expectations from a real MonoGame game; `package-monogame` writes `shipcheck-monogame-<version>.zip` (source only, the C# core copied in), from which CI builds a clean game; `shipcheck-manifest` takes `--settings <file.json>`. The fixture's data are scripted (clock, counters, input states) and its performance rows go straight into the Core's capture; the seam's frame, scene, memory and draw-call path and `src/Glue/XnaHost.cs` are covered by level 3, not by the fixture. Not released yet (X29).
+- E51: the MonoGame fixture game, package and README (`exporters/xna/`): `make -C exporters fixture-monogame` writes five formats and their expectations from a real MonoGame game; `package-monogame` writes `shipcheck-monogame-<version>.zip` (source only, the C# core copied in), from which CI builds a clean game; `shipcheck-manifest` takes `--settings <file.json>`. The fixture's data are scripted (clock, counters, input states) and its performance rows go straight into the Core's capture; the seam's frame, scene, memory and draw-call path and `src/Glue/XnaHost.cs` are covered by level 3, not by the fixture.
+
+### Fixed
+
+- E58: a callback of the game (`Log`, a counter's callable) that calls the MonoGame `ShipCheckSession` no longer mixes the running operation with a new capture (a counter value fed to the replacement capture, an old failure inherited, a capture left running after `Stop()`): such calls are refused with `exporter.call_in_callback`, disposing the game from a callback writes the files, and `Environment.Exit` from a callback, which hung the game for ever, now ends it without them (call it outside callbacks); a disposal from the log line of a failed capture no longer lists a file twice or leaves a summary behind. `Messages.Fill` of the Unity core is private again; the manual steps M3 and M7 expect what the exporter does; the fixture's expectations are `confirmed` by X29's round trip.
 
 ## [0.10.4.0] - 2026-12-30
 

@@ -21,7 +21,7 @@ namespace ShipCheck.Exporters.Core
         }
 
         /// <summary>Replaces each `{name}` with the problem's member of that name; an unknown name is left as written.</summary>
-        internal static string Fill(string template, Obj problem)
+        private static string Fill(string template, Obj problem)
         {
             var sb = new StringBuilder();
             var i = 0;

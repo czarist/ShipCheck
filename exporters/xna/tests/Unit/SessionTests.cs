@@ -397,6 +397,16 @@ namespace ShipCheck.Exporters.Tests
             Assert.Empty(Directory.GetFiles(options.DataFolder));
         }
 
+        [Theory]
+        [InlineData("[0,0,0]")]
+        [InlineData("[0,0,0,0,0]")]
+        public void A_recording_row_without_four_fields_is_refused_by_the_test_reader(string row)
+        {
+            var parsed = Model.FromJson("{\"events\":[" + row + "]}");
+            Assert.True(parsed.Ok);
+            Assert.NotEmpty(InputFile.Validate(parsed.Value));
+        }
+
         [Fact]
         public void A_device_with_a_mouse_and_an_unmapped_control_is_taken()
         {
@@ -422,6 +432,8 @@ namespace ShipCheck.Exporters.Tests
             Turn(session, host, 20);
             var summary = session.Stop();
             var series = (List<object>)Read(options.DataFolder, SessionStability.Suffix, SessionStability.Validate)["resources"];
+            Assert.NotEmpty(Rows(((Obj)series[0])["samples"]));
+            Assert.NotEmpty(Rows(((Obj)series[1])["samples"]));
             Assert.All(Rows(((Obj)series[0])["samples"]), s => Assert.Equal(3, N(s[1])));
             Assert.All(Rows(((Obj)series[1])["samples"]), s => Assert.Equal(5, N(s[1])));
             Assert.Empty(Rows(((Obj)series[2])["samples"]));
@@ -595,6 +607,11 @@ namespace ShipCheck.Exporters.Tests
                 new[] { "exporter.capture_release_blocked", "exporter.destination_refused", "exporter.input_action_missing" },
                 XnaMessages.Overrides.Keys.OrderBy(k => k, StringComparer.Ordinal));
             Assert.All(XnaMessages.Overrides.Keys, code => Assert.Contains(code, Messages.Codes()));
+            Assert.Equal(new[] { XnaMessages.CallInCallback }, XnaMessages.Own.Keys);
+            Assert.DoesNotContain(XnaMessages.CallInCallback, Messages.Codes());
+            // The seam fills its own texts: known names once, unknown ones as written, the same as the Core does.
+            Assert.StartsWith("exporter.call_in_callback: \"{call}\" was", XnaMessages.Line(new Obj().Set("code", XnaMessages.CallInCallback)));
+            Assert.StartsWith("exporter.call_in_callback: \"{call}x$0\" was", XnaMessages.Line(new Obj().Set("code", XnaMessages.CallInCallback).Set("call", "{call}x$0")));
             var other = new Obj().Set("code", "exporter.file_exists").Set("name", "a.json");
             Assert.Equal(Messages.Text(other), XnaMessages.Line(other));
         }
