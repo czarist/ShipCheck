@@ -20,7 +20,12 @@ const SOURCE_KEYS = ["joy_axis", "joy_button", "physical_key", "mouse_button"]
 const SOURCE_TYPES = {"joy_axis": ["axis", "trigger"], "joy_button": ["button"], "physical_key": ["button"], "mouse_button": ["button"]}
 const SOURCE_KINDS = {"joy_axis": "gamepad", "joy_button": "gamepad", "physical_key": "keyboard", "mouse_button": "mouse"}
 const CONTROL_KEYS = ["name", "type", "stick", "source", "applied"]
-const MAX_PAD = 2147483647  # the engine takes 32 bits for a device and a code: 4294967296 would read pad 0, 4294967297 button 1
+## The last joypad the engine reports (16 of them). `Input` packs the pad as `pad << 20`, so 4096 reads pad 0.
+const MAX_PAD = 15
+## The first and the last code of each source that the engine tells apart and a joypad driver (or the OS) can
+## report: JOY_AXIS_MAX - 1, JOY_BUTTON_MAX - 1, the bits of the 32-bit mouse button mask (33 reads button 1, 0 reads
+## button 32), and a physical scancode below KEY_UNKNOWN, which every unmapped key reports (0 is no key).
+const CODE_RANGES = {"joy_axis": [0, 9], "joy_button": [0, 127], "physical_key": [1, 33554430], "mouse_button": [1, 32]}
 ## A value that no control accepts, for a float that cannot become millionths (not a number, far too large).
 const UNREPRESENTABLE = 1152921504606846976
 const ONE = 1000000
@@ -105,9 +110,11 @@ static func _source(sources: Dictionary, control: Dictionary, d: int, c: int, ki
 			named.append(key)
 		elif key != "joy_device":
 			return "source_invalid"
-	if named.size() != 1 or typeof(source[named[0]]) != TYPE_INT or source[named[0]] < 0 or source[named[0]] > MAX_PAD:
+	if named.size() != 1 or typeof(source[named[0]]) != TYPE_INT:
 		return "source_invalid"
 	var which = named[0]
+	if source[which] < CODE_RANGES[which][0] or source[which] > CODE_RANGES[which][1]:
+		return "source_invalid"
 	if not SOURCE_TYPES[which].has(control["type"]) or SOURCE_KINDS[which] != kind:
 		return "source_type"
 	var pad = -1

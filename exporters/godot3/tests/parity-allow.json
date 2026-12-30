@@ -25,8 +25,15 @@
       "ARCHITECTURES": "the 4.8 features name the CPU (x86_64, arm64, ...); the Godot 3.6.3 features name only the word size (`64`, `32`) and on Linux `x86_64` (12.3)"
     }
   },
-  "constants_only_in_3": {},
+  "constants_only_in_3": {
+    "capture/input_mapping.gd": {
+      "CODE_RANGES": "the 3.6.3 port polls `Input` by code, which reads an out-of-range code as another control (E56); 4.8 only matches events, where such a code matches nothing"
+    }
+  },
   "constants_differ": {
+    "capture/input_mapping.gd": {
+      "MAX_PAD": "3.6.3 polls a named pad, and only 0 to 15 are told apart and reported (E56); 4.8 only matches events and refuses past 32 bits"
+    },
     "build/platform.gd": {
       "SYSTEMS": "the 3.6.3 export features of the systems are `Windows` and `X11` (a macOS preset gives no architecture), each mapped to its platform word; the 4.8 ones are `windows`, `linux`, `macos`"
     }

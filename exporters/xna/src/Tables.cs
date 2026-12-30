@@ -40,6 +40,12 @@ namespace ShipCheck.Exporters.Xna
             };
         }
 
+        /// <summary>
+        /// The lowest code of a source. A key 0 is `Keys.None`, which SDL puts in the pressed list for every key the
+        /// framework has no value for; a button 0 is no `Buttons` value and never reads down.
+        /// </summary>
+        public static long MinCode(string source) { return source == "key" || source == "pad_button" ? 1 : 0; }
+
         /// <summary>The highest code of a source.</summary>
         public static long MaxCode(string source)
         {
