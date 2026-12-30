@@ -6,7 +6,7 @@ Engine exporters that write the seven ShipCheck input files from inside the engi
 
 ```text
 exporters/
-  Makefile                         test, unit, test-unity, unit-unity, version, licenses, build, package, fixture, package-godot3, fixture-godot3, test-unreal, unit-unreal, seam-unreal, package-unreal, fixture-unreal
+  Makefile                         test, test-godot, unit, test-unity, unit-unity, version, licenses, build, package, fixture, package-godot3, fixture-godot3, test-unreal, unit-unreal, seam-unreal, package-unreal, fixture-unreal
   docker-compose.exporters.yml     services exporters-godot, exporters-unity and exporters-version (project shipcheck)
   conformance/                     engine-free vectors, shared by every engine
     vectors.json                   index: expected document, model, pin, compare (bytes or parsed)
@@ -69,7 +69,8 @@ Everything runs in Docker (Compose project `shipcheck`, no network, read-only mo
 | `make -C exporters package-godot3 [SHIPCHECK_VERSION=x]` | Writes `exporters/dist/shipcheck-godot3-<version>.zip` (the release asset of X26), deterministic, in the Godot 3.6.3 image as the host user; same rules as `package` (the plugin must already carry the version, else exit 1 and nothing is written). |
 | `make -C exporters fixture-godot3` | Runs `godot3/tools/fixture.sh` and writes `exporters/dist/fixture-godot3/` (git-ignored): the same layout as `dist/fixture/` (one folder per module id and `expectations.json`), from the Godot 3 fixture game. |
 | `make -C exporters unit` | Runs the unit tests only. |
-| `make -C exporters test-unity` | The Unity Core only: xunit tests, coverlet and the 80% gate. `make test` runs the Godot half, then this. |
+| `make -C exporters test-godot` | The Godot 4.8 plugin only: unit tests, conformance and the 80% gate. |
+| `make -C exporters test-unity` | The Unity Core only: xunit tests, coverlet and the 80% gate. `make -C exporters test` runs it between the Godot and the Unreal ones. |
 | `make -C exporters unit-unity` | The Unity Core xunit tests only. |
 | `make -C exporters version SHIPCHECK_VERSION=0.6.0.0` | Writes the version into `godot/addons/shipcheck/core/version.gd`, `godot/addons/shipcheck/plugin.cfg`, `godot3/addons/shipcheck/core/version.gd`, `godot3/addons/shipcheck/plugin.cfg`, `unity/Packages/com.shipcheck.exporter/Core/Version.cs`, `unity/Packages/com.shipcheck.exporter/package.json` (the first three parts), `unreal/ShipCheck/Source/ShipCheckCore/Public/Core/Version.h`, `unreal/ShipCheck/ShipCheck.uplugin` (the first three parts and an integer) and `renpy/shipcheck/core/version.py`. It refuses a value that is not `MAJOR.MINOR.PATCH.BUILD`, and ends non-zero, naming the file, before anything is written when one of its targets is missing, unreadable or not writable; each file is read back after it is written. The root `make version` passes the variable. |
 | `make -C exporters licenses` | Prints the shipped dependency inventory in the `DECISIONS.md` #24 format: only the header `# shipcheck-inventory v1`, because the lane ships no third-party code. It runs no container. |
@@ -433,7 +434,7 @@ What is proved here is the engine-free core and the runtime captures in Godot 3.
 
 ## The Unreal core and seam (E20 to E23, `docs/exporters.md` 13)
 
-`make -C exporters test-unreal` (also the last step of `make -C exporters test`; `unit-unreal` runs the C++17 tests only) builds and tests the engine-free core in `exporters/unreal/ShipCheck/Source/ShipCheckCore/`:
+`make -C exporters test-unreal` (also a step of `make -C exporters test`; `unit-unreal` runs the C++17 tests only) builds and tests the engine-free core in `exporters/unreal/ShipCheck/Source/ShipCheckCore/`:
 
 - C++17, also compiled as C++20, with `-fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic -Wconversion -Werror`. It includes no Unreal header and no Epic text (a source scan test), names no network, process, thread or clock API, and keeps 64-bit integers, duplicate-key refusal and a depth bound in its own JSON reader.
 - It writes the 13 byte vectors of the six module formats to the pinned SHA-256, the manifest as parsed content, and refuses the 384 invalid cases with the same codes. Parity tests read the Godot 4.8 and Godot 3 cores as text: the same `exporter.*` messages in the same order, the same limits, grammars, file names and public function names, with a reviewed allow-list for the differences.
@@ -451,11 +452,11 @@ What is proved here is the engine-free core and the runtime captures in Godot 3.
 - Limits of this version: there is **no menu entry** (the console command only); **text overflow is not read** from a widget, so `textOverflow` is never set; the layout is read at scale 1 and the project's DPI curve is not applied; there is **no UI commandlet**, so a headless layout is unproven and is a checklist step (U13); the manifest has no automatic hook after packaging (the commandlet is the entry point); only the first local player's Enhanced Input is read.
 - **Label: Unreal Engine 5.9 target; core tested in CI; not verified in Unreal.** The compile check proves only that the seam agrees with our own stubs. Nothing was ever run inside Unreal: no module load, no `.uplugin` or `Build.cs` acceptance, no value read from the engine. `docs/manual-tests.md` section 3 is the checklist; no Unreal version may be called supported before it was run. A Windows path conversion branch (`Path.cpp`) is compiled only on Windows and is not tested.
 
-## The MonoGame exporter (`docs/exporters.md` 15)
+## The MonoGame and FNA exporter (`docs/exporters.md` 15)
 
-**MonoGame 3.8.6.1 DesktopGL tested in CI on Linux x86_64, headless, on .NET 8 and 11 runtimes; Windows, macOS, a real GPU, audio device or gamepad and other versions not tested.**
+**MonoGame 3.8.6.1 DesktopGL and FNA 26.12 tested in CI on Linux x86_64, headless, on .NET 8 and 11 runtimes; Windows, macOS, a real GPU, audio device or gamepad and other versions not tested.**
 
-`xna/` holds `ShipCheck.MonoGame.csproj` (`net8.0`; the Unity `Core/` linked, not copied; `src/` is the runtime seam), the console tool `xna/tool/` (`shipcheck-manifest`) and `xna/README.md`, the README for developers that ships in the package (install, limits, manifest settings). There is **no FNA project or UI export yet**.
+`xna/` holds `ShipCheck.MonoGame.csproj` (`net8.0`; the Unity `Core/` linked, not copied; `src/` is the runtime seam), the console tool `xna/tool/` (`shipcheck-manifest`) and `xna/README.md`, the README for developers that ships in the package (install, limits, manifest settings). `ShipCheck.FNA.csproj` compiles the same files with `SHIPCHECK_FNA` against FNA's source (`ShipCheckFnaProject`, by default `FNA/` beside it; output in `obj/fna/` and `bin/fna/`). There is **no UI export yet**.
 
 A game references the project and makes one `ShipCheckSession`:
 
@@ -503,7 +504,9 @@ protected override void EndDraw() { session.Frame(); base.EndDraw(); }
 
 The 80% gate is over the linked Core, the engine-free part of `src/` (driven by a fake host) and the tool; `src/Glue/` is outside it and proved by level 3.
 
-The NuGet lock files (`packages.lock.json`) are restored in locked mode. After changing a package, write them again in a container with network with `dotnet restore <project> -p:RestorePackagesWithLockFile=true` for each project.
+`make -C exporters test-fna` (part of `test`) runs, in `shipcheck-exporters-fna:26.12` (`xna/Dockerfile.fna`: FNA 26.12 sources and SDL3, FNA3D and FAudio built from source, every archive pinned by SHA-256) without network, **levels 2 to 5 on FNA** (`xna/tools/run-tests-fna.sh`), with the same test and game sources built with `SHIPCHECK_FNA`. Level 1 and the coverage gate are the MonoGame run's. `make -C exporters fixture-fna` writes `dist/fixture-fna/`: the MonoGame fixture's files but for the signature, the engine label and the absent draw-call column, with `fixture-game/expectations-fna.json` (no `draw_calls_over`; marked `confirmed`: X30's `make smoke-exporters` ran these files through the backend and all 11 `exf.*` checks matched, 6 runs over 5 modules).
+
+The NuGet lock files (`packages.lock.json`, and `tests/Unit/packages.fna.lock.json` for the FNA build of the tests) are restored in locked mode. After changing a package, write them again in a container with network with `dotnet restore <project> -p:RestorePackagesWithLockFile=true` for each project. The FNA build of the tests has its own file, which that command does not write: also run `dotnet restore tests/Unit/ShipCheck.MonoGame.Tests.csproj -p:ShipCheckFramework=FNA` in `xna/`, with the FNA 26.12 tree beside it (`exporters/FNA/`, or `ShipCheckFnaProject`), after deleting `tests/Unit/packages.fna.lock.json`.
 
 
 ## Conformance vectors

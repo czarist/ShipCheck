@@ -306,7 +306,7 @@ def fake_backend(faults=frozenset(), calls=None, folder_name="exporters"):
 
 def run_flow(faults=frozenset(), expectations=MINI, calls=None, make_folders=True, tree="godot"):
     folder_name = smoke_ex.TREES[tree][0]
-    command = {"godot": "exporters", "godot3": "exporters-godot3", "unreal": "exporters-unreal", "renpy": "exporters-renpy", "monogame": "exporters-monogame"}[tree]
+    command = {"godot": "exporters", "godot3": "exporters-godot3", "unreal": "exporters-unreal", "renpy": "exporters-renpy", "monogame": "exporters-monogame", "fna": "exporters-fna"}[tree]
     with tempfile.TemporaryDirectory() as folder, Server(fake_backend(faults, calls, folder_name)) as server:
         root = Path(folder) / folder_name
         root.mkdir()
@@ -450,6 +450,21 @@ class Flow(unittest.TestCase):
         out = self.assert_fails(set(), "exm.fixture", expectations=MINI, tree="monogame")
         self.assertIn("may leave out exactly ['layout_stress', 'ui_contrast']", out)
 
+    def test_the_fna_tree_runs_six_runs_from_its_own_folder_with_exf_checks(self):
+        # X30: /samples/exporters-fna, smoke.py exporters-fna, exf.* checks
+        data = copy.deepcopy(MINI)
+        for left in ("ui_contrast", "layout_stress"):
+            data["modules"].pop(left)
+        data["notFed"] = {"ui_contrast": "no marks API yet (E53)", "layout_stress": "no marks API yet (E53)"}
+        code, out, err = run_flow(expectations=data, tree="fna")
+        self.assertEqual((code, err), (0, ""), out)
+        self.assertEqual(len(re.findall(r"(?m)^ok   exf\.run\[", out)), 6)
+        self.assertIn("6 runs in the FNA fixture of /samples/exporters-fna, 5 modules", out)
+        out = self.assert_fails({"extra_finding"}, "exf.run[audio_cues]", expectations=data, tree="fna")
+        self.assertIn("unexpected:", out)
+        out = self.assert_fails(set(), "exf.fixture", expectations=MINI, tree="fna")
+        self.assertIn("may leave out exactly ['layout_stress', 'ui_contrast']", out)
+
     def test_the_godot3_tree_fails_like_the_first_one_on_a_wrong_finding_and_on_a_missing_fixture(self):
         out = self.assert_fails({"missing_finding"}, "ex3.run[performance_budget]", tree="godot3")
         self.assertIn("missing:", out)
@@ -573,11 +588,11 @@ class Wiring(unittest.TestCase):
         self.assertIn("include infra/exporters.mk\n", make)
         smoke = re.search(r"(?m)^smoke: up\n\t@\$\(MAKE\) -k --no-print-directory (.*)$", make).group(1)
         self.assertNotIn("exporters", smoke, "the default smoke needs no Godot image")
-        self.assertIn('if command in ("exporters", "exporters-godot3", "exporters-unreal", "exporters-renpy", "exporters-monogame") and not flags:', (ROOT / "infra" / "scripts" / "smoke.py").read_text(encoding="utf-8"))
+        self.assertIn('if command in ("exporters", "exporters-godot3", "exporters-unreal", "exporters-renpy", "exporters-monogame", "exporters-fna") and not flags:', (ROOT / "infra" / "scripts" / "smoke.py").read_text(encoding="utf-8"))
 
     def test_the_targets_run_the_fixture_then_the_import_then_the_check_and_start_the_stack_first(self):
         text = (ROOT / "infra" / "exporters.mk").read_text(encoding="utf-8")
-        self.assertRegex(text, r"(?m)^smoke-exporters: up\n\t@status=0; checks=\"\"; \\\n\tfor tree in \"\" -godot3 -unreal -renpy -monogame; do \\\n"
+        self.assertRegex(text, r"(?m)^smoke-exporters: up\n\t@status=0; checks=\"\"; \\\n\tfor tree in \"\" -godot3 -unreal -renpy -monogame -fna; do \\\n"
                                r"\t\tif \$\(MAKE\) --no-print-directory exporters-fixture\$\$tree && \$\(MAKE\) --no-print-directory exporters-import\$\$tree; then checks=\"\$\$checks exporters-check\$\$tree\"; else status=1; fi; \\\n"
                                r"\tdone; \\\n\tfor check in \$\$checks; do \$\(MAKE\) --no-print-directory \$\$check \|\| status=1; done; \\\n\texit \$\$status$")
         self.assertNotRegex(text, r"(?m)^\t@\$\(MAKE\) --no-print-directory exporters-(fixture|import)\S*$")  # a bare step would end the smoke before the other trees are checked
@@ -585,7 +600,7 @@ class Wiring(unittest.TestCase):
         self.assertRegex(text, r"(?m)^exporters-check:\n\t@\$\(SMOKE\) exporters$")
         self.assertIn("--entrypoint python infra-samples -I -B /repo/infra/scripts/exporter_fixture.py", text)  # isolated, no bytecode
         self.assertIn("exporter_fixture.py import /samples/exporters", text)
-        self.assertIn(".PHONY: exporters-fixture exporters-import exporters-check exporters-fixture-godot3 exporters-import-godot3 exporters-check-godot3 exporters-fixture-unreal exporters-import-unreal exporters-check-unreal exporters-fixture-renpy exporters-import-renpy exporters-check-renpy exporters-fixture-monogame exporters-import-monogame exporters-check-monogame smoke-exporters", text)
+        self.assertIn(".PHONY: exporters-fixture exporters-import exporters-check exporters-fixture-godot3 exporters-import-godot3 exporters-check-godot3 exporters-fixture-unreal exporters-import-unreal exporters-check-unreal exporters-fixture-renpy exporters-import-renpy exporters-check-renpy exporters-fixture-monogame exporters-import-monogame exporters-check-monogame exporters-fixture-fna exporters-import-fna exporters-check-fna smoke-exporters", text)
         # X26: the second tree has the same three steps, its own folder in the volume and its own smoke command
         self.assertIn("-C exporters fixture-godot3", text)
         self.assertRegex(text, r"(?m)^exporters-check-godot3:\n\t@\$\(SMOKE\) exporters-godot3$")
@@ -603,6 +618,10 @@ class Wiring(unittest.TestCase):
         self.assertIn("-C exporters fixture-monogame", text)
         self.assertRegex(text, r"(?m)^exporters-check-monogame:\n\t@\$\(SMOKE\) exporters-monogame$")
         self.assertIn("exporter_fixture.py import /samples/exporters-monogame", text)
+        # X30: the sixth tree, the FNA fixture written inside a real FNA game
+        self.assertIn("-C exporters fixture-fna", text)
+        self.assertRegex(text, r"(?m)^exporters-check-fna:\n\t@\$\(SMOKE\) exporters-fna$")
+        self.assertIn("exporter_fixture.py import /samples/exporters-fna", text)
         self.assertNotRegex(text, r"docker (system|volume) prune|rm -rf|--remove-orphans| -v ")
 
     def test_a_failed_host_tar_cannot_pass_the_import(self):
@@ -610,6 +629,7 @@ class Wiring(unittest.TestCase):
         self.assertIn("{ tar cf - -C $(EXPORTERS_FIXTURE_GODOT3) . || { echo \"exporters-import-godot3: tar failed\" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE)", text)
         self.assertIn("{ tar cf - -C $(EXPORTERS_FIXTURE_RENPY) . || { echo \"exporters-import-renpy: tar failed\" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE)", text)
         self.assertIn("{ tar cf - -C $(EXPORTERS_FIXTURE_MONOGAME) . || { echo \"exporters-import-monogame: tar failed\" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE)", text)
+        self.assertIn("{ tar cf - -C $(EXPORTERS_FIXTURE_FNA) . || { echo \"exporters-import-fna: tar failed\" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE)", text)
         self.assertIn("{ tar cf - -C $(EXPORTERS_FIXTURE_UNREAL) . || { echo \"exporters-import-unreal: tar failed\" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE)", text)
         self.assertIn("{ tar cf - -C $(EXPORTERS_FIXTURE) . || { echo \"exporters-import: tar failed\" >&2; printf 'TAR-FAILED'; }; } | $(COMPOSE)", text)
         self.assertIn('"TAR-FAILED"'.strip('"'), text)

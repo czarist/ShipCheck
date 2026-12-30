@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Level 2 (docs/exporters.md 15.6): the strict game of ../Game.cs compiled against the FNA library. Never run. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../Game.cs" />
+    <ProjectReference Include="../../../ShipCheck.FNA.csproj" />
+    <ProjectReference Include="../../../../FNA/FNA.Core.csproj" />
+  </ItemGroup>
+
+</Project>

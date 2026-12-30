@@ -42,7 +42,7 @@ help:
 	@echo Targets: test test-all ci-test check-infra test-infra config lint-workflows version info
 	@echo Integrated environment: env up smoke down - the dev server is included, FRONTEND=0 for the backend only
 	@echo Electron external run: frontend-build desktop-image, then make up smoke smoke-external EXTERNAL=1
-	@echo Exporter round trip: smoke-exporters, the Godot 4, Godot 3, scripted Unreal, Ren'Py and MonoGame fixtures of lane E through the real backend (exporters-fixture, exporters-import, exporters-check, each also as -godot3, -unreal, -renpy and -monogame)
+	@echo Exporter round trip: smoke-exporters, the Godot 4, Godot 3, scripted Unreal, Ren'Py, MonoGame and FNA fixtures of lane E through the real backend (exporters-fixture, exporters-import, exporters-check, each also as -godot3, -unreal, -renpy, -monogame and -fna)
 	@echo Sample builds and Input Sequence recordings: samples samples-verify samples-clean, generated into the Docker volume samples and never committed. samples-export DEST=folder copies them to the host
 	@echo End to end: e2e, the real Electron app drives every screen against the real backend. make env samples frontend-build desktop-image, then make up EXTERNAL=1, then make e2e. E2E_SLOWMO=0 skips the pauses of the video
 	@echo Release: release-check release-build release-exporters release-notes - what .github/workflows/release.yml runs for a v-tag, never run it to publish
@@ -51,6 +51,7 @@ help:
 	@echo CI cache: cache-maven-restore cache-maven-save - the backend Maven volume as infra/reports/m2-cache/m2.tar, for actions/cache
 	@echo CI cache of docker build: cache-buildkit-seed cache-buildkit-save - the BuildKit Maven mount of backend/Dockerfile as infra/reports/m2-buildkit-cache/m2.tar
 	@echo Lane targets: test-backend test-frontend test-desktop test-exporters delegate to the lane Makefile
+	@echo Exporter CI jobs: test-exporters-godot test-exporters-unity-unreal test-exporters-renpy test-exporters-monogame-fna - together the parts of test-exporters
 
 # Versions of the host tools; CI prints them first so a runner change is visible in the log.
 info:
@@ -97,6 +98,20 @@ endif
 check-infra: check-version check-compose check-stack check-stack-external check-builds check-builds-selftest lint-workflows test-infra
 
 test: check-infra $(addprefix test-,$(LANES))
+
+# X30: `make test-exporters` in four parts, one per job of .github/workflows/exporters.yml. Together they call every
+# prerequisite of `test` in exporters/Makefile exactly once (infra/tests/test_workflows.py); -k so a red tree does not
+# hide the next one of the same job.
+.PHONY: test-exporters-godot test-exporters-unity-unreal test-exporters-renpy test-exporters-monogame-fna
+test-exporters-godot:
+	@$(MAKE) -k --no-print-directory -C exporters check-compose check-help test-godot test-godot3
+test-exporters-unity-unreal:
+	@$(MAKE) -k --no-print-directory -C exporters test-unity test-unreal
+test-exporters-renpy:
+	@$(MAKE) -k --no-print-directory -C exporters test-renpy
+test-exporters-monogame-fna:
+	@$(MAKE) -k --no-print-directory -C exporters test-monogame test-fna
+
 test-all: test license-check notices-check security
 ci-test:
 	@$(MAKE) -k test-all

@@ -1,0 +1,117 @@
+# Exporters lane (E52): the pinned image that builds and tests the FNA side of the XNA exporter (docs/exporters.md 15).
+# Built once (testing doctrine item 4); nothing of it ships.
+#
+# FNA 26.12 (Ms-PL, a build and test dependency only, DECISIONS.md #60) is source only: its tree and the submodules that
+# FNA.Core.csproj compiles are downloaded by commit and checked by SHA-256, and SDL 3.4.22, FNA3D (with MojoShader) and
+# FAudio (all zlib) are built from source here, because the project's binaries need an account (15.1, P9). Of Theorafile
+# and dav1dfile only the C# bindings and the README and LICENSE files are unpacked: their native libraries are not built.
+# The .NET images are those of Dockerfile; NuGet is restored once into /opt/nuget against the committed lock files.
+
+ARG DOTNET_SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:11.0.101-resolute@sha256:2a660309f71c98a08ed4f643fa97af262918c1ceb692121c05b08ad9b5e36e01
+ARG DOTNET_RUNTIME_IMAGE=mcr.microsoft.com/dotnet/runtime:8.0@sha256:21b0f8ba67bef2f121781d17a8e21956aeaa2d8da8e4b5db0da1ea8f91e2b6a1
+
+FROM ${DOTNET_RUNTIME_IMAGE} AS runtime8
+
+# The sources: each archive pinned by commit (SDL by release) and by SHA-256.
+FROM ${DOTNET_SDK_IMAGE} AS sources
+ARG FNA_COMMIT=ee5f78df57d5f76fe48991ad99bff92b9eac2c91
+ARG FNA_SHA256=bc06dfff018c83a1bf0cda5e93116abfcc3eadd053b8db6b7fdbd61e7541eef7
+ARG SDL2CS_COMMIT=1eb20e5c690aee9a5188ba9cf06207295c51d935
+ARG SDL2CS_SHA256=2fc1d2f2370fb178d947647aa2eeea4363ef53d6c438e0d4d2d0c912bc6104fb
+ARG SDL3CS_COMMIT=9bdcf5de2af86bf764a9ca3c42821c1a099ef150
+ARG SDL3CS_SHA256=50ba2d6b6967df6d20bdf7657cb7a495046279bd4efb2095841614913306d575
+ARG THEORAFILE_COMMIT=3497e1a3cda1fa1ce79256f20e210fd08aec546f
+ARG THEORAFILE_SHA256=0e67f9c1fd6ad8aae6a6829efab1b3fc6ff7ce39fcf304979e64295ba6a5969c
+ARG DAV1DFILE_COMMIT=a1377b49d6b69097357618bde87b0294e32dc313
+ARG DAV1DFILE_SHA256=8964f3a3b803cf90b9b1204d268e366091ddd008bff73ff08fe772b7df8a0c5b
+ARG FAUDIO_COMMIT=fc207d37223bc93d8e00e0db6f679b289d08e8e3
+ARG FAUDIO_SHA256=32e5b9d1c16e2e8dcb8ef7806ce5bb883945cc56bff3788ee257ba09191fa395
+ARG FNA3D_COMMIT=bdef55ae4255dfdadcb876dccf5534d4386d2d06
+ARG FNA3D_SHA256=210aef049c401d11b9a2e5d674c52ce4a9e243a9c8df1ee0f3eed9d02cb70577
+ARG MOJOSHADER_COMMIT=ad5dff84830c2863c841f4b1f4e3df78c705b383
+ARG MOJOSHADER_SHA256=728ff9098115059c4012895b7a85065688c857fdadf9fbc04484fec8c7be3081
+ARG SDL_VERSION=3.4.22
+ARG SDL_SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl \
+ && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /tmp/dl /opt/FNA/lib/SDL2-CS /opt/FNA/lib/SDL3-CS /opt/FNA/lib/Theorafile /opt/FNA/lib/dav1dfile \
+      /opt/FNA/lib/FAudio /opt/FNA/lib/FNA3D/MojoShader /opt/SDL
+RUN curl -fsSL --retry 6 --retry-max-time 120 -o /tmp/dl/FNA.tar.gz "https://codeload.github.com/FNA-XNA/FNA/tar.gz/${FNA_COMMIT}" \
+ && curl -fsSL --retry 6 --retry-max-time 120 -o /tmp/dl/SDL2-CS.tar.gz "https://codeload.github.com/flibitijibibo/SDL2-CS/tar.gz/${SDL2CS_COMMIT}" \
+ && curl -fsSL --retry 6 --retry-max-time 120 -o /tmp/dl/SDL3-CS.tar.gz "https://codeload.github.com/flibitijibibo/SDL3-CS/tar.gz/${SDL3CS_COMMIT}" \
+ && curl -fsSL --retry 6 --retry-max-time 120 -o /tmp/dl/Theorafile.tar.gz "https://codeload.github.com/FNA-XNA/Theorafile/tar.gz/${THEORAFILE_COMMIT}" \
+ && curl -fsSL --retry 6 --retry-max-time 120 -o /tmp/dl/dav1dfile.tar.gz "https://codeload.github.com/MoonsideGames/dav1dfile/tar.gz/${DAV1DFILE_COMMIT}" \
+ && curl -fsSL --retry 6 --retry-max-time 120 -o /tmp/dl/FAudio.tar.gz "https://codeload.github.com/FNA-XNA/FAudio/tar.gz/${FAUDIO_COMMIT}" \
+ && curl -fsSL --retry 6 --retry-max-time 120 -o /tmp/dl/FNA3D.tar.gz "https://codeload.github.com/FNA-XNA/FNA3D/tar.gz/${FNA3D_COMMIT}" \
+ && curl -fsSL --retry 6 --retry-max-time 120 -o /tmp/dl/mojoshader.tar.gz "https://codeload.github.com/icculus/mojoshader/tar.gz/${MOJOSHADER_COMMIT}" \
+ && curl -fsSL --retry 6 --retry-max-time 120 -o /tmp/dl/SDL3.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-${SDL_VERSION}/SDL3-${SDL_VERSION}.tar.gz"
+RUN echo "${FNA_SHA256}  /tmp/dl/FNA.tar.gz" | sha256sum -c - \
+ && echo "${SDL2CS_SHA256}  /tmp/dl/SDL2-CS.tar.gz" | sha256sum -c - \
+ && echo "${SDL3CS_SHA256}  /tmp/dl/SDL3-CS.tar.gz" | sha256sum -c - \
+ && echo "${THEORAFILE_SHA256}  /tmp/dl/Theorafile.tar.gz" | sha256sum -c - \
+ && echo "${DAV1DFILE_SHA256}  /tmp/dl/dav1dfile.tar.gz" | sha256sum -c - \
+ && echo "${FAUDIO_SHA256}  /tmp/dl/FAudio.tar.gz" | sha256sum -c - \
+ && echo "${FNA3D_SHA256}  /tmp/dl/FNA3D.tar.gz" | sha256sum -c - \
+ && echo "${MOJOSHADER_SHA256}  /tmp/dl/mojoshader.tar.gz" | sha256sum -c - \
+ && echo "${SDL_SHA256}  /tmp/dl/SDL3.tar.gz" | sha256sum -c -
+RUN tar -xzf /tmp/dl/FNA.tar.gz -C /opt/FNA --strip-components=1 \
+ && tar -xzf /tmp/dl/SDL2-CS.tar.gz -C /opt/FNA/lib/SDL2-CS --strip-components=1 \
+ && tar -xzf /tmp/dl/SDL3-CS.tar.gz -C /opt/FNA/lib/SDL3-CS --strip-components=1 \
+ && tar -xzf /tmp/dl/Theorafile.tar.gz -C /opt/FNA/lib/Theorafile --strip-components=1 --wildcards '*/csharp/*' '*/README' \
+ && tar -xzf /tmp/dl/dav1dfile.tar.gz -C /opt/FNA/lib/dav1dfile --strip-components=1 --wildcards '*/csharp/*' '*/LICENSE' \
+ && tar -xzf /tmp/dl/FAudio.tar.gz -C /opt/FNA/lib/FAudio --strip-components=1 \
+ && tar -xzf /tmp/dl/FNA3D.tar.gz -C /opt/FNA/lib/FNA3D --strip-components=1 \
+ && tar -xzf /tmp/dl/mojoshader.tar.gz -C /opt/FNA/lib/FNA3D/MojoShader --strip-components=1 \
+ && tar -xzf /tmp/dl/SDL3.tar.gz -C /opt/SDL --strip-components=1 \
+ && rm -rf /tmp/dl
+
+# The three native libraries, into /opt/fnalibs.
+FROM sources AS natives
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      cmake ninja-build gcc g++ make pkg-config libgl-dev libegl-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev \
+      libxi-dev libxss-dev libxtst-dev libxfixes-dev \
+ && rm -rf /var/lib/apt/lists/*
+RUN cmake -S /opt/SDL -B /tmp/build/SDL -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/fnalibs \
+      -DCMAKE_INSTALL_LIBDIR=lib -DSDL_TESTS=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_WAYLAND=OFF -DSDL_KMSDRM=OFF \
+      -DSDL_ALSA=OFF -DSDL_PULSEAUDIO=OFF -DSDL_PIPEWIRE=OFF \
+ && cmake --build /tmp/build/SDL \
+ && cmake --install /tmp/build/SDL
+RUN cmake -S /opt/FNA/lib/FNA3D -B /tmp/build/FNA3D -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/fnalibs \
+      -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_PREFIX_PATH=/opt/fnalibs \
+ && cmake --build /tmp/build/FNA3D \
+ && cmake --install /tmp/build/FNA3D
+RUN cmake -S /opt/FNA/lib/FAudio -B /tmp/build/FAudio -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/fnalibs \
+      -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_PREFIX_PATH=/opt/fnalibs \
+ && cmake --build /tmp/build/FAudio \
+ && cmake --install /tmp/build/FAudio
+
+FROM ${DOTNET_SDK_IMAGE}
+COPY --from=runtime8 /usr/share/dotnet/shared/Microsoft.NETCore.App /usr/share/dotnet/shared/Microsoft.NETCore.App
+# Levels 3 and 5: a virtual X server and the software OpenGL renderer (Mesa llvmpipe), as in Dockerfile.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      xvfb xauth libgl1 libgl1-mesa-dri libx11-6 libxext6 libxrandr2 libxcursor1 libxi6 libxss1 libxtst6 libxfixes3 \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=natives /opt/fnalibs /opt/fnalibs
+COPY --from=sources /opt/FNA /opt/FNA
+ENV DOTNET_NOLOGO=1 \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1 \
+    DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 \
+    DOTNET_GENERATE_ASPNET_CERTIFICATE=false \
+    DOTNET_CLI_USE_MSBUILD_SERVER=0 \
+    MSBUILDDISABLENODEREUSE=1 \
+    NUGET_PACKAGES=/opt/nuget \
+    NUGET_XMLDOC_MODE=skip \
+    LD_LIBRARY_PATH=/opt/fnalibs/lib \
+    FNA3D_FORCE_DRIVER=OpenGL
+WORKDIR /seed
+# The projects and lock files are all a restore needs; FNA goes where ShipCheck.FNA.csproj looks for it by default.
+COPY . xna/
+RUN cp -a /opt/FNA FNA \
+ && dotnet restore xna/tests/Unit/ShipCheck.MonoGame.Tests.csproj -p:ShipCheckFramework=FNA --locked-mode -p:NuGetAudit=false \
+ && chmod -R a+rX /opt/nuget /opt/FNA /opt/fnalibs \
+ && rm -rf /seed
+USER 1000:1000
+WORKDIR /tmp

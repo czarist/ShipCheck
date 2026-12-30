@@ -7,13 +7,13 @@ using System.Text;
 using System.Text.RegularExpressions;
 
 /// <summary>
-/// The MonoGame exporter package (E51, docs/exporters.md 15.7), `make -C exporters package-monogame`:
+/// The MonoGame and FNA exporter package (E51, E52, docs/exporters.md 15.7), `make -C exporters package-monogame`:
 ///
 ///     Package pack &lt;repository&gt; &lt;output folder&gt; [version]
 ///     Package unpack &lt;zip&gt; &lt;new folder&gt;        (used by level 5; the image has no unzip)
 ///
-/// `pack` writes `shipcheck-monogame-&lt;version&gt;.zip`, source only, with one folder `shipcheck/`: the library project and
-/// its sources, a copy of the Unity package's engine-free Core (the repository keeps one, linked in place), the manifest
+/// `pack` writes `shipcheck-monogame-&lt;version&gt;.zip`, source only, with one folder `shipcheck/`: the two library projects
+/// (MonoGame and FNA) and their sources, a copy of the Unity package's engine-free Core (the repository keeps one, linked in place), the manifest
 /// tool, the Directory.Build.props that keeps a game's own build settings out, LICENSE and README. No NuGet lock file
 /// (the game resolves its own packages), no tests, fixture, build output, binary or framework file. The version is the
 /// argument or, without one, the VERSION file, and the Core must already carry it (`make version`). Deterministic: entries
@@ -22,7 +22,7 @@ using System.Text.RegularExpressions;
 /// </summary>
 public static class Program
 {
-    private const string Label = "MonoGame 3.8.6.1 DesktopGL tested in CI on Linux x86_64, headless, on .NET 8 and 11 runtimes; Windows, macOS, a real GPU, audio device or gamepad and other versions not tested";
+    private const string Label = "MonoGame 3.8.6.1 DesktopGL and FNA 26.12 tested in CI on Linux x86_64, headless, on .NET 8 and 11 runtimes; Windows, macOS, a real GPU, audio device or gamepad and other versions not tested";
     private const string Folder = "shipcheck/";
     private const string Xna = "exporters/xna";
     private const string Core = "exporters/unity/Packages/com.shipcheck.exporter/Core";
@@ -66,7 +66,7 @@ public static class Program
         if (!readme.Substring(0, Math.Min(1500, readme.Length)).Replace("\r", "").Replace('\n', ' ').Contains(Label)) throw new Refused("the README does not carry the label in its first lines: " + Label);
 
         var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
-        foreach (var name in new[] { "ShipCheck.MonoGame.csproj", "Directory.Build.props", "README.md", "tool/ShipCheck.Manifest.csproj", "tool/ManifestTool.cs" })
+        foreach (var name in new[] { "ShipCheck.MonoGame.csproj", "ShipCheck.FNA.csproj", "Directory.Build.props", "README.md", "tool/ShipCheck.Manifest.csproj", "tool/ManifestTool.cs" })
         {
             files[Folder + name] = Read(repo + "/" + Xna + "/" + name);
         }

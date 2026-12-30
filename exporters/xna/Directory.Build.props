@@ -11,4 +11,10 @@
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
+  <!-- The two libraries share a folder: the FNA one keeps its build output apart (it must be set before the SDK). -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'ShipCheck.FNA'">
+    <BaseIntermediateOutputPath>obj/fna/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/fna/</BaseOutputPath>
+  </PropertyGroup>
+
 </Project>

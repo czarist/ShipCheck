@@ -3,10 +3,10 @@
 # The lane reads the seven format documents (the conformance vectors are pinned to the sizes and
 # SHA-256 they print) and docs/exporters.md, so each of them is a trigger.
 # Path filters are not evaluated for tag pushes: a tag runs every workflow.
-# X27: `make test-exporters` also runs the Unreal core tests (exporters/unreal/**, covered by exporters/**); a cold runner builds four images.
-# X28: and the Ren'Py tests (exporters/renpy/**, covered by exporters/**): two more images, the Ren'Py 8.6.2 SDK download (155 MB, pinned by SHA-256) and about 4 minutes of tests.
-# X29: and the MonoGame levels of E49 to E51 (exporters/xna/**, covered by exporters/**): one more image (.NET 8 and 11 and the software renderer).
-# With E51 included the test step took 24m47s and the job 24m53s (run 52669166459), against the job's 45.
+# X30: `make test-exporters` (the local form) runs as four independent jobs, so no red tree cancels or hides another. Every
+# prerequisite of `test` in exporters/Makefile is called by exactly one job (checked by `make test-infra`). Each job builds
+# its own images cold. As one job it took about 28 minutes on GitHub before FNA (run 52684022821). Estimates from that
+# run's log: Godot 10 min, Unity and Unreal 10, Ren'Py 7, MonoGame and FNA 13 to 16 (the FNA image builds its natives).
 # Keep the push and pull_request path lists identical (checked by `make test-infra`).
 name: Exporters
 
@@ -55,10 +55,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: make test-exporters
+  godot:
+    name: make test-exporters-godot
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 25
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -66,5 +66,47 @@ jobs:
           persist-credentials: false
       - name: Tool versions
         run: make info
-      - name: Exporters tests in Docker (Godot 4, Godot 3, Unity Core, Unreal Core, Ren'Py and MonoGame)
-        run: make test-exporters
+      - name: Exporters tests in Docker (Godot 4 and Godot 3)
+        run: make test-exporters-godot
+
+  unity-unreal:
+    name: make test-exporters-unity-unreal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tool versions
+        run: make info
+      - name: Exporters tests in Docker (Unity Core and Unreal Core)
+        run: make test-exporters-unity-unreal
+
+  renpy:
+    name: make test-exporters-renpy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tool versions
+        run: make info
+      - name: Exporters tests in Docker (Ren'Py)
+        run: make test-exporters-renpy
+
+  monogame-fna:
+    name: make test-exporters-monogame-fna
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tool versions
+        run: make info
+      - name: Exporters tests in Docker (MonoGame and FNA)
+        run: make test-exporters-monogame-fna

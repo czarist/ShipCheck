@@ -73,7 +73,7 @@ ShipCheck runs on the developer's machine and reads files the developer points i
 - No GPL or AGPL dependencies; `THIRD_PARTY_NOTICES.md` is regenerated with every lockfile change.
 - No telemetry. Any future telemetry would be opt-in and documented here first.
 
-### Engine exporters (E1 to E9, X20, X22; Godot 3.x E15 to E17; Unreal E20 to E23; E25; Ren'Py E27 to E30; MonoGame E49 to E51, E58)
+### Engine exporters (E1 to E9, X20, X22; Godot 3.x E15 to E17; Unreal E20 to E23; E25; Ren'Py E27 to E30; MonoGame and FNA E49 to E52, E58)
 
 - The exporter code that ships in a game or an editor uses no network and starts no process.
 - A capture starts only when asked for, and never in a release build without the developer's explicit opt-in.

@@ -34,7 +34,11 @@ public sealed class FixtureGame : Game
         public string GameFolder { get { return AppContext.BaseDirectory; } }
         public string Engine { get { return FixtureGame.Engine(); } }
         public string Stamp() { return "0"; }
+#if SHIPCHECK_FNA
+        public bool HasDrawCalls { get { return false; } }
+#else
         public bool HasDrawCalls { get { return true; } }
+#endif
         public long DrawCalls() { return 0; }
         public long Counter(string source) { return -1; }
         public double Axis(PadAxis axis, PadZone zone, int player) { double value; return Axes.TryGetValue(axis, out value) ? value : 0; }
@@ -58,7 +62,11 @@ public sealed class FixtureGame : Game
 
     public bool Failed { get { return failed || script != null; } }
 
+#if SHIPCHECK_FNA
+    private static string Engine() { return "fna " + typeof(Game).Assembly.GetName().Version.ToString(2); }
+#else
     private static string Engine() { return "monogame " + typeof(Game).Assembly.GetName().Version; }
+#endif
 
     protected override void Initialize()
     {
@@ -136,7 +144,7 @@ public sealed class FixtureGame : Game
         foreach (string id in scenes) table.Set(id, id);
         var capture = new PerfCapture();
         Refused("performance", capture.Start(new Obj().Set("requested", true).Set("allow_release", true).Set("folder", Folder("performance_budget"))
-            .Set("stem", "session").Set("signature", Signature.Game()).Set("metrics", model["metrics"]).Set("scenes", table).Set("budget", model["budget"])
+            .Set("stem", "session").Set("signature", Signature.Game()).Set("metrics", Metrics(model)).Set("scenes", table).Set("budget", model["budget"])
             .Set("name", ((Obj)model["capture"])["name"]).Set("engine", Engine())));
         var markers = Items(model, "markers");
         var next = 0;
@@ -152,6 +160,16 @@ public sealed class FixtureGame : Game
             if (++done % FramesPerUpdate == 0) yield return true;
         }
         Report("performance", capture.Stop());
+    }
+
+    /// <summary>The sample's metrics; without the draw calls where the framework does not count them (the column is left out).</summary>
+    private static object Metrics(Obj model)
+    {
+#if SHIPCHECK_FNA
+        return new List<object> { PerfCapture.Memory };
+#else
+        return model["metrics"];
+#endif
     }
 
     /// <summary>A session started by its switches (so the stem is the sample's), over the scripted host.</summary>

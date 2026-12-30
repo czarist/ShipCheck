@@ -25,6 +25,7 @@ on:
       - 'docs/layout-stress.md'
       - 'docs/session-stability.md'
       - 'desktop/README.md'
+      - 'exporters/Makefile'
       - '.env.example'
   pull_request:
     paths:
@@ -42,6 +43,7 @@ on:
       - 'docs/layout-stress.md'
       - 'docs/session-stability.md'
       - 'desktop/README.md'
+      - 'exporters/Makefile'
       - '.env.example'
   workflow_dispatch:
 

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Level 5 on FNA (tools/level5.sh): the clean game of ../Program.cs outside the repository, beside the unpacked package
+    (../shipcheck) and FNA's source (../FNA), where ShipCheck.FNA.csproj looks by default.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../shipcheck/ShipCheck.FNA.csproj" />
+    <ProjectReference Include="../FNA/FNA.Core.csproj" />
+  </ItemGroup>
+
+  <Target Name="ShipCheckManifest" AfterTargets="Publish" Condition="'$(ShipCheckManifest)' == 'true'">
+    <Delete Files="$(PublishDir)shipcheck.manifest.json" />
+    <Exec Command="dotnet run --project ../shipcheck/tool -c Release -- --manifest-folder &quot;$(PublishDir).&quot;" />
+  </Target>
+
+</Project>

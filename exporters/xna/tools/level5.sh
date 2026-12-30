@@ -3,20 +3,33 @@
 # outside the repository, a clean game beside it, published (with the manifest target of the README), and the published
 # game run with and without the opt-in. Called by run-tests.sh; tests/Unit/PackageTests5.cs then checks what it left.
 #
-#   level5.sh <zip> <packager dll> <new work folder>
+#   level5.sh <zip> <packager dll> <new work folder> [fna]
+# With `fna` (E52, in the FNA image) the clean game is the FNA one, with FNA's source beside the unpacked package.
 set -eu
 
 zip=${1:?usage: level5.sh <zip> <packager dll> <work folder>}
 packager=${2:?}
 work=${3:?}
+framework=${4:-monogame}
 repo=/repo/exporters
+game_project=$repo/xna/tests/PackageGame/PackageGame.csproj
+library=ShipCheck.MonoGame.csproj
+references='<PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />'
+if [ "$framework" = fna ]; then
+  game_project=$repo/xna/tests/PackageGame/FNA/PackageGame.csproj
+  library=ShipCheck.FNA.csproj
+  references='<ProjectReference Include="../FNA/FNA.Core.csproj" />'
+fi
 
 rm -rf "$work"
 mkdir -p "$work"
 dotnet "$packager" unpack "$zip" "$work/unpacked"
 mv "$work/unpacked/shipcheck" "$work/shipcheck"
 mkdir -p "$work/game"
-cp "$repo/xna/tests/PackageGame/PackageGame.csproj" "$repo/xna/tests/PackageGame/Program.cs" "$work/game/"
+cp "$game_project" "$repo/xna/tests/PackageGame/Program.cs" "$work/game/"
+if [ "$framework" = fna ]; then
+  cp -a /opt/FNA "$work/FNA"
+fi
 # A strict game, as many are: these settings must not reach the exporter's own projects.
 # (Package pruning is only for this run: the image does not hold the netstandard packages that net8.0 already contains.)
 cat > "$work/Directory.Build.props" <<'XML'
@@ -39,12 +52,26 @@ for turn in first second; do
   test -f "$work/published/shipcheck.manifest.json" || { echo "the $turn publish wrote no manifest" >&2; exit 1; }
 done
 
+if [ "$framework" = fna ]; then
+  echo "-- FNA somewhere else: an error that names the property, then -p:ShipCheckFnaProject"
+  mv "$work/FNA" "$work/elsewhere"
+  dotnet restore ../shipcheck/ShipCheck.FNA.csproj -p:NuGetAudit=false -v quiet
+  if dotnet build ../shipcheck/ShipCheck.FNA.csproj --no-restore -c Release -v quiet -nologo > "$work/no-fna.log" 2>&1; then
+    echo "the library built without FNA" >&2
+    exit 1
+  fi
+  grep -q "set the property ShipCheckFnaProject" "$work/no-fna.log" || { cat "$work/no-fna.log" >&2; exit 1; }
+  dotnet restore ../shipcheck/ShipCheck.FNA.csproj -p:ShipCheckFnaProject="$work/elsewhere/FNA.Core.csproj" -p:NuGetAudit=false -v quiet
+  dotnet build ../shipcheck/ShipCheck.FNA.csproj --no-restore -c Release -p:ShipCheckFnaProject="$work/elsewhere/FNA.Core.csproj" -v quiet -nologo
+  mv "$work/elsewhere" "$work/FNA"
+fi
+
 echo "-- the README's C# snippet, compiled as written (Debug and Release, warnings as errors)"
 mkdir -p "$work/snippet"
 awk '/^```csharp/ { on = 1; next } /^```/ { on = 0 } on' "$work/shipcheck/README.md" > "$work/snippet/MyGame.cs"
 test -s "$work/snippet/MyGame.cs" || { echo "the package README has no C# snippet" >&2; exit 1; }
 # A game without nullable annotations, as the snippet is written; it has no entry point, so it is built as a library.
-cat > "$work/snippet/Snippet.csproj" <<'XML'
+cat > "$work/snippet/Snippet.csproj" <<XML
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
@@ -52,8 +79,8 @@ cat > "$work/snippet/Snippet.csproj" <<'XML'
     <Nullable>disable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../shipcheck/ShipCheck.MonoGame.csproj" />
-    <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6.1" />
+    <ProjectReference Include="../shipcheck/$library" />
+    $references
   </ItemGroup>
 </Project>
 XML

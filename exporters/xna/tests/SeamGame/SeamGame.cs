@@ -35,7 +35,9 @@ public sealed class SeamGame : Game
     private string scene = "menu";
     private int drawn;
     private int step = -1;
+#if !SHIPCHECK_FNA
     private int exits;
+#endif
     private bool left;
 
     public SeamGame(string scenario, string folder)
@@ -113,8 +115,10 @@ public sealed class SeamGame : Game
         base.Initialize();
         Console.WriteLine("seam: started runtime=" + Environment.Version.Major);
         session = new ShipCheckSession(this, Options());
+#if !SHIPCHECK_FNA
         // Subscribed after the session, so it cancels after anything the session does on Exiting.
         Exiting += (sender, args) => args.Cancel |= exits == 1;
+#endif
         session.Scene("menu");  // before Start: the session remembers it
         if (scenario != "switch") session.Start();
         Sdl.AttachPad();
@@ -180,8 +184,10 @@ public sealed class SeamGame : Game
                 if (scenario == "crash") throw new InvalidOperationException("the game crashed");
                 break;
             case 70: Sdl.DetachPad(); break;  // unplugged with sticks and triggers held
+#if !SHIPCHECK_FNA  // FNA 26.12 has no way to cancel an exit
             case 100: Exit(); break;  // cancelled by a handler: the session must go on
             case 110: Exit(); break;  // cancelled by the override, after base.OnExiting
+#endif
             case Frames: Exit(); break;
         }
     }
@@ -192,12 +198,14 @@ public sealed class SeamGame : Game
         catch (Exception e) { return e.GetType().Name; }
     }
 
+#if !SHIPCHECK_FNA
     protected override void OnExiting(object sender, ExitingEventArgs args)
     {
         exits++;
         base.OnExiting(sender, args);
         if (exits == 2) args.Cancel = true;
     }
+#endif
 
     protected override void Draw(GameTime gameTime)
     {
@@ -207,7 +215,11 @@ public sealed class SeamGame : Game
         sprites.Begin();
         for (var i = 0; i < 10; i++) sprites.Draw(white, new Rectangle(i * 20, 10, 10, 10), Color.White);
         sprites.End();
+#if SHIPCHECK_FNA
+        sprites.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend);  // FNA has no overload with only a sort mode
+#else
         sprites.Begin(SpriteSortMode.Immediate);
+#endif
         for (var i = 0; i < (scene == "menu" ? 3 : 6); i++) sprites.Draw(white, new Rectangle(i * 20, 40, 10, 10), Color.Red);
         sprites.End();
         base.Draw(gameTime);
