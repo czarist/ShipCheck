@@ -96,6 +96,9 @@ def out_folder(explicit, developer, basedir):
     below the project folder (docs/exporters.md 14.5, EX-49). A build with no explicit folder writes nothing
     (`exporter.out_missing`). Returns {"folder", "problems"}; the default folder is not created here."""
     if explicit:
+        # a null character is a name no system takes, and `realpath` raises on it
+        if "\0" in str(explicit):
+            return {"folder": "", "problems": [{"code": "exporter.destination_refused", "destination": explicit}]}
         return {"folder": explicit, "problems": []}
     if developer and basedir:
         return {"folder": sink.join(basedir, DEFAULT_FOLDER), "problems": []}

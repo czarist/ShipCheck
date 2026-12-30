@@ -50,12 +50,12 @@ namespace ShipCheck.Exporters.Core
 
         /// <summary>
         /// The folder `relative` below `root` (an absolute folder the developer chose). Refused, never followed: an
-        /// absolute `relative`, a drive letter, a backslash, an empty, `.` or `..` segment.
+        /// absolute `relative`, a drive letter, a backslash, a null character, an empty, `.` or `..` segment.
         /// </summary>
         public static Result Inside(string root, string relative)
         {
             var refused = Problem("exporter.destination_refused", "destination", relative);
-            if (!IsAbsolute(root)) return Done("", refused);
+            if (!IsAbsolute(root) || HasNull(root) || HasNull(relative)) return Done("", refused);
             if (relative == "") return Done(root, new List<Obj>());
             if (IsAbsolute(relative) || relative.Contains("\\") || relative.Contains(":")) return Done("", refused);
             var trimmed = relative.EndsWith("/", System.StringComparison.Ordinal) ? relative.Substring(0, relative.Length - 1) : relative;
@@ -65,6 +65,9 @@ namespace ShipCheck.Exporters.Core
             }
             return Done(Join(root, trimmed), new List<Obj>());
         }
+
+        /// <summary>A null character is a name no system takes: `Directory.CreateDirectory` throws on it.</summary>
+        private static bool HasNull(string path) { return path.IndexOf('\0') >= 0; }
 
         /// <summary>`folder` and `name` joined with one `/`.</summary>
         public static string Join(string folder, string name)

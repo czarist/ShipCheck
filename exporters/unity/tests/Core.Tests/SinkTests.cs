@@ -132,6 +132,8 @@ namespace ShipCheck.Exporters.Tests
                 Assert.Equal(bad, result.Problems[0]["destination"]);
             }
             Assert.False(Sink.Inside("relative", "out").Ok);
+            Assert.False(Sink.Inside("/data", "a\0b").Ok);  // E55
+            Assert.False(Sink.Inside("/data\0x", "out").Ok);
             Assert.True(Sink.IsAbsolute("D:\\x"));
             Assert.False(Sink.IsAbsolute("1:/x"));
             Assert.False(Sink.IsAbsolute("C:"));

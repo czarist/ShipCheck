@@ -69,4 +69,18 @@ static func codes() -> Array:
 static func text(problem: Dictionary) -> String:
 	var code: String = problem.get("code", "")
 	var template: String = TEXTS.get(code, "Unknown problem.")
-	return code + ": " + template.format(problem)
+	return code + ": " + _fill(template, problem)
+
+
+## Replaces each `{name}` once with the problem's member of that name; an unknown name is left as written. Not
+## `String.format`, which also replaces a `{name}` inside a value it has just put in.
+static func _fill(template: String, problem: Dictionary) -> String:
+	var holder = RegEx.create_from_string("\\{([A-Za-z0-9_]+)\\}")
+	var out: String = ""
+	var at = 0
+	for found in holder.search_all(template):
+		var name = found.get_string(1)
+		out += template.substr(at, found.get_start() - at)
+		out += str(problem[name]) if problem.has(name) else found.get_string(0)
+		at = found.get_end()
+	return out + template.substr(at, template.length() - at)

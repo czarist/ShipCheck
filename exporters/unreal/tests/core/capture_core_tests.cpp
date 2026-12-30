@@ -285,6 +285,21 @@ TEST_CASE("the input mapping reads sources and applied actions, and refuses the 
   }
 }
 
+TEST_CASE("e55: a pad number past 32 bits is refused and is not pad 0") {
+  const std::map<std::string, SourceSpec> specs = {{"joy_button", {{"button"}, "gamepad", true}}};
+  const auto declared = [](const std::string& pad) {
+    return J("[{\"id\": \"pad\", \"kind\": \"gamepad\", \"controls\": [{\"name\": \"a\", \"type\": \"button\", \"source\": {\"joy_button\": 0, \"joy_device\": " + pad + "}}]}]");
+  };
+  for (const std::string& pad : {std::string("2147483648"), std::string("4294967296")}) {
+    const InputMap found = InputMapping::Parse(declared(pad), specs);
+    REQUIRE_MESSAGE(found.problems.size() == 1, pad);
+    CHECK(found.problems[0].Get("reason").AsString() == "source_invalid");
+  }
+  const InputMap largest = InputMapping::Parse(declared("2147483647"), specs);
+  REQUIRE(largest.ok);
+  CHECK(largest.sources.at("joy_button:0@2147483647").pad == 2147483647);
+}
+
 // ---- session and spool ------------------------------------------------------------------------------------------
 
 TEST_CASE("a session discards stale spool files of ours at the next start and says so") {

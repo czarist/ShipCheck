@@ -59,6 +59,25 @@ namespace ShipCheck.Exporters.Tests
             return run;
         }
 
+        private static readonly Dictionary<string, Run> FullRuns = new Dictionary<string, Run>();
+
+        /// <summary>The `full` game of a runtime, played once; the tests of one class never run at the same time.</summary>
+        private static Run Full(string runtime)
+        {
+            if (!FullRuns.TryGetValue(runtime, out var run)) FullRuns[runtime] = run = Play(runtime, "full");
+            return run;
+        }
+
+        [Theory]
+        [InlineData("8")]
+        [InlineData("11")]
+        public void E54_direction_of_a_null_listener_or_emitter_is_0(string runtime)
+        {
+            var run = Full(runtime);
+            Assert.Contains("seam: null listener=0\n", run.Output);
+            Assert.Contains("seam: null emitter=0\n", run.Output);
+        }
+
         private static string[] Files(string folder)
         {
             return Directory.Exists(folder) ? Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Select(Path.GetFileName).OrderBy(n => n, StringComparer.Ordinal).ToArray() : new string[0];
@@ -85,7 +104,7 @@ namespace ShipCheck.Exporters.Tests
         [InlineData("11")]
         public void A_game_that_plays_and_exits_leaves_the_four_files_with_the_values_it_made(string runtime)
         {
-            var run = Play(runtime, "full");
+            var run = Full(runtime);
             Assert.Contains("drawn=120 running=True", run.Output);  // Run returned: nothing ends at Game.Exiting
             Assert.Contains("seam: exit handlers=1", run.Output);
             Assert.Contains("disposed running=False exit handlers=0", run.Output);

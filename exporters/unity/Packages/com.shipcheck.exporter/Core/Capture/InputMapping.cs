@@ -131,7 +131,7 @@ namespace ShipCheck.Exporters.Core.Capture
                 else if (key != Pad) return "source_invalid";
             }
             long code;
-            if (named.Count != 1 || !Check.TryInt(source[named[0]], out code) || code < 0) return "source_invalid";
+            if (named.Count != 1 || !Check.TryInt(source[named[0]], out code) || code < 0 || code > int.MaxValue) return "source_invalid";
             var which = named[0];
             var spec = specs[which];
             if (Array.IndexOf(spec.Types, (string)control["type"]) < 0 || !(kind is string) || spec.Kind != (string)kind) return "source_type";

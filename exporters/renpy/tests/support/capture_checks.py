@@ -1161,6 +1161,22 @@ def check_the_engine_only_messages_have_texts():
     ok("x.ogg" in messages.text({"code": "exporter.cue_file_unmapped", "count": 2, "file": "x.ogg"}), "parameters fill")
 
 
+def check_e55_a_destination_with_a_null_character_is_refused_not_thrown():
+    """E55: `start(out=...)` from a game with a null character in the folder let a ValueError of `realpath` fly into the game."""
+    base = scratch("rt-nul")
+    os.makedirs(base + "/game")
+    out = base + "/out\0x"
+    host = Host(basedir=base, gamedir=base + "/game")
+    runtime = runtime_for(host)
+    eq(runtime.start(out=out), [{"code": "exporter.destination_refused", "destination": out}], "refused with its code")
+    ok(not runtime.running(), "not running")
+    ok(not os.path.exists(base + "/out"), "no folder of the part before the null character")
+    for root, relative in [(base, "a\0b"), (base + "\0", "a")]:
+        found = sink.inside(root, relative)
+        eq(found["ok"], False, "the sink refuses it too")
+        eq(found["problems"], [{"code": "exporter.destination_refused", "destination": relative}], "with the same code")
+
+
 def check_a_folder_in_the_game_folder_is_not_said_to_be_outside_the_chosen_folder():
     """E32 (R4): a folder under `game/` was refused with the shared text "The destination ... is outside the chosen folder.", which reads
     wrong for it. The shared code keeps its text (the five trees agree on it); the Ren'Py refusal of the game folder has its own."""

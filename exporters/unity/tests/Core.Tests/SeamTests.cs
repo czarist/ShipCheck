@@ -250,6 +250,30 @@ namespace ShipCheck.Exporters.Tests
         }
 
         [Fact]
+        public void E55_a_folder_with_a_null_character_is_refused_not_thrown()
+        {
+            var host = new FakeHost();
+            var backend = Backend(host, "", false, Log());
+            var said = Assert.Single(backend.Start("{\"folder\": \"sub\\u0000x\"}"));
+            Assert.StartsWith("exporter.destination_refused:", said);
+            Assert.False(backend.Running);
+            Assert.Empty(Directory.GetFileSystemEntries(host.Folder));
+        }
+
+        [Theory]
+        [InlineData(2147483648L)]
+        [InlineData(4294967296L)]
+        public void E55_a_source_code_past_32_bits_is_refused_not_thrown(long code)
+        {
+            var settings = "{\"kinds\": [\"input\"], \"input\": {\"devices\": [{\"id\": \"pad\", \"kind\": \"gamepad\", \"controls\": [{\"name\": \"a\", \"type\": \"button\", \"source\": {\"joy_button\": " +
+                code + "}}]}]}}";
+            var backend = Backend(new FakeHost(), settings, false, Log());
+            var said = Assert.Single(backend.Start(""));
+            Assert.StartsWith("exporter.input_mapping_invalid:", said);
+            Assert.False(backend.Running);
+        }
+
+        [Fact]
         public void All_four_captures_run_in_one_session_and_start_all_or_nothing()
         {
             var host = new FakeHost();

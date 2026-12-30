@@ -20,6 +20,7 @@ const SOURCE_KEYS = ["joy_axis", "joy_button", "physical_key", "mouse_button"]
 const SOURCE_TYPES = {"joy_axis": ["axis", "trigger"], "joy_button": ["button"], "physical_key": ["button"], "mouse_button": ["button"]}
 const SOURCE_KINDS = {"joy_axis": "gamepad", "joy_button": "gamepad", "physical_key": "keyboard", "mouse_button": "mouse"}
 const CONTROL_KEYS = ["name", "type", "stick", "source", "applied"]
+const MAX_PAD = 2147483647  # the engine takes 32 bits for a device and a code: 4294967296 would read pad 0, 4294967297 button 1
 ## A value that no control accepts, for a float that cannot become millionths (not a number, far too large).
 const UNREPRESENTABLE = 1152921504606846976
 const ONE = 1000000
@@ -104,14 +105,14 @@ static func _source(sources: Dictionary, control: Dictionary, d: int, c: int, ki
 			named.append(key)
 		elif key != "joy_device":
 			return "source_invalid"
-	if named.size() != 1 or typeof(source[named[0]]) != TYPE_INT or source[named[0]] < 0:
+	if named.size() != 1 or typeof(source[named[0]]) != TYPE_INT or source[named[0]] < 0 or source[named[0]] > MAX_PAD:
 		return "source_invalid"
 	var which = named[0]
 	if not SOURCE_TYPES[which].has(control["type"]) or SOURCE_KINDS[which] != kind:
 		return "source_type"
 	var pad = -1
 	if source.has("joy_device"):
-		if not which.begins_with("joy_") or typeof(source["joy_device"]) != TYPE_INT or source["joy_device"] < 0:
+		if not which.begins_with("joy_") or typeof(source["joy_device"]) != TYPE_INT or source["joy_device"] < 0 or source["joy_device"] > MAX_PAD:
 			return "source_invalid"
 		pad = source["joy_device"]
 	var key = key_of(which, source[which], pad)
