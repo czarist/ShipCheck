@@ -163,3 +163,13 @@ func test_the_node_decides_on_the_build_and_the_setting_it_is_given_and_reads_bo
 	equal(node.build_flags(), {"debug_build": OS.is_debug_build(), "allow_release": true}, "the setting on")
 	ProjectSettings.set_setting(key, null)
 	node.free()
+
+
+func test_e55_a_folder_with_a_null_character_is_refused_and_no_other_folder_is_made() -> void:
+	# Godot 3 keeps a null character in a String read from JSON, and the file system stops there: "sub" would be used.
+	var folder = _clean("rt-nul")
+	var node = Shipcheck.new()
+	var relative = JSON.parse('"rt-nul\\u0000x"').result
+	equal(node.start_session({"folder": relative, "stem": "nul"}), [{"code": "exporter.destination_refused", "destination": relative}], "refused")
+	check(not Directory.new().dir_exists(folder), "no folder of the part before the null character")
+	node.free()

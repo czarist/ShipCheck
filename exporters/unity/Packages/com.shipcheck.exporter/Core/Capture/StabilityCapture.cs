@@ -247,6 +247,9 @@ namespace ShipCheck.Exporters.Core.Capture
             return true;
         }
 
+        /// <summary>Closes and deletes the spool files of a capture that is given up; nothing is written.</summary>
+        internal void Abandon() { DiscardSpools(); }
+
         /// <summary>
         /// Ends the capture: the last file is written (a capture with no sample writes none) and the summary is returned.
         /// Safe to call twice and when nothing runs.

@@ -81,7 +81,10 @@ std::string InputMapping::Source(std::map<std::string, SourceAt>& sources, const
   }
   std::int64_t pad = -1;
   if (source.Has(Pad)) {
-    if (!spec.padded || !source.Get(Pad).IsInt() || source.Get(Pad).AsInt() < 0) return "source_invalid";
+    if (!spec.padded || !source.Get(Pad).IsInt() || source.Get(Pad).AsInt() < 0 ||
+        source.Get(Pad).AsInt() > MaxPad) {
+      return "source_invalid";
+    }
     pad = source.Get(Pad).AsInt();
   }
   const std::string key = KeyOf(which, code, pad);

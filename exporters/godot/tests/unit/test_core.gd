@@ -257,3 +257,8 @@ func test_every_code_has_an_english_text() -> void:
 	equal(Messages.text({"code": "exporter.file_exists", "name": "a.json"}), "exporter.file_exists: \"a.json\" already exists; it is never overwritten.", "a text")
 	equal(Messages.text({"code": "exporter.model_invalid", "problem": "invalid_value", "pointer": "/a"}), "exporter.model_invalid: The data is not valid: invalid_value at \"/a\".", "a model problem")
 	equal(Messages.text({}), ": Unknown problem.", "no code")
+
+
+func test_e55_a_value_that_looks_like_a_placeholder_is_not_substituted_again() -> void:
+	var problem := {"code": "exporter.input_mapping_invalid", "device": "{control}{reason}", "control": "{reason}", "reason": "R"}
+	equal(Messages.text(problem), "exporter.input_mapping_invalid: The input mapping of the device \"{control}{reason}\", control \"{reason}\" is not valid: R.", "values as they are")

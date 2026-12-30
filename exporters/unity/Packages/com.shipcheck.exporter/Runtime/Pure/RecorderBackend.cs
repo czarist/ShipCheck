@@ -30,7 +30,7 @@ namespace ShipCheck.Exporters.Runtime
         /// <summary>The text of a problem or a counted note: its stable code, a colon, its English text.</summary>
         public static string Line(Obj problem)
         {
-            return Text.Str(problem["code"]) + ": " + Messages.Text(problem);
+            return Messages.Text(problem);
         }
 
         private string[] Say(IList<Obj> problems)

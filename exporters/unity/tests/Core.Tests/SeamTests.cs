@@ -16,6 +16,7 @@ namespace ShipCheck.Exporters.Tests
     /// real host reads from Unity, the Editor part and the UI snapshot are NOT tested here (the seam is only compiled against
     /// stubs, see docs/manual-tests.md).
     /// </summary>
+    [Collection(FullDisk.Collection)]
     public class SeamTests
     {
         private sealed class FakeHost : IHost
@@ -193,6 +194,35 @@ namespace ShipCheck.Exporters.Tests
         }
 
         [Fact]
+        public void E54_a_full_disk_at_stop_ends_every_capture_without_throwing()
+        {
+            var host = new FakeHost { Folder = FullDisk.Empty() };
+            Directory.CreateDirectory(host.Folder);
+            var backend = Backend(host, "", false, Log());
+            var options = "{\"kinds\": [\"performance\", \"stability\"], \"stability\": {\"resources\": [{\"id\": \"mem\", \"source\": \"memory_total\"}], \"interval_ms\": 100}}";
+            Assert.Empty(backend.Start(options));
+            Run(backend, host, 200, 16667);
+            var filler = FullDisk.Fill();
+            var said = backend.Stop();
+            Assert.False(backend.Running);
+            Assert.Equal(2, said.Count(line => line.StartsWith("exporter.spool_failed:", StringComparison.Ordinal)));
+            Assert.Empty(Directory.GetFiles(host.Folder, "*", SearchOption.AllDirectories));
+            FullDisk.Collect();
+            File.Delete(filler);
+            Assert.Empty(backend.Start(options));
+            Run(backend, host, 200, 16667);
+            Assert.DoesNotContain(backend.Stop(), line => line.StartsWith("exporter.spool_failed:", StringComparison.Ordinal));
+            Assert.Equal(2, Directory.GetFiles(host.Folder, "*.json", SearchOption.AllDirectories).Length);
+        }
+
+        [Fact]
+        public void E54_a_log_line_names_the_message_code_once()
+        {
+            var problem = new Obj().Set("code", "exporter.spool_failed").Set("step", "read");
+            Assert.Equal("exporter.spool_failed: The spool file failed at the step \"read\"; the capture stopped.", RecorderBackend.Line(problem));
+        }
+
+        [Fact]
         public void A_release_build_starts_nothing_without_the_explicit_allow()
         {
             var host = new FakeHost { Debug = false };
@@ -217,6 +247,30 @@ namespace ShipCheck.Exporters.Tests
             Assert.StartsWith("exporter.capture_already_running:", backend.Start("")[0]);
             Assert.True(Directory.Exists(host.Folder + "/sub/ok"));
             backend.Stop();
+        }
+
+        [Fact]
+        public void E55_a_folder_with_a_null_character_is_refused_not_thrown()
+        {
+            var host = new FakeHost();
+            var backend = Backend(host, "", false, Log());
+            var said = Assert.Single(backend.Start("{\"folder\": \"sub\\u0000x\"}"));
+            Assert.StartsWith("exporter.destination_refused:", said);
+            Assert.False(backend.Running);
+            Assert.Empty(Directory.GetFileSystemEntries(host.Folder));
+        }
+
+        [Theory]
+        [InlineData(2147483648L)]
+        [InlineData(4294967296L)]
+        public void E55_a_source_code_past_32_bits_is_refused_not_thrown(long code)
+        {
+            var settings = "{\"kinds\": [\"input\"], \"input\": {\"devices\": [{\"id\": \"pad\", \"kind\": \"gamepad\", \"controls\": [{\"name\": \"a\", \"type\": \"button\", \"source\": {\"joy_button\": " +
+                code + "}}]}]}}";
+            var backend = Backend(new FakeHost(), settings, false, Log());
+            var said = Assert.Single(backend.Start(""));
+            Assert.StartsWith("exporter.input_mapping_invalid:", said);
+            Assert.False(backend.Running);
         }
 
         [Fact]

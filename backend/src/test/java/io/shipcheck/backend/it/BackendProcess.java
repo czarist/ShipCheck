@@ -2,8 +2,6 @@ package io.shipcheck.backend.it;
 
 import io.shipcheck.backend.support.ThrowawayDatabase;
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -36,6 +34,8 @@ final class BackendProcess implements AutoCloseable {
     static final String PROFILE = "QUARKUS_PROFILE";
 
     static final String PASSWORD = "QUARKUS_DATASOURCE_PASSWORD";
+
+    private static final TestPorts PORTS = TestPorts.ofThisMachine();
 
     private static ThrowawayDatabase database;
 
@@ -206,10 +206,9 @@ final class BackendProcess implements AutoCloseable {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    static int freePort() throws IOException {
-        try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-            return socket.getLocalPort();
-        }
+    /** A port for a backend started later: see {@link TestPorts}. */
+    static int freePort() {
+        return PORTS.next();
     }
 
     static HttpClient client() {

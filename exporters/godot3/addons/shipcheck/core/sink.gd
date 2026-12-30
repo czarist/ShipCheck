@@ -33,11 +33,20 @@ static func _matches(pattern: String, text: String) -> bool:
 	return regex.search(text) != null
 
 
+## A null character, which a String read from JSON can hold: the file system stops there and would use the
+## part before it. `char(0)` is an empty String in this engine, so `find` cannot look for it.
+static func _has_null(path: String) -> bool:
+	for i in path.length():
+		if path.ord_at(i) == 0:
+			return true
+	return false
+
+
 ## The folder `relative` below `root` (an absolute folder the developer chose). Refused, never followed:
 ## an absolute `relative`, a drive letter, a backslash, an empty, `.` or `..` segment.
 static func inside(root: String, relative: String) -> Dictionary:
 	var refused := _problem("exporter.destination_refused", {"destination": relative})
-	if not root.is_abs_path():
+	if not root.is_abs_path() or _has_null(root) or _has_null(relative):
 		return _result("", refused)
 	if relative == "":
 		return _result(root, [])

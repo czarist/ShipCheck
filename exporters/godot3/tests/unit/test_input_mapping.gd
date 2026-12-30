@@ -101,3 +101,89 @@ func test_a_float_becomes_whole_millionths_half_away_from_zero_and_a_button_is_z
 	equal(Mapping.button(false), 0, "released")
 	equal(Mapping.key_of("joy_axis", 3, -1), "joy_axis:3", "any pad")
 	equal(Mapping.key_of("joy_axis", 3, 0), "joy_axis:3@0", "pad 0")
+
+
+func test_e55_a_pad_number_past_32_bits_is_refused_and_is_not_pad_0() -> void:
+	# The engine takes a 32-bit device number, so 4294967296 would read pad 0.
+	for pad in [2147483648, 4294967296]:
+		equal(_reason(_pad([{"name": "a", "type": "button", "source": {"joy_button": 0, "joy_device": pad}}])), "source_invalid", str(pad))
+	equal(_reason(_pad([{"name": "a", "type": "button", "source": {"joy_button": 0, "joy_device": 15}}])), "ok", "the last pad the engine can report")
+
+
+# The first and the last code of each source (Godot 3.6.3): JOY_AXIS_MAX 10, JOY_BUTTON_MAX 128, a 32-bit mouse
+# button mask, and physical scancodes below KEY_UNKNOWN (0x1FFFFFF), which every unmapped key reports.
+const _LIMITS = {"joy_axis": [0, 9], "joy_button": [0, 127], "physical_key": [1, 33554430], "mouse_button": [1, 32]}
+
+
+func test_e55_a_source_code_past_32_bits_is_refused_and_is_not_another_button() -> void:
+	# The poll gives the code to `Input`, which takes 32 bits: 4294967297 would read mouse button 1.
+	for which in [["joy_axis", "axis", "gamepad"], ["joy_button", "button", "gamepad"], ["physical_key", "button", "keyboard"], ["mouse_button", "button", "mouse"]]:
+		for code in [2147483648, 4294967297]:
+			var declared = [{"id": "d", "kind": which[2], "controls": [{"name": "a", "type": which[1], "source": {which[0]: code}}]}]
+			equal(_reason(declared), "source_invalid", which[0] + " " + str(code))
+		equal(_reason([{"id": "d", "kind": which[2], "controls": [{"name": "a", "type": which[1], "source": {which[0]: _LIMITS[which[0]][1]}}]}]), "ok", which[0] + " at the limit")
+
+
+func _source_reason(which: String, code: int, pad = null) -> String:
+	var kind = Mapping.SOURCE_KINDS[which]
+	var source = {which: code}
+	if pad != null:
+		source["joy_device"] = pad
+	return _reason([{"id": "d", "kind": kind, "controls": [{"name": "a", "type": Mapping.SOURCE_TYPES[which][0], "source": source}]}])
+
+
+func test_e56_a_code_or_pad_the_engine_reads_as_another_control_is_refused() -> void:
+	equal(_LIMITS["joy_axis"][1], JOY_AXIS_MAX - 1, "the engine's last axis")
+	equal(_LIMITS["joy_button"][1], JOY_BUTTON_MAX - 1, "the engine's last button")
+	for which in _LIMITS:
+		var first = _LIMITS[which][0]
+		var last = _LIMITS[which][1]
+		equal(_source_reason(which, first), "ok", which + " first")
+		equal(_source_reason(which, last), "ok", which + " last")
+		equal(_source_reason(which, first - 1), "source_invalid", which + " below the first")
+		equal(_source_reason(which, last + 1), "source_invalid", which + " past the last")
+	# 33 and 65 read button 1; 1048578 on pad 0 reads button 2 of pad 1.
+	for case in [["mouse_button", 33], ["mouse_button", 65], ["joy_button", 1048578], ["joy_axis", 1048576]]:
+		equal(_source_reason(case[0], case[1]), "source_invalid", case[0] + " " + str(case[1]))
+	for which in ["joy_axis", "joy_button"]:
+		for pad in [0, 15]:
+			equal(_source_reason(which, 0, pad), "ok", which + " pad " + str(pad))
+		for pad in [16, 4096, 8192]:
+			equal(_source_reason(which, 0, pad), "source_invalid", which + " pad " + str(pad))
+
+
+func test_e56_the_engine_reads_an_out_of_range_code_as_another_control() -> void:
+	# Why the limits exist, in the engine itself; a change here means the limits must be read again.
+	var event = InputEventMouseButton.new()
+	event.button_index = 1
+	event.pressed = true
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	check(Input.is_mouse_button_pressed(33), "button 33 reads button 1")
+	event = event.duplicate()
+	event.pressed = false
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+	var motion = InputEventJoypadMotion.new()
+	motion.device = 0
+	motion.axis = 0
+	motion.axis_value = 0.5
+	Input.parse_input_event(motion)
+	Input.flush_buffered_events()
+	equal(Input.get_joy_axis(4096, 0), 0.5, "pad 4096 reads pad 0")
+	var pressed = InputEventJoypadButton.new()
+	pressed.device = 1
+	pressed.button_index = 2
+	pressed.pressed = true
+	Input.parse_input_event(pressed)
+	Input.flush_buffered_events()
+	check(Input.is_joy_button_pressed(0, 1048578), "button 1048578 of pad 0 reads button 2 of pad 1")
+	check(not Input.is_joy_button_pressed(0, 2), "and not button 2 of pad 0")
+	pressed = pressed.duplicate()
+	pressed.pressed = false
+	Input.parse_input_event(pressed)
+	Input.flush_buffered_events()
+	motion = motion.duplicate()
+	motion.axis_value = 0.0
+	Input.parse_input_event(motion)
+	Input.flush_buffered_events()

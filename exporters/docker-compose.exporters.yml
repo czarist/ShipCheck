@@ -363,6 +363,8 @@ services:
       - no-new-privileges:true
     tmpfs:
       - /tmp:mode=1777,exec
+      # A small filesystem that the tests fill, to see the captures survive a full disk (E54).
+      - /full:size=8m,mode=1777
     restart: "no"
     entrypoint: ["/bin/sh", "/repo/exporters/unity/tools/run-tests.sh"]
     volumes:
@@ -381,6 +383,74 @@ services:
       - type: bind
         source: ./unity
         target: /repo/exporters/unity
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./godot/addons/shipcheck/core/messages.gd
+        target: /repo/exporters/godot/addons/shipcheck/core/messages.gd
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ../VERSION
+        target: /repo/VERSION
+        read_only: true
+        bind:
+          create_host_path: false
+
+  # `make -C exporters test-monogame` (E49): the MonoGame exporter (docs/exporters.md 15), its tests on the real .NET 8.0
+  # runtime with the 80% gate, then the compile checks (xna/tools/run-tests.sh). No network: the NuGet packages were
+  # restored into the image when it was built. unity/ is mounted too: the Core and its tests are linked from there.
+  exporters-monogame:
+    build:
+      context: ./xna
+      dockerfile: Dockerfile
+    image: shipcheck-exporters-monogame:3.8.6.1
+    user: "1000:1000"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:mode=1777,exec
+      # The .NET 8 runtime keeps its named mutexes (coverlet's among them) under the home of the user's passwd entry,
+      # whatever HOME says: without this the read-only root makes every coverage count zero.
+      - /home/ubuntu:mode=1777
+      # A small filesystem that the tests fill, to see the session survive a full disk.
+      - /full:size=8m,mode=1777
+    restart: "no"
+    entrypoint: ["/bin/sh", "/repo/exporters/xna/tools/run-tests.sh"]
+    volumes:
+      - type: bind
+        source: ../docs
+        target: /repo/docs
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./conformance
+        target: /repo/exporters/conformance
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./unity
+        target: /repo/exporters/unity
+        read_only: true
+        bind:
+          create_host_path: false
+      # Level 3 starts its X server with the Ren'Py launcher (E42), not xvfb-run.
+      - type: bind
+        source: ./renpy/tools
+        target: /repo/exporters/renpy/tools
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./xna
+        target: /repo/exporters/xna
         read_only: true
         bind:
           create_host_path: false

@@ -61,6 +61,7 @@ class InputMapping {
  public:
   inline static const Names ControlKeys = {"name", "type", "stick", "source", "applied"};
   static constexpr const char* Pad = "joy_device";
+  static constexpr std::int64_t MaxPad = 2147483647;  // the engine takes a 32-bit device number
 
   static InputMap Parse(const Value& declared, const std::map<std::string, SourceSpec>& specs);
   // The lookup key of a source: `joy_axis:0`, `physical_key:32`. A pad-specific source has `@<pad>` after it.

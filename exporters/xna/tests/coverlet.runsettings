@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- coverlet.collector settings of the MonoGame gate (E49): the library (the linked Core and src/) and the tool's own
+     class. The tool's second copy of the Core is not measured, nor is src/Glue (the framework glue, proved by level 3). The rule is applied by ../../unity/tests/CoverageGate. -->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat code coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <Include>[ShipCheck.MonoGame]*,[shipcheck-manifest]ShipCheck.Exporters.Xna.*</Include>
+          <ExcludeByFile>**/src/Glue/*.cs</ExcludeByFile>
+          <DeterministicReport>true</DeterministicReport>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

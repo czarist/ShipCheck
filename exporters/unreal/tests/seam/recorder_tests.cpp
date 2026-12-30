@@ -92,6 +92,18 @@ TEST_CASE("a refused start leaves no folder behind") {
   CHECK_FALSE(std::filesystem::exists(host.folder + "/refused-audio"));
 }
 
+TEST_CASE("e55: a folder with a null character is refused and no other folder is made") {
+  // The file system stops at the null character: "sub" would be created and written into.
+  FakeHost host;
+  Logged log;
+  Backend backend(host, "", false, log.Sink());
+  const std::vector<std::string> said = backend.Start("{\"folder\": \"sub\\u0000x\"}");
+  REQUIRE(said.size() == 1);
+  CHECK(StartsWith(said.at(0), "exporter.destination_refused:"));
+  CHECK_FALSE(backend.recorder().Running());
+  CHECK_FALSE(std::filesystem::exists(host.folder + "/sub"));
+}
+
 TEST_CASE("a release build starts nothing without the explicit allow") {
   FakeHost host;
   host.debug = false;

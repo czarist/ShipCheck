@@ -4,6 +4,21 @@ All notable changes to this project are documented here. Format based on [Keep a
 
 ## [Unreleased]
 
+## [0.10.4.0] - 2026-12-30
+
+### Added
+
+- E48: design of a MonoGame and FNA exporter, `docs/exporters.md` 0.5.0 section 15 (approved by the owner, `DECISIONS.md` #60; no code): target, reuse of the Unity C# core, the seven formats, headless probes of both frameworks, licences, decisions EX-55 to EX-62 and the proposed tasks.
+- E49: base of the MonoGame exporter (`exporters/xna/`, in progress, not released): the library with the Unity C# core linked, the `shipcheck-manifest` console tool, and `make -C exporters test-monogame` (tests on the .NET 8.0 runtime with the 80% gate; DesktopGL and WindowsDX games compiled, never run).
+- E50: the MonoGame runtime seam (`exporters/xna/`, not released): `ShipCheckSession` records performance (with draw calls and working set), session stability, input (raw and named applied values) and audio cues, only when the game sets `AllowCapture`; level 3 runs a real MonoGame game under Xvfb on the .NET 8.0 and 11 runtimes.
+
+### Fixed
+
+- E56: the Godot 3.x exporter refuses (`source_invalid`) a source code or `joy_device` that the engine reads as another control or a joypad driver never reports: it polled pad 0 for `joy_device` 4096, button 1 for `mouse_button` 33 and pad 1 for a large `joy_button`. It takes `joy_axis` 0 to 9, `joy_button` 0 to 127, `joy_device` 0 to 15, `mouse_button` 1 to 32 and `physical_key` 1 to 33554430; `physical_key` 0 was accepted before and is now refused. The MonoGame exporter (not released) refuses `key` 0, which read as pressed for any key the framework does not know, and `pad_button` 0, which never reads down.
+- E55: an input mapping with a `joy_device` past 32 bits is refused (`source_invalid`) by the Unreal, Godot 4.8 and Godot 3.x exporters too, and a source code past 32 bits by the Godot 3.x one (it polled pad 0, or another button) and by the shared C# Core (the Unity recorder threw `OverflowException` into the game); the two Godot exporters no longer substitute a `{name}` found inside a message value; a `folder` with a null character is `exporter.destination_refused` in the Unity recorder (which threw), Unreal and Godot 3.x (which wrote into the part before it) and Ren'Py (which answered `exporter.internal_error`).
+- E54: a full disk no longer makes the Unity exporter (and the MonoGame one, which shares its C# core) throw `IOException` into the game when a capture stops or rolls over; the capture ends with `exporter.spool_failed` and writes no file. The Unity log no longer says the message code twice. From the review of E50, in the MonoGame exporter (not released): a capture given up closes its files, a data folder with a null character and a `joy_device` past 32 bits are refused (the latter in the shared core), a cue, visual or applied call that reaches the file cap ends the session, a value that looks like a placeholder is logged as it is, and `DirectionOf(null, ...)` answers 0.
+- B32: the backend acceptance tests picked the port of the packaged application from the kernel's ephemeral range and closed it before the backend bound it, so another socket could take it in between (one CI failure, `Port 41195 seems to be in use`; what took it is not in the log); test ports now come from outside that range, only if they can be bound, and each once per JVM.
+
 ## [0.10.3.0] - 2026-12-29
 
 ### Changed

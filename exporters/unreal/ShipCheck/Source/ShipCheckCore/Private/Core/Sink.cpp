@@ -46,7 +46,8 @@ Result Sink::Inside(std::string_view root, std::string_view relative) {
   const auto refused = [&]() {
     return Done("", Problem("exporter.destination_refused", {{"destination", Value::String(std::string(relative))}}));
   };
-  if (!IsAbsolute(root)) return refused();
+  // A null character is where the file system stops reading a name: it would write into the part before it.
+  if (!IsAbsolute(root) || root.find('\0') != std::string_view::npos || relative.find('\0') != std::string_view::npos) return refused();
   if (relative.empty()) return Done(std::string(root), {});
   if (IsAbsolute(relative) || relative.find('\\') != std::string_view::npos || relative.find(':') != std::string_view::npos) {
     return refused();

@@ -20,6 +20,7 @@ const SOURCE_KEYS := ["joy_axis", "joy_button", "physical_key", "mouse_button"]
 const SOURCE_TYPES := {"joy_axis": ["axis", "trigger"], "joy_button": ["button"], "physical_key": ["button"], "mouse_button": ["button"]}
 const SOURCE_KINDS := {"joy_axis": "gamepad", "joy_button": "gamepad", "physical_key": "keyboard", "mouse_button": "mouse"}
 const CONTROL_KEYS := ["name", "type", "stick", "source", "applied"]
+const MAX_PAD = 2147483647  # device numbers are 32-bit, a larger one could never match an event; refused as in the other trees
 ## A value that no control accepts, for a float that cannot become millionths (not a number, far too large).
 const UNREPRESENTABLE := 1152921504606846976
 const ONE := 1000000
@@ -111,7 +112,7 @@ static func _source(sources: Dictionary, control: Dictionary, d: int, c: int, ki
 		return "source_type"
 	var pad := -1
 	if source.has("joy_device"):
-		if not which.begins_with("joy_") or typeof(source["joy_device"]) != TYPE_INT or source["joy_device"] < 0:
+		if not which.begins_with("joy_") or typeof(source["joy_device"]) != TYPE_INT or source["joy_device"] < 0 or source["joy_device"] > MAX_PAD:
 			return "source_invalid"
 		pad = source["joy_device"]
 	var key := key_of(which, source[which], pad)

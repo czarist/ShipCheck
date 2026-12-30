@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using ShipCheck.Exporters.Core;
 using ShipCheck.Exporters.Core.Capture;
 using ShipCheck.Exporters.Core.Formats;
@@ -706,6 +707,56 @@ namespace ShipCheck.Exporters.Tests
         private static Obj Audio(string folder)
         {
             return Config(folder).Set("cues", Cues()).Set("visuals", L("flash", "caption")).Set("window_ms", 100L);
+        }
+
+        /// <summary>E54: from now on the spool in `field` cannot be read (Linux: /proc/self/mem), with the rows it says it holds.</summary>
+        private static void Unreadable(object capture, string field)
+        {
+            var spool = (Spool)capture.GetType().GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(capture);
+            var rows = spool.Rows;
+            Assert.True(spool.Open("/proc/self/mem", spool.Cols, 4));
+            spool.Rows = rows;
+        }
+
+        private static void FailedRead(Summary summary)
+        {
+            Assert.Equal(Session.Failed, summary.State);
+            Assert.Empty(summary.Files);
+            var note = Assert.Single(summary.Notes, n => (string)n["code"] == "exporter.spool_failed");
+            Assert.Equal("read", (string)note["step"]);
+            Assert.NotEqual(0L, (long)note["error"]);
+        }
+
+        [Fact]
+        public void E54_a_performance_spool_that_cannot_be_read_is_reported_with_its_error()
+        {
+            var capture = new PerfCapture();
+            Assert.Empty(capture.Start(Config(Env.Scratch("unreadable"))));
+            capture.Frame(1000, 1000, 0, 0);
+            Unreadable(capture, "_spool");
+            FailedRead(capture.Stop());
+        }
+
+        [Fact]
+        public void E54_an_audio_spool_that_cannot_be_read_is_reported_with_its_error()
+        {
+            var capture = new AudioCapture();
+            Assert.Empty(capture.Start(Audio(Env.Scratch("unreadable"))));
+            Assert.True(capture.Visual(1000, "flash"));
+            Assert.True(capture.Cue(2000, "ambient"));
+            Unreadable(capture, "_audio");
+            FailedRead(capture.Stop());
+        }
+
+        [Fact]
+        public void E54_an_input_spool_that_cannot_be_read_is_reported_with_its_error()
+        {
+            var capture = new InputCapture();
+            Assert.Empty(capture.Start(Config(Env.Scratch("unreadable")).Set("devices", Pad())));
+            Assert.True(capture.Begin(0));
+            Assert.True(capture.Event(1000, 0, 0, 500000));
+            Unreadable(capture, "_events");
+            FailedRead(capture.Stop());
         }
 
         [Fact]

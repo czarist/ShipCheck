@@ -15,17 +15,18 @@ GODOT3 := $(COMPOSE) run --rm -T exporters-godot3
 UNREAL := $(COMPOSE) run --rm -T exporters-unreal
 RENPY := $(COMPOSE) run --rm -T exporters-renpy
 RENPY_SDK := $(COMPOSE) run --rm -T exporters-renpy-sdk
+MONOGAME := $(COMPOSE) run --rm -T exporters-monogame
 HASH := \#
 
 EXPORTERS_UID := $(or $(shell id -u 2>/dev/null),1000)
 EXPORTERS_GID := $(or $(shell id -g 2>/dev/null),1000)
 export EXPORTERS_UID EXPORTERS_GID
 
-.PHONY: help check-help build check-compose test unit unit-unreal seam-unreal test-unreal unit-renpy test-renpy unit-godot3 test-godot3 unit-unity test-unity seam-unity unity-meta package-unity licenses version package fixture package-godot3 fixture-godot3 package-unreal fixture-unreal package-renpy fixture-renpy
+.PHONY: help check-help build check-compose test unit unit-unreal seam-unreal test-unreal unit-renpy test-renpy unit-godot3 test-godot3 unit-unity test-unity seam-unity test-monogame unity-meta package-unity licenses version package fixture package-godot3 fixture-godot3 package-unreal fixture-unreal package-renpy fixture-renpy
 
 help:
 	@echo "Exporters lane targets:"
-	@echo "  test       the Godot 4 unit tests and the 80 percent gate on its core, then the Godot 3 ones, then the Unity Core tests and gate, then the Unreal core tests and gate, then the RenPy core tests and gate and the SDK levels - called by make test-exporters"
+	@echo "  test       the Godot 4 unit tests and the 80 percent gate on its core, then the Godot 3 ones, then the Unity Core tests and gate, then the Unreal core tests and gate, then the RenPy core tests and gate and the SDK levels, then the MonoGame exporter - called by make test-exporters"
 	@echo "  test-godot3 the Godot 3.6.3 port: unit tests, conformance, parity with the 4.8 core and the 80 percent gate on its core"
 	@echo "  unit-godot3 the Godot 3 unit tests only"
 	@echo "  test-unity the Unity Core (C#, netstandard2.1) unit tests, coverlet and the 80 percent gate on lines, methods and classes, then the Unreal core tests and gate (the same as test-unreal)"
@@ -35,6 +36,7 @@ help:
 	@echo "  seam-unreal the Unreal seam only: the plain glue, its tests and the compile check against the stubs"
 	@echo "  test-renpy the RenPy core on Python 3.12.8: unit, conformance, parity with the other engines, the source scans and the 80 percent gate on lines, methods and classes, then in the pinned RenPy 8.6.2 SDK levels 2 and 3 (the core on the own Python of the engine, lint and compile of an empty seam), the engine tests of level 4 (audio, stability, reload, command, auto_start) and the fixture with level 5"
 	@echo "  unit-renpy the RenPy core unit tests only, level 1 without coverage"
+	@echo "  test-monogame the MonoGame 3.8.6.1 exporter: unit and conformance tests on the .NET 8.0 runtime, the 80 percent gate, and the compile checks (DesktopGL and WindowsDX games, never run)"
 	@echo "  unit       the Godot unit tests only"
 	@echo "  package    dist/shipcheck-godot-VERSION.zip, the plugin as a release asset (deterministic; SHIPCHECK_VERSION or the VERSION file)"
 	@echo "  fixture    dist/fixture/, the exports of the fixture game and its expectations, the input of the round trip (X20)"
@@ -46,11 +48,11 @@ help:
 	@echo "  fixture-renpy dist/fixture-renpy/, the exports of the RenPy fixture game written in the real engine and its expectations, the input of the round trip (X28)"
 	@echo "  licenses   the shipped dependency inventory on stdout: empty by design - called by make inventory"
 	@echo "  version    writes SHIPCHECK_VERSION into the Godot version.gd (4.8 and 3.x), plugin.cfg and the Unity Core Version.cs, the Unreal core Version.h and the RenPy core version.py - called by make version"
-	@echo "  build      builds the Godot 4, Godot 3, .NET, Unreal (gcc) and RenPy (Python and SDK) test images once"
+	@echo "  build      builds the Godot 4, Godot 3, .NET, Unreal (gcc), RenPy (Python and SDK) and MonoGame test images once"
 
 # Built once; later runs reuse the image (testing doctrine item 4).
 build:
-	@$(COMPOSE) build exporters-godot exporters-godot3 exporters-unity exporters-unreal exporters-renpy exporters-renpy-sdk
+	@$(COMPOSE) build exporters-godot exporters-godot3 exporters-unity exporters-unreal exporters-renpy exporters-renpy-sdk exporters-monogame
 
 # E11: every service on a locally built image carries its build source (a cold runner has no image to pull).
 check-compose:
@@ -62,7 +64,7 @@ check-compose:
 # E31: `make help` once died with a shell syntax error (the parentheses of one echo line); it must exit 0 and name the main targets.
 check-help:
 	@out="$$($(MAKE) --no-print-directory help)" || exit 1; \
-	for name in test test-godot3 test-unity test-unreal test-renpy package fixture licenses version build; do \
+	for name in test test-godot3 test-unity test-unreal test-renpy test-monogame package fixture licenses version build; do \
 	  printf '%s\n' "$$out" | grep -q "^  $$name " || { echo "make help does not name the target $$name" >&2; exit 1; }; \
 	done
 
@@ -73,6 +75,11 @@ test: check-compose check-help
 	@$(UNREAL)
 	@$(RENPY)
 	@$(RENPY_SDK)
+	@$(MONOGAME)
+
+# E49: the MonoGame exporter alone (xna/tools/run-tests.sh).
+test-monogame:
+	@$(MONOGAME)
 
 # E15: the Godot 3.6.3 port alone (GDScript 1): the conformance vectors, the parity tests against the 4.8 core read as
 # text, then the instrumented core and the 80% gate (godot3/tools/run-tests.sh).
