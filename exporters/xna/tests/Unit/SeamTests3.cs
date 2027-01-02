@@ -54,6 +54,7 @@ namespace ShipCheck.Exporters.Tests
             start.Environment["XVFB_EXEC_LOG"] = log;
             start.Environment.Remove("DOTNET_ROLL_FORWARD");
             if (runtime == "11") start.Environment["DOTNET_ROLL_FORWARD"] = "LatestMajor";
+            var clock = Stopwatch.StartNew();
             using var process = Process.Start(start);
             var errors = process.StandardError.ReadToEndAsync();
             var output = process.StandardOutput.ReadToEnd();
@@ -65,7 +66,10 @@ namespace ShipCheck.Exporters.Tests
                 Assert.True(process.ExitCode != 0 && run.Output.Contains("the game crashed"), "status " + process.ExitCode + "\n" + run.Output + phases);
                 return run;
             }
-            Assert.True(process.ExitCode == 0, "status " + process.ExitCode + "\n" + run.Output + phases);
+            // What the game wrote and the last mark it reached: a game that hangs says nothing else.
+            var mark = output.Split('\n').LastOrDefault(line => line.StartsWith("seam:", StringComparison.Ordinal)) ?? "none (the game's Main did not report)";
+            Assert.True(process.ExitCode == 0, "status " + process.ExitCode + " after " + clock.ElapsedMilliseconds + " ms; last mark: " + mark
+                + "\n--- the game wrote:\n" + (run.Output.Length == 0 ? "(nothing)\n" : run.Output) + "--- xvfb-exec:\n" + phases);
             Assert.Contains("runtime=" + runtime, run.Output);
             return run;
         }
@@ -92,6 +96,31 @@ namespace ShipCheck.Exporters.Tests
             var files = Files(run.Folder);
             Assert.Equal(4, files.Count(name => name.EndsWith(".json", StringComparison.Ordinal)));
             Assert.Empty(files.Where(name => name.EndsWith(Core.Capture.Spool.Suffix, StringComparison.Ordinal)));
+        }
+
+        /// <summary>The end of the process from a UI callback: it ends (the run is limited), and no file is left, UI or capture.</summary>
+        [Theory]
+        [InlineData("8")]
+        [InlineData("11")]
+        public void E53_Environment_Exit_from_a_ui_callback_ends_the_game_without_files(string runtime)
+        {
+            var run = Play(runtime, "exit-ui");
+            Assert.DoesNotContain("seam: ui ok=", run.Output);
+            Assert.DoesNotContain(Files(run.Folder), name => name.EndsWith(".json", StringComparison.Ordinal));
+        }
+
+        /// <summary>Disposing from a UI callback: the captures are written, and the export then finishes whole.</summary>
+        [Theory]
+        [InlineData("8")]
+        [InlineData("11")]
+        public void E53_disposing_from_a_ui_callback_writes_the_captures_and_the_whole_export(string runtime)
+        {
+            var run = Play(runtime, "dispose-ui");
+            Assert.Contains("seam: ui ok=True files=2 running=False", run.Output);
+            var files = Files(run.Folder);
+            Assert.Equal(6, files.Count(name => name.EndsWith(".json", StringComparison.Ordinal)));
+            Assert.DoesNotContain(files, name => name.EndsWith(Core.Capture.Spool.Suffix, StringComparison.Ordinal));
+            Assert.Equal(2, ((List<object>)Read(run.Folder, LayoutStress.Suffix, LayoutStress.Validate, run)["layouts"]).Count);
         }
 
         private static readonly Dictionary<string, Run> FullRuns = new Dictionary<string, Run>();
@@ -218,12 +247,32 @@ namespace ShipCheck.Exporters.Tests
         [InlineData("11")]
         public void Without_AllowCapture_the_switch_and_the_calls_write_nothing(string runtime)
         {
-            var run = Play(runtime, "blocked", "--shipcheck-capture");
+            var run = Play(runtime, "blocked", "--shipcheck-capture", "--shipcheck-ui");
+            Assert.DoesNotContain("seam: ui callback", run.Output);
             Assert.Contains("seam: exit handlers=0", run.Output);
             Assert.Contains("exporter.capture_release_blocked: Nothing is recorded: the game has not set ShipCheckOptions.AllowCapture.", run.Output);
             Assert.Empty(Files(run.Folder));
             Assert.Empty(Directory.GetFileSystemEntries(run.Folder));
             Assert.Empty(Directory.GetFiles(run.Home, "*.json", SearchOption.AllDirectories));
+        }
+
+        [Theory]
+        [InlineData("8", "ui")]
+        [InlineData("11", "ui")]
+        [InlineData("8", "ui-switch")]
+        [InlineData("11", "ui-switch")]
+        public void E53_the_ui_marks_of_a_running_game_become_the_two_files(string runtime, string scenario)
+        {
+            var switched = scenario == "ui-switch";
+            var run = Play(runtime, scenario, switched ? new[] { "--shipcheck-ui" } : new string[0]);
+            Assert.Contains(switched ? "seam: ui callback 800x600" : "seam: ui ok=True", run.Output);
+            var contrast = Read(run.Folder, UiContrast.Suffix, UiContrast.Validate, run);
+            Assert.Equal(Engine, ((Obj)contrast["export"])["engine"]);
+            var layouts = ((List<object>)Read(run.Folder, LayoutStress.Suffix, LayoutStress.Validate, run)["layouts"]).Cast<Obj>()
+                .Select(l => (Obj)l["viewport"]).Select(v => v["width"] + "x" + v["height"]).ToArray();
+            // The back buffer of the game without a layout callback, the sizes of the settings with one.
+            Assert.Equal(switched ? new[] { "640x360", "800x600" } : new[] { "320x180" }, layouts);
+            Assert.Equal(2, Files(run.Folder).Length);
         }
 
         [Theory]

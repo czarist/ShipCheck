@@ -8,7 +8,10 @@
 
 testcase shipcheck_export_ui:
     run Jump("shipcheck_export_ui")
-    assert eval shipcheck.ui.succeeded() timeout 120
+    ## Waits for the end of the run, whatever it was, and then judges it: a screen that takes the game elsewhere ends the run at once
+    ## (`exporter.screen_left`, E59) and must not leave the testcase waiting for its own limit.
+    assert eval shipcheck.ui.finished() timeout 120
+    assert eval shipcheck.ui.succeeded()
 
 label shipcheck_export_ui:
     python:

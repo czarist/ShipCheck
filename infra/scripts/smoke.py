@@ -16,8 +16,8 @@ read-only, on the project network only; no Docker socket):
   exporters-godot3      the same for the Godot 3.x exporter fixture (X26)
   exporters-unreal      the same for the SCRIPTED Unreal exporter fixture, checks `exu.*` (X27)
   exporters-renpy       the same for the Ren'Py exporter fixture (five modules, `notFed` names the rest), checks `exr.*` (X28)
-  exporters-monogame    the same for the MonoGame exporter fixture (five modules, `notFed` names the two UI ones), checks `exm.*` (X29)
-  exporters-fna         the same for the FNA exporter fixture (five modules), checks `exf.*` (X30)
+  exporters-monogame    the same for the MonoGame exporter fixture (all seven modules), checks `exm.*` (X29)
+  exporters-fna         the same for the FNA exporter fixture (all seven modules), checks `exf.*` (X30)
   ports                 reads `docker compose ps --format json` on stdin: what is published, and where
   logs                  reads `docker compose logs` on stdin: no secret in the output (CP13)
   container             reads `docker inspect` of the running Electron `external` container on stdin: the flags

@@ -83,7 +83,20 @@ def exporter_split_files():
 # The one shape a root recipe of an exporter job may have, and the one of a `test-*` part of the lane: no comment, `-`,
 # `echo`, `|| true` or second command fits, so what is listed is what runs.
 JOB_RECIPE = re.compile(r"\t@\$\(MAKE\) -k --no-print-directory -C exporters((?: [a-z][a-z0-9-]*)+)")
-PART_RECIPE = re.compile(r"\t@\$\([A-Z][A-Z0-9_]*\)")
+PART_RECIPE = re.compile(r"\t@\$\(([A-Z][A-Z0-9_]*)\)")
+# What such a variable, and COMPOSE under it, must be: an undefined, empty or `true` runner would leave its part green.
+LANE_COMPOSE = "COMPOSE := docker compose -p shipcheck -f docker-compose.exporters.yml"
+# The two checks are accepted in their known forms only; a new form is red until it is allowed here. A command of
+# check-compose is one script of tools/ with plain words, alone or fed by the Compose configuration.
+CHECK_COMPOSE_LINE = re.compile(r"\t@(?:\$\(COMPOSE\) config \| )?sh tools/[a-z0-9-]+\.sh(?: [A-Za-z0-9_.-]+)*")
+# check-help, word for word; only the list of target names may change.
+CHECK_HELP_RECIPE = re.compile("\n".join((
+    re.escape("\t@out=\"$$($(MAKE) --no-print-directory help)\" || exit 1; \\"),
+    re.escape("\tfor name in") + r"(?: [a-z][a-z0-9-]*)+" + re.escape("; do \\"),
+    re.escape("\t  printf '%s\\n' \"$$out\" | grep -q \"^  $$name \" || "
+              "{ echo \"make help does not name the target $$name\" >&2; exit 1; }; \\"),
+    re.escape("\tdone"),
+)))
 
 
 def make_rules(makefile, target):
@@ -92,6 +105,12 @@ def make_rules(makefile, target):
                        r"((?:(?:\t|#).*\n|\n)*)", makefile)
     # A commented-out command (`#<tab>...` or `# $(...)`) stays a recipe line, so that the shapes refuse it.
     return [(rest, re.findall(r"(?m)^(?:\t|#\t|#[ \t]*[@+-]*\$\().*$", body)) for rest, body in rules]
+
+
+def assignments(makefile, name):
+    """Every line outside recipes and comments that names a variable other than by reading it: `:=`, `define`, `eval` and so on."""
+    return [line for line in makefile.split("\n")
+            if not line.startswith(("\t", "#")) and re.search(rf"(?<!\$\()(?<![\w.]){name}(?!\w)", line)]
 
 
 def one_recipe(makefile, target):
@@ -115,6 +134,13 @@ def exporter_split_problems(lane, root, workflow):
         problems.append(f"{line.strip()}: a step could be skipped, changed or left green")
     if re.search(r"(?m)^\.IGNORE\b", lane + "\n" + root):
         problems.append(".IGNORE: a red part would be green")
+    for name in (r"\.ONESHELL", r"\.SHELLFLAGS", "SHELL", "MAKEFLAGS"):
+        for line in assignments(lane, name) + assignments(root, name):
+            problems.append(f"{line}: it changes how a recipe runs or fails")
+    for line in re.findall(r"(?m)^[ \t]*[-s]?include\b.*$", lane):
+        problems.append(f"{line}: the lane's variables must all be in exporters/Makefile")
+    if assignments(lane, "COMPOSE") != [LANE_COMPOSE]:
+        problems.append("COMPOSE: not the one definition of the lane's Compose command")
 
     for line in re.findall(r"(?m)^ *(?:- )?run:.*$", workflow):
         step = re.fullmatch(r"        run: make (info|test-exporters-[a-z-]+)", line)
@@ -128,11 +154,18 @@ def exporter_split_problems(lane, root, workflow):
     for part in wanted:
         recipe = one_recipe(lane, part)
         if part.startswith("test-"):
-            plain = recipe and all(PART_RECIPE.fullmatch(line) for line in recipe)
-        else:  # the two checks are shell scripts: at least one command, and none whose failure is thrown away
-            recipe = [line for line in recipe or [] if not re.match(r"#|\t[@+ \t-]*#", line)]  # comments run nothing
-            plain = recipe and not any(re.match(r"\t[@+ \t]*-", line) or re.search(r"(\|\||;)\s*(true|:)\s*$", line)
-                                       for line in recipe)
+            runs = [PART_RECIPE.fullmatch(line) for line in recipe or []]
+            plain = runs and all(runs)
+            for name in (run.group(1) for run in runs if run):
+                defined = assignments(lane, name)
+                if len(defined) != 1 or not re.fullmatch(rf"{name} := \$\(COMPOSE\) run --rm -T [a-z0-9-]+", defined[0]):
+                    problems.append(f"{part}: {name} is not defined once as a `$(COMPOSE) run` of the lane")
+        else:
+            lines = [line for line in recipe or [] if not re.match(r"#|\t[@+ \t-]*#", line)]  # comments run nothing
+            if part == "check-compose":
+                plain = lines and all(CHECK_COMPOSE_LINE.fullmatch(line) for line in lines)
+            else:  # any other part that is not `test-*` must be check-help, or it is red
+                plain = part == "check-help" and CHECK_HELP_RECIPE.fullmatch("\n".join(lines))
         if not plain:
             problems.append(f"{part}: its recipe in exporters/Makefile runs nothing or can hide a failure")
 
@@ -237,6 +270,9 @@ class WorkflowRules(unittest.TestCase):
         def part(old, new):
             return lane.replace(old + "\n", new + "\n", 1)
 
+        def variable(name, new):
+            return re.sub(rf"(?m)^{name} :=.*$", lambda _: new, lane)
+
         def renpy_step(new):
             return workflow.replace("run: make test-exporters-renpy\n", new + "\n")
 
@@ -267,6 +303,25 @@ class WorkflowRules(unittest.TestCase):
             "a lane part with || true": (part("@$(FNA)", "@$(FNA) || true"), root, workflow, "test-fna"),
             "a lane check that ignores errors": (part("@sh tools/check-curl-retry.sh selftest", "-@sh tools/check-curl-retry.sh selftest"),
                                                  root, workflow, "check-compose"),
+            **{f"a lane check followed by {tail}": (part("@sh tools/check-curl-retry.sh selftest",
+                                                         f"@sh tools/check-curl-retry.sh selftest{tail}"), root, workflow, "check-compose")
+               for tail in ("; echo done", "; exit 0", " | cat", " &", " || echo", " > /dev/null", " $(true)", " && true")},
+            **{f"check-help followed by {tail}": (part("\tdone", f"\tdone{tail}"), root, workflow, "check-help")
+               for tail in ("; echo done", "; exit 0", " | cat", " &", " || echo")},
+            "check-help whose test cannot fail": (part("exit 1; }; \\", "exit 0; }; \\"), root, workflow, "check-help"),
+            "a lane part with a misspelt runner": (part("\t@$(GODOT)", "\t@$(GODTO)"), root, workflow, "GODTO"),
+            "an empty runner": (variable("RENPY", "RENPY :="), root, workflow, "RENPY"),
+            "a runner that is true": (variable("RENPY", "RENPY := true"), root, workflow, "RENPY"),
+            "a runner defined again": (lane + "RENPY := true\n", root, workflow, "RENPY"),
+            "a runner redefined for a pattern": (lane + "%: FNA := true\n", root, workflow, "FNA"),
+            "a runner redefined by eval": (lane + "$(eval UNITY = true)\n", root, workflow, "UNITY"),
+            "a runner defined by define": (lane + "define UNREAL\ntrue\nendef\n", root, workflow, "UNREAL"),
+            "a Compose command that runs nothing": (variable("COMPOSE", "COMPOSE := true"), root, workflow, "COMPOSE"),
+            "an included file": (lane + "include other.mk\n", root, workflow, "include"),
+            **{f"{line} in the {where} Makefile": (lane + (line + "\n") * (where == "lane"),
+                                                  root + (line + "\n") * (where == "root"), workflow, line.split()[0].rstrip(":"))
+               for where in ("lane", "root")
+               for line in (".ONESHELL:", ".SHELLFLAGS := -c", "SHELL := true", "override SHELL = true", "MAKEFLAGS += -n")},
             "an echoed step": (lane, root, renpy_step("run: echo make test-exporters-renpy"), "run:"),
             "a step with || true": (lane, root, renpy_step("run: make test-exporters-renpy || true"), "run:"),
             "a step with another shell": (lane, root, after_renpy("        shell: echo {0}\n"), "shell:"),

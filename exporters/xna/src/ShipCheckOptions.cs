@@ -31,6 +31,12 @@ namespace ShipCheck.Exporters.Xna
         public Obj Input;
         /// <summary>{cues, visuals, window_ms, name, build}</summary>
         public Obj Audio;
+        /// <summary>UI exports: {resolutions: [{width, height}], backdrop, strict, stem, name, build}; all optional.</summary>
+        public Obj Ui;
+        /// <summary>Lays the screens out at the given size and reports their elements (docs/exporters.md 15.4).</summary>
+        public Action<int, int, UiRecorder> UiLayout;
+        /// <summary>Instead of `UiLayout`, for a game that cannot: reports the screens as they are at the current back buffer size.</summary>
+        public Action<UiRecorder> UiCurrent;
         /// <summary>Where the exporter's lines go.</summary>
         public Action<string> Log = Console.Error.WriteLine;
     }

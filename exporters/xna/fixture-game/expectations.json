@@ -2,11 +2,7 @@
   "format": "shipcheck.exporter-fixture-expectations",
   "version": 1,
   "fixture": "starfall-monogame",
-  "about": "What each ShipCheck module must report for the files that tools/fixture.sh writes with the game of xna/tests/SeamGame in real MonoGame (exporters/README.md, 'The MonoGame exporter'). The shape is the Godot fixture's (exporters/godot/fixture-project/expectations.json) and so are the findings and results, since the scripted data are the same broken samples of the section 8.2 documents. `basis` is `confirmed`: X29's round trip (`make smoke-exporters`) ran these files through the real backend and every figure matched; a mismatch would be reported with the exact difference. The data are scripted: stability, input and audio go through the session over a scripted host (clock, counters, input states) and the performance rows go straight into the Core's capture. The session's frame, scene, memory and draw-call path and src/Glue/XnaHost.cs are covered by level 3, not by this fixture, which proves nothing a real game, device or gamepad would record.",
-  "notFed": {
-    "ui_contrast": "the MonoGame exporter has no marks API yet (docs/exporters.md 15.4, task E53)",
-    "layout_stress": "the MonoGame exporter has no marks API yet (docs/exporters.md 15.4, task E53)"
-  },
+  "about": "What each ShipCheck module must report for the files that tools/fixture.sh writes with the game of xna/tests/SeamGame in real MonoGame (exporters/README.md, 'The MonoGame exporter'). The shape is the Godot fixture's (exporters/godot/fixture-project/expectations.json) and so are the findings and results, since the scripted data are the same broken samples of the section 8.2 documents. `basis` is `confirmed` for every module: the round trips of X29 and X30 (`make smoke-exporters`) ran these files through the real backend. The UI marks of tests/SeamGame/Fixture.cs carry the ids, colours and boxes of the Godot 4.8 fixture (E53). The data are scripted: the UI screens are hand-written marks that no framework laid out; stability, input and audio go through the session over a scripted host (clock, counters, input states) and the performance rows go straight into the Core's capture. The session's frame, scene, memory and draw-call path and src/Glue/XnaHost.cs are covered by level 3, not by this fixture, which proves nothing a real game, device or gamepad would record.",
   "modules": {
     "build_integrity": {
       "folder": "build_integrity",
@@ -110,6 +106,45 @@
           {"id": "boss_roar", "occurrences": 0, "covered": 0, "directionLost": 0, "missed": 0},
           {"id": "door_open", "occurrences": 2, "covered": 2, "directionLost": 0, "missed": 0}
         ]}]}
+    },
+    "ui_contrast": {
+      "folder": "ui_contrast",
+      "basis": "confirmed",
+      "area": "UI contrast",
+      "note": "The screens main_menu, hud and settings are the broken sample of docs/ui-contrast.md 8.4 element for element; the screen `stress` only adds one exempt element (its boxes are for layout stress), so it adds no finding.",
+      "files": ["fixture-default-001.ui-contrast.json"],
+      "findings": [
+        {"code": "ui_contrast.component_contrast_low", "severity": "high", "path": "fixture-default-001.ui-contrast.json", "params": {"screenId": "main_menu", "elementId": "divider", "ratioHundredths": 157, "requiredHundredths": 300}},
+        {"code": "ui_contrast.cvd_collapse", "severity": "medium", "path": "fixture-default-001.ui-contrast.json", "params": {"screenId": "hud", "elementId": "danger_label", "ratioHundredths": 525, "requiredHundredths": 450, "simulatedRatioHundredths": 328, "visionMode": "protanopia"}},
+        {"code": "ui_contrast.cvd_collapse", "severity": "high", "path": "fixture-default-001.ui-contrast.json", "params": {"screenId": "hud", "elementId": "health_icon", "ratioHundredths": 302, "requiredHundredths": 300, "simulatedRatioHundredths": 181, "visionMode": "protanopia"}},
+        {"code": "ui_contrast.text_contrast_low", "severity": "high", "path": "fixture-default-001.ui-contrast.json", "params": {"screenId": "settings", "elementId": "caption_large", "ratioHundredths": 299, "requiredHundredths": 300, "sizeClass": "large"}},
+        {"code": "ui_contrast.text_contrast_low", "severity": "medium", "path": "fixture-default-001.ui-contrast.json", "params": {"screenId": "main_menu", "elementId": "error_text", "ratioHundredths": 407, "requiredHundredths": 450, "sizeClass": "normal"}},
+        {"code": "ui_contrast.text_contrast_low", "severity": "medium", "path": "fixture-default-001.ui-contrast.json", "params": {"screenId": "settings", "elementId": "label_hint", "ratioHundredths": 447, "requiredHundredths": 450, "sizeClass": "normal"}}
+      ],
+      "file": {"screens": 4, "elements": 11, "exempt": 2}
+    },
+    "layout_stress": {
+      "folder": "layout_stress",
+      "basis": "confirmed",
+      "area": "layout stress",
+      "note": "Eight layouts: four screens at 1280x720 and 3440x1440, no safe area. Only the screen `stress` has defects. The findings are those of the Godot 4.8 fixture, whose boxes these files carry; run through the real backend with these files (X30).",
+      "files": ["fixture-001.layout-stress.json"],
+      "findings": [
+        {"code": "layout_stress.element_offscreen", "severity": "high", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "use_button", "viewportWidthPx": 1280, "viewportHeightPx": 720}},
+        {"code": "layout_stress.element_outside_viewport", "severity": "medium", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "item_icon", "outsideViewportPermille": 600, "viewportWidthPx": 1280, "viewportHeightPx": 720}},
+        {"code": "layout_stress.element_clipped", "severity": "high", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "inner_button", "clippedPermille": 750, "viewportWidthPx": 1280, "viewportHeightPx": 720}},
+        {"code": "layout_stress.element_clipped", "severity": "high", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "inner_button", "clippedPermille": 750, "viewportWidthPx": 3440, "viewportHeightPx": 1440}},
+        {"code": "layout_stress.interactive_overlap", "severity": "medium", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "heal_button", "otherElementId": "buff_button", "overlapPermille": 400, "viewportWidthPx": 1280, "viewportHeightPx": 720}},
+        {"code": "layout_stress.interactive_overlap", "severity": "medium", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "heal_button", "otherElementId": "buff_button", "overlapPermille": 400, "viewportWidthPx": 3440, "viewportHeightPx": 1440}},
+        {"code": "layout_stress.target_too_small", "severity": "medium", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "menu_button", "widthPx": 80, "heightPx": 20, "requiredPx": 24, "viewportWidthPx": 1280, "viewportHeightPx": 720}},
+        {"code": "layout_stress.target_too_small", "severity": "medium", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "menu_button", "widthPx": 80, "heightPx": 20, "requiredPx": 24, "viewportWidthPx": 3440, "viewportHeightPx": 1440}},
+        {"code": "layout_stress.target_too_small", "severity": "high", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "mute_button", "widthPx": 10, "heightPx": 10, "requiredPx": 24, "viewportWidthPx": 1280, "viewportHeightPx": 720}},
+        {"code": "layout_stress.target_too_small", "severity": "high", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "mute_button", "widthPx": 10, "heightPx": 10, "requiredPx": 24, "viewportWidthPx": 3440, "viewportHeightPx": 1440}},
+        {"code": "layout_stress.text_overflow", "severity": "medium", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "overflow_title", "viewportWidthPx": 1280, "viewportHeightPx": 720}},
+        {"code": "layout_stress.text_overflow", "severity": "medium", "path": "fixture-001.layout-stress.json", "params": {"screenId": "stress", "elementId": "overflow_title", "viewportWidthPx": 3440, "viewportHeightPx": 1440}}
+      ],
+      "file": {"layouts": 8, "elements": 30},
+      "rules": {"clipped": 2, "covered": 0, "offscreen": 1, "outsideSafeArea": 0, "outsideViewport": 1, "overlap": 2, "textOverflow": 2, "tooSmall": 4}
     }
   }
 }

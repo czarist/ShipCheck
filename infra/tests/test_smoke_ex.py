@@ -432,38 +432,25 @@ class Flow(unittest.TestCase):
         out = self.assert_fails(set(), "exr.fixture", expectations=dict(self.five_modules(), notFed={"audio_cues": "x", "input_sequence": "y"}), tree="renpy")
         self.assertIn("may leave out exactly", out)
 
-    def test_the_monogame_tree_runs_six_runs_from_its_own_folder_with_exm_checks(self):
-        # X29: /samples/exporters-monogame, smoke.py exporters-monogame, exm.* checks; the two UI formats are in notFed
-        data = copy.deepcopy(MINI)
+    def test_the_monogame_and_fna_trees_run_eight_runs_from_their_own_folders(self):
+        # X29, X30: /samples/exporters-monogame (exm.*) and /samples/exporters-fna (exf.*); all seven modules since E53
+        five = copy.deepcopy(MINI)
         for left in ("ui_contrast", "layout_stress"):
-            data["modules"].pop(left)
-        data["notFed"] = {"ui_contrast": "no marks API yet (E53)", "layout_stress": "no marks API yet (E53)"}
-        calls = []
-        code, out, err = run_flow(calls=calls, expectations=data, tree="monogame")
-        self.assertEqual((code, err), (0, ""), out)
-        self.assertEqual(len(re.findall(r"(?m)^ok   exm\.run\[", out)), 6)
-        self.assertNotRegex(out, r"(?m)^ok   ex[0-9ur]?\.")
-        self.assertIn("6 runs in the MonoGame fixture of /samples/exporters-monogame, 5 modules", out)
-        self.assertEqual(calls.count(f"POST {API}/projects/p1/runs"), 6)
-        out = self.assert_fails({"extra_finding"}, "exm.run[audio_cues]", expectations=data, tree="monogame")
-        self.assertIn("unexpected:", out)
-        out = self.assert_fails(set(), "exm.fixture", expectations=MINI, tree="monogame")
-        self.assertIn("may leave out exactly ['layout_stress', 'ui_contrast']", out)
-
-    def test_the_fna_tree_runs_six_runs_from_its_own_folder_with_exf_checks(self):
-        # X30: /samples/exporters-fna, smoke.py exporters-fna, exf.* checks
-        data = copy.deepcopy(MINI)
-        for left in ("ui_contrast", "layout_stress"):
-            data["modules"].pop(left)
-        data["notFed"] = {"ui_contrast": "no marks API yet (E53)", "layout_stress": "no marks API yet (E53)"}
-        code, out, err = run_flow(expectations=data, tree="fna")
-        self.assertEqual((code, err), (0, ""), out)
-        self.assertEqual(len(re.findall(r"(?m)^ok   exf\.run\[", out)), 6)
-        self.assertIn("6 runs in the FNA fixture of /samples/exporters-fna, 5 modules", out)
-        out = self.assert_fails({"extra_finding"}, "exf.run[audio_cues]", expectations=data, tree="fna")
-        self.assertIn("unexpected:", out)
-        out = self.assert_fails(set(), "exf.fixture", expectations=MINI, tree="fna")
-        self.assertIn("may leave out exactly ['layout_stress', 'ui_contrast']", out)
+            five["modules"].pop(left)
+        five["notFed"] = {"ui_contrast": "no marks API", "layout_stress": "no marks API"}
+        for tree, prefix, what in (("monogame", "exm", "MonoGame"), ("fna", "exf", "FNA")):
+            with self.subTest(tree=tree):
+                calls = []
+                code, out, err = run_flow(calls=calls, tree=tree)
+                self.assertEqual((code, err), (0, ""), out)
+                self.assertEqual(len(re.findall(rf"(?m)^ok   {prefix}\.run\[", out)), 8)
+                self.assertNotRegex(out, r"(?m)^ok   ex[0-9ur]?\.")
+                self.assertIn(f"8 runs in the {what} fixture of /samples/exporters-{tree}, 7 modules", out)
+                self.assertEqual(calls.count(f"POST {API}/projects/p1/runs"), 8)
+                out = self.assert_fails({"extra_finding"}, f"{prefix}.run[audio_cues]", tree=tree)
+                self.assertIn("unexpected:", out)
+                out = self.assert_fails(set(), f"{prefix}.fixture", expectations=five, tree=tree)
+                self.assertIn("may leave out exactly []", out)
 
     def test_the_godot3_tree_fails_like_the_first_one_on_a_wrong_finding_and_on_a_missing_fixture(self):
         out = self.assert_fails({"missing_finding"}, "ex3.run[performance_budget]", tree="godot3")

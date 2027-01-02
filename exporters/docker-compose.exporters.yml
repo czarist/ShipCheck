@@ -573,6 +573,12 @@ services:
         bind:
           create_host_path: false
       - type: bind
+        source: ./unreal/fixture/godot48
+        target: /repo/exporters/unreal/fixture/godot48
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
         source: ../VERSION
         target: /repo/VERSION
         read_only: true

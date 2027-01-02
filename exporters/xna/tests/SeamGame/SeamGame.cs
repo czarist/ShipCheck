@@ -19,7 +19,11 @@ using ShipCheck.Exporters.Xna;
 ///   crash    as full, with an exception that nothing catches at frame 60
 ///   exit-counter     as full; a counter of the game calls Environment.Exit from frame 60 on
 ///   dispose-counter  as full; a counter of the game disposes the game from frame 60 on
+///   exit-ui          as full; the UI callback calls Environment.Exit at the second size of an export at frame 60
+///   dispose-ui       as full; the UI callback disposes the game at the second size of an export at frame 60
 ///   exit-update      as full; Update calls Environment.Exit at frame 60, outside any callback
+///   ui       no capture: `ExportUi` from code, the screens at the back buffer's size (`UiCurrent`)
+///   ui-switch  no capture and no call: `--shipcheck-ui` exports two sizes through `UiLayout` at the first update
 ///   fixture  the sessions of the fixture game (Fixture.cs; its arguments are the output and conformance folders)
 /// </summary>
 public sealed class SeamGame : Game
@@ -71,6 +75,28 @@ public sealed class SeamGame : Game
             Scenes = O().Set("menu", "menu").Set("level", "level_1"),
             Budget = O().Set("default", O().Set("minFps", 30L).Set("maxDrawCalls", 100L)),
         };
+        if (scenario == "exit-ui" || scenario == "dispose-ui")
+        {
+            options.Ui = O().Set("resolutions", L(O().Set("width", 640L).Set("height", 360L), O().Set("width", 800L).Set("height", 600L)));
+            options.UiLayout = (width, height, ui) =>
+            {
+                Report(ui);
+                if (width != 800) return;
+                Console.WriteLine("seam: leaving from the ui callback");
+                if (scenario == "exit-ui") Environment.Exit(0);
+                Dispose();
+            };
+        }
+        if (scenario == "ui") options.UiCurrent = ui => Report(ui);
+        if (scenario == "ui-switch" || scenario == "blocked")
+        {
+            options.Ui = O().Set("resolutions", L(O().Set("width", 640L).Set("height", 360L), O().Set("width", 800L).Set("height", 600L)));
+            options.UiLayout = (width, height, ui) =>
+            {
+                Console.WriteLine("seam: ui callback " + width + "x" + height);
+                Report(ui);
+            };
+        }
         options.Stability = O().Set("interval_ms", 100L).Set("resources", L(
             O().Set("id", "managed").Set("source", "memory_managed"),
             O().Set("id", "working_set").Set("source", "memory_working_set"),
@@ -97,6 +123,13 @@ public sealed class SeamGame : Game
         return options;
     }
 
+    private static void Report(UiRecorder ui)
+    {
+        var menu = ui.Screen("menu");
+        menu.Contrast("title", "text", 10, 10, 100, 20, fg: "#ffffff", bg: "#000000", size: 20);
+        menu.Layout("play", "button", true, 10, 40, 100, 32);
+    }
+
     /// <summary>The counter of the scenarios that leave from inside a callback of the session.</summary>
     private long Leave()
     {
@@ -120,7 +153,7 @@ public sealed class SeamGame : Game
         Exiting += (sender, args) => args.Cancel |= exits == 1;
 #endif
         session.Scene("menu");  // before Start: the session remembers it
-        if (scenario != "switch") session.Start();
+        if (scenario != "switch" && !scenario.StartsWith("ui", StringComparison.Ordinal)) session.Start();
         Sdl.AttachPad();
     }
 
@@ -139,6 +172,12 @@ public sealed class SeamGame : Game
             Script();
         }
         if (scenario == "exit-update" && step == 60) Environment.Exit(0);
+        if ((scenario == "exit-ui" || scenario == "dispose-ui") && step == 60)
+        {
+            var result = session.ExportUi();
+            Console.WriteLine("seam: ui ok=" + result.Ok + " files=" + result.Paths.Count + " running=" + session.Running);
+            Environment.Exit(0);  // the framework is gone: nothing of the game may run on
+        }
         session.Counter("sprites", 10);
         session.Update(gameTime);
         base.Update(gameTime);
@@ -148,6 +187,9 @@ public sealed class SeamGame : Game
     {
         switch (step)
         {
+            case 5:
+                if (scenario == "ui") Console.WriteLine("seam: ui ok=" + session.ExportUi().Ok);
+                break;
             case 10: Sdl.Axis(0, 3277); break;
             case 20:
                 Sdl.Axis(0, 16384);
@@ -247,6 +289,7 @@ public sealed class SeamGame : Game
 
     private static int Main(string[] args)
     {
+        Console.WriteLine("seam: main");  // the marks say how far a game that does not end has got
         if (args.Length == 3 && args[0] == "fixture")
         {
             using (var fixture = new FixtureGame(args[1], args[2]))
@@ -257,6 +300,7 @@ public sealed class SeamGame : Game
         }
 
         var game = new SeamGame(args[0], args[1]);
+        Console.WriteLine("seam: running the framework");
         game.Run();
         Console.WriteLine("seam: exit handlers=" + Hooks());
         // No Stop() here: the session must finalise by itself, on Game.Disposed or at the end of the process.

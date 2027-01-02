@@ -134,9 +134,9 @@ class Notes(unittest.TestCase):
         self.assertIn("`shipcheck-renpy-0.2.0.0.zip`", out)
         self.assertIn("Ren'Py 8.6.2 tested in CI on Linux x86_64 (headless); Windows, macOS, a real GPU or audio device and other versions not tested", out)
         self.assertEqual(out.count("shipcheck-renpy-"), 1)
-        # X29: the MonoGame line says it is a source zip of five formats that serves MonoGame and FNA, and carries the label of EX-62 as shipped
+        # X29: the MonoGame line says it is a source zip of the seven formats that serves MonoGame and FNA, and carries the label of EX-62 as shipped
         self.assertIn("MonoGame and FNA exporter: `shipcheck-monogame-0.2.0.0.zip` (source zip", out)
-        self.assertIn("writes five formats, without UI contrast and layout stress. ", out)
+        self.assertIn("writes all seven formats; the UI contrast and layout stress files hold only the elements the game reports. ", out)
         self.assertIn("MonoGame 3.8.6.1 DesktopGL and FNA 26.12 tested in CI on Linux x86_64, headless, on .NET 8 and 11 runtimes; "
                       "Windows, macOS, a real GPU, audio device or gamepad and other versions not tested", out)
         self.assertEqual(out.count("shipcheck-monogame-"), 1)

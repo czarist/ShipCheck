@@ -90,8 +90,13 @@ namespace ShipCheck.Exporters.Tests
         [Fact]
         public void With_the_opt_in_the_published_build_records_a_session()
         {
-            var file = Assert.Single(Directory.GetFiles(Work + "/data-allowed"));
-            Assert.EndsWith(".perf-capture.json", file);
+            var files = Directory.GetFiles(Work + "/data-allowed").OrderBy(n => n, StringComparer.Ordinal).ToArray();
+            Assert.Equal(3, files.Length);
+            var file = Assert.Single(files, n => n.EndsWith(".perf-capture.json", StringComparison.Ordinal));
+            Assert.Single(files, n => n.EndsWith(UiContrast.Suffix, StringComparison.Ordinal));
+            var layout = (Obj)Model.FromJson(Env.Read(Assert.Single(files, n => n.EndsWith(LayoutStress.Suffix, StringComparison.Ordinal)))).Value;
+            var viewport = (Obj)((Obj)((List<object>)layout["layouts"])[0])["viewport"];
+            Assert.Equal(new[] { 320L, 180L }, new[] { (long)viewport["width"], (long)viewport["height"] });
             var model = (Obj)Model.FromJson(Env.Read(file)).Value;
             Assert.Equal(Exporter + Env.Read(Env.Repo + "/VERSION").Trim(), (string)model[Check.ExporterMember]);
             Assert.True(((List<object>)model["frames"]).Count > 0);

@@ -23,6 +23,12 @@ internal sealed class PackageGame : Game
         {
             AllowCapture = Environment.GetEnvironmentVariable("SHIPCHECK_TEST_ALLOW") == "1",
             DataFolder = folder,
+            UiCurrent = ui =>
+            {
+                var menu = ui.Screen("menu");
+                menu.Contrast("title", "text", 10, 10, 100, 20, fg: "#ffffff", bg: "#000000", size: 20);
+                menu.Layout("play", "button", true, 10, 40, 100, 32);
+            },
         });
     }
 

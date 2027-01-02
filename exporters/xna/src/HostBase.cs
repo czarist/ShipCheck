@@ -43,6 +43,7 @@ namespace ShipCheck.Exporters.Xna
         public abstract string Engine { get; }
         public abstract bool HasDrawCalls { get; }
         public abstract long DrawCalls();
+        public abstract void BackBuffer(out int width, out int height);
         public abstract double Axis(PadAxis axis, PadZone zone, int player);
         public abstract bool Down(string source, int code, int player);
     }

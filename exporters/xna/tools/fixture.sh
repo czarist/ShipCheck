@@ -1,5 +1,5 @@
 #!/bin/sh
-# Generates the MonoGame fixture game's exports (E51, docs/exporters.md 15.6): the input files of the five formats the
+# Generates the MonoGame fixture game's exports (E51, E53, docs/exporters.md 15.6): the input files of the seven formats the
 # MonoGame seam feeds, written inside a real MonoGame game under Xvfb and the software renderer, in the pinned image (no
 # network, the repository read-only). Used by `make -C exporters fixture-monogame` (service exporters-fixture-monogame)
 # and by run-tests.sh (level 4).
@@ -9,13 +9,14 @@
 # With `fna` (E52, service exporters-fixture-fna, in the FNA image) the same game is built against FNA: the same scripted
 # data, without the draw calls, which FNA does not count, and with expectations-fna.json as its expectations.json.
 #
-# The output folder is emptied first. It gets the layout of the other fixtures for the modules the seam feeds (UI contrast
-# and layout stress have no marks API yet and have no folder):
+# The output folder is emptied first. It gets the layout of the other fixtures:
 #   build_integrity/       the pristine Starfall build and its shipcheck.manifest.json (the tool shipcheck-manifest)
 #   performance_budget/    session-001.perf-capture.json
 #   session_stability/     session-001.session-stability.json
 #   input_sequence/        session-a-001.input-sequence.json, session-b-001.input-sequence.json
 #   audio_cues/            session-001.audio-cues.json
+#   ui_contrast/           fixture-default-001.ui-contrast.json
+#   layout_stress/         fixture-001.layout-stress.json
 #   expectations.json      what each module must find in them
 # The bytes are the same on every run: the sessions are scripted and no wall-clock value reaches a file.
 # Exit 0 every file written; the first failing step stops the script with its own exit code.
@@ -50,7 +51,7 @@ for project in "$game" tool/ShipCheck.Manifest.csproj; do
   dotnet build "$project" --no-restore -c Release -v quiet -nologo
 done
 
-echo "== sessions (performance, stability, input, audio) in $framework under Xvfb"
+echo "== sessions (performance, stability, input, audio, UI) in $framework under Xvfb"
 status=0
 SDL_AUDIODRIVER=dummy ALSOFT_DRIVERS=null XVFB_EXEC_LOG="$work/xvfb.log" timeout -k 10 300 sh "$repo/renpy/tools/xvfb-exec.sh" 320x180x24 \
   dotnet "$bin" fixture "$out" "$repo/conformance" > "$work/sessions.txt" 2>&1 || status=$?
