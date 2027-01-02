@@ -7,7 +7,7 @@ namespace exporters {
 // (DECISIONS.md #12, #21, docs/exporters.md 7). Not edited by hand.
 class Version {
  public:
-  static constexpr const char* Value = "0.11.0.0";
+  static constexpr const char* Value = "0.12.0.0";
 };
 
 }  // namespace exporters
