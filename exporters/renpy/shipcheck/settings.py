@@ -55,3 +55,6 @@ ui_backdrop = ""
 ui_safe_area = {}
 ui_strict = False
 ui_stem = ""
+# The most seconds (1 to 100) for showing and reading one declared screen of the UI export, and again for hiding it.
+# Over it the screen is stopped when the engine allows it, the log names it (`exporter.screen_timeout`, `exporter.screen_stuck`) and the export fails.
+ui_screen_timeout = 20

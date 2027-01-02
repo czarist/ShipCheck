@@ -54,6 +54,7 @@ namespace ShipCheck.Exporters.Tests
             start.Environment["XVFB_EXEC_LOG"] = log;
             start.Environment.Remove("DOTNET_ROLL_FORWARD");
             if (runtime == "11") start.Environment["DOTNET_ROLL_FORWARD"] = "LatestMajor";
+            var clock = Stopwatch.StartNew();
             using var process = Process.Start(start);
             var errors = process.StandardError.ReadToEndAsync();
             var output = process.StandardOutput.ReadToEnd();
@@ -65,7 +66,10 @@ namespace ShipCheck.Exporters.Tests
                 Assert.True(process.ExitCode != 0 && run.Output.Contains("the game crashed"), "status " + process.ExitCode + "\n" + run.Output + phases);
                 return run;
             }
-            Assert.True(process.ExitCode == 0, "status " + process.ExitCode + "\n" + run.Output + phases);
+            // What the game wrote and the last mark it reached: a game that hangs says nothing else.
+            var mark = output.Split('\n').LastOrDefault(line => line.StartsWith("seam:", StringComparison.Ordinal)) ?? "none (the game's Main did not report)";
+            Assert.True(process.ExitCode == 0, "status " + process.ExitCode + " after " + clock.ElapsedMilliseconds + " ms; last mark: " + mark
+                + "\n--- the game wrote:\n" + (run.Output.Length == 0 ? "(nothing)\n" : run.Output) + "--- xvfb-exec:\n" + phases);
             Assert.Contains("runtime=" + runtime, run.Output);
             return run;
         }

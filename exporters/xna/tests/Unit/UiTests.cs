@@ -726,10 +726,20 @@ namespace ShipCheck.Exporters.Tests
                 s.Contrast("flat", "exempt", 0, 0, w == 640 ? 5 : 0, 5);
                 // Lost at every size: one element, counted once.
                 s.Contrast("never", "text", 0, 0, 10, 10, bg: "#ffffff", size: 12);
+                // Lacking at the first size one thing and later another: still one element.
+                s.Contrast("two", "text", 0, 0, 10, 10, fg: w == 640 ? "#000000" : null, bg: w == 640 ? null : "#ffffff", size: 12);
             }, Sizes(640, 360, 800, 600, 1024, 768));
             Assert.True(run.Result.Ok, string.Join("\n", run.Log));
             Assert.Equal(2, Note(run.Result, "exporter.element_unresolved", "foreground"));
+            Assert.Equal(1, Note(run.Result, "exporter.background_unknown"));
             Assert.Equal(1, Note(run.Result, "exporter.ui_hidden"));
+            // `counts` describe the file, which takes the first size; what it holds but a later size lacks is apart.
+            var summary = (Obj)run.Result.Summary["ui_contrast"];
+            Assert.Equal(2L, summary["elements"]);
+            Assert.Equal(2L, ((Obj)summary["counts"])["omitted"]);
+            Assert.Equal(0L, ((Obj)summary["counts"])["hidden"]);
+            Assert.Equal(1L, ((Obj)summary["laterSizes"])["omitted"]);
+            Assert.Equal(1L, ((Obj)summary["laterSizes"])["hidden"]);
         }
 
         [Fact]

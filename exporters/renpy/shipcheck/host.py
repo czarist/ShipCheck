@@ -9,7 +9,7 @@ import time
 
 
 class EngineHost:
-    def __init__(self, config, version="", log=print):
+    def __init__(self, config, version="", log=lambda text: print(text, flush=True)):
         self._config = config
         self._version = version
         self._log = log
