@@ -70,6 +70,10 @@ func start(config: Dictionary) -> Array:
 		problems = Exporter.encode("performance_budget", _header([[0, 0]] if _scenes.size() > 1 else []))["problems"]
 	if not problems.empty():
 		return _refuse(problems)
+	# E60: the game keeps its tables and may change them; from here on only the capture's own copies are read.
+	_metrics = _metrics.duplicate(true)
+	_table = _table.duplicate(true)
+	_budget = _budget.duplicate(true)
 	frames_written = 0
 	_last_t = -1
 	_current = -1

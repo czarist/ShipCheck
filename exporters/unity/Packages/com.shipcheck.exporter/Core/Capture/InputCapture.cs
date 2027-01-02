@@ -68,6 +68,8 @@ namespace ShipCheck.Exporters.Core.Capture
                 problems = head.Problems;
             }
             if (problems.Count > 0) return Refuse(problems);
+            // E60: the game keeps its devices and may change them; every file repeats the capture's own copy.
+            _devices = (List<object>)Model.Copy(_devices);
             _head = head.Bytes.Length;
             RowsWritten = 0;
             Unchanged = 0;

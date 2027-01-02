@@ -77,6 +77,9 @@ namespace ShipCheck.Exporters.Core.Capture
                 Session.State = Session.Idle;
                 return problems;
             }
+            // E60: the game keeps its catalogue and may change it; every file repeats the capture's own copy.
+            _cues = (List<object>)Model.Copy(_cues);
+            _visuals = (List<object>)Model.Copy(_visuals);
             _head = head.Bytes.Length;
             AudioWritten = 0;
             VisualWritten = 0;

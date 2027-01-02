@@ -71,6 +71,10 @@ namespace ShipCheck.Exporters.Core.Capture
                 problems = Exporter.Encode("performance_budget", Header(dummy)).Problems;
             }
             if (problems.Count > 0) return Refuse(problems);
+            // E60: the game keeps its tables and may change them; from here on only the capture's own copies are read.
+            _metrics = (List<object>)Model.Copy(_metrics);
+            _table = (Obj)Model.Copy(_table);
+            _budget = (Obj)Model.Copy(_budget);
             FramesWritten = 0;
             _lastT = -1;
             _current = -1;

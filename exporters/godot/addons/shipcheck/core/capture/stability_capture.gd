@@ -59,6 +59,8 @@ func start(config: Dictionary) -> Array:
 		problems = head["problems"]
 	if not problems.is_empty():
 		return _refuse(problems)
+	# E60: the game keeps its resources and may change them; the arrays below and every file follow the copy.
+	_resources = _resources.duplicate(true)
 	_head = head["bytes"].size()
 	samples_written = 0
 	_next_due = 0

@@ -65,6 +65,7 @@ Godot 3 has no `metadata/...` property in the inspector for a node's marks. A ma
 
 ## Limits
 
+- The capture keeps its own copy of the tables you give it at start (scenes, budget, metrics, cues, visuals, devices, resources), so changing your dictionaries and arrays during a capture changes nothing. Do not change a table from another thread while the start call runs: that is not protected and can fail with an engine error.
 - Every file is at most 8 MiB and inside its format's limits; the plugin checks before it writes, and a refused file is not written at all.
 - A runtime capture holds bounded memory (a few thousand rows, then a spool file) however long the session. It rolls over to a new file before a cap and stops after the number of files the backend judges (6, and 3 for a stability series; `shipcheck/capture/max_segments` lowers it). The backend judges each file alone, so a sustained low-FPS window, a cue and its visual or a trend cannot cross a file.
 - An audio log is cut at a quiet moment from 90% of a cap and forced at 100% (`exporter.rollover_forced` says so, because a forced cut can show a false finding at the seam).

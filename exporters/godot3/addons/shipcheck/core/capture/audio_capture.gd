@@ -70,6 +70,9 @@ func start(config: Dictionary) -> Array:
 	if not problems.empty():
 		session.state = Session.IDLE
 		return problems
+	# E60: the game keeps its catalogue and may change it; every file repeats the capture's own copy.
+	_cues = _cues.duplicate(true)
+	_visuals = _visuals.duplicate(true)
 	_head = head["bytes"].size()
 	audio_written = 0
 	visual_written = 0

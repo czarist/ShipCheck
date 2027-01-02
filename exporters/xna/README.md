@@ -153,6 +153,7 @@ The tool lists and hashes the files and runs none of them. It never overwrites a
 
 ## Limits
 
+- The session keeps its own copy of the tables in `ShipCheckOptions` (`Scenes`, `Budget`, `Audio`, `Input`, `Stability`) as they were at start, so changing them while it records changes nothing until the next start. Do not change a table from another thread while the start call runs: that can throw into the game.
 - Input is polled once per update: a press shorter than one update is lost. Raw values are after SDL's own mapping. A gamepad that goes away reads as released (0).
 - Audio cues are only what the game reports; nothing checks that a sound was played or a visual drawn.
 - The UI files are only what the game reports; nothing checks that it drew them there or in those colours, and an element not reported cannot be counted.

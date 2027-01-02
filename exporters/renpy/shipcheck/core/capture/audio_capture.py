@@ -18,6 +18,7 @@ window across the cut. A file that reaches 100% of a cap ends at the next event 
 from .. import check
 from .. import exporter
 from .. import formats
+from .. import model as model_data
 from .. import sink
 from . import rollover
 from . import session as session_module
@@ -81,6 +82,9 @@ class AudioCapture:
         if problems:
             self.session.state = session_module.IDLE
             return problems
+        # E60: the game keeps its catalogue and may change it; every file repeats the capture's own copy.
+        self._cues = model_data.copy(self._cues)
+        self._visuals = model_data.copy(self._visuals)
         self._head = len(head["bytes"])
         self.audio_written = 0
         self.visual_written = 0

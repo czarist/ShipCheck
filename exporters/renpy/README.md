@@ -40,6 +40,8 @@ explicitly (`exporter.release_blocked` otherwise).
 
 ## Runtime captures: audio cues and session stability
 
+A capture keeps its own copy of the settings tables (cues, visuals, files, prefixes, counters) as they were at start, so changing them during a capture changes nothing until the next start. Do not change a table from another thread while the start call runs: that is not protected, and the start can fail.
+
 - Start: `shipcheck.start()` from game code, `renpy.sh <project> shipcheck_capture --out <absolute folder> --kinds audio,stability`
   (a wrong argument starts nothing, `exporter.switch_invalid`; on success the game starts normally), or
   `shipcheck_settings.auto_start` in a developer build. No capture starts when `config.developer` is false unless

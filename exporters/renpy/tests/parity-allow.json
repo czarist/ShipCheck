@@ -45,6 +45,9 @@
     }
   },
   "functions_only_in_python": {
+    "model.gd": {
+      "copy": "the captures keep their own copy of the tables of a game (E60); GDScript has `duplicate(true)` built in"
+    },
     "exporter.gd": {
       "stage": "the first half of write: the temporary file is written and checked, nothing is published, so the two UI files are staged before either is renamed (E29 review)"
     },

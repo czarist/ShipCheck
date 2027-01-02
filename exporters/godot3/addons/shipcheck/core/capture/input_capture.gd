@@ -66,6 +66,8 @@ func start(config: Dictionary) -> Array:
 		problems = head["problems"]
 	if not problems.empty():
 		return _refuse(problems)
+	# E60: the game keeps its devices and may change them; every file repeats the capture's own copy.
+	_devices = _devices.duplicate(true)
 	_head = head["bytes"].size()
 	rows_written = 0
 	unchanged = 0
